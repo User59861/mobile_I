@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bone, ScanBarcode, Laptop } from "lucide-react";
+import { Camera, ScanBarcode, Laptop } from "lucide-react";
 
 export default function Menu() {
   return (
@@ -14,20 +14,20 @@ export default function Menu() {
 
       <main className="flex-1 container mx-auto px-4 py-12 max-w-6xl">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Link href="/dinosaurs">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dinosaurs">
+          <Link href="/dynamsoft">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
                 <div className="rounded-full bg-primary/10 p-6">
-                  <Bone className="h-12 w-12 text-primary" />
+                  <Camera className="h-12 w-12 text-primary" />
                 </div>
-                <CardTitle className="text-2xl">Dinosaurs</CardTitle>
+                <CardTitle className="text-2xl">Dynamsoft</CardTitle>
               </CardHeader>
               <CardContent className="text-center pb-8">
                 <CardDescription className="text-base">
-                  Explore the world of dinosaurs
+                  Enterprise barcode scanning
                 </CardDescription>
-                <Button className="mt-6" size="lg" data-testid="button-dinosaurs">
-                  Enter
+                <Button className="mt-6" size="lg" data-testid="button-dynamsoft">
+                  Start Scanning
                 </Button>
               </CardContent>
             </Card>
