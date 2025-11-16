@@ -16,9 +16,12 @@ interface ScanResult {
 
 export default function ZebraCrossing() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const controlsRef = useRef<any>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastDetectionRef = useRef<number>(0);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [results, setResults] = useState<ScanResult[]>([]);
@@ -47,6 +50,9 @@ export default function ZebraCrossing() {
 
     return () => {
       // Cleanup on unmount
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
       if (controlsRef.current) {
         controlsRef.current.stop();
       }
@@ -64,7 +70,7 @@ export default function ZebraCrossing() {
     }
 
     setIsInitializing(true);
-    remoteLogger.info("Zebra Crossing: Starting camera initialization");
+    remoteLogger.info("Zebra Crossing: Starting camera initialization with still-frame capture mode");
     
     try {
       // Request camera with same resolution as Dynamsoft (1920x1080)
@@ -87,31 +93,71 @@ export default function ZebraCrossing() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        
+        // Wait for video metadata to load
+        await new Promise<void>((resolve) => {
+          if (videoRef.current!.videoWidth > 0) {
+            resolve();
+          } else {
+            videoRef.current!.addEventListener('loadedmetadata', () => resolve(), { once: true });
+          }
+        });
       }
 
-      remoteLogger.info("Zebra Crossing: Starting ZXing decoding with multi-format support");
-      
+      // Create off-screen canvas for capturing still frames
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      canvasRef.current = canvas;
+
+      remoteLogger.info("Zebra Crossing: Canvas created for still-frame capture", {
+        width: canvas.width,
+        height: canvas.height
+      });
+
       let scanAttempts = 0;
+      let successfulScans = 0;
       let lastErrorLog = 0;
       
-      // Start ZXing decoding on the already-streaming video element
-      const controls = await codeReader.decodeFromStream(
-        stream,
-        videoRef.current,
-        (result: Result | null, error: Error | undefined) => {
-          scanAttempts++;
+      // Start periodic still-frame capture and decode (every 400ms)
+      const interval = setInterval(async () => {
+        if (!videoRef.current || !canvasRef.current || !codeReader) {
+          return;
+        }
+
+        scanAttempts++;
+        
+        try {
+          // Capture still frame from video
+          const ctx = canvasRef.current.getContext('2d');
+          if (!ctx) return;
+          
+          ctx.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+          
+          // Decode the still frame
+          const result = await codeReader.decodeFromCanvas(canvasRef.current);
           
           if (result) {
+            successfulScans++;
+            
             const newResult: ScanResult = {
               text: result.getText(),
               format: result.getBarcodeFormat().toString(),
               timestamp: Date.now(),
             };
 
-            remoteLogger.info("Zebra Crossing: Barcode detected!", {
+            // Prevent duplicate notifications within 2 seconds
+            const now = Date.now();
+            if (now - lastDetectionRef.current < 2000) {
+              return;
+            }
+            lastDetectionRef.current = now;
+
+            remoteLogger.info("Zebra Crossing: Barcode detected from still frame!", {
               format: newResult.format,
               textLength: newResult.text.length,
-              scanAttempts
+              scanAttempts,
+              successfulScans
             });
 
             setResults((prev) => {
@@ -127,26 +173,26 @@ export default function ZebraCrossing() {
               }
               return prev;
             });
-          } else if (error) {
-            // Log errors periodically (every 3 seconds) to avoid spam
-            const now = Date.now();
-            if (now - lastErrorLog > 3000) {
-              remoteLogger.warn("Zebra Crossing: Multi-format decode attempts ongoing", {
-                scanAttempts,
-                errorName: error.name,
-                errorMessage: error.message
-              });
-              lastErrorLog = now;
-            }
+          }
+        } catch (error: any) {
+          // Log errors periodically (every 5 seconds) to avoid spam
+          const now = Date.now();
+          if (now - lastErrorLog > 5000) {
+            remoteLogger.info("Zebra Crossing: Still-frame scanning ongoing", {
+              scanAttempts,
+              successfulScans,
+              frameSize: `${canvasRef.current.width}x${canvasRef.current.height}`
+            });
+            lastErrorLog = now;
           }
         }
-      );
+      }, 400); // Capture and decode every 400ms
 
-      controlsRef.current = controls;
+      intervalRef.current = interval;
       setIsScanning(true);
       setIsInitializing(false);
       
-      remoteLogger.info("Zebra Crossing: Camera started successfully");
+      remoteLogger.info("Zebra Crossing: Still-frame capture mode started successfully");
     } catch (error) {
       console.error("Error starting scanner:", error);
       toast({
@@ -159,6 +205,12 @@ export default function ZebraCrossing() {
   };
 
   const stopScanning = () => {
+    // Stop still-frame capture interval
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
     // Stop ZXing controls
     if (controlsRef.current) {
       controlsRef.current.stop();
@@ -181,7 +233,12 @@ export default function ZebraCrossing() {
       videoRef.current.srcObject = null;
     }
 
+    // Clear canvas
+    canvasRef.current = null;
+
     setIsScanning(false);
+    
+    remoteLogger.info("Zebra Crossing: Scanner stopped");
   };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
