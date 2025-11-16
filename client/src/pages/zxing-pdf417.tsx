@@ -460,13 +460,15 @@ export default function ZXingPDF417() {
         description: "Successfully extracted text from ID card",
       });
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ ID OCR failed", {
-        error: error instanceof Error ? error.message : String(error)
+        error: errorMessage,
+        errorType: error?.constructor?.name
       });
       
       toast({
         title: "❌ OCR Failed",
-        description: "Could not extract text from ID",
+        description: errorMessage || "Could not extract text from ID",
         variant: "destructive",
       });
     } finally {
@@ -524,13 +526,15 @@ export default function ZXingPDF417() {
         description: "Successfully extracted card details",
       });
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ Card OCR failed", {
-        error: error instanceof Error ? error.message : String(error)
+        error: errorMessage,
+        errorType: error?.constructor?.name
       });
       
       toast({
         title: "❌ OCR Failed",
-        description: "Could not extract card information",
+        description: errorMessage || "Could not extract card information",
         variant: "destructive",
       });
     } finally {
