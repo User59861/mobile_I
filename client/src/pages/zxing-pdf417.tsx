@@ -353,17 +353,43 @@ export default function ZXingPDF417() {
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       remoteLogger.info("ZXing PDF417: Camera stream obtained");
 
-      // Log actual camera settings
-      const videoTrack = stream.getVideoTracks()[0];
-      const settings = videoTrack.getSettings();
-      console.log("[ZXing PDF417] Requested constraints:", constraints.video);
-      console.log("[ZXing PDF417] Actual video track settings:", settings);
-      console.log("[ZXing PDF417] Resolution:", settings.width, "x", settings.height);
-      console.log("[ZXing PDF417] Aspect ratio:", settings.aspectRatio);
-      console.log("[ZXing PDF417] Facing mode:", settings.facingMode);
-
       // Store the MediaStream for cleanup
       streamRef.current = stream;
+
+      // CRITICAL: Enable continuous autofocus for sharp barcode scanning
+      const videoTrack = stream.getVideoTracks()[0];
+      const capabilities: any = videoTrack.getCapabilities();
+      const settings: any = videoTrack.getSettings();
+      
+      console.log("[ZXing PDF417] Camera capabilities:", capabilities);
+      console.log("[ZXing PDF417] Initial settings:", settings);
+      remoteLogger.info("ZXing PDF417: Camera capabilities", {
+        focusMode: capabilities.focusMode,
+        torch: capabilities.torch
+      });
+
+      // Apply continuous autofocus if supported
+      if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+        try {
+          await videoTrack.applyConstraints({
+            advanced: [{ focusMode: 'continuous' } as any]
+          });
+          const newSettings: any = videoTrack.getSettings();
+          console.log("[ZXing PDF417] Continuous autofocus enabled:", newSettings.focusMode);
+          remoteLogger.info("ZXing PDF417: Continuous autofocus enabled", {
+            focusMode: newSettings.focusMode
+          });
+        } catch (e) {
+          console.warn("[ZXing PDF417] Could not enable continuous focus:", e);
+          remoteLogger.warn("ZXing PDF417: Continuous focus constraint failed", {
+            error: e instanceof Error ? e.message : String(e)
+          });
+        }
+      } else {
+        remoteLogger.warn("ZXing PDF417: Camera does not support continuous focus", {
+          supportedModes: capabilities.focusMode
+        });
+      }
       
       // Set the stream to the video element
       if (videoRef.current) {
