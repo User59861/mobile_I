@@ -558,7 +558,7 @@ export default function ZXingPDF417() {
         ctx.font = '16px sans-serif';
         ctx.fillStyle = '#00ff00';
         ctx.textAlign = 'center';
-        ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
+        ctx.fillText('Position ID or card here', canvas.width / 2, region.y - 20);
         
         // Continue animation loop
         if (isScanning) {
@@ -693,7 +693,7 @@ export default function ZXingPDF417() {
       
       toast({
         title: "Camera Started",
-        description: "Position PDF417 barcode in the highlighted region",
+        description: "Position ID or card in the highlighted region",
       });
     } catch (error) {
       console.error("Failed to start camera:", error);
@@ -844,8 +844,8 @@ export default function ZXingPDF417() {
                   </Button>
                 </Link>
                 <div className="text-white">
-                  <h1 className="text-lg font-bold">ZXing PDF417</h1>
-                  <p className="text-xs text-white/80">Open Source Scanner</p>
+                  <h1 className="text-lg font-bold">Scan ID or Card</h1>
+                  <p className="text-xs text-white/80">Auto-capture when focused</p>
                 </div>
               </div>
               

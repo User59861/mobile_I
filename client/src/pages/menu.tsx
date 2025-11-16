@@ -39,14 +39,14 @@ export default function Menu() {
                 <div className="rounded-full bg-green-500/10 p-6">
                   <Scan className="h-12 w-12 text-green-600" />
                 </div>
-                <CardTitle className="text-2xl">ZXing PDF417</CardTitle>
+                <CardTitle className="text-2xl">Scan ID or Card</CardTitle>
               </CardHeader>
               <CardContent className="text-center pb-8">
                 <CardDescription className="text-base">
-                  Driver's license scanner (Open Source)
+                  Automatic capture when in focus (Open Source)
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-zxing-pdf417">
-                  Scan License
+                  Start Scanning
                 </Button>
               </CardContent>
             </Card>
