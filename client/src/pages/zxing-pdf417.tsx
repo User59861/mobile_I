@@ -172,6 +172,46 @@ export default function ZXingPDF417() {
     };
   }, []);
 
+  // Track device information on mount
+  useEffect(() => {
+    const trackDevice = async () => {
+      try {
+        const userAgent = navigator.userAgent;
+        
+        // Detect device type
+        const deviceType = /iPhone|iPad|iPod/.test(userAgent) ? 'iOS' :
+          /Android/.test(userAgent) ? 'Android' :
+          /Windows/.test(userAgent) ? 'Windows' :
+          /Mac/.test(userAgent) ? 'macOS' :
+          /Linux/.test(userAgent) ? 'Linux' : 'Unknown';
+        
+        // Platform details
+        const platform = navigator.platform || 'Unknown';
+        
+        // Track device (will upsert if already exists)
+        const response = await fetch('/api/devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userAgent,
+            deviceType,
+            platform,
+          }),
+        });
+        
+        if (response.ok) {
+          const device = await response.json();
+          console.log('Device tracked:', device);
+        }
+      } catch (error) {
+        console.error('Failed to track device:', error);
+        // Non-critical, don't show error to user
+      }
+    };
+    
+    trackDevice();
+  }, []);
+
   // Draw scan region box on canvas and process ROI
   const drawScanRegionAndDecode = () => {
     const canvas = canvasRef.current;
