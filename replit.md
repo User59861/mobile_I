@@ -19,10 +19,9 @@ Preferred communication style: Simple, everyday language.
 **Routing**: Wouter for lightweight client-side routing with main pages:
 - `/` - Menu page with two scanner options: Dynamsoft II and Scan ID or Card
 - `/dynamsoft-ii` - Dynamsoft II - Proprietary driver's license PDF417 scanner with field parsing
-- `/zxing-pdf417` - Scan ID or Card - Multi-use-case scanner with 3-second autofocus and three processing modes:
+- `/zxing-pdf417` - Scan ID or Card - Multi-use-case scanner with 3-second autofocus and two processing modes:
   1. PDF417 Decode (driver's license back using ZXing)
   2. OCR ID Text (ID card front using OpenAI Vision)
-  3. OCR Card (payment card using OpenAI Vision)
 
 **UI Component Library**: shadcn/ui (New York variant) built on Radix UI primitives with Tailwind CSS for styling. Uses a comprehensive set of accessible, customizable components including buttons, cards, dialogs, toasts, and form elements.
 
@@ -64,10 +63,9 @@ Preferred communication style: Simple, everyday language.
   - Page-specific QR code for mobile access
   - Retry logic and error handling for camera initialization
 - `ZXingPDF417` (route: `/zxing-pdf417`): **Scan ID or Card** - Multi-use-case scanner with automatic 3-second autofocus capture
-  - **Three selectable use cases:**
+  - **Two selectable use cases:**
     1. **PDF417 Decode**: Scans driver's license back using ZXing's BrowserMultiFormatReader with automatic AAMVA field parsing
     2. **OCR ID Text**: Extracts text from ID card front using OpenAI GPT-4o Vision API
-    3. **OCR Card**: Extracts card number and expiration from payment cards using OpenAI GPT-4o Vision API
   - **Camera Features:**
     - 3-second autofocus delay for sharp image capture before processing
     - Camera configuration: 1920x1080 resolution, rear-facing camera

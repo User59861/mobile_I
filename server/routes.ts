@@ -110,54 +110,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // OCR endpoint for payment cards
-  app.post("/api/ocr/card", async (req, res) => {
-    if (!isOpenAIConfigured()) {
-      return res.status(503).json({ 
-        error: "OCR service is not configured",
-        details: "OpenAI integration is not set up. Please configure AI_INTEGRATIONS_OPENAI_BASE_URL and AI_INTEGRATIONS_OPENAI_API_KEY."
-      });
-    }
-
-    try {
-      const { imageDataUrl } = req.body;
-      
-      if (!imageDataUrl) {
-        return res.status(400).json({ error: "Image data URL is required" });
-      }
-
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Extract the card number and expiration date from this credit/debit card. Return ONLY these two fields in this exact format:\nCard Number: XXXX XXXX XXXX XXXX\nExpiration: MM/YY"
-              },
-              {
-                type: "image_url",
-                image_url: { url: imageDataUrl }
-              }
-            ]
-          }
-        ],
-        max_tokens: 100
-      });
-
-      const extractedText = response.choices[0]?.message?.content || "";
-      
-      res.json({ text: extractedText });
-    } catch (error) {
-      console.error("OCR Card error:", error);
-      res.status(500).json({ 
-        error: "Failed to extract card information",
-        details: error instanceof Error ? error.message : String(error)
-      });
-    }
-  });
-
   const httpServer = createServer(app);
 
   return httpServer;

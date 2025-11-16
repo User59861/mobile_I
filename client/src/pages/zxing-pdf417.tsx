@@ -8,7 +8,7 @@ import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
 
-type UseCase = "pdf417" | "ocr-id" | "ocr-card";
+type UseCase = "pdf417" | "ocr-id";
 
 interface UseCaseConfig {
   id: UseCase;
@@ -32,13 +32,6 @@ const USE_CASES: UseCaseConfig[] = [
     description: "Extract text from front of ID",
     icon: IdCard,
     overlayText: "Position ID front here"
-  },
-  {
-    id: "ocr-card",
-    label: "Payment Card",
-    description: "Extract card number & expiration",
-    icon: CreditCard,
-    overlayText: "Position card here"
   }
 ];
 
@@ -476,72 +469,6 @@ export default function ZXingPDF417() {
     }
   };
 
-  const processOCRCard = async (imageDataUrl: string) => {
-    setIsProcessing(true);
-    remoteLogger.info("Processing: OCR Payment card");
-
-    try {
-      const response = await fetch("/api/ocr/card", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ imageDataUrl }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        remoteLogger.error("OCR Card API error", {
-          status: response.status,
-          errorData
-        });
-        throw new Error(errorData.error || "Failed to extract card information");
-      }
-
-      const data = await response.json();
-      const extractedText = data.text || "";
-      
-      remoteLogger.info("OCR Card response received", {
-        textLength: extractedText.length,
-        preview: extractedText.substring(0, 100)
-      });
-      
-      remoteLogger.info("✅ CARD OCR SUCCESS!", {
-        textLength: extractedText.length
-      });
-
-      setLiveData(extractedText);
-      
-      const scanResult: ScanResult = {
-        text: extractedText,
-        format: "OCR_CARD",
-        timestamp: Date.now()
-      };
-      
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
-      playBeep();
-      
-      toast({
-        title: "✅ Card Info Extracted!",
-        description: "Successfully extracted card details",
-      });
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      remoteLogger.error("❌ Card OCR failed", {
-        error: errorMessage,
-        errorType: error?.constructor?.name
-      });
-      
-      toast({
-        title: "❌ OCR Failed",
-        description: errorMessage || "Could not extract card information",
-        variant: "destructive",
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   const parsePDF417Data = (text: string): Record<string, string> | undefined => {
     const lines = text.split('\n');
     if (lines.length < 5) return undefined;
@@ -852,9 +779,6 @@ export default function ZXingPDF417() {
               case "ocr-id":
                 processOCRID(imageDataUrl);
                 break;
-              case "ocr-card":
-                processOCRCard(imageDataUrl);
-                break;
             }
             
             stopCamera();
@@ -1048,7 +972,7 @@ export default function ZXingPDF417() {
           {!isScanning && (
             <div className="absolute top-20 left-0 right-0 z-40 px-4">
               <div className="bg-black/70 backdrop-blur-sm rounded-lg p-3">
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {USE_CASES.map((useCase) => {
                     const Icon = useCase.icon;
                     const isSelected = selectedUseCase === useCase.id;
