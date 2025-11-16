@@ -6,8 +6,8 @@ import {
 } from "dynamsoft-barcode-reader-bundle";
 import { type BarcodeResult } from "@shared/schema";
 
-// Don't configure resource paths - let SDK auto-detect from node_modules
-// The bundle is installed via npm and should find its own resources
+// Try UNPKG CDN instead of jsDelivr - sometimes more reliable
+CoreModule.engineResourcePaths.rootDirectory = "https://unpkg.com/";
 
 // Try to hide the license banner
 if (typeof window !== 'undefined') {
