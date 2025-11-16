@@ -62,6 +62,10 @@ export class TelemetryCollector {
    * Collect basic device information
    */
   collectBasicInfo(): Partial<DeviceTelemetry> {
+    // Get connection type from Network Information API (if available)
+    const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    const connectionType = connection?.effectiveType || connection?.type || undefined;
+    
     return {
       userAgent: navigator.userAgent,
       screenWidth: window.screen.width,
@@ -70,6 +74,7 @@ export class TelemetryCollector {
       language: navigator.language,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       platform: this.detectPlatform(),
+      connectionType, // e.g., '4g', 'wifi', 'slow-2g', 'ethernet'
     };
   }
   

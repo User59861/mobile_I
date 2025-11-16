@@ -9,8 +9,8 @@ export interface IStorage {
   // Scan operations
   createScan(scan: InsertScan): Promise<Scan>;
   getScan(scanId: string): Promise<Scan | undefined>;
-  getAllScans(limit?: number): Promise<Scan[]>;
-  getRecentScans(limit: number): Promise<Scan[]>;
+  getAllScans(limit?: number, offset?: number): Promise<Scan[]>;
+  getRecentScans(limit: number, offset?: number): Promise<Scan[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -26,14 +26,20 @@ export class DbStorage implements IStorage {
     return scan;
   }
 
-  // Get all scans (optionally limited)
-  async getAllScans(limit: number = 100): Promise<Scan[]> {
-    return db.select().from(scans).orderBy(desc(scans.timestamp)).limit(limit);
+  // Get all scans (with pagination)
+  async getAllScans(limit: number = 100, offset: number = 0): Promise<Scan[]> {
+    return db.select().from(scans)
+      .orderBy(desc(scans.timestamp))
+      .limit(limit)
+      .offset(offset);
   }
 
-  // Get recent scans
-  async getRecentScans(limit: number = 50): Promise<Scan[]> {
-    return db.select().from(scans).orderBy(desc(scans.timestamp)).limit(limit);
+  // Get recent scans (with pagination)
+  async getRecentScans(limit: number = 50, offset: number = 0): Promise<Scan[]> {
+    return db.select().from(scans)
+      .orderBy(desc(scans.timestamp))
+      .limit(limit)
+      .offset(offset);
   }
 }
 

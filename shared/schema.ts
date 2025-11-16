@@ -71,10 +71,50 @@ export const scans = pgTable("scans", {
   errorMessage: text("error_message"),
 });
 
-// Insert schema
+// Insert schema - most fields are optional since telemetry may not be available
 export const insertScanSchema = createInsertSchema(scans).omit({
   id: true,
   timestamp: true,
+}).extend({
+  // Make all optional fields explicitly optional
+  rawText: z.string().optional().nullable(),
+  imageDataUrl: z.string().optional().nullable(),
+  parsedFields: z.any().optional().nullable(),
+  ocrText: z.string().optional().nullable(),
+  cardData: z.any().optional().nullable(),
+  apiResponse: z.any().optional().nullable(),
+  apiProvider: z.string().optional().nullable(),
+  userAgent: z.string().optional().nullable(),
+  screenWidth: z.number().optional().nullable(),
+  screenHeight: z.number().optional().nullable(),
+  pixelRatio: z.string().optional().nullable(),
+  language: z.string().optional().nullable(),
+  timezone: z.string().optional().nullable(),
+  platform: z.string().optional().nullable(),
+  cameraResolution: z.string().optional().nullable(),
+  cameraFacing: z.string().optional().nullable(),
+  autofocusDuration: z.number().optional().nullable(),
+  captureTimestamp: z.string().optional().nullable(),
+  deviceOrientation: z.any().optional().nullable(),
+  deviceMotion: z.any().optional().nullable(),
+  isDeviceStable: z.boolean().optional().nullable(),
+  gpsLatitude: z.string().optional().nullable(),
+  gpsLongitude: z.string().optional().nullable(),
+  gpsAccuracy: z.string().optional().nullable(),
+  ipAddress: z.string().optional().nullable(),
+  ipCity: z.string().optional().nullable(),
+  ipRegion: z.string().optional().nullable(),
+  ipCountry: z.string().optional().nullable(),
+  ipLatitude: z.string().optional().nullable(),
+  ipLongitude: z.string().optional().nullable(),
+  connectionType: z.string().optional().nullable(),
+  isp: z.string().optional().nullable(),
+  retryAttempts: z.number().optional().nullable(),
+  totalScanDuration: z.number().optional().nullable(),
+  imageFileSize: z.number().optional().nullable(),
+  imageWidth: z.number().optional().nullable(),
+  imageHeight: z.number().optional().nullable(),
+  errorMessage: z.string().optional().nullable(),
 });
 
 export type InsertScan = z.infer<typeof insertScanSchema>;

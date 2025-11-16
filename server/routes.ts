@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertScanSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 
@@ -129,16 +130,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new scan with telemetry
   app.post("/api/scans", async (req, res) => {
     try {
-      const scanData = req.body;
-      
-      if (!scanData.scanId || !scanData.useCase) {
-        return res.status(400).json({ error: "scanId and useCase are required" });
-      }
+      // Validate request body against schema
+      const scanData = insertScanSchema.parse(req.body);
 
       const scan = await storage.createScan(scanData);
       
       res.json({ success: true, scan });
     } catch (error) {
+      if (error instanceof Error && error.name === 'ZodError') {
+        return res.status(400).json({ 
+          error: "Invalid scan data",
+          details: error.message
+        });
+      }
       console.error("Error saving scan:", error);
       res.status(500).json({ 
         error: "Failed to save scan",
@@ -153,7 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const limit = parseInt(req.query.limit as string) || 50;
       const offset = parseInt(req.query.offset as string) || 0;
       
-      const scans = await storage.getRecentScans(limit);
+      const scans = await storage.getRecentScans(limit, offset);
       res.json({ scans, limit, offset });
     } catch (error) {
       console.error("Error fetching scans:", error);
