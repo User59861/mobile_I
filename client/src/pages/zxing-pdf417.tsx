@@ -17,6 +17,7 @@ interface ScanResult {
 
 export default function ZXingPDF417() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
@@ -28,6 +29,7 @@ export default function ZXingPDF417() {
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
   const controlsRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -39,6 +41,16 @@ export default function ZXingPDF417() {
 
     return () => {
       // Critical: Stop camera resources IMMEDIATELY when unmounting
+      try {
+        // Stop animation frame
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
+          animationFrameRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping animation:", e);
+      }
+
       try {
         // Stop ZXing controls
         if (controlsRef.current) {
@@ -91,6 +103,88 @@ export default function ZXingPDF417() {
       }
     };
   }, []);
+
+  // Draw scan region box on canvas
+  const drawScanRegion = () => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    
+    if (!canvas || !video) return;
+    
+    // Set canvas size to match video
+    canvas.width = video.videoWidth || video.clientWidth;
+    canvas.height = video.videoHeight || video.clientHeight;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Define scan region (matching Dynamsoft's zonal scan)
+    const region = {
+      x: canvas.width * 0.05,
+      y: canvas.height * 0.30,
+      width: canvas.width * 0.90,
+      height: canvas.height * 0.40
+    };
+    
+    // Draw semi-transparent overlay outside scan region
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillRect(0, 0, canvas.width, region.y); // Top
+    ctx.fillRect(0, region.y, region.x, region.height); // Left
+    ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+    ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+    
+    // Draw scan region border
+    ctx.strokeStyle = '#00ff00';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(region.x, region.y, region.width, region.height);
+    
+    // Draw corner brackets
+    const cornerLength = 30;
+    ctx.strokeStyle = '#00ff00';
+    ctx.lineWidth = 4;
+    
+    // Top-left corner
+    ctx.beginPath();
+    ctx.moveTo(region.x, region.y + cornerLength);
+    ctx.lineTo(region.x, region.y);
+    ctx.lineTo(region.x + cornerLength, region.y);
+    ctx.stroke();
+    
+    // Top-right corner
+    ctx.beginPath();
+    ctx.moveTo(region.x + region.width - cornerLength, region.y);
+    ctx.lineTo(region.x + region.width, region.y);
+    ctx.lineTo(region.x + region.width, region.y + cornerLength);
+    ctx.stroke();
+    
+    // Bottom-left corner
+    ctx.beginPath();
+    ctx.moveTo(region.x, region.y + region.height - cornerLength);
+    ctx.lineTo(region.x, region.y + region.height);
+    ctx.lineTo(region.x + cornerLength, region.y + region.height);
+    ctx.stroke();
+    
+    // Bottom-right corner
+    ctx.beginPath();
+    ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+    ctx.lineTo(region.x + region.width, region.y + region.height);
+    ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+    ctx.stroke();
+    
+    // Add text hint
+    ctx.font = '16px sans-serif';
+    ctx.fillStyle = '#00ff00';
+    ctx.textAlign = 'center';
+    ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
+    
+    // Continue animation
+    if (isScanning) {
+      animationFrameRef.current = requestAnimationFrame(drawScanRegion);
+    }
+  };
 
   const audioContextRef = useRef<AudioContext | null>(null);
 
@@ -274,11 +368,16 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
+      // Start drawing scan region overlay
+      setTimeout(() => {
+        drawScanRegion();
+      }, 100);
+      
       remoteLogger.info("ZXing PDF417: Camera started successfully");
       
       toast({
         title: "Camera Started",
-        description: "Position a driver's license PDF417 barcode in view",
+        description: "Position PDF417 barcode in the highlighted region",
       });
     } catch (error) {
       console.error("Failed to start camera:", error);
@@ -296,6 +395,12 @@ export default function ZXingPDF417() {
   };
 
   const stopCamera = () => {
+    // Stop animation frame
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
     // Stop ZXing controls
     if (controlsRef.current) {
       controlsRef.current.stop();
@@ -316,6 +421,14 @@ export default function ZXingPDF417() {
     // Clear video element
     if (videoRef.current) {
       videoRef.current.srcObject = null;
+    }
+
+    // Clear canvas
+    if (canvasRef.current) {
+      const ctx = canvasRef.current.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+      }
     }
 
     setIsScanning(false);
@@ -383,6 +496,14 @@ export default function ZXingPDF417() {
             autoPlay
             muted
             data-testid="video-element"
+          />
+          
+          {/* Canvas overlay for scan region box */}
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{ objectFit: 'cover' }}
+            data-testid="scan-region-canvas"
           />
           
           {/* Top Controls Overlay */}
