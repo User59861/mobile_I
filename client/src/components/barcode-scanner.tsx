@@ -207,10 +207,15 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       setIsScanning(false);
       setFlashEnabled(false);
       
+      // Show the actual error message
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      setConfigStatus(`❌ ERROR: ${errorMsg.substring(0, 50)}`);
+      
       toast({
-        title: "Camera Error",
-        description: "Could not access camera. Please check permissions.",
+        title: "Scanner Error",
+        description: errorMsg.substring(0, 100),
         variant: "destructive",
+        duration: 5000,
       });
     } finally {
       setIsInitializing(false);
