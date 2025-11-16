@@ -3,10 +3,45 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
+import OpenAI from "openai";
+
+type UseCase = "pdf417" | "ocr-id" | "ocr-card";
+
+interface UseCaseConfig {
+  id: UseCase;
+  label: string;
+  description: string;
+  icon: any;
+  overlayText: string;
+}
+
+const USE_CASES: UseCaseConfig[] = [
+  {
+    id: "pdf417",
+    label: "PDF417 Barcode",
+    description: "Decode barcode on back of ID",
+    icon: ScanLine,
+    overlayText: "Position barcode here"
+  },
+  {
+    id: "ocr-id",
+    label: "ID Card Text",
+    description: "Extract text from front of ID",
+    icon: IdCard,
+    overlayText: "Position ID front here"
+  },
+  {
+    id: "ocr-card",
+    label: "Payment Card",
+    description: "Extract card number & expiration",
+    icon: CreditCard,
+    overlayText: "Position card here"
+  }
+];
 
 interface ScanResult {
   text: string;
@@ -27,6 +62,8 @@ export default function ZXingPDF417() {
   const [liveData, setLiveData] = useState<string>("");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
+  const [selectedUseCase, setSelectedUseCase] = useState<UseCase>("pdf417");
+  const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -284,6 +321,16 @@ export default function ZXingPDF417() {
   };
 
   const audioContextRef = useRef<AudioContext | null>(null);
+  const openaiClientRef = useRef<OpenAI | null>(null);
+
+  // Initialize OpenAI client
+  useEffect(() => {
+    openaiClientRef.current = new OpenAI({
+      apiKey: import.meta.env.AI_INTEGRATIONS_OPENAI_API_KEY || "",
+      baseURL: import.meta.env.AI_INTEGRATIONS_OPENAI_BASE_URL || "https://api.openai.com/v1",
+      dangerouslyAllowBrowser: true
+    });
+  }, []);
 
   const playBeep = () => {
     if (!soundEnabled) return;
@@ -308,6 +355,198 @@ export default function ZXingPDF417() {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.1);
+  };
+
+  // Processing handlers for each use case
+  const processPDF417 = async (imageDataUrl: string) => {
+    const codeReader = codeReaderRef.current;
+    if (!codeReader) return;
+
+    setIsProcessing(true);
+    remoteLogger.info("Processing: PDF417 Barcode decode");
+
+    try {
+      const img = new Image();
+      img.src = imageDataUrl;
+      
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+      
+      remoteLogger.info("Image loaded, attempting PDF417 decode...");
+      
+      const result = await (codeReader as any).decodeFromImageElement(img);
+      
+      if (result) {
+        const text = result.getText();
+        const format = result.getBarcodeFormat().toString();
+        
+        remoteLogger.info("✅ PDF417 DECODED!", {
+          format,
+          textLength: text.length
+        });
+        
+        setLiveData(text);
+        
+        const scanResult: ScanResult = {
+          text,
+          format,
+          timestamp: Date.now(),
+          fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+        };
+        
+        setResults(prev => [scanResult, ...prev].slice(0, 50));
+        playBeep();
+        
+        toast({
+          title: "✅ Barcode Decoded!",
+          description: scanResult.fields 
+            ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+            : text.substring(0, 50),
+        });
+      }
+    } catch (error) {
+      remoteLogger.error("❌ PDF417 decode failed", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      
+      toast({
+        title: "❌ Decode Failed",
+        description: "Could not decode PDF417 barcode",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const processOCRID = async (imageDataUrl: string) => {
+    const client = openaiClientRef.current;
+    if (!client) return;
+
+    setIsProcessing(true);
+    remoteLogger.info("Processing: OCR ID Card text extraction");
+
+    try {
+      const response = await client.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: "Extract all text from this ID card. Return the information in a structured format with fields like: Full Name, Date of Birth, Address, ID Number, Issue Date, Expiration Date, etc. Only include fields that are visible."
+              },
+              {
+                type: "image_url",
+                image_url: { url: imageDataUrl }
+              }
+            ]
+          }
+        ],
+        max_tokens: 500
+      });
+
+      const extractedText = response.choices[0]?.message?.content || "";
+      
+      remoteLogger.info("✅ ID OCR SUCCESS!", {
+        textLength: extractedText.length
+      });
+
+      setLiveData(extractedText);
+      
+      const scanResult: ScanResult = {
+        text: extractedText,
+        format: "OCR_ID",
+        timestamp: Date.now()
+      };
+      
+      setResults(prev => [scanResult, ...prev].slice(0, 50));
+      playBeep();
+      
+      toast({
+        title: "✅ ID Text Extracted!",
+        description: "Successfully extracted text from ID card",
+      });
+    } catch (error) {
+      remoteLogger.error("❌ ID OCR failed", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      
+      toast({
+        title: "❌ OCR Failed",
+        description: "Could not extract text from ID",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const processOCRCard = async (imageDataUrl: string) => {
+    const client = openaiClientRef.current;
+    if (!client) return;
+
+    setIsProcessing(true);
+    remoteLogger.info("Processing: OCR Payment card");
+
+    try {
+      const response = await client.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: "Extract the card number and expiration date from this credit/debit card. Return ONLY these two fields in this exact format:\nCard Number: XXXX XXXX XXXX XXXX\nExpiration: MM/YY"
+              },
+              {
+                type: "image_url",
+                image_url: { url: imageDataUrl }
+              }
+            ]
+          }
+        ],
+        max_tokens: 100
+      });
+
+      const extractedText = response.choices[0]?.message?.content || "";
+      
+      remoteLogger.info("✅ CARD OCR SUCCESS!", {
+        textLength: extractedText.length
+      });
+
+      setLiveData(extractedText);
+      
+      const scanResult: ScanResult = {
+        text: extractedText,
+        format: "OCR_CARD",
+        timestamp: Date.now()
+      };
+      
+      setResults(prev => [scanResult, ...prev].slice(0, 50));
+      playBeep();
+      
+      toast({
+        title: "✅ Card Info Extracted!",
+        description: "Successfully extracted card details",
+      });
+    } catch (error) {
+      remoteLogger.error("❌ Card OCR failed", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      
+      toast({
+        title: "❌ OCR Failed",
+        description: "Could not extract card information",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const parsePDF417Data = (text: string): Record<string, string> | undefined => {
@@ -558,7 +797,8 @@ export default function ZXingPDF417() {
         ctx.font = '16px sans-serif';
         ctx.fillStyle = '#00ff00';
         ctx.textAlign = 'center';
-        ctx.fillText('Position ID or card here', canvas.width / 2, region.y - 20);
+        const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
+        ctx.fillText(currentUseCase?.overlayText || 'Position item here', canvas.width / 2, region.y - 20);
         
         // Continue animation loop
         if (isScanning) {
@@ -611,73 +851,17 @@ export default function ZXingPDF417() {
               dataUrlLength: imageDataUrl.length
             });
             
-            // NOW: Attempt to decode the captured image with ZXing
-            const codeReader = codeReaderRef.current;
-            if (codeReader) {
-              remoteLogger.info("ZXing PDF417: Attempting to decode captured image...");
-              
-              (async () => {
-                try {
-                  // Create an image element from the data URL
-                  const img = new Image();
-                  img.src = imageDataUrl;
-                  
-                  // Wait for image to load
-                  await new Promise((resolve, reject) => {
-                    img.onload = resolve;
-                    img.onerror = reject;
-                  });
-                  
-                  remoteLogger.info("ZXing PDF417: Image loaded, attempting decode...");
-                  
-                  // Decode from the image element
-                  const result = await (codeReader as any).decodeFromImageElement(img);
-                  
-                  if (result) {
-                    const text = result.getText();
-                    const format = result.getBarcodeFormat().toString();
-                    
-                    remoteLogger.info("ZXing PDF417: ✅ DECODED SUCCESSFULLY!", {
-                      format,
-                      textLength: text.length,
-                      preview: text.substring(0, 100)
-                    });
-                    
-                    // Update live data overlay
-                    setLiveData(text);
-                    
-                    // Parse and add to results
-                    const scanResult: ScanResult = {
-                      text,
-                      format,
-                      timestamp: Date.now(),
-                      fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
-                    };
-                    
-                    setResults(prev => [scanResult, ...prev].slice(0, 50));
-                    
-                    playBeep();
-                    
-                    toast({
-                      title: "✅ Decoded Successfully!",
-                      description: scanResult.fields 
-                        ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
-                        : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-                    });
-                  }
-                } catch (error) {
-                  remoteLogger.error("ZXing PDF417: ❌ Failed to decode captured image", {
-                    error: error instanceof Error ? error.message : String(error),
-                    errorType: error?.constructor?.name
-                  });
-                  
-                  toast({
-                    title: "❌ Decoding Failed",
-                    description: "ZXing could not decode the captured image",
-                    variant: "destructive",
-                  });
-                }
-              })();
+            // Route to the appropriate processing handler based on selected use case
+            switch (selectedUseCase) {
+              case "pdf417":
+                processPDF417(imageDataUrl);
+                break;
+              case "ocr-id":
+                processOCRID(imageDataUrl);
+                break;
+              case "ocr-card":
+                processOCRCard(imageDataUrl);
+                break;
             }
             
             stopCamera();
@@ -867,6 +1051,40 @@ export default function ZXingPDF417() {
             </div>
           </div>
 
+          {/* Use Case Selector - Only show when not scanning */}
+          {!isScanning && (
+            <div className="absolute top-20 left-0 right-0 z-40 px-4">
+              <div className="bg-black/70 backdrop-blur-sm rounded-lg p-3">
+                <div className="grid grid-cols-3 gap-2">
+                  {USE_CASES.map((useCase) => {
+                    const Icon = useCase.icon;
+                    const isSelected = selectedUseCase === useCase.id;
+                    return (
+                      <button
+                        key={useCase.id}
+                        onClick={() => setSelectedUseCase(useCase.id)}
+                        className={`flex flex-col items-center gap-2 p-3 rounded-lg transition-all ${
+                          isSelected
+                            ? 'bg-green-600 text-white'
+                            : 'bg-white/10 text-white/70 hover:bg-white/20'
+                        }`}
+                        data-testid={`button-usecase-${useCase.id}`}
+                      >
+                        <Icon className="h-6 w-6" />
+                        <div className="text-xs font-semibold text-center leading-tight">
+                          {useCase.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 text-center text-xs text-white/70">
+                  {USE_CASES.find(uc => uc.id === selectedUseCase)?.description}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Center Controls Overlay */}
           {!isScanning && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
@@ -889,11 +1107,18 @@ export default function ZXingPDF417() {
                 </div>
                 <img 
                   src={capturedImage} 
-                  alt="Captured barcode region" 
+                  alt="Captured region" 
                   className="max-w-full max-h-[80vh] object-contain border-4 border-green-500"
                 />
-                <div className="text-white text-sm">
-                  This is what ZXing is trying to decode
+                <div className="text-white text-sm flex items-center gap-2">
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    "Captured image"
+                  )}
                 </div>
               </div>
             </div>
