@@ -14,6 +14,25 @@ export default function Menu() {
 
       <main className="flex-1 container mx-auto px-4 py-12 max-w-6xl">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <Link href="/dynamsoft-ii">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft-ii">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-primary/10 p-6">
+                  <ScanBarcode className="h-12 w-12 text-primary" />
+                </div>
+                <CardTitle className="text-2xl">Dynamsoft II</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Driver's license scanner
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-dynamsoft-ii">
+                  Scan License
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
           <Link href="/dynamsoft">
             <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
@@ -66,25 +85,6 @@ export default function Menu() {
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-zxing-browser">
                   Explore Features
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/dynamsoft-ii">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft-ii">
-              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
-                <div className="rounded-full bg-primary/10 p-6">
-                  <ScanBarcode className="h-12 w-12 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Dynamsoft II</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center pb-8">
-                <CardDescription className="text-base">
-                  Driver's license scanner
-                </CardDescription>
-                <Button className="mt-6" size="lg" data-testid="button-dynamsoft-ii">
-                  Scan License
                 </Button>
               </CardContent>
             </Card>
