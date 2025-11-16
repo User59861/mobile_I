@@ -49,7 +49,7 @@ Preferred communication style: Simple, everyday language.
 - **Result Handling**: Duplicate filtering, timestamp tracking, toast notifications
 
 **Key Pages**:
-- `Menu`: Landing page with three selection cards linking to Dinosaurs, Zebra Crossing, and ZXing Browser
+- `Menu`: Landing page with three selection cards linking to Dinosaurs, ZXing Crossing, and ZXing Browser
 - `Dinosaurs`: Educational page displaying information about 6 different dinosaurs with details on era, diet, and length
 - `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
   - Mobile QR code for easy access from phone
