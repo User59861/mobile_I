@@ -204,14 +204,26 @@ export default function ZXingPDF417() {
       }
 
       remoteLogger.info("ZXing PDF417: Starting ZXing decoding");
+      
+      let scanAttempts = 0;
+      let lastErrorLog = 0;
+      
       // Start ZXing decoding on the already-streaming video element
       const controls = await codeReaderRef.current.decodeFromStream(
         stream,
         videoRef.current,
         (result, error) => {
+          scanAttempts++;
+          
           if (result) {
             const text = result.getText();
             const format = result.getBarcodeFormat().toString();
+            
+            remoteLogger.info("ZXing PDF417: Barcode detected!", {
+              format,
+              textLength: text.length,
+              scanAttempts
+            });
             
             // Update live data overlay
             setLiveData(text);
@@ -242,6 +254,17 @@ export default function ZXingPDF417() {
 
               return [scanResult, ...prev].slice(0, 50);
             });
+          } else if (error) {
+            // Log errors periodically (every 30 attempts) to avoid spam
+            const now = Date.now();
+            if (now - lastErrorLog > 3000) {
+              remoteLogger.warn("ZXing PDF417: Decode attempts ongoing", {
+                scanAttempts,
+                errorName: error.name,
+                errorMessage: error.message
+              });
+              lastErrorLog = now;
+            }
           }
         }
       );
