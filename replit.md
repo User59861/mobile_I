@@ -72,10 +72,12 @@ Preferred communication style: Simple, everyday language.
   - Results panel displaying historical scans with timestamps and parsed fields
   - Page-specific QR code for mobile access
   - Comprehensive resource cleanup (ZXing controls, MediaStream, AudioContext)
-- `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
+- `ZebraCrossing`: Multi-format barcode scanner with fullscreen camera view matching Dynamsoft II layout
   - Camera configuration matching Dynamsoft: 1920x1080 resolution, rear-facing camera
   - Uses getUserMedia + decodeFromStream for explicit camera control
   - Multi-format support (QR, PDF417, Data Matrix, Aztec, Code 128/39, EAN, UPC)
+  - Fullscreen camera view with overlay controls
+  - Results panel slides up from bottom
   - Comprehensive resource cleanup (ZXing controls, MediaStream)
   - Page-specific QR code for mobile access
 - `ZXingBrowser`: Advanced scanner demo featuring:

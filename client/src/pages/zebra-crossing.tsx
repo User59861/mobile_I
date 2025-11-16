@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { BrowserMultiFormatReader, Result, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "wouter";
@@ -187,143 +187,159 @@ export default function ZebraCrossing() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <header className="border-b border-border bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <h1 className="text-2xl font-bold text-foreground">Zebra Crossing</h1>
-          </div>
-          <p className="text-sm text-muted-foreground hidden sm:block">Powered by ZXing</p>
-        </div>
-      </header>
-
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
-        <div className="space-y-8">
-          <Card>
-            <CardHeader>
-              <CardTitle>Barcode Scanner</CardTitle>
-              <CardDescription>
-                Scan barcodes using your camera or upload an image
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="relative bg-muted rounded-lg overflow-hidden aspect-video flex items-center justify-center">
-                {isScanning ? (
-                  <video
-                    ref={videoRef}
-                    className="w-full h-full object-cover"
-                    playsInline
-                    autoPlay
-                    muted
-                    data-testid="video-scanner"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground">
-                    <Camera className="h-16 w-16" />
-                    <p>Camera not active</p>
-                  </div>
-                )}
+    <div className="fixed inset-0 flex flex-col bg-black">
+      {/* Fullscreen Camera View */}
+      <div className="relative flex-1 flex flex-col overflow-hidden">
+        {/* Camera Container - Takes full remaining height */}
+        <div 
+          className="absolute inset-0 bg-black"
+          data-testid="video-container"
+        >
+          <video
+            ref={videoRef}
+            className="absolute inset-0 w-full h-full object-cover"
+            playsInline
+            autoPlay
+            muted
+            data-testid="video-scanner"
+          />
+          
+          {/* Top Controls Overlay */}
+          <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Link href="/">
+                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" data-testid="button-back">
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                </Link>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Zebra Crossing</h1>
+                  <p className="text-xs text-white/80">Multi-Format Scanner</p>
+                </div>
               </div>
+            </div>
+          </div>
 
-              <div className="flex flex-wrap gap-3">
+          {/* Center Controls Overlay */}
+          {!isScanning && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+              <Camera className="h-20 w-20 text-white/60" />
+              <div className="text-center px-4">
+                <p className="text-xl font-semibold mb-2 text-white">Ready to Scan</p>
+                <p className="text-sm text-white/80">
+                  Click Camera to start scanning barcodes
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Controls Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+            <div className="flex flex-col items-center gap-4">
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-3 justify-center pointer-events-auto">
                 {!isScanning ? (
                   <Button
                     onClick={startScanning}
                     disabled={isInitializing}
+                    size="lg"
+                    className="bg-primary hover:bg-primary/90"
                     data-testid="button-start-scan"
                   >
                     {isInitializing ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                        Initializing...
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        Starting Camera...
                       </>
                     ) : (
                       <>
-                        <Camera className="h-4 w-4 mr-2" />
-                        Start Camera
+                        <Camera className="mr-2 h-5 w-5" />
+                        Camera
                       </>
                     )}
                   </Button>
                 ) : (
                   <Button
                     onClick={stopScanning}
+                    size="lg"
                     variant="destructive"
                     data-testid="button-stop-scan"
                   >
-                    <CameraOff className="h-4 w-4 mr-2" />
+                    <CameraOff className="mr-2 h-5 w-5" />
                     Stop Camera
                   </Button>
                 )}
 
                 <Button
-                  variant="outline"
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={isInitializing}
+                  size="lg"
+                  variant="outline"
+                  className="bg-white/10 text-white border-white/40 hover:bg-white/20"
                   data-testid="button-upload"
                 >
-                  <Upload className="h-4 w-4 mr-2" />
+                  <Upload className="mr-2 h-5 w-5" />
                   Upload Image
                 </Button>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  className="hidden"
                   onChange={handleFileUpload}
+                  className="hidden"
                   data-testid="input-file"
                 />
               </div>
-            </CardContent>
-          </Card>
 
-          <MobileQR path="/zebra-crossing" />
-
-          {results.length > 0 && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Scan Results ({results.length})</CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={clearResults}
-                    data-testid="button-clear-results"
-                  >
-                    Clear All
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {results.map((result, index) => (
-                    <Card key={index} data-testid={`result-${index}`}>
-                      <CardContent className="pt-4">
-                        <div className="flex flex-col gap-2">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-mono text-sm break-all">{result.text}</p>
-                            </div>
-                            <span className="px-2 py-1 bg-primary/10 text-primary text-xs rounded-md whitespace-nowrap">
-                              {result.format}
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(result.timestamp).toLocaleString()}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+              {/* QR Code - Hidden on mobile devices */}
+              <div className="pointer-events-auto hidden md:block">
+                <MobileQR path="/zebra-crossing" />
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
+      </div>
+
+      {/* Results Panel - Slides up from bottom */}
+      {results.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 max-h-[40vh] bg-card border-t border-border overflow-hidden z-50">
+          <div className="flex flex-col h-full">
+            <div className="flex items-center justify-between p-4 border-b border-border bg-card/95 backdrop-blur-sm sticky top-0">
+              <h3 className="font-semibold text-foreground">Scan Results ({results.length})</h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearResults}
+                data-testid="button-clear-results"
+              >
+                Clear All
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {results.map((result, index) => (
+                <Card key={index} data-testid={`result-${index}`}>
+                  <CardContent className="pt-4">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-mono text-sm break-all">{result.text}</p>
+                        </div>
+                        <span className="px-2 py-1 bg-primary/10 text-primary text-xs rounded-md whitespace-nowrap">
+                          {result.format}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(result.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
