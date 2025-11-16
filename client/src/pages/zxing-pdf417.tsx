@@ -2,8 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, Image, FileText, Activity } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
@@ -1407,36 +1408,107 @@ export default function ZXingPDF417() {
           {/* Confirmation Overlay - Shows after successful PDF417 decode */}
           {pendingScan && (
             <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/95 pointer-events-auto">
-              <div className="max-w-2xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
+              <div className="max-w-4xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
                 <div className="bg-green-600 text-white p-4">
                   <h2 className="text-2xl font-bold">✅ Barcode Decoded!</h2>
-                  <p className="text-sm opacity-90">Review the information and save to continue</p>
+                  <p className="text-sm opacity-90">Review all information before saving</p>
                 </div>
                 
-                <div className="p-6 max-h-[60vh] overflow-y-auto">
-                  {pendingScan.parsedFields ? (
-                    <div className="space-y-3">
-                      <h3 className="font-semibold text-lg mb-4">Driver's License Information</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {Object.entries(pendingScan.parsedFields).map(([key, value]) => (
-                          <div key={key} className="border-b pb-2">
-                            <div className="text-xs text-muted-foreground uppercase">{key}</div>
-                            <div className="font-mono text-sm">{value || 'N/A'}</div>
-                          </div>
-                        ))}
+                <Tabs defaultValue="fields" className="w-full">
+                  <TabsList className="w-full justify-start rounded-none border-b bg-muted/50">
+                    <TabsTrigger value="fields" className="gap-2" data-testid="tab-fields">
+                      <FileText className="h-4 w-4" />
+                      Parsed Data
+                    </TabsTrigger>
+                    <TabsTrigger value="image" className="gap-2" data-testid="tab-image">
+                      <Image className="h-4 w-4" />
+                      Captured Image
+                    </TabsTrigger>
+                    <TabsTrigger value="telemetry" className="gap-2" data-testid="tab-telemetry">
+                      <Activity className="h-4 w-4" />
+                      Device Data
+                    </TabsTrigger>
+                  </TabsList>
+                  
+                  <TabsContent value="fields" className="p-6 max-h-[50vh] overflow-y-auto">
+                    {pendingScan.parsedFields ? (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-lg mb-4">Driver's License Information</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {Object.entries(pendingScan.parsedFields).map(([key, value]) => (
+                            <div key={key} className="border-b pb-2">
+                              <div className="text-xs text-muted-foreground uppercase">{key}</div>
+                              <div className="font-mono text-sm">{value || 'N/A'}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <h3 className="font-semibold text-lg mb-4">Raw Barcode Data</h3>
+                        <div className="bg-muted p-4 rounded-lg">
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                            {pendingScan.text}
+                          </pre>
+                        </div>
+                      </div>
+                    )}
+                  </TabsContent>
+                  
+                  <TabsContent value="image" className="p-6 max-h-[50vh] overflow-y-auto flex items-center justify-center">
+                    <div className="space-y-4">
+                      <h3 className="font-semibold text-lg">Captured Frame</h3>
+                      <img 
+                        src={pendingScan.imageDataUrl} 
+                        alt="Captured barcode" 
+                        className="max-w-full max-h-[40vh] object-contain border-2 border-green-500 rounded-lg"
+                      />
+                      <p className="text-xs text-muted-foreground text-center">
+                        Image size: {Math.round(pendingScan.imageDataUrl.length / 1024)}KB
+                      </p>
+                    </div>
+                  </TabsContent>
+                  
+                  <TabsContent value="telemetry" className="p-6 max-h-[50vh] overflow-y-auto">
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="font-semibold mb-2">Device Information</h3>
+                        <div className="bg-muted p-3 rounded-lg space-y-1 text-xs font-mono">
+                          <div>User Agent: {navigator.userAgent.substring(0, 80)}...</div>
+                          <div>Platform: {navigator.platform}</div>
+                          <div>Screen: {window.screen.width}x{window.screen.height}</div>
+                          <div>Viewport: {window.innerWidth}x{window.innerHeight}</div>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-semibold mb-2">Scan Metadata</h3>
+                        <div className="bg-muted p-3 rounded-lg space-y-1 text-xs font-mono">
+                          <div>Format: {pendingScan.format}</div>
+                          <div>Data Length: {pendingScan.text.length} characters</div>
+                          <div>Retry Attempts: {pendingScan.attempt}</div>
+                          <div>Timestamp: {new Date().toLocaleString()}</div>
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <h3 className="font-semibold mb-2">What Will Be Saved</h3>
+                        <div className="bg-muted p-3 rounded-lg text-xs">
+                          <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                            <li>Parsed barcode fields</li>
+                            <li>Captured image (Base64)</li>
+                            <li>Device & browser details</li>
+                            <li>Camera settings & resolution</li>
+                            <li>Device orientation & motion data</li>
+                            <li>GPS location (if permitted)</li>
+                            <li>Network information</li>
+                            <li>Image quality metrics</li>
+                          </ul>
+                        </div>
                       </div>
                     </div>
-                  ) : (
-                    <div>
-                      <h3 className="font-semibold text-lg mb-4">Raw Barcode Data</h3>
-                      <div className="bg-muted p-4 rounded-lg">
-                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
-                          {pendingScan.text}
-                        </pre>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  </TabsContent>
+                </Tabs>
 
                 <div className="border-t p-4 flex flex-col sm:flex-row gap-3 justify-end bg-muted/50">
                   <Button

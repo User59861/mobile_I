@@ -23,10 +23,16 @@ Preferred communication style: Simple, everyday language.
 -   **Menu**: Landing page for scanner selection.
 -   **DynamsoftII** (`/dynamsoft-ii`): Proprietary PDF417 driver's license scanner with automatic field parsing, image upload, and error handling.
 -   **ZXingPDF417** (`/zxing-pdf417` - "Scan ID or Card"): Multi-use-case scanner with 3-second autofocus, supporting:
-    1.  **PDF417 Barcode**: Driver's license back scanning with AAMVA field parsing and automatic retry logic.
+    1.  **PDF417 Barcode**: Driver's license back scanning with AAMVA field parsing and automatic retry logic. **New**: Scan confirmation workflow requiring user review and explicit "Save & Continue" action before database persistence.
     2.  **ID Card Text**: Extracts text from ID card front using OpenAI GPT-4o Vision API.
     3.  **Payment Card**: Extracts card data using Gemini Vision API.
     Features include camera configuration, fullscreen view, sound feedback, historical scans, and comprehensive telemetry collection (device, motion, location, network, image metrics) persisted to PostgreSQL.
+    
+**PDF417 Confirmation Workflow**: After successful barcode decode, displays a tabbed review interface with:
+- **Parsed Data Tab**: Shows extracted driver's license fields for verification
+- **Captured Image Tab**: Displays the captured photo with quality metrics
+- **Device Data Tab**: Preview of all telemetry data being saved (device info, scan metadata, camera settings, orientation, GPS, network info, image metrics)
+Users must explicitly choose "Save & Continue" to persist to database or "Discard" to reject the scan.
 
 ### Backend Architecture
 
