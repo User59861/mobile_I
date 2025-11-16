@@ -340,16 +340,75 @@ export default function ZXingPDF417() {
     remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
     try {
-      // Request camera with same resolution as Dynamsoft (1920x1080)
+      // CRITICAL: Find the main camera with autofocus support
+      // Devices have multiple rear cameras (ultra-wide, wide, telephoto)
+      // We need the main camera which has continuous autofocus + torch
+      
+      let selectedDeviceId: string | undefined;
+      
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoCameras = devices.filter(d => d.kind === 'videoinput');
+        
+        remoteLogger.info("ZXing PDF417: Enumerating cameras", {
+          totalCameras: videoCameras.length
+        });
+        
+        // Test each rear camera for continuous focus + torch (main camera indicators)
+        for (const device of videoCameras) {
+          try {
+            const testStream = await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: device.deviceId } }
+            });
+            
+            const testTrack = testStream.getVideoTracks()[0];
+            const caps: any = testTrack.getCapabilities();
+            
+            // Stop test stream immediately
+            testStream.getTracks().forEach(t => t.stop());
+            
+            remoteLogger.info("ZXing PDF417: Camera tested", {
+              label: device.label,
+              hasContinuousFocus: caps.focusMode?.includes('continuous'),
+              hasTorch: !!caps.torch
+            });
+            
+            // Main camera has both continuous focus AND torch
+            if (caps.focusMode?.includes('continuous') && caps.torch) {
+              selectedDeviceId = device.deviceId;
+              remoteLogger.info("ZXing PDF417: Main camera found!", {
+                label: device.label,
+                deviceId: device.deviceId
+              });
+              break;
+            }
+          } catch (e) {
+            // Skip cameras we can't access
+            continue;
+          }
+        }
+      } catch (e) {
+        remoteLogger.warn("ZXing PDF417: Camera enumeration failed, using default", {
+          error: e instanceof Error ? e.message : String(e)
+        });
+      }
+      
+      // Request camera with autofocus support
       const constraints: MediaStreamConstraints = {
-        video: {
+        video: selectedDeviceId ? {
+          deviceId: { exact: selectedDeviceId },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        } : {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
           facingMode: 'environment'
         }
       };
 
-      remoteLogger.info("ZXing PDF417: Requesting camera with constraints", constraints);
+      remoteLogger.info("ZXing PDF417: Requesting camera", {
+        usingSpecificDevice: !!selectedDeviceId
+      });
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       remoteLogger.info("ZXing PDF417: Camera stream obtained");
 
