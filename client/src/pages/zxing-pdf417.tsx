@@ -996,8 +996,9 @@ export default function ZXingPDF417() {
         const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
         ctx.fillText(currentUseCase?.overlayText || 'Position item here', canvas.width / 2, region.y - 20);
         
-        // Continue animation loop
-        if (isScanning) {
+        // Continue animation loop - with safety check
+        // Check both isScanning flag and that video stream is still active
+        if (isScanning && streamRef.current && videoRef.current?.srcObject) {
           animationFrameRef.current = requestAnimationFrame(drawScanRegion);
         }
       };
