@@ -529,8 +529,8 @@ export default function DynamsoftII() {
                 />
               </div>
 
-              {/* QR Code */}
-              <div className="pointer-events-auto">
+              {/* QR Code - Hidden on mobile devices */}
+              <div className="pointer-events-auto hidden md:block">
                 <MobileQR path="/dynamsoft-ii" />
               </div>
             </div>
