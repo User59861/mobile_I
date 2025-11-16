@@ -1,14 +1,20 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ScanBarcode, Scan } from "lucide-react";
+import { ScanBarcode, Scan, Settings } from "lucide-react";
 
 export default function Menu() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="border-b border-border bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold text-foreground">Driver's License Scanner Comparison</h1>
+          <Link href="/admin">
+            <Button variant="outline" size="sm" data-testid="button-admin">
+              <Settings className="w-4 h-4 mr-2" />
+              Admin
+            </Button>
+          </Link>
         </div>
       </header>
 
