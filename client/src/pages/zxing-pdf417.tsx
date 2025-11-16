@@ -25,6 +25,8 @@ export default function ZXingPDF417() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [results, setResults] = useState<ScanResult[]>([]);
   const [liveData, setLiveData] = useState<string>("");
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [captureCount, setCaptureCount] = useState(0);
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -601,100 +603,35 @@ export default function ZXingPDF417() {
             ctx.textAlign = 'center';
             ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
             
-            // Capture still frame and decode
-            if (codeReaderRef.current) {
-              // Create or reuse offscreen canvas for cropped region
-              if (!offscreenCanvasRef.current) {
-                offscreenCanvasRef.current = document.createElement('canvas');
-              }
+            // JUST CAPTURE THE IMAGE - NO DECODING
+            // Create or reuse offscreen canvas for cropped region
+            if (!offscreenCanvasRef.current) {
+              offscreenCanvasRef.current = document.createElement('canvas');
+            }
+            
+            const offscreenCanvas = offscreenCanvasRef.current;
+            offscreenCanvas.width = region.width;
+            offscreenCanvas.height = region.height;
+            
+            const offscreenCtx = offscreenCanvas.getContext('2d');
+            if (offscreenCtx) {
+              // Draw only the ROI from video to offscreen canvas
+              offscreenCtx.drawImage(
+                video,
+                region.x, region.y, region.width, region.height,  // Source region from video
+                0, 0, region.width, region.height                  // Destination (full offscreen canvas)
+              );
               
-              const offscreenCanvas = offscreenCanvasRef.current;
-              offscreenCanvas.width = region.width;
-              offscreenCanvas.height = region.height;
+              // Convert to data URL and display it
+              const imageDataUrl = offscreenCanvas.toDataURL('image/png');
+              setCapturedImage(imageDataUrl);
+              setCaptureCount(prev => prev + 1);
               
-              const offscreenCtx = offscreenCanvas.getContext('2d');
-              if (offscreenCtx) {
-                // Draw only the ROI from video to offscreen canvas
-                offscreenCtx.drawImage(
-                  video,
-                  region.x, region.y, region.width, region.height,  // Source region from video
-                  0, 0, region.width, region.height                  // Destination (full offscreen canvas)
-                );
-                
-                // Decode from the still-frame snapshot
-                (async () => {
-                  try {
-                    const result = await (codeReaderRef.current as any).decodeFromImageElement(offscreenCanvas);
-                    
-                    if (result) {
-                      successfulScans++;
-                      const text = result.getText();
-                      const format = result.getBarcodeFormat().toString();
-                      
-                      // Prevent duplicate notifications within 2 seconds
-                      const now = Date.now();
-                      if (now - lastDetectionRef.current < 2000) {
-                        return;
-                      }
-                      lastDetectionRef.current = now;
-                      
-                      remoteLogger.info("ZXing PDF417: Barcode detected from still frame!", {
-                        format,
-                        textLength: text.length,
-                        scanAttempts,
-                        successfulScans,
-                        region
-                      });
-                      
-                      // Update live data overlay
-                      setLiveData(text);
-                      
-                      // Parse fields if it's a PDF417
-                      const parsedFields = parsePDF417Data(text);
-                      
-                      // Play detection sound
-                      if (soundEnabled) {
-                        playBeep();
-                      }
-                      
-                      // Add to results
-                      const newResult: ScanResult = {
-                        text,
-                        format,
-                        timestamp: now,
-                        fields: parsedFields
-                      };
-                      
-                      setResults((prev) => {
-                        const isDuplicate = prev.some(
-                          (r) => r.text === newResult.text && r.format === newResult.format
-                        );
-                        if (!isDuplicate) {
-                          toast({
-                            title: "PDF417 Detected!",
-                            description: parsedFields ? 
-                              `Driver's License: ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}` :
-                              `${newResult.format}: ${text.substring(0, 50)}...`,
-                          });
-                          return [newResult, ...prev].slice(0, 50);
-                        }
-                        return prev;
-                      });
-                    }
-                  } catch (error: any) {
-                    // Log periodically (every 5 seconds) to avoid spam
-                    const now = Date.now();
-                    if (now - lastLogTime > 5000) {
-                      remoteLogger.info("ZXing PDF417: Still-frame scanning ongoing", {
-                        scanAttempts,
-                        successfulScans,
-                        frameSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`
-                      });
-                      lastLogTime = now;
-                    }
-                  }
-                })();
-              }
+              remoteLogger.info("ZXing PDF417: Image captured!", {
+                captureNumber: scanAttempts,
+                imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
+                dataUrlLength: imageDataUrl.length
+              });
             }
           }
         }
@@ -893,6 +830,25 @@ export default function ZXingPDF417() {
                 <p className="text-sm text-white/80">
                   Click Camera to start scanning driver's licenses
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* Captured Image Display */}
+          {capturedImage && (
+            <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/90 pointer-events-none">
+              <div className="max-w-full max-h-full flex flex-col items-center gap-4">
+                <div className="text-white text-lg font-bold">
+                  Captured Frame #{captureCount}
+                </div>
+                <img 
+                  src={capturedImage} 
+                  alt="Captured barcode region" 
+                  className="max-w-full max-h-[80vh] object-contain border-4 border-green-500"
+                />
+                <div className="text-white text-sm">
+                  This is what ZXing is trying to decode
+                </div>
               </div>
             </div>
           )}
