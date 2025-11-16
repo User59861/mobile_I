@@ -316,24 +316,21 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         
         {isScanning && (
           <>
-            <div className="absolute top-3 left-3 right-3 flex flex-col gap-2 pointer-events-none">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-                  <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
-                  Scanning Active
-                </div>
-                {scanCount > 0 && (
-                  <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-                    {scanCount} scanned
-                  </div>
-                )}
-              </div>
-              <div className={`px-3 py-1.5 rounded-md text-xs font-bold shadow-lg ${
+            {/* Status badge at top - moved down to avoid license banner */}
+            <div className="absolute top-20 left-3 right-3 z-50 pointer-events-none">
+              <div className={`px-4 py-2 rounded-lg text-sm font-bold shadow-xl ${
                 configStatus.includes("✓") ? "bg-green-600 text-white" : "bg-red-600 text-white"
               }`}>
                 {configStatus}
               </div>
             </div>
+            
+            {/* Scan count indicator */}
+            {scanCount > 0 && (
+              <div className="absolute top-3 right-3 bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg pointer-events-none z-40">
+                {scanCount} scanned
+              </div>
+            )}
             
             {/* Debug Panel - Shows most recent messages */}
             <div className="absolute bottom-3 left-3 right-3 bg-black/90 text-white text-xs p-3 rounded-md font-mono shadow-lg pointer-events-none">

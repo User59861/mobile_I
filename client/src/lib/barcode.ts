@@ -9,6 +9,22 @@ import { type BarcodeResult } from "@shared/schema";
 // Configure resource paths BEFORE initializing anything
 CoreModule.engineResourcePaths.rootDirectory = "https://cdn.jsdelivr.net/npm/";
 
+// Try to hide the license banner
+if (typeof window !== 'undefined') {
+  // Wait for DOM to load
+  setTimeout(() => {
+    const banner = document.querySelector('[class*="dce-msg-poweredby"]') as HTMLElement;
+    if (banner) {
+      banner.style.display = 'none';
+    }
+    // Also try to find and hide any overlay
+    const overlay = document.querySelector('[class*="dce-msg"]') as HTMLElement;
+    if (overlay) {
+      overlay.style.display = 'none';
+    }
+  }, 1000);
+}
+
 // Initialize the license (using public trial license for demo)
 // Users can replace with their own license key
 export const LICENSE_KEY = "DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAxLTE2NDk4Mjk3OTI2MzUiLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSIsInNlc3Npb25QYXNzd29yZCI6IndTcGR6Vm05WDJrcEQ5YUoifQ==";
