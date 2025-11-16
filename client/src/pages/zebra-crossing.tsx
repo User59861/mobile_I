@@ -229,7 +229,7 @@ export default function ZebraCrossing() {
             </CardContent>
           </Card>
 
-          <MobileQR />
+          <MobileQR path="/zebra-crossing" />
 
           {results.length > 0 && (
             <Card>

@@ -66,7 +66,7 @@ export default function Dynamsoft() {
             </CardContent>
           </Card>
 
-          <MobileQR />
+          <MobileQR path="/dynamsoft" />
 
           {results.length > 0 && (
             <Card data-testid="card-results">

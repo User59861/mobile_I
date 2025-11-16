@@ -3,13 +3,18 @@ import QRCode from "qrcode";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Smartphone } from "lucide-react";
 
-export function MobileQR() {
+interface MobileQRProps {
+  path?: string;
+}
+
+export function MobileQR({ path }: MobileQRProps) {
   const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
 
   useEffect(() => {
     const generateQR = async () => {
       try {
-        const appUrl = window.location.origin;
+        const currentPath = path || window.location.pathname;
+        const appUrl = `${window.location.origin}${currentPath}`;
         const url = await QRCode.toDataURL(appUrl, {
           width: 200,
           margin: 2,
@@ -25,7 +30,7 @@ export function MobileQR() {
     };
 
     generateQR();
-  }, []);
+  }, [path]);
 
   if (!qrCodeUrl) return null;
 
@@ -37,7 +42,7 @@ export function MobileQR() {
           <CardTitle className="text-lg">Scan to Open on Mobile</CardTitle>
         </div>
         <CardDescription>
-          Scan this QR code with your phone's camera to open the app
+          Scan this QR code with your phone's camera to open this page directly
         </CardDescription>
       </CardHeader>
       <CardContent className="flex justify-center">

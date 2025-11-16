@@ -434,7 +434,7 @@ export default function ZXingBrowser() {
             </CardContent>
           </Card>
 
-          <MobileQR />
+          <MobileQR path="/zxing-browser" />
 
           {results.length > 0 && (
             <Card>
