@@ -18,6 +18,7 @@ interface ScanResult {
 export default function ZXingPDF417() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
@@ -30,6 +31,7 @@ export default function ZXingPDF417() {
   const controlsRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const isDecodingRef = useRef<boolean>(false);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -104,12 +106,13 @@ export default function ZXingPDF417() {
     };
   }, []);
 
-  // Draw scan region box on canvas
-  const drawScanRegion = () => {
+  // Draw scan region box on canvas and process ROI
+  const drawScanRegionAndDecode = () => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
+    const codeReader = codeReaderRef.current;
     
-    if (!canvas || !video) return;
+    if (!canvas || !video || !codeReader) return;
     
     // Set canvas size to match video
     canvas.width = video.videoWidth || video.clientWidth;
@@ -180,9 +183,88 @@ export default function ZXingPDF417() {
     ctx.textAlign = 'center';
     ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
     
-    // Continue animation
+    // CRITICAL: Crop video frame to ROI and decode ONLY that region
+    if (!isDecodingRef.current && video.readyState === video.HAVE_ENOUGH_DATA) {
+      isDecodingRef.current = true;
+      
+      // Create or reuse offscreen canvas for cropped region
+      if (!offscreenCanvasRef.current) {
+        offscreenCanvasRef.current = document.createElement('canvas');
+      }
+      
+      const offscreenCanvas = offscreenCanvasRef.current;
+      offscreenCanvas.width = region.width;
+      offscreenCanvas.height = region.height;
+      
+      const offscreenCtx = offscreenCanvas.getContext('2d');
+      if (offscreenCtx) {
+        // Draw only the ROI from video to offscreen canvas
+        offscreenCtx.drawImage(
+          video,
+          region.x, region.y, region.width, region.height,  // Source region from video
+          0, 0, region.width, region.height                  // Destination (full offscreen canvas)
+        );
+        
+        // Decode from the cropped canvas - use async pattern
+        (async () => {
+          try {
+            // Cast to access decode method (TypeScript workaround)
+            const result = await (codeReader as any).decodeFromImageElement(offscreenCanvas);
+            
+            if (result) {
+              const text = result.getText();
+              const format = result.getBarcodeFormat().toString();
+              
+              remoteLogger.info("ZXing PDF417: Barcode detected in ROI!", {
+                format,
+                textLength: text.length,
+                region
+              });
+              
+              // Update live data overlay
+              setLiveData(text);
+              
+              setResults(prev => {
+                const isDuplicate = prev.some(r => 
+                  r.text === text && 
+                  Date.now() - r.timestamp < 2000
+                );
+                
+                if (isDuplicate) return prev;
+
+                playBeep();
+
+                const scanResult: ScanResult = {
+                  text,
+                  format,
+                  timestamp: Date.now(),
+                  fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+                };
+
+                toast({
+                  title: `${format} Detected`,
+                  description: scanResult.fields 
+                    ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+                    : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+                });
+
+                return [scanResult, ...prev].slice(0, 50);
+              });
+            }
+          } catch (error) {
+            // Silent fail - no barcode found in this frame
+          } finally {
+            isDecodingRef.current = false;
+          }
+        })();
+      } else {
+        isDecodingRef.current = false;
+      }
+    }
+    
+    // Continue animation loop
     if (isScanning) {
-      animationFrameRef.current = requestAnimationFrame(drawScanRegion);
+      animationFrameRef.current = requestAnimationFrame(drawScanRegionAndDecode);
     }
   };
 
@@ -297,83 +379,17 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
-      remoteLogger.info("ZXing PDF417: Starting ZXing decoding");
-      
-      let scanAttempts = 0;
-      let lastErrorLog = 0;
-      
-      // Start ZXing decoding on the already-streaming video element
-      const controls = await codeReaderRef.current.decodeFromStream(
-        stream,
-        videoRef.current,
-        (result, error) => {
-          scanAttempts++;
-          
-          if (result) {
-            const text = result.getText();
-            const format = result.getBarcodeFormat().toString();
-            
-            remoteLogger.info("ZXing PDF417: Barcode detected!", {
-              format,
-              textLength: text.length,
-              scanAttempts
-            });
-            
-            // Update live data overlay
-            setLiveData(text);
-            
-            setResults(prev => {
-              const isDuplicate = prev.some(r => 
-                r.text === text && 
-                Date.now() - r.timestamp < 2000
-              );
-              
-              if (isDuplicate) return prev;
-
-              playBeep();
-
-              const scanResult: ScanResult = {
-                text,
-                format,
-                timestamp: Date.now(),
-                fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
-              };
-
-              toast({
-                title: `${format} Detected`,
-                description: scanResult.fields 
-                  ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
-                  : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-              });
-
-              return [scanResult, ...prev].slice(0, 50);
-            });
-          } else if (error) {
-            // Log errors periodically (every 30 attempts) to avoid spam
-            const now = Date.now();
-            if (now - lastErrorLog > 3000) {
-              remoteLogger.warn("ZXing PDF417: Decode attempts ongoing", {
-                scanAttempts,
-                errorName: error.name,
-                errorMessage: error.message
-              });
-              lastErrorLog = now;
-            }
-          }
-        }
-      );
-      
-      controlsRef.current = controls;
+      remoteLogger.info("ZXing PDF417: Starting ROI-restricted decoding");
       
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Start drawing scan region overlay
+      // Start drawing scan region overlay AND decoding from ROI
       setTimeout(() => {
-        drawScanRegion();
+        drawScanRegionAndDecode();
       }, 100);
       
-      remoteLogger.info("ZXing PDF417: Camera started successfully");
+      remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
       
       toast({
         title: "Camera Started",
@@ -395,6 +411,10 @@ export default function ZXingPDF417() {
   };
 
   const stopCamera = () => {
+    // Stop scanning flag
+    setIsScanning(false);
+    isDecodingRef.current = false;
+
     // Stop animation frame
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
@@ -423,7 +443,7 @@ export default function ZXingPDF417() {
       videoRef.current.srcObject = null;
     }
 
-    // Clear canvas
+    // Clear canvases
     if (canvasRef.current) {
       const ctx = canvasRef.current.getContext('2d');
       if (ctx) {
@@ -431,7 +451,9 @@ export default function ZXingPDF417() {
       }
     }
 
-    setIsScanning(false);
+    if (offscreenCanvasRef.current) {
+      offscreenCanvasRef.current = null;
+    }
     
     toast({
       title: "Camera Stopped",
