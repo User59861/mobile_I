@@ -372,7 +372,7 @@ export default function DynamsoftII() {
           className="absolute inset-0 bg-black"
           data-testid="video-container"
         >
-          <div ref={containerRef} className="dce-video-container w-full h-full" style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}></div>
+          <div ref={containerRef} className="dce-video-container"></div>
           
           {/* Top Controls Overlay */}
           <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
