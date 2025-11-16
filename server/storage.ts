@@ -1,38 +1,40 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { db } from "./db";
+import { scans, type Scan, type InsertScan } from "@shared/schema";
+import { desc, eq } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Scan operations
+  createScan(scan: InsertScan): Promise<Scan>;
+  getScan(scanId: string): Promise<Scan | undefined>;
+  getAllScans(limit?: number): Promise<Scan[]>;
+  getRecentScans(limit: number): Promise<Scan[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DbStorage implements IStorage {
+  // Create a new scan record
+  async createScan(insertScan: InsertScan): Promise<Scan> {
+    const [scan] = await db.insert(scans).values(insertScan).returning();
+    return scan;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  // Get scan by scanId
+  async getScan(scanId: string): Promise<Scan | undefined> {
+    const [scan] = await db.select().from(scans).where(eq(scans.scanId, scanId));
+    return scan;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  // Get all scans (optionally limited)
+  async getAllScans(limit: number = 100): Promise<Scan[]> {
+    return db.select().from(scans).orderBy(desc(scans.timestamp)).limit(limit);
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  // Get recent scans
+  async getRecentScans(limit: number = 50): Promise<Scan[]> {
+    return db.select().from(scans).orderBy(desc(scans.timestamp)).limit(limit);
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DbStorage();
