@@ -146,10 +146,10 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
-      // Configure barcode formats - use ReadBarcodes template which supports more formats
+      // Configure barcode formats - use ReadBarcodes_ReadRateFirst template for accuracy
       try {
-        // Try using ReadBarcodes template instead of ReadSingleBarcode
-        const settings = await cvRouter.getSimplifiedSettings("ReadBarcodes");
+        // Use ReadBarcodes_ReadRateFirst template (prioritizes accuracy for PDF417)
+        const settings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
         
         // Enable ALL barcode formats
         settings.barcodeSettings.barcodeFormatIds = 0x3FFFFFFF; // All formats including PDF417
@@ -163,10 +163,10 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         // Increase timeout
         settings.timeout = 10000;
         
-        await cvRouter.updateSettings("ReadBarcodes", settings);
+        await cvRouter.updateSettings("ReadBarcodes_ReadRateFirst", settings);
         
         // Verify configuration
-        const verifySettings = await cvRouter.getSimplifiedSettings("ReadBarcodes");
+        const verifySettings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
         const formatIds = verifySettings.barcodeSettings.barcodeFormatIds;
         const pdf417Bit = formatIds & 2048;
         
