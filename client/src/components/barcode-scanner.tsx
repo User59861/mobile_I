@@ -72,26 +72,44 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
 
   // Cleanup on unmount
   useEffect(() => {
-    // Continuously hide the Dynamsoft license banner
+    // Aggressively hide the Dynamsoft license banner
     const hideBanner = () => {
       const selectors = [
         '[class*="dce-msg"]',
         '[class*="dce-license"]',
+        '[class*="dce-dlg"]',
+        '[class*="dynamsoft"]',
         '.dce-msg-poweredby',
-        '.dce-msg-dialog'
+        '.dce-msg-dialog',
+        '.dce-dlg-msg',
+        'div[style*="z-index: 999"]',
+        'div[style*="z-index: 9999"]'
       ];
       
       selectors.forEach(selector => {
         const elements = document.querySelectorAll(selector);
         elements.forEach((el: Element) => {
-          (el as HTMLElement).style.display = 'none';
+          const htmlEl = el as HTMLElement;
+          htmlEl.style.display = 'none';
+          htmlEl.style.visibility = 'hidden';
+          htmlEl.style.opacity = '0';
+          htmlEl.style.pointerEvents = 'none';
+          htmlEl.remove(); // Just remove it completely!
         });
+      });
+      
+      // Also remove any div directly under body that's not #root
+      document.querySelectorAll('body > div:not(#root)').forEach(el => {
+        const htmlEl = el as HTMLElement;
+        if (!htmlEl.id && !htmlEl.className) {
+          htmlEl.remove();
+        }
       });
     };
     
-    // Run immediately and every 100ms
+    // Run immediately and every 50ms (more aggressive)
     hideBanner();
-    const interval = setInterval(hideBanner, 100);
+    const interval = setInterval(hideBanner, 50);
     
     return () => {
       clearInterval(interval);
@@ -231,13 +249,13 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       
       // Show the actual error message
       const errorMsg = error instanceof Error ? error.message : String(error);
-      setConfigStatus(`❌ ERROR: ${errorMsg.substring(0, 50)}`);
+      setConfigStatus(`❌ ERROR: ${errorMsg.substring(0, 80)}`);
       
       toast({
         title: "Scanner Error",
-        description: errorMsg.substring(0, 100),
+        description: errorMsg,
         variant: "destructive",
-        duration: 5000,
+        duration: 30000, // 30 seconds so you can read it!
       });
     } finally {
       setIsInitializing(false);

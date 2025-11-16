@@ -2,13 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Force hide Dynamsoft license banner */
+/* Force hide Dynamsoft license banner - AGGRESSIVE */
 div[class*="dce-msg"],
 div[class*="dce-license"],
+div[class*="dce-dlg"],
+div[class*="dynamsoft"],
 .dce-msg-poweredby,
 .dce-msg-dialog,
+.dce-dlg-msg,
 div[style*="z-index: 999"],
-div[style*="position: fixed"][style*="top: 0"] {
+div[style*="z-index: 9999"],
+div[style*="position: fixed"][style*="top"],
+div[style*="position: absolute"][style*="top: 0"],
+/* Kill anything that looks like a banner at top */
+body > div:not(#root):not([id]):not([class]) {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
@@ -16,6 +23,9 @@ div[style*="position: fixed"][style*="top: 0"] {
   height: 0 !important;
   width: 0 !important;
   overflow: hidden !important;
+  position: absolute !important;
+  top: -9999px !important;
+  left: -9999px !important;
 }
 
 /* LIGHT MODE */
