@@ -559,9 +559,9 @@ export default function ZXingPDF417() {
       
       drawOverlay();
       
-      // Wait 1.5 seconds for camera to stabilize and achieve focus, then take ONE picture
+      // Wait 3 seconds for camera autofocus to lock on and stabilize, then take ONE picture
       let captureTimer = setTimeout(() => {
-        remoteLogger.info("ZXing PDF417: Taking single snapshot now");
+        remoteLogger.info("ZXing PDF417: Taking single snapshot now (after 3s focus delay)");
 
         const canvas = canvasRef.current;
         const video = videoRef.current;
@@ -607,7 +607,7 @@ export default function ZXingPDF417() {
             });
           }
         }
-      }, 1500);
+      }, 3000); // Wait 3 seconds for autofocus to fully lock on
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
