@@ -6,6 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
+import { 
+  CaptureVisionRouter,
+  CameraEnhancer,
+  CameraView,
+  type CapturedResultReceiver
+} from "dynamsoft-barcode-reader-bundle";
+import { initLicense, formatBarcodeType } from "@/lib/barcode";
 
 interface ScanResult {
   text: string;
@@ -15,7 +22,7 @@ interface ScanResult {
 }
 
 export default function DynamsoftII() {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
@@ -24,49 +31,247 @@ export default function DynamsoftII() {
   const [results, setResults] = useState<ScanResult[]>([]);
   const { toast } = useToast();
 
+  const cameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const routerRef = useRef<CaptureVisionRouter | null>(null);
+  const cameraViewRef = useRef<CameraView | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (routerRef.current) {
+        routerRef.current.dispose();
+      }
+      if (cameraEnhancerRef.current) {
+        cameraEnhancerRef.current.dispose();
+      }
+      if (cameraViewRef.current) {
+        cameraViewRef.current.dispose();
+      }
+    };
+  }, []);
+
+  const playBeep = () => {
+    if (!soundEnabled) return;
+    
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 520;
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.1);
+  };
+
+  const parsePDF417Data = (text: string): Record<string, string> | undefined => {
+    const lines = text.split('\n');
+    if (lines.length < 5) return undefined;
+
+    const fields: Record<string, string> = {};
+    
+    const fieldPatterns = [
+      { key: 'Last Name', regex: /^DCS(.+)/ },
+      { key: 'First Name', regex: /^DAC(.+)/ },
+      { key: 'Middle Name', regex: /^DAD(.+)/ },
+      { key: 'License Number', regex: /^DAQ(.+)/ },
+      { key: 'DOB', regex: /^DBB(.+)/ },
+      { key: 'Sex', regex: /^DBC(.+)/ },
+      { key: 'Eye Color', regex: /^DAY(.+)/ },
+      { key: 'Height', regex: /^DAU(.+)/ },
+      { key: 'Address', regex: /^DAG(.+)/ },
+      { key: 'City', regex: /^DAI(.+)/ },
+      { key: 'State', regex: /^DAJ(.+)/ },
+      { key: 'ZIP', regex: /^DAK(.+)/ },
+      { key: 'Issue Date', regex: /^DBD(.+)/ },
+      { key: 'Expiration Date', regex: /^DBA(.+)/ },
+    ];
+
+    for (const line of lines) {
+      for (const { key, regex } of fieldPatterns) {
+        const match = line.match(regex);
+        if (match) {
+          fields[key] = match[1].trim();
+        }
+      }
+    }
+
+    return Object.keys(fields).length > 0 ? fields : undefined;
+  };
+
   const startCamera = async () => {
     setIsInitializing(true);
-    toast({
-      title: "Camera Starting",
-      description: "Initializing Dynamsoft Barcode Reader...",
-    });
     
-    setTimeout(() => {
-      setIsInitializing(false);
+    try {
+      await initLicense();
+
+      if (!cameraViewRef.current && containerRef.current) {
+        cameraViewRef.current = await CameraView.createInstance(containerRef.current);
+      }
+
+      if (!cameraEnhancerRef.current && cameraViewRef.current) {
+        cameraEnhancerRef.current = await CameraEnhancer.createInstance(cameraViewRef.current);
+      }
+
+      if (!routerRef.current) {
+        routerRef.current = await CaptureVisionRouter.createInstance();
+        
+        if (cameraEnhancerRef.current) {
+          routerRef.current.setInput(cameraEnhancerRef.current);
+        }
+
+        const resultReceiver: CapturedResultReceiver = {
+          onDecodedBarcodesReceived: (result) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+
+            const newResults: ScanResult[] = [];
+            
+            for (const item of result.barcodeResultItems) {
+              const text = item.text;
+              const format = formatBarcodeType(item.formatString);
+              
+              setResults(prev => {
+                const isDuplicate = prev.some(r => 
+                  r.text === text && 
+                  Date.now() - r.timestamp < 2000
+                );
+                
+                if (isDuplicate) return prev;
+
+                playBeep();
+
+                const scanResult: ScanResult = {
+                  text,
+                  format,
+                  timestamp: Date.now(),
+                  fields: format === "PDF417" ? parsePDF417Data(text) : undefined
+                };
+
+                newResults.push(scanResult);
+
+                toast({
+                  title: `${format} Detected`,
+                  description: scanResult.fields 
+                    ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+                    : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+                });
+
+                return [scanResult, ...prev].slice(0, 50);
+              });
+            }
+          }
+        };
+
+        routerRef.current.addResultReceiver(resultReceiver);
+      }
+
+      if (cameraEnhancerRef.current) {
+        await cameraEnhancerRef.current.open();
+      }
+
+      if (routerRef.current) {
+        await routerRef.current.startCapturing("ReadBarcodes_Balance");
+      }
+
+      setIsScanning(true);
       toast({
-        title: "Ready to Scan",
+        title: "Camera Started",
         description: "Position a driver's license PDF417 barcode in view",
       });
-    }, 2000);
+    } catch (error) {
+      console.error("Failed to start camera:", error);
+      toast({
+        title: "Camera Error",
+        description: error instanceof Error ? error.message : "Failed to start camera",
+        variant: "destructive",
+      });
+    } finally {
+      setIsInitializing(false);
+    }
   };
 
-  const stopCamera = () => {
-    setIsScanning(false);
-    toast({
-      title: "Camera Stopped",
-      description: "Scanner has been stopped",
-    });
+  const stopCamera = async () => {
+    try {
+      if (routerRef.current) {
+        routerRef.current.stopCapturing();
+      }
+      
+      if (cameraEnhancerRef.current) {
+        cameraEnhancerRef.current.close();
+      }
+
+      setIsScanning(false);
+      toast({
+        title: "Camera Stopped",
+        description: "Scanner has been stopped",
+      });
+    } catch (error) {
+      console.error("Failed to stop camera:", error);
+    }
   };
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    toast({
-      title: "Image Processing",
-      description: "Scanning for PDF417 barcodes...",
-    });
+    try {
+      setIsInitializing(true);
 
-    setTimeout(() => {
+      await initLicense();
+
+      if (!routerRef.current) {
+        routerRef.current = await CaptureVisionRouter.createInstance();
+      }
+
+      const result = await routerRef.current.capture(file, "ReadBarcodes_Balance");
+
+      if (result.barcodeResultItems && result.barcodeResultItems.length > 0) {
+        for (const item of result.barcodeResultItems) {
+          const text = item.text;
+          const format = formatBarcodeType(item.formatString);
+          
+          playBeep();
+
+          const scanResult: ScanResult = {
+            text,
+            format,
+            timestamp: Date.now(),
+            fields: format === "PDF417" ? parsePDF417Data(text) : undefined
+          };
+
+          setResults(prev => [scanResult, ...prev].slice(0, 50));
+
+          toast({
+            title: `${format} Detected`,
+            description: scanResult.fields 
+              ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+              : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+          });
+        }
+      } else {
+        toast({
+          title: "No Barcode Found",
+          description: "No PDF417 barcode detected in image",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to process image:", error);
       toast({
-        title: "No Barcode Found",
-        description: "No PDF417 barcode detected in image",
+        title: "Processing Error",
+        description: error instanceof Error ? error.message : "Failed to process image",
         variant: "destructive",
       });
-    }, 1500);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    } finally {
+      setIsInitializing(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   };
 
@@ -171,6 +376,7 @@ export default function DynamsoftII() {
                   onClick={() => fileInputRef.current?.click()}
                   variant="outline"
                   size="lg"
+                  disabled={isInitializing}
                   data-testid="button-upload"
                 >
                   <Upload className="mr-2 h-5 w-5" />
@@ -187,17 +393,13 @@ export default function DynamsoftII() {
                 />
               </div>
 
-              <div className="relative bg-muted rounded-lg overflow-hidden aspect-video">
-                <video
-                  ref={videoRef}
-                  className="w-full h-full object-cover"
-                  playsInline
-                  autoPlay
-                  muted
-                  data-testid="video-preview"
-                />
+              <div 
+                className="relative bg-muted rounded-lg overflow-hidden aspect-video"
+                data-testid="video-container"
+              >
+                <div ref={containerRef} className="dce-video-container w-full h-full"></div>
                 {!isScanning && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10 pointer-events-none">
                     <ScanLine className="h-16 w-16 text-muted-foreground" />
                     <div className="text-center px-4">
                       <p className="text-lg font-semibold mb-1">Ready to Scan</p>
@@ -205,11 +407,6 @@ export default function DynamsoftII() {
                         Click Camera to start scanning driver's licenses
                       </p>
                     </div>
-                  </div>
-                )}
-                {scanMode === "zonal" && isScanning && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="border-4 border-primary rounded-lg w-3/4 h-1/2 opacity-50" />
                   </div>
                 )}
               </div>
