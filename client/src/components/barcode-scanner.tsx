@@ -72,7 +72,29 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
 
   // Cleanup on unmount
   useEffect(() => {
+    // Continuously hide the Dynamsoft license banner
+    const hideBanner = () => {
+      const selectors = [
+        '[class*="dce-msg"]',
+        '[class*="dce-license"]',
+        '.dce-msg-poweredby',
+        '.dce-msg-dialog'
+      ];
+      
+      selectors.forEach(selector => {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach((el: Element) => {
+          (el as HTMLElement).style.display = 'none';
+        });
+      });
+    };
+    
+    // Run immediately and every 100ms
+    hideBanner();
+    const interval = setInterval(hideBanner, 100);
+    
     return () => {
+      clearInterval(interval);
       stopScanning();
     };
   }, []);

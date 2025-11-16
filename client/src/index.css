@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Force hide Dynamsoft license banner */
+div[class*="dce-msg"],
+div[class*="dce-license"],
+.dce-msg-poweredby,
+.dce-msg-dialog,
+div[style*="z-index: 999"],
+div[style*="position: fixed"][style*="top: 0"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  height: 0 !important;
+  width: 0 !important;
+  overflow: hidden !important;
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0,0,0, .10);
