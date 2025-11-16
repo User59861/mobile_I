@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
+import { remoteLogger } from "@/lib/remoteLogger";
 
 interface ScanResult {
   text: string;
@@ -109,9 +110,13 @@ export default function ZXingPDF417() {
   };
 
   const startCamera = async () => {
-    if (!codeReaderRef.current || !videoRef.current) return;
+    if (!codeReaderRef.current || !videoRef.current) {
+      await remoteLogger.error("ZXing PDF417: Code reader or video ref not available");
+      return;
+    }
 
     setIsInitializing(true);
+    await remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
     try {
       // Request camera with same resolution as Dynamsoft (1920x1080)
@@ -123,7 +128,9 @@ export default function ZXingPDF417() {
         }
       };
 
+      await remoteLogger.info("ZXing PDF417: Requesting camera with constraints", constraints);
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      await remoteLogger.info("ZXing PDF417: Camera stream obtained");
 
       // Log actual camera settings
       const videoTrack = stream.getVideoTracks()[0];
@@ -139,13 +146,19 @@ export default function ZXingPDF417() {
       
       // Set the stream to the video element
       if (videoRef.current) {
+        await remoteLogger.info("ZXing PDF417: Setting stream to video element");
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        await remoteLogger.info("ZXing PDF417: Video element playing", {
+          width: videoRef.current.videoWidth,
+          height: videoRef.current.videoHeight
+        });
         
         // Log video element dimensions
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
+      await remoteLogger.info("ZXing PDF417: Starting ZXing decoding");
       // Start ZXing decoding on the already-streaming video element
       const controls = await codeReaderRef.current.decodeFromStream(
         stream,
@@ -193,12 +206,18 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
+      await remoteLogger.info("ZXing PDF417: Camera started successfully");
+      
       toast({
         title: "Camera Started",
         description: "Position a driver's license PDF417 barcode in view",
       });
     } catch (error) {
       console.error("Failed to start camera:", error);
+      await remoteLogger.error("ZXing PDF417: Camera start failed", {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      });
       toast({
         title: "Camera Error",
         description: error instanceof Error ? error.message : "Failed to start camera",
