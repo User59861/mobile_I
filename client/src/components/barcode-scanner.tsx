@@ -109,35 +109,28 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       try {
         const settings = await cvRouter.getSimplifiedSettings("ReadSingleBarcode");
         
-        // Enable all common formats including PDF417
-        // Using the EnumBarcodeFormat values
-        settings.barcodeSettings.barcodeFormatIds = 
-          1 |        // BF_CODE_39
-          2 |        // BF_CODE_128
-          4 |        // BF_CODE_93
-          8 |        // BF_CODABAR
-          16 |       // BF_ITF
-          32 |       // BF_EAN_13
-          64 |       // BF_EAN_8
-          128 |      // BF_UPC_A
-          256 |      // BF_UPC_E
-          512 |      // BF_INDUSTRIAL_25
-          2048 |     // BF_PDF417 - THIS IS THE KEY ONE
-          4096 |     // BF_QR_CODE
-          8192 |     // BF_DATAMATRIX
-          16384;     // BF_AZTEC
+        // Enable ALL barcode formats to ensure PDF417 is included
+        settings.barcodeSettings.barcodeFormatIds = 0x3FFFFFFF; // All formats
         
         // Set expected barcode count (0 means at least one)
         settings.barcodeSettings.expectedBarcodesCount = 0;
         
+        // Increase timeout for better detection
+        settings.timeout = 10000;
+        
         await cvRouter.updateSettings("ReadSingleBarcode", settings);
         
-        const debugMsg = `Enabled formats including PDF417`;
+        // Verify what formats are actually enabled
+        const verifySettings = await cvRouter.getSimplifiedSettings("ReadSingleBarcode");
+        const formatIds = verifySettings.barcodeSettings.barcodeFormatIds;
+        const pdf417Enabled = (formatIds & 2048) !== 0; // Check bit for PDF417
+        
+        const debugMsg = `Formats: ALL (${formatIds.toString(16)}) PDF417=${pdf417Enabled}`;
         console.log(`[Barcode Scanner] ${debugMsg}`);
         setDebugInfo(prev => [...prev.slice(-9), debugMsg].slice(-10));
       } catch (error) {
         console.error("Error configuring barcode formats:", error);
-        const errorMsg = `Warning: Could not configure formats`;
+        const errorMsg = `Config Error: ${error.message}`;
         setDebugInfo(prev => [...prev.slice(-9), errorMsg].slice(-10));
       }
 
