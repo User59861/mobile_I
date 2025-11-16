@@ -618,8 +618,20 @@ export default function ZXingPDF417() {
               
               (async () => {
                 try {
-                  // Decode from the offscreen canvas containing the captured image
-                  const result = await (codeReader as any).decodeFromImageElement(offscreenCanvas);
+                  // Create an image element from the data URL
+                  const img = new Image();
+                  img.src = imageDataUrl;
+                  
+                  // Wait for image to load
+                  await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                  });
+                  
+                  remoteLogger.info("ZXing PDF417: Image loaded, attempting decode...");
+                  
+                  // Decode from the image element
+                  const result = await (codeReader as any).decodeFromImageElement(img);
                   
                   if (result) {
                     const text = result.getText();
