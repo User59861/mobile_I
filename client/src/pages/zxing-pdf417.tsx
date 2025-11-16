@@ -114,8 +114,29 @@ export default function ZXingPDF417() {
     setIsInitializing(true);
     
     try {
-      const controls = await codeReaderRef.current.decodeFromVideoDevice(
-        null, // Use default camera
+      // Request camera with same resolution as Dynamsoft (1920x1080)
+      const constraints: MediaStreamConstraints = {
+        video: {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          facingMode: 'environment'
+        }
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      // Store the MediaStream for cleanup
+      streamRef.current = stream;
+      
+      // Set the stream to the video element
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      // Start ZXing decoding on the already-streaming video element
+      const controls = await codeReaderRef.current.decodeFromStream(
+        stream,
         videoRef.current,
         (result, error) => {
           if (result) {
@@ -156,11 +177,6 @@ export default function ZXingPDF417() {
       );
       
       controlsRef.current = controls;
-      
-      // Store the MediaStream for cleanup
-      if (videoRef.current.srcObject) {
-        streamRef.current = videoRef.current.srcObject as MediaStream;
-      }
       
       setIsScanning(true);
       setIsInitializing(false);
