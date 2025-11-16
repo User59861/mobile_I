@@ -1,6 +1,6 @@
 import { db } from "./db";
-import { scans, type Scan, type InsertScan } from "@shared/schema";
-import { desc, eq } from "drizzle-orm";
+import { scans, deviceInfo, type Scan, type InsertScan, type DeviceInfo, type InsertDeviceInfo } from "@shared/schema";
+import { desc, eq, sql } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -11,6 +11,12 @@ export interface IStorage {
   getScan(scanId: string): Promise<Scan | undefined>;
   getAllScans(limit?: number, offset?: number): Promise<Scan[]>;
   getRecentScans(limit: number, offset?: number): Promise<Scan[]>;
+  
+  // Device operations
+  upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
+  getDeviceInfo(userAgent: string): Promise<DeviceInfo | undefined>;
+  getAllDevices(limit?: number): Promise<DeviceInfo[]>;
+  updateDeviceInstructions(userAgent: string, instructionText: string): Promise<DeviceInfo | undefined>;
 }
 
 export class DbStorage implements IStorage {
@@ -40,6 +46,47 @@ export class DbStorage implements IStorage {
       .orderBy(desc(scans.timestamp))
       .limit(limit)
       .offset(offset);
+  }
+
+  // Upsert device info (insert or update access count and last seen)
+  async upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo> {
+    // Try to insert, on conflict update lastSeen and increment accessCount
+    const [result] = await db
+      .insert(deviceInfo)
+      .values(device)
+      .onConflictDoUpdate({
+        target: deviceInfo.userAgent,
+        set: {
+          lastSeen: sql`NOW()`,
+          accessCount: sql`${deviceInfo.accessCount} + 1`,
+          platform: device.platform || sql`${deviceInfo.platform}`,
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  // Get device info by user agent
+  async getDeviceInfo(userAgent: string): Promise<DeviceInfo | undefined> {
+    const [device] = await db.select().from(deviceInfo).where(eq(deviceInfo.userAgent, userAgent));
+    return device;
+  }
+
+  // Get all devices
+  async getAllDevices(limit: number = 100): Promise<DeviceInfo[]> {
+    return db.select().from(deviceInfo)
+      .orderBy(desc(deviceInfo.lastSeen))
+      .limit(limit);
+  }
+
+  // Update device instructions
+  async updateDeviceInstructions(userAgent: string, instructionText: string): Promise<DeviceInfo | undefined> {
+    const [device] = await db
+      .update(deviceInfo)
+      .set({ instructionText })
+      .where(eq(deviceInfo.userAgent, userAgent))
+      .returning();
+    return device;
   }
 }
 
