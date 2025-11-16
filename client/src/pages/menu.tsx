@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bone, ScanBarcode } from "lucide-react";
+import { Bone, ScanBarcode, Laptop } from "lucide-react";
 
 export default function Menu() {
   return (
@@ -12,8 +12,8 @@ export default function Menu() {
         </div>
       </header>
 
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-4xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <main className="flex-1 container mx-auto px-4 py-12 max-w-6xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Link href="/dinosaurs">
             <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dinosaurs">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
@@ -47,6 +47,25 @@ export default function Menu() {
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-zebra-crossing">
                   Start Scanning
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href="/zxing-browser">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-zxing-browser">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-primary/10 p-6">
+                  <Laptop className="h-12 w-12 text-primary" />
+                </div>
+                <CardTitle className="text-2xl">ZXing Browser</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Advanced browser features demo
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-zxing-browser">
+                  Explore Features
                 </Button>
               </CardContent>
             </Card>

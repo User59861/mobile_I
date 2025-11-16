@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import Menu from "@/pages/menu";
 import Dinosaurs from "@/pages/dinosaurs";
 import ZebraCrossing from "@/pages/zebra-crossing";
+import ZXingBrowser from "@/pages/zxing-browser";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -15,6 +16,7 @@ function Router() {
       <Route path="/" component={Menu} />
       <Route path="/dinosaurs" component={Dinosaurs} />
       <Route path="/zebra-crossing" component={ZebraCrossing} />
+      <Route path="/zxing-browser" component={ZXingBrowser} />
       <Route component={NotFound} />
     </Switch>
   );
