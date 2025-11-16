@@ -25,6 +25,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
   const [hasFlash, setHasFlash] = useState(false);
   const [flashEnabled, setFlashEnabled] = useState(false);
   const [scanCount, setScanCount] = useState(0);
+  const [debugInfo, setDebugInfo] = useState<string[]>([]);
   const { toast } = useToast();
 
   // Helper function to clean up resources - takes actual instances, not state
@@ -107,16 +108,19 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Register result receiver
       const resultReceiver = {
         onCapturedResultReceived: (result: any) => {
+          const timestamp = new Date().toLocaleTimeString();
           const items = result.barcodeResultItems || [];
-          console.log(`[Barcode Scanner] Received result with ${items.length} items`, items);
+          
+          // Debug logging
+          const debugMsg = `${timestamp}: Received ${items.length} items`;
+          console.log(`[Barcode Scanner] ${debugMsg}`, result);
+          setDebugInfo(prev => [...prev.slice(-9), debugMsg].slice(-10));
           
           if (items.length > 0) {
             const appResults = items.map((r: any, i: number) => {
-              console.log(`[Barcode Scanner] Processing barcode ${i + 1}:`, {
-                text: r.text || r.barcodeText,
-                format: r.formatString || r.barcodeFormatString,
-                confidence: r.confidence
-              });
+              const itemDebug = `  Item ${i + 1}: ${r.formatString || r.barcodeFormatString || 'UNKNOWN'} - ${(r.text || r.barcodeText || 'NO TEXT').substring(0, 20)}`;
+              console.log(`[Barcode Scanner] ${itemDebug}`);
+              setDebugInfo(prev => [...prev.slice(-9), itemDebug].slice(-10));
               return convertToAppResult(r, i);
             });
             
@@ -130,6 +134,9 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
               description: `${appResults[0].format}: ${appResults[0].text.substring(0, 30)}${appResults[0].text.length > 30 ? '...' : ''}`,
               duration: 3000,
             });
+          } else {
+            const noItemsMsg = `${timestamp}: SDK detected but decoded 0 items`;
+            setDebugInfo(prev => [...prev.slice(-9), noItemsMsg].slice(-10));
           }
         },
       };
@@ -182,6 +189,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
     setRouter(null);
     setCameraEnhancer(null);
     setScanCount(0);
+    setDebugInfo([]);
   };
 
   const toggleFlash = async () => {
@@ -268,17 +276,31 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         )}
         
         {isScanning && (
-          <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-            <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-              <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
-              Scanning Active
-            </div>
-            {scanCount > 0 && (
-              <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-                {scanCount} scanned
+          <>
+            <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+              <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+                <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
+                Scanning Active
               </div>
-            )}
-          </div>
+              {scanCount > 0 && (
+                <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+                  {scanCount} scanned
+                </div>
+              )}
+            </div>
+            
+            {/* Debug Panel */}
+            <div className="absolute bottom-3 left-3 right-3 bg-black/80 text-white text-[10px] p-2 rounded font-mono max-h-32 overflow-y-auto pointer-events-none">
+              <div className="font-bold mb-1">Debug Log:</div>
+              {debugInfo.length === 0 ? (
+                <div className="text-yellow-300">Waiting for barcode detection...</div>
+              ) : (
+                debugInfo.map((info, i) => (
+                  <div key={i} className="text-green-300">{info}</div>
+                ))
+              )}
+            </div>
+          </>
         )}
       </div>
 
