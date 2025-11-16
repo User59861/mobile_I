@@ -112,6 +112,7 @@ export default function DynamsoftII() {
 
       if (!cameraViewRef.current && containerRef.current) {
         cameraViewRef.current = await CameraView.createInstance(containerRef.current);
+        await new Promise(resolve => setTimeout(resolve, 500));
       }
 
       if (!cameraEnhancerRef.current && cameraViewRef.current) {
@@ -171,7 +172,13 @@ export default function DynamsoftII() {
       }
 
       if (cameraEnhancerRef.current) {
-        await cameraEnhancerRef.current.open();
+        try {
+          await cameraEnhancerRef.current.open();
+        } catch (openError) {
+          console.warn("Camera open error:", openError);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          await cameraEnhancerRef.current.open();
+        }
       }
 
       if (routerRef.current) {
@@ -185,11 +192,25 @@ export default function DynamsoftII() {
       });
     } catch (error) {
       console.error("Failed to start camera:", error);
+      
+      setIsInitializing(false);
+      setIsScanning(false);
+      
+      if (cameraViewRef.current) {
+        try {
+          cameraViewRef.current.dispose();
+          cameraViewRef.current = null;
+        } catch (e) {
+          console.warn("Cleanup error:", e);
+        }
+      }
+      
       toast({
         title: "Camera Error",
         description: error instanceof Error ? error.message : "Failed to start camera",
         variant: "destructive",
       });
+      return;
     } finally {
       setIsInitializing(false);
     }
@@ -202,7 +223,12 @@ export default function DynamsoftII() {
       }
       
       if (cameraEnhancerRef.current) {
-        cameraEnhancerRef.current.close();
+        await cameraEnhancerRef.current.close();
+      }
+
+      if (cameraViewRef.current) {
+        cameraViewRef.current.dispose();
+        cameraViewRef.current = null;
       }
 
       setIsScanning(false);
