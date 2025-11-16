@@ -146,45 +146,9 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
-      // Use ReadBarcodes_ReadRateFirst template with minimal customization
-      try {
-        // Get default settings from the template
-        const settings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
-        
-        // Only enable the barcode formats we care about (don't use ALL formats)
-        // PDF417 = 0x02000000, QR = 0x04000000, Code128 = 0x00000080
-        settings.barcodeSettings.barcodeFormatIds = 
-          BigInt(0x02000000) | // PDF417
-          BigInt(0x04000000) | // QR Code
-          BigInt(0x00000080) | // Code 128
-          BigInt(0x00000001) | // Code 39
-          BigInt(0x00000010) | // EAN-13
-          BigInt(0x00000020);  // EAN-8
-        
-        // Let the template handle everything else - don't override deblur, timeout, etc.
-        
-        await cvRouter.updateSettings("ReadBarcodes_ReadRateFirst", settings);
-        
-        // Verify configuration
-        const verifySettings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
-        const formatIds = verifySettings.barcodeSettings.barcodeFormatIds;
-        
-        // Convert to BigInt if needed for bitwise operation
-        const formatIdsBigInt = typeof formatIds === 'bigint' ? formatIds : BigInt(formatIds);
-        const pdf417Bit = formatIdsBigInt & BigInt(0x02000000); // PDF417 flag
-        
-        const statusMsg = pdf417Bit ? "✓ PDF417 ENABLED" : "✗ PDF417 NOT ENABLED";
-        setConfigStatus(statusMsg);
-        
-        const debugMsg = `Config: ${statusMsg} (formats=${formatIds.toString(16)})`;
-        console.log(`[Barcode Scanner] ${debugMsg}`);
-        setDebugInfo(prev => [...prev, debugMsg].slice(-10));
-      } catch (error) {
-        console.error("Error configuring barcode formats:", error);
-        const errorMsg = `❌ Config failed: ${error instanceof Error ? error.message : String(error)}`;
-        setConfigStatus(errorMsg);
-        setDebugInfo(prev => [...prev, errorMsg].slice(-10));
-      }
+      // Just use the default template settings - NO customization
+      setConfigStatus("✓ Using default template settings");
+      setDebugInfo(prev => [...prev, "Using ReadBarcodes_ReadRateFirst with defaults"].slice(-10));
 
       // Register result receiver
       const resultReceiver = {
