@@ -484,80 +484,92 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Draw the scan region overlay continuously
-      const drawOverlay = () => {
+      // Draw scan region box on canvas - EXACT ORIGINAL CODE
+      const drawScanRegion = () => {
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
-        if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
-          canvas.width = video.videoWidth || video.clientWidth;
-          canvas.height = video.videoHeight || video.clientHeight;
-          
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            const region = {
-              x: canvas.width * 0.05,
-              y: canvas.height * 0.30,
-              width: canvas.width * 0.90,
-              height: canvas.height * 0.40
-            };
-            
-            // Draw semi-transparent overlay
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-            ctx.fillRect(0, 0, canvas.width, region.y);
-            ctx.fillRect(0, region.y, region.x, region.height);
-            ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height);
-            ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height));
-            
-            // Draw scan region border
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(region.x, region.y, region.width, region.height);
-            
-            // Draw corner brackets
-            const cornerLength = 30;
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 4;
-            
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + cornerLength);
-            ctx.lineTo(region.x, region.y);
-            ctx.lineTo(region.x + cornerLength, region.y);
-            ctx.stroke();
-            
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y);
-            ctx.lineTo(region.x + region.width, region.y);
-            ctx.lineTo(region.x + region.width, region.y + cornerLength);
-            ctx.stroke();
-            
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + region.height - cornerLength);
-            ctx.lineTo(region.x, region.y + region.height);
-            ctx.lineTo(region.x + cornerLength, region.y + region.height);
-            ctx.stroke();
-            
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
-            ctx.stroke();
-            
-            ctx.font = '16px sans-serif';
-            ctx.fillStyle = '#00ff00';
-            ctx.textAlign = 'center';
-            ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
-          }
-        }
+        if (!canvas || !video) return;
         
+        // Set canvas size to match video
+        canvas.width = video.videoWidth || video.clientWidth;
+        canvas.height = video.videoHeight || video.clientHeight;
+        
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        
+        // Clear canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Define scan region (matching Dynamsoft's zonal scan)
+        const region = {
+          x: canvas.width * 0.05,
+          y: canvas.height * 0.30,
+          width: canvas.width * 0.90,
+          height: canvas.height * 0.40
+        };
+        
+        // Draw semi-transparent overlay outside scan region
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(0, 0, canvas.width, region.y); // Top
+        ctx.fillRect(0, region.y, region.x, region.height); // Left
+        ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+        ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+        
+        // Draw scan region border
+        ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(region.x, region.y, region.width, region.height);
+        
+        // Draw corner brackets
+        const cornerLength = 30;
+        ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = 4;
+        
+        // Top-left corner
+        ctx.beginPath();
+        ctx.moveTo(region.x, region.y + cornerLength);
+        ctx.lineTo(region.x, region.y);
+        ctx.lineTo(region.x + cornerLength, region.y);
+        ctx.stroke();
+        
+        // Top-right corner
+        ctx.beginPath();
+        ctx.moveTo(region.x + region.width - cornerLength, region.y);
+        ctx.lineTo(region.x + region.width, region.y);
+        ctx.lineTo(region.x + region.width, region.y + cornerLength);
+        ctx.stroke();
+        
+        // Bottom-left corner
+        ctx.beginPath();
+        ctx.moveTo(region.x, region.y + region.height - cornerLength);
+        ctx.lineTo(region.x, region.y + region.height);
+        ctx.lineTo(region.x + cornerLength, region.y + region.height);
+        ctx.stroke();
+        
+        // Bottom-right corner
+        ctx.beginPath();
+        ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+        ctx.lineTo(region.x + region.width, region.y + region.height);
+        ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+        ctx.stroke();
+        
+        // Add text hint
+        ctx.font = '16px sans-serif';
+        ctx.fillStyle = '#00ff00';
+        ctx.textAlign = 'center';
+        ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
+        
+        // Continue animation loop
         if (isScanning) {
-          animationFrameRef.current = requestAnimationFrame(drawOverlay);
+          animationFrameRef.current = requestAnimationFrame(drawScanRegion);
         }
       };
       
-      drawOverlay();
+      // Start drawing immediately
+      setTimeout(() => {
+        drawScanRegion();
+      }, 100);
       
       // Wait 3 seconds for camera autofocus to lock on and stabilize, then take ONE picture
       let captureTimer = setTimeout(() => {
