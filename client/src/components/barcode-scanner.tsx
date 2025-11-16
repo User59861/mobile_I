@@ -146,9 +146,9 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
-      // Just use the default template settings - NO customization
-      setConfigStatus("✓ Using default template settings");
-      setDebugInfo(prev => [...prev, "Using ReadBarcodes_ReadRateFirst with defaults"].slice(-10));
+      // Use ReadSingleBarcode template - simpler and should work out of the box
+      setConfigStatus("✓ Using ReadSingleBarcode template");
+      setDebugInfo(prev => [...prev, "Using ReadSingleBarcode template"].slice(-10));
 
       // Register result receiver
       const resultReceiver = {
@@ -199,8 +199,8 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         setHasFlash(!!capabilities?.torch);
       }
 
-      // Start capturing with ReadBarcodes_ReadRateFirst (prioritizes accuracy for PDF417)
-      await cvRouter.startCapturing("ReadBarcodes_ReadRateFirst");
+      // Start capturing with ReadSingleBarcode (simplest template, works reliably)
+      await cvRouter.startCapturing("ReadSingleBarcode");
 
       setIsScanning(true);
     } catch (error) {
