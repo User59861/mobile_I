@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 
 interface RemoteLog {
   timestamp: string;
@@ -20,9 +21,23 @@ const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
 });
 
+// Initialize Gemini client using Replit AI Integrations
+const gemini = new GoogleGenAI({
+  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+  httpOptions: {
+    apiVersion: "",
+    baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
+  },
+});
+
 // Check if OpenAI integration is configured
 const isOpenAIConfigured = () => {
   return !!(process.env.AI_INTEGRATIONS_OPENAI_BASE_URL && process.env.AI_INTEGRATIONS_OPENAI_API_KEY);
+};
+
+// Check if Gemini integration is configured
+const isGeminiConfigured = () => {
+  return !!(process.env.AI_INTEGRATIONS_GEMINI_BASE_URL && process.env.AI_INTEGRATIONS_GEMINI_API_KEY);
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -105,6 +120,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("OCR ID error:", error);
       res.status(500).json({ 
         error: "Failed to extract text from ID",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // OCR endpoint for payment cards using Gemini
+  app.post("/api/ocr/card", async (req, res) => {
+    if (!isGeminiConfigured()) {
+      return res.status(503).json({ 
+        error: "OCR service is not configured",
+        details: "Gemini integration is not set up. Please configure AI_INTEGRATIONS_GEMINI_BASE_URL and AI_INTEGRATIONS_GEMINI_API_KEY."
+      });
+    }
+
+    try {
+      const { imageDataUrl } = req.body;
+      
+      if (!imageDataUrl) {
+        return res.status(400).json({ error: "Image data URL is required" });
+      }
+
+      // Extract base64 data from data URL
+      const base64Data = imageDataUrl.split(',')[1];
+      const mimeType = imageDataUrl.match(/data:(.*?);/)?.[1] || "image/jpeg";
+
+      const response = await gemini.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{
+          role: "user",
+          parts: [
+            { 
+              text: "Extract the following information from this payment card:\n1. Card Number (all digits)\n2. Expiration Date (MM/YY format)\n3. Cardholder Name\n\nProvide the information in a clear, structured format. Only include information that is clearly visible on the card." 
+            },
+            { 
+              inlineData: { 
+                mimeType, 
+                data: base64Data 
+              } 
+            }
+          ]
+        }]
+      });
+
+      const extractedText = response.text || "";
+      
+      res.json({ text: extractedText });
+    } catch (error) {
+      console.error("OCR Card error:", error);
+      res.status(500).json({ 
+        error: "Failed to extract card information",
         details: error instanceof Error ? error.message : String(error)
       });
     }
