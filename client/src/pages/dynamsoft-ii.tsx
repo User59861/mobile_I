@@ -29,6 +29,7 @@ export default function DynamsoftII() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [scanMode, setScanMode] = useState<"zonal" | "full">("zonal");
   const [results, setResults] = useState<ScanResult[]>([]);
+  const [liveData, setLiveData] = useState<string>("");
   const { toast } = useToast();
 
   const cameraEnhancerRef = useRef<CameraEnhancer | null>(null);
@@ -150,13 +151,19 @@ export default function DynamsoftII() {
         const resultReceiver: CapturedResultReceiver = {
           onDecodedBarcodesReceived: (result) => {
             const items = (result as any).barcodeResultItems;
-            if (!items || items.length === 0) return;
+            if (!items || items.length === 0) {
+              setLiveData("");
+              return;
+            }
 
             const newResults: ScanResult[] = [];
             
             for (const item of items) {
               const text = item.text;
               const format = formatBarcodeType(item.formatString);
+              
+              // Update live data overlay
+              setLiveData(text);
               
               setResults(prev => {
                 const isDuplicate = prev.some(r => 
@@ -278,6 +285,7 @@ export default function DynamsoftII() {
       }
 
       setIsScanning(false);
+      setLiveData("");
       toast({
         title: "Camera Stopped",
         description: "Scanner has been stopped",
@@ -503,6 +511,15 @@ export default function DynamsoftII() {
                       <p className="text-sm text-muted-foreground">
                         Click Camera to start scanning driver's licenses
                       </p>
+                    </div>
+                  </div>
+                )}
+                {isScanning && liveData && (
+                  <div className="absolute inset-0 flex items-end justify-center p-4 z-10 pointer-events-none">
+                    <div className="bg-black/70 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
+                      <div className="text-xs font-mono whitespace-pre-wrap break-all">
+                        {liveData}
+                      </div>
                     </div>
                   </div>
                 )}
