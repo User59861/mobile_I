@@ -63,6 +63,7 @@ export default function ZXingPDF417() {
   const [captureCount, setCaptureCount] = useState(0);
   const [selectedUseCase, setSelectedUseCase] = useState<UseCase>("pdf417");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -347,12 +348,12 @@ export default function ZXingPDF417() {
   };
 
   // Processing handlers for each use case
-  const processPDF417 = async (imageDataUrl: string) => {
+  const processPDF417 = async (imageDataUrl: string, attempt: number = 1): Promise<boolean> => {
     const codeReader = codeReaderRef.current;
-    if (!codeReader) return;
+    if (!codeReader) return false;
 
     setIsProcessing(true);
-    remoteLogger.info("Processing: PDF417 Barcode decode");
+    remoteLogger.info(`Processing: PDF417 Barcode decode (Attempt ${attempt}/5)`);
 
     try {
       const img = new Image();
@@ -373,7 +374,8 @@ export default function ZXingPDF417() {
         
         remoteLogger.info("✅ PDF417 DECODED!", {
           format,
-          textLength: text.length
+          textLength: text.length,
+          attempt
         });
         
         setLiveData(text);
@@ -394,20 +396,22 @@ export default function ZXingPDF417() {
             ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
             : text.substring(0, 50),
         });
+        
+        setRetryAttempt(0);
+        setIsProcessing(false);
+        return true;
       }
     } catch (error) {
-      remoteLogger.error("❌ PDF417 decode failed", {
+      remoteLogger.error(`❌ PDF417 decode failed (Attempt ${attempt}/5)`, {
         error: error instanceof Error ? error.message : String(error)
       });
       
-      toast({
-        title: "❌ Decode Failed",
-        description: "Could not decode PDF417 barcode",
-        variant: "destructive",
-      });
-    } finally {
       setIsProcessing(false);
+      return false;
     }
+    
+    setIsProcessing(false);
+    return false;
   };
 
   const processOCRID = async (imageDataUrl: string) => {
@@ -804,9 +808,9 @@ export default function ZXingPDF417() {
         drawScanRegion();
       }, 100);
       
-      // Wait 3 seconds for camera autofocus to lock on and stabilize, then take ONE picture
-      let captureTimer = setTimeout(() => {
-        remoteLogger.info("ZXing PDF417: Taking single snapshot now (after 3s focus delay)");
+      // Capture and process function with retry support
+      const captureAndProcess = async (attemptNumber: number) => {
+        remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
         const canvas = canvasRef.current;
         const video = videoRef.current;
@@ -837,30 +841,62 @@ export default function ZXingPDF417() {
             
             const imageDataUrl = offscreenCanvas.toDataURL('image/png');
             setCapturedImage(imageDataUrl);
-            setCaptureCount(1);
+            setCaptureCount(attemptNumber);
             
             remoteLogger.info("ZXing PDF417: Single image captured!", {
               imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
-              dataUrlLength: imageDataUrl.length
+              dataUrlLength: imageDataUrl.length,
+              attempt: attemptNumber
             });
             
             // Route to the appropriate processing handler based on selected use case
+            let success = false;
+            
             switch (selectedUseCase) {
               case "pdf417":
-                processPDF417(imageDataUrl);
+                success = await processPDF417(imageDataUrl, attemptNumber);
+                
+                // If PDF417 failed and we have attempts left, retry
+                if (!success && attemptNumber < 5) {
+                  setRetryAttempt(attemptNumber);
+                  toast({
+                    title: `Attempt ${attemptNumber}/5 Failed`,
+                    description: `Retrying... Please hold barcode steady`,
+                  });
+                  
+                  // Wait 3 seconds for autofocus, then try again
+                  setTimeout(() => {
+                    captureAndProcess(attemptNumber + 1);
+                  }, 3000);
+                  return; // Don't stop camera yet
+                } else if (!success && attemptNumber >= 5) {
+                  // All attempts exhausted
+                  toast({
+                    title: "❌ Decode Failed",
+                    description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
+                    variant: "destructive",
+                  });
+                  setRetryAttempt(0);
+                }
                 break;
               case "ocr-id":
-                processOCRID(imageDataUrl);
+                await processOCRID(imageDataUrl);
                 break;
               case "ocr-card":
-                processOCRCard(imageDataUrl);
+                await processOCRCard(imageDataUrl);
                 break;
             }
             
             stopCamera();
           }
         }
-      }, 3000); // Wait 3 seconds for autofocus to fully lock on
+      };
+      
+      // Wait 3 seconds for camera autofocus to lock on and stabilize, then take first picture
+      setTimeout(() => {
+        setRetryAttempt(0); // Reset retry counter
+        captureAndProcess(1); // Start with attempt 1
+      }, 3000);
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
@@ -1107,7 +1143,9 @@ export default function ZXingPDF417() {
                   {isProcessing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Processing...
+                      {selectedUseCase === "pdf417" && retryAttempt > 0 
+                        ? `Processing... (Attempt ${retryAttempt + 1}/5)` 
+                        : "Processing..."}
                     </>
                   ) : (
                     "Captured image"

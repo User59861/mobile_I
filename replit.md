@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
   - Retry logic and error handling for camera initialization
 - `ZXingPDF417` (route: `/zxing-pdf417`): **Scan ID or Card** - Multi-use-case scanner with automatic 3-second autofocus capture
   - **Three selectable use cases:**
-    1. **PDF417 Barcode**: Scans driver's license back using ZXing's BrowserMultiFormatReader with automatic AAMVA field parsing
+    1. **PDF417 Barcode**: Scans driver's license back using ZXing's BrowserMultiFormatReader with automatic AAMVA field parsing. **Automatic retry logic**: Up to 5 attempts with 3-second autofocus delay between each attempt before failing
     2. **ID Card Text**: Extracts text from ID card front using OpenAI GPT-4o Vision API
     3. **Payment Card**: Extracts card number, expiration date, and cardholder name using Gemini Vision API
   - **Camera Features:**
