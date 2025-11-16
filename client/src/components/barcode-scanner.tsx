@@ -146,22 +146,22 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
-      // Configure barcode formats - use ReadBarcodes_ReadRateFirst template for accuracy
+      // Use ReadBarcodes_ReadRateFirst template with minimal customization
       try {
-        // Use ReadBarcodes_ReadRateFirst template (prioritizes accuracy for PDF417)
+        // Get default settings from the template
         const settings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
         
-        // Enable ALL barcode formats
-        settings.barcodeSettings.barcodeFormatIds = 0x3FFFFFFF; // All formats including PDF417
+        // Only enable the barcode formats we care about (don't use ALL formats)
+        // PDF417 = 0x02000000, QR = 0x04000000, Code128 = 0x00000080
+        settings.barcodeSettings.barcodeFormatIds = 
+          BigInt(0x02000000) | // PDF417
+          BigInt(0x04000000) | // QR Code
+          BigInt(0x00000080) | // Code 128
+          BigInt(0x00000001) | // Code 39
+          BigInt(0x00000010) | // EAN-13
+          BigInt(0x00000020);  // EAN-8
         
-        // Set expected barcode count
-        settings.barcodeSettings.expectedBarcodesCount = 0;
-        
-        // Add deblur modes for better PDF417 detection
-        settings.barcodeSettings.deblurModes = [1, 2, 4, 8]; // All deblur modes
-        
-        // Increase timeout
-        settings.timeout = 10000;
+        // Let the template handle everything else - don't override deblur, timeout, etc.
         
         await cvRouter.updateSettings("ReadBarcodes_ReadRateFirst", settings);
         
@@ -171,7 +171,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         
         // Convert to BigInt if needed for bitwise operation
         const formatIdsBigInt = typeof formatIds === 'bigint' ? formatIds : BigInt(formatIds);
-        const pdf417Bit = formatIdsBigInt & BigInt(2048); // PDF417 flag is 2048
+        const pdf417Bit = formatIdsBigInt & BigInt(0x02000000); // PDF417 flag
         
         const statusMsg = pdf417Bit ? "✓ PDF417 ENABLED" : "✗ PDF417 NOT ENABLED";
         setConfigStatus(statusMsg);
@@ -181,7 +181,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         setDebugInfo(prev => [...prev, debugMsg].slice(-10));
       } catch (error) {
         console.error("Error configuring barcode formats:", error);
-        const errorMsg = `❌ Config failed: ${error.message}`;
+        const errorMsg = `❌ Config failed: ${error instanceof Error ? error.message : String(error)}`;
         setConfigStatus(errorMsg);
         setDebugInfo(prev => [...prev, errorMsg].slice(-10));
       }
