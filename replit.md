@@ -1,8 +1,8 @@
-# Barcode Scanner Application
+# Menu Application with Barcode Scanner
 
 ## Overview
 
-A mobile-first barcode scanning web application powered by Dynamsoft Barcode Reader SDK. The application provides two scanning modes: real-time camera scanning and image upload scanning. It supports multiple barcode formats including QR codes, PDF417, Data Matrix, and various linear barcodes (Code 128, EAN, UPC, etc.). Built with React, TypeScript, and Material Design principles for optimal mobile usability.
+A React-based web application featuring a menu system with two main sections: Dinosaurs (educational content) and Zebra Crossing (barcode scanner). The barcode scanner is powered by ZXing library and supports real-time camera scanning and image upload. It detects multiple barcode formats including QR codes, PDF417, Data Matrix, and various linear barcodes (Code 128, EAN, UPC, etc.). Built with React, TypeScript, and shadcn/ui components.
 
 ## User Preferences
 
@@ -14,7 +14,10 @@ Preferred communication style: Simple, everyday language.
 
 **Framework**: React 18 with TypeScript using Vite as the build tool and development server.
 
-**Routing**: Wouter for lightweight client-side routing with a simple home page and 404 fallback.
+**Routing**: Wouter for lightweight client-side routing with three main pages:
+- `/` - Menu page with selection cards for Dinosaurs and Zebra Crossing
+- `/dinosaurs` - Educational page about various dinosaurs
+- `/zebra-crossing` - Barcode scanner using ZXing library
 
 **UI Component Library**: shadcn/ui (New York variant) built on Radix UI primitives with Tailwind CSS for styling. Uses a comprehensive set of accessible, customizable components including buttons, cards, dialogs, toasts, and form elements.
 
@@ -27,19 +30,19 @@ Preferred communication style: Simple, everyday language.
 
 **State Management**: React Query (TanStack Query) for server state with local component state for UI interactions. Toast notifications for user feedback via custom hook-based system.
 
-**Barcode Scanning**: Dynamsoft Barcode Reader JavaScript SDK v11 (`dynamsoft-barcode-reader-bundle`) with proper resource management:
-- **SDK Configuration**: `CoreModule.engineResourcePaths.rootDirectory` set to CDN (`https://cdn.jsdelivr.net/npm/`) for WASM/worker file loading
-- **Resource Management**: Helper function `cleanupResources()` ensures proper disposal of CaptureVisionRouter, CameraEnhancer, CameraView, and result receivers in both success and error paths
-- **Real-time camera scanning**: Uses CameraEnhancer → CaptureVisionRouter → result receiver pattern
-- **Image file upload**: Creates temporary router instances, disposes after scanning
-- **Camera controls**: Flash/torch toggle, front/rear camera switching
-- **Error handling**: Comprehensive cleanup on initialization failures, camera permission denials
+**Barcode Scanning**: ZXing JavaScript library (`@zxing/library` and `@zxing/browser`) for reliable barcode detection:
+- **SDK**: BrowserMultiFormatReader with configured decode hints
+- **Supported Formats**: QR Code, PDF417, Data Matrix, Aztec, Code 128/39, EAN-13/8, UPC-A/E
+- **Mobile Compatibility**: Video element configured with playsInline, autoPlay, muted for iOS Safari
+- **Resource Management**: Proper cleanup via reset() method and object URL revocation
+- **Real-time camera scanning**: Direct video device decoding with continuous frame analysis
+- **Image file upload**: Single image decoding from uploaded files
+- **Result Handling**: Duplicate filtering, timestamp tracking, toast notifications
 
-**Key Components**:
-- `BarcodeScanner`: Manages camera access, video streaming, and continuous scanning with overlay feedback
-- `ImageUploader`: Handles drag-and-drop and file selection for image-based scanning
-- `ResultsList`: Displays scan history with copy-to-clipboard functionality and result management
-- `ScannerHeader`: Mode switching between camera and upload with theme toggle
+**Key Pages**:
+- `Menu`: Landing page with two selection cards linking to Dinosaurs and Zebra Crossing
+- `Dinosaurs`: Educational page displaying information about 6 different dinosaurs with details on era, diet, and length
+- `ZebraCrossing`: Barcode scanner page with camera controls and scan results display
 
 ### Backend Architecture
 
@@ -86,13 +89,14 @@ Preferred communication style: Simple, everyday language.
 
 ### Third-Party Services
 
-**Dynamsoft Barcode Reader SDK**:
-- JavaScript barcode scanning library v11 (`dynamsoft-barcode-reader-bundle`)
-- **License**: Trial license (DLS2...) embedded in codebase, auto-initialized before scanner creation
-- **Resource Path**: CDN-based (`https://cdn.jsdelivr.net/npm/`) for WASM and worker files
-- **Capabilities**: Multi-format barcode detection (QR, PDF417, Data Matrix, Code 128, EAN, UPC, etc.)
-- **Resource Lifecycle**: Strict disposal pattern with cleanupResources helper to prevent memory leaks
-- **Camera Integration**: Uses CameraView and CameraEnhancer for live video streaming
+**ZXing Barcode Reader Library**:
+- JavaScript barcode scanning library from GitHub (https://github.com/zxing-js/library)
+- **Packages**: `@zxing/library` (core), `@zxing/browser` (browser utilities)
+- **License**: Apache 2.0 (open source)
+- **Implementation**: BrowserMultiFormatReader for camera and image decoding
+- **Capabilities**: Multi-format barcode detection (QR, PDF417, Data Matrix, Aztec, Code 128/39, EAN, UPC, etc.)
+- **Configuration**: DecodeHintType.POSSIBLE_FORMATS and TRY_HARDER for optimal detection
+- **Camera Integration**: Direct getUserMedia with HTMLVideoElement
 
 **Neon Database**:
 - Serverless PostgreSQL provider
@@ -126,6 +130,10 @@ Preferred communication style: Simple, everyday language.
 - `tsx`: TypeScript execution for Node.js
 - `esbuild`: JavaScript bundler for production builds
 - Replit plugins: Runtime error modal, cartographer, dev banner
+
+**Barcode Scanning**:
+- `@zxing/library`: Core ZXing barcode scanning functionality
+- `@zxing/browser`: Browser-specific ZXing utilities and helpers
 
 **Utilities**:
 - `date-fns`: Date manipulation

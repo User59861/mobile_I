@@ -52,7 +52,7 @@ export default function ZebraCrossing() {
     setIsInitializing(true);
     try {
       await codeReader.decodeFromVideoDevice(
-        undefined,
+        null,
         videoRef.current,
         (result: Result | null, error: Error | undefined) => {
           if (result) {
