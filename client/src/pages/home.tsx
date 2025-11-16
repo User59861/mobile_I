@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { type BarcodeResult, type ScanMode } from "@shared/schema";
 import { ScannerHeader } from "@/components/scanner-header";
 import { BarcodeScanner } from "@/components/barcode-scanner";
@@ -9,8 +9,11 @@ import { Separator } from "@/components/ui/separator";
 export default function Home() {
   const [mode, setMode] = useState<ScanMode>("camera");
   const [results, setResults] = useState<BarcodeResult[]>([]);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   const handleScan = (newResults: BarcodeResult[]) => {
+    console.log('[Home] Received scan results:', newResults);
+    
     setResults((prev) => {
       const allResults = [...newResults, ...prev];
       // Keep only unique results based on text and format
@@ -24,6 +27,13 @@ export default function Home() {
       return unique.slice(0, 50); // Keep max 50 results
     });
   };
+  
+  // Scroll to results when new ones are added
+  useEffect(() => {
+    if (results.length > 0 && resultsRef.current) {
+      resultsRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [results.length]);
 
   const handleClearResults = () => {
     setResults([]);
@@ -45,7 +55,7 @@ export default function Home() {
 
           <Separator />
 
-          <div>
+          <div ref={resultsRef}>
             <ResultsList results={results} onClear={handleClearResults} />
           </div>
         </div>

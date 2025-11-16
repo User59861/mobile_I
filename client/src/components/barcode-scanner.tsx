@@ -24,6 +24,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
   const [cameraEnhancer, setCameraEnhancer] = useState<CameraEnhancer | null>(null);
   const [hasFlash, setHasFlash] = useState(false);
   const [flashEnabled, setFlashEnabled] = useState(false);
+  const [scanCount, setScanCount] = useState(0);
   const { toast } = useToast();
 
   // Helper function to clean up resources - takes actual instances, not state
@@ -107,9 +108,28 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       const resultReceiver = {
         onCapturedResultReceived: (result: any) => {
           const items = result.barcodeResultItems || [];
+          console.log(`[Barcode Scanner] Received result with ${items.length} items`, items);
+          
           if (items.length > 0) {
-            const appResults = items.map((r: any, i: number) => convertToAppResult(r, i));
+            const appResults = items.map((r: any, i: number) => {
+              console.log(`[Barcode Scanner] Processing barcode ${i + 1}:`, {
+                text: r.text || r.barcodeText,
+                format: r.formatString || r.barcodeFormatString,
+                confidence: r.confidence
+              });
+              return convertToAppResult(r, i);
+            });
+            
+            console.log(`[Barcode Scanner] Calling onScan with ${appResults.length} results`);
             onScan(appResults);
+            setScanCount(prev => prev + 1);
+            
+            // Show success feedback
+            toast({
+              title: "✓ Barcode Scanned!",
+              description: `${appResults[0].format}: ${appResults[0].text.substring(0, 30)}${appResults[0].text.length > 30 ? '...' : ''}`,
+              duration: 3000,
+            });
           }
         },
       };
@@ -161,6 +181,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
     setFlashEnabled(false);
     setRouter(null);
     setCameraEnhancer(null);
+    setScanCount(0);
   };
 
   const toggleFlash = async () => {
@@ -245,6 +266,20 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
             </div>
           </div>
         )}
+        
+        {isScanning && (
+          <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+              <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
+              Scanning Active
+            </div>
+            {scanCount > 0 && (
+              <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+                {scanCount} scanned
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -277,7 +312,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
               data-testid="button-stop-scan"
             >
               <CameraOff className="h-5 w-5 mr-2" />
-              Stop Scan
+              Stop {scanCount > 0 && `(${scanCount})`}
             </Button>
 
             <Button
