@@ -8,7 +8,8 @@ import { type BarcodeResult } from "@shared/schema";
 
 // Host WASM files locally to avoid CDN packaging/rewriting issues on mobile
 // Files copied from node_modules/dynamsoft-barcode-reader-bundle/dist to public/dynamsoft
-CoreModule.engineResourcePaths.rootDirectory = "/dynamsoft/";
+// Use rootDirectory without trailing slash for bundle files
+CoreModule.engineResourcePaths.rootDirectory = "/dynamsoft";
 
 // Try to hide the license banner
 if (typeof window !== 'undefined') {
