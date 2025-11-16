@@ -120,6 +120,32 @@ export const insertScanSchema = createInsertSchema(scans).omit({
 export type InsertScan = z.infer<typeof insertScanSchema>;
 export type Scan = typeof scans.$inferSelect;
 
+// Device Info table - tracks unique devices and their characteristics
+export const deviceInfo = pgTable("device_info", {
+  id: serial("id").primaryKey(),
+  userAgent: text("user_agent").notNull().unique(), // Unique browser user agent
+  deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
+  platform: varchar("platform"), // More detailed platform info
+  instructionText: text("instruction_text"), // Device-specific instructions
+  firstSeen: timestamp("first_seen").notNull().defaultNow(),
+  lastSeen: timestamp("last_seen").notNull().defaultNow(),
+  accessCount: integer("access_count").notNull().default(1),
+});
+
+// Insert schema for device info
+export const insertDeviceInfoSchema = createInsertSchema(deviceInfo).omit({
+  id: true,
+  firstSeen: true,
+  lastSeen: true,
+  accessCount: true,
+}).extend({
+  instructionText: z.string().optional().nullable(),
+  platform: z.string().optional().nullable(),
+});
+
+export type InsertDeviceInfo = z.infer<typeof insertDeviceInfoSchema>;
+export type DeviceInfo = typeof deviceInfo.$inferSelect;
+
 // Barcode result schema (keeping for compatibility)
 export const barcodeResultSchema = z.object({
   id: z.string(),
