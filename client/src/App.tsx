@@ -7,8 +7,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import Menu from "@/pages/menu";
 import DynamsoftII from "@/pages/dynamsoft-ii";
 import ZXingPDF417 from "@/pages/zxing-pdf417";
-import ZebraCrossing from "@/pages/zebra-crossing";
-import ZXingBrowser from "@/pages/zxing-browser";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -17,8 +15,6 @@ function Router() {
       <Route path="/" component={Menu} />
       <Route path="/dynamsoft-ii" component={DynamsoftII} />
       <Route path="/zxing-pdf417" component={ZXingPDF417} />
-      <Route path="/zebra-crossing" component={ZebraCrossing} />
-      <Route path="/zxing-browser" component={ZXingBrowser} />
       <Route component={NotFound} />
     </Switch>
   );
