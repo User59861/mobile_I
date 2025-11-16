@@ -7,7 +7,8 @@ import {
 import { type BarcodeResult } from "@shared/schema";
 
 // Configure resource paths BEFORE initializing anything
-CoreModule.engineResourcePaths.rootDirectory = "https://cdn.jsdelivr.net/npm/";
+// CRITICAL: Must point to the bundle's dist directory for WASM modules to load!
+CoreModule.engineResourcePaths.rootDirectory = "https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.2.4000/dist/";
 
 // Try to hide the license banner
 if (typeof window !== 'undefined') {
