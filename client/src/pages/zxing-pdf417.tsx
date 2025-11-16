@@ -1172,6 +1172,18 @@ export default function ZXingPDF417() {
     if (offscreenCanvasRef.current) {
       offscreenCanvasRef.current = null;
     }
+
+    // CRITICAL: Cleanup telemetry collector to remove event listeners
+    // This prevents "plugin errors" on mobile after scan completes
+    if (telemetryCollectorRef.current) {
+      try {
+        telemetryCollectorRef.current.cleanup();
+        telemetryCollectorRef.current = null;
+        remoteLogger.info("ZXing PDF417: Telemetry cleanup completed");
+      } catch (e) {
+        console.error("Error cleaning up telemetry:", e);
+      }
+    }
     
     toast({
       title: "Camera Stopped",
