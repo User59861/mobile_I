@@ -3,11 +3,10 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
-import OpenAI from "openai";
 
 type UseCase = "pdf417" | "ocr-id" | "ocr-card";
 
@@ -321,16 +320,6 @@ export default function ZXingPDF417() {
   };
 
   const audioContextRef = useRef<AudioContext | null>(null);
-  const openaiClientRef = useRef<OpenAI | null>(null);
-
-  // Initialize OpenAI client
-  useEffect(() => {
-    openaiClientRef.current = new OpenAI({
-      apiKey: import.meta.env.AI_INTEGRATIONS_OPENAI_API_KEY || "",
-      baseURL: import.meta.env.AI_INTEGRATIONS_OPENAI_BASE_URL || "https://api.openai.com/v1",
-      dangerouslyAllowBrowser: true
-    });
-  }, []);
 
   const playBeep = () => {
     if (!soundEnabled) return;
@@ -422,34 +411,25 @@ export default function ZXingPDF417() {
   };
 
   const processOCRID = async (imageDataUrl: string) => {
-    const client = openaiClientRef.current;
-    if (!client) return;
-
     setIsProcessing(true);
     remoteLogger.info("Processing: OCR ID Card text extraction");
 
     try {
-      const response = await client.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Extract all text from this ID card. Return the information in a structured format with fields like: Full Name, Date of Birth, Address, ID Number, Issue Date, Expiration Date, etc. Only include fields that are visible."
-              },
-              {
-                type: "image_url",
-                image_url: { url: imageDataUrl }
-              }
-            ]
-          }
-        ],
-        max_tokens: 500
+      const response = await fetch("/api/ocr/id", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ imageDataUrl }),
       });
 
-      const extractedText = response.choices[0]?.message?.content || "";
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to extract text from ID");
+      }
+
+      const data = await response.json();
+      const extractedText = data.text || "";
       
       remoteLogger.info("✅ ID OCR SUCCESS!", {
         textLength: extractedText.length
@@ -486,34 +466,25 @@ export default function ZXingPDF417() {
   };
 
   const processOCRCard = async (imageDataUrl: string) => {
-    const client = openaiClientRef.current;
-    if (!client) return;
-
     setIsProcessing(true);
     remoteLogger.info("Processing: OCR Payment card");
 
     try {
-      const response = await client.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Extract the card number and expiration date from this credit/debit card. Return ONLY these two fields in this exact format:\nCard Number: XXXX XXXX XXXX XXXX\nExpiration: MM/YY"
-              },
-              {
-                type: "image_url",
-                image_url: { url: imageDataUrl }
-              }
-            ]
-          }
-        ],
-        max_tokens: 100
+      const response = await fetch("/api/ocr/card", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ imageDataUrl }),
       });
 
-      const extractedText = response.choices[0]?.message?.content || "";
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to extract card information");
+      }
+
+      const data = await response.json();
+      const extractedText = data.text || "";
       
       remoteLogger.info("✅ CARD OCR SUCCESS!", {
         textLength: extractedText.length

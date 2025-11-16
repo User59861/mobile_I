@@ -16,12 +16,13 @@ Preferred communication style: Simple, everyday language.
 
 **Framework**: React 18 with TypeScript using Vite as the build tool and development server.
 
-**Routing**: Wouter for lightweight client-side routing with five main pages:
-- `/` - Menu page with four scanner options
+**Routing**: Wouter for lightweight client-side routing with main pages:
+- `/` - Menu page with two scanner options: Dynamsoft II and Scan ID or Card
 - `/dynamsoft-ii` - Dynamsoft II - Proprietary driver's license PDF417 scanner with field parsing
-- `/zxing-pdf417` - ZXing PDF417 - Open-source driver's license PDF417 scanner with identical UI for comparison
-- `/zebra-crossing` - Barcode scanner using BrowserMultiFormatReader from @zxing/library
-- `/zxing-browser` - Advanced scanner demo showcasing @zxing/browser features
+- `/zxing-pdf417` - Scan ID or Card - Multi-use-case scanner with 3-second autofocus and three processing modes:
+  1. PDF417 Decode (driver's license back using ZXing)
+  2. OCR ID Text (ID card front using OpenAI Vision)
+  3. OCR Card (payment card using OpenAI Vision)
 
 **UI Component Library**: shadcn/ui (New York variant) built on Radix UI primitives with Tailwind CSS for styling. Uses a comprehensive set of accessible, customizable components including buttons, cards, dialogs, toasts, and form elements.
 
@@ -52,7 +53,7 @@ Preferred communication style: Simple, everyday language.
 - **Result Handling**: Duplicate filtering, timestamp tracking, toast notifications
 
 **Key Pages**:
-- `Menu`: Landing page with four scanner cards (Dynamsoft II, ZXing PDF417, ZXing Crossing, ZXing Browser)
+- `Menu`: Landing page with two scanner cards (Dynamsoft II, Scan ID or Card)
 - `DynamsoftII` (route: `/dynamsoft-ii`): Proprietary driver's license scanner optimized for PDF417 barcodes
   - CameraView, CameraEnhancer, and CaptureVisionRouter from Dynamsoft SDK
   - Automatic parsing of AAMVA driver's license fields (Name, DOB, Address, License #, etc.)
@@ -62,35 +63,31 @@ Preferred communication style: Simple, everyday language.
   - Image upload support for offline scanning
   - Page-specific QR code for mobile access
   - Retry logic and error handling for camera initialization
-- `ZXingPDF417` (route: `/zxing-pdf417`): Open-source driver's license scanner with identical UI to Dynamsoft II for side-by-side comparison
-  - BrowserMultiFormatReader from @zxing/library configured specifically for PDF417 format
-  - Camera configuration matching Dynamsoft: 1920x1080 resolution, rear-facing camera
-  - Uses getUserMedia + decodeFromStream for explicit camera control
-  - Automatic parsing of AAMVA driver's license fields (Name, DOB, Address, License #, etc.)
-  - Fullscreen camera view with transparent overlay showing raw data
-  - Sound feedback on detection with AudioContext reuse to prevent memory leaks
-  - Duplicate result filtering with 2-second window
-  - Image upload support for offline scanning
-  - Results panel displaying historical scans with timestamps and parsed fields
-  - Page-specific QR code for mobile access
-  - Comprehensive resource cleanup (ZXing controls, MediaStream, AudioContext)
-- `ZebraCrossing`: Multi-format barcode scanner with fullscreen camera view matching Dynamsoft II layout
-  - Camera configuration matching Dynamsoft: 1920x1080 resolution, rear-facing camera
-  - Uses getUserMedia + decodeFromStream for explicit camera control
-  - Multi-format support (QR, PDF417, Data Matrix, Aztec, Code 128/39, EAN, UPC)
-  - Fullscreen camera view with overlay controls
-  - Results panel slides up from bottom
-  - Comprehensive resource cleanup (ZXing controls, MediaStream)
-  - Page-specific QR code for mobile access
-- `ZXingBrowser`: Advanced scanner demo featuring:
-  - Reader type selection (Multi-Format vs QR Code Only)
-  - Camera device selection from available video inputs
-  - Continuous scanning mode with real-time detection
-  - Single-shot scanning mode for one-time capture
-  - Image upload for scanning from files
-  - Torch/flash toggle (when device supports it)
-  - Comprehensive camera cleanup on unmount to prevent stream leaks
-  - Abort mechanism for single-shot promises
+- `ZXingPDF417` (route: `/zxing-pdf417`): **Scan ID or Card** - Multi-use-case scanner with automatic 3-second autofocus capture
+  - **Three selectable use cases:**
+    1. **PDF417 Decode**: Scans driver's license back using ZXing's BrowserMultiFormatReader with automatic AAMVA field parsing
+    2. **OCR ID Text**: Extracts text from ID card front using OpenAI GPT-4o Vision API
+    3. **OCR Card**: Extracts card number and expiration from payment cards using OpenAI GPT-4o Vision API
+  - **Camera Features:**
+    - 3-second autofocus delay for sharp image capture before processing
+    - Camera configuration: 1920x1080 resolution, rear-facing camera
+    - Fullscreen camera view with scan region overlay
+    - Dynamic overlay text based on selected use case
+    - Sound feedback on successful processing
+  - **Processing Pipeline:**
+    - Captures high-quality still image after autofocus delay
+    - Routes to appropriate handler (PDF417 decode or OCR) based on selection
+    - Displays captured image with processing indicator
+    - Shows extracted data in overlay
+  - **Results Panel:**
+    - Historical scans with timestamps
+    - Parsed fields for driver's licenses (PDF417 mode)
+    - Raw extracted text for OCR modes
+  - **Integration:**
+    - ZXing library for barcode decoding
+    - OpenAI integration via Replit AI Integrations (no API key needed)
+  - **Resource Management:**
+    - Comprehensive cleanup (ZXing controls, MediaStream, AudioContext, OpenAI client)
   - Page-specific QR code for mobile access
 
 ### Backend Architecture
