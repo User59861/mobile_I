@@ -484,21 +484,19 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Wait 1 second for camera to stabilize and achieve focus, then take ONE picture
-      let captureTimer = setTimeout(() => {
-        remoteLogger.info("ZXing PDF417: Taking single snapshot now");
-
+      // Draw the scan region overlay continuously
+      const drawOverlay = () => {
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
         if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
-          // Set canvas size to match video
           canvas.width = video.videoWidth || video.clientWidth;
           canvas.height = video.videoHeight || video.clientHeight;
           
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            // Define scan region
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
             const region = {
               x: canvas.width * 0.05,
               y: canvas.height * 0.30,
@@ -506,45 +504,110 @@ export default function ZXingPDF417() {
               height: canvas.height * 0.40
             };
             
-            // Create or reuse offscreen canvas for cropped region
-            if (!offscreenCanvasRef.current) {
-              offscreenCanvasRef.current = document.createElement('canvas');
-            }
+            // Draw semi-transparent overlay
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(0, 0, canvas.width, region.y);
+            ctx.fillRect(0, region.y, region.x, region.height);
+            ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height);
+            ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height));
             
-            const offscreenCanvas = offscreenCanvasRef.current;
-            offscreenCanvas.width = region.width;
-            offscreenCanvas.height = region.height;
+            // Draw scan region border
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(region.x, region.y, region.width, region.height);
             
-            const offscreenCtx = offscreenCanvas.getContext('2d');
-            if (offscreenCtx) {
-              // Capture ONLY the ROI region from video
-              offscreenCtx.drawImage(
-                video,
-                region.x, region.y, region.width, region.height,
-                0, 0, region.width, region.height
-              );
-              
-              // Convert to image and display - DONE, STOP HERE
-              const imageDataUrl = offscreenCanvas.toDataURL('image/png');
-              setCapturedImage(imageDataUrl);
-              setCaptureCount(1);
-              
-              remoteLogger.info("ZXing PDF417: Single image captured!", {
-                imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
-                dataUrlLength: imageDataUrl.length
-              });
-              
-              // Stop camera after capture
-              stopCamera();
-              
-              toast({
-                title: "Image Captured!",
-                description: "Snapshot saved - check the display",
-              });
-            }
+            // Draw corner brackets
+            const cornerLength = 30;
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 4;
+            
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + cornerLength);
+            ctx.lineTo(region.x, region.y);
+            ctx.lineTo(region.x + cornerLength, region.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y);
+            ctx.lineTo(region.x + region.width, region.y);
+            ctx.lineTo(region.x + region.width, region.y + cornerLength);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + region.height - cornerLength);
+            ctx.lineTo(region.x, region.y + region.height);
+            ctx.lineTo(region.x + cornerLength, region.y + region.height);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+            ctx.stroke();
+            
+            ctx.font = '16px sans-serif';
+            ctx.fillStyle = '#00ff00';
+            ctx.textAlign = 'center';
+            ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
           }
         }
-      }, 1500); // Wait 1.5 seconds for focus to stabilize, then capture ONCE
+        
+        if (isScanning) {
+          animationFrameRef.current = requestAnimationFrame(drawOverlay);
+        }
+      };
+      
+      drawOverlay();
+      
+      // Wait 1.5 seconds for camera to stabilize and achieve focus, then take ONE picture
+      let captureTimer = setTimeout(() => {
+        remoteLogger.info("ZXing PDF417: Taking single snapshot now");
+
+        const canvas = canvasRef.current;
+        const video = videoRef.current;
+        
+        if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
+          const region = {
+            x: canvas.width * 0.05,
+            y: canvas.height * 0.30,
+            width: canvas.width * 0.90,
+            height: canvas.height * 0.40
+          };
+          
+          if (!offscreenCanvasRef.current) {
+            offscreenCanvasRef.current = document.createElement('canvas');
+          }
+          
+          const offscreenCanvas = offscreenCanvasRef.current;
+          offscreenCanvas.width = region.width;
+          offscreenCanvas.height = region.height;
+          
+          const offscreenCtx = offscreenCanvas.getContext('2d');
+          if (offscreenCtx) {
+            offscreenCtx.drawImage(
+              video,
+              region.x, region.y, region.width, region.height,
+              0, 0, region.width, region.height
+            );
+            
+            const imageDataUrl = offscreenCanvas.toDataURL('image/png');
+            setCapturedImage(imageDataUrl);
+            setCaptureCount(1);
+            
+            remoteLogger.info("ZXing PDF417: Single image captured!", {
+              imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
+              dataUrlLength: imageDataUrl.length
+            });
+            
+            stopCamera();
+            
+            toast({
+              title: "Image Captured!",
+              description: "Snapshot saved - check the display",
+            });
+          }
+        }
+      }, 1500);
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
