@@ -1,0 +1,45 @@
+{
+  "name": "@yourname/id-card-scanner",
+  "version": "1.0.0",
+  "description": "React component library for scanning driver's licenses, ID cards, and payment cards using ZXing, OpenAI Vision, and Gemini Vision",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "barcode",
+    "scanner",
+    "pdf417",
+    "zxing",
+    "ocr",
+    "id-card",
+    "driver-license",
+    "payment-card"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "peerDependencies": {
+    "@zxing/browser": "^0.1.0",
+    "@zxing/library": "^0.21.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "lucide-react": "^0.400.0"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/qrcode": "^1.5.0",
+    "@types/react": "^18.0.0",
+    "@types/react-dom": "^18.0.0",
+    "typescript": "^5.0.0"
+  }
+}
