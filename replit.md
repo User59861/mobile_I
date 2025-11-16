@@ -2,7 +2,7 @@
 
 ## Overview
 
-A React-based web application featuring a menu system with three main sections: Dinosaurs (educational content), Zebra Crossing (barcode scanner), and ZXing Browser (advanced scanner features demo). The barcode scanners are powered by ZXing library and support real-time camera scanning and image upload. They detect multiple barcode formats including QR codes, PDF417, Data Matrix, and various linear barcodes (Code 128, EAN, UPC, etc.). Built with React, TypeScript, and shadcn/ui components.
+A React-based web application featuring a menu system with three main sections: Dynamsoft (enterprise barcode scanner), ZXing Crossing (barcode scanner), and ZXing Browser (advanced scanner features demo). The barcode scanners are powered by ZXing library and support real-time camera scanning and image upload. They detect multiple barcode formats including QR codes, PDF417, Data Matrix, and various linear barcodes (Code 128, EAN, UPC, etc.). Built with React, TypeScript, and shadcn/ui components.
 
 ## User Preferences
 
@@ -15,8 +15,8 @@ Preferred communication style: Simple, everyday language.
 **Framework**: React 18 with TypeScript using Vite as the build tool and development server.
 
 **Routing**: Wouter for lightweight client-side routing with four main pages:
-- `/` - Menu page with selection cards for Dinosaurs, Zebra Crossing, and ZXing Browser
-- `/dinosaurs` - Educational page about various dinosaurs
+- `/` - Menu page with selection cards for Dynamsoft, ZXing Crossing, and ZXing Browser
+- `/dynamsoft` - Enterprise barcode scanner page using Dynamsoft Barcode Reader SDK
 - `/zebra-crossing` - Barcode scanner using BrowserMultiFormatReader from @zxing/library
 - `/zxing-browser` - Advanced scanner demo showcasing @zxing/browser features
 
@@ -49,8 +49,8 @@ Preferred communication style: Simple, everyday language.
 - **Result Handling**: Duplicate filtering, timestamp tracking, toast notifications
 
 **Key Pages**:
-- `Menu`: Landing page with three selection cards linking to Dinosaurs, ZXing Crossing, and ZXing Browser
-- `Dinosaurs`: Educational page displaying information about 6 different dinosaurs with details on era, diet, and length
+- `Menu`: Landing page with three selection cards linking to Dynamsoft, ZXing Crossing, and ZXing Browser
+- `Dynamsoft`: Enterprise barcode scanner page using Dynamsoft Barcode Reader SDK with professional-grade scanning capabilities
 - `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
   - Mobile QR code for easy access from phone
 - `ZXingBrowser`: Advanced scanner demo featuring:
