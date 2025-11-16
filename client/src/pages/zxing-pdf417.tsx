@@ -611,12 +611,64 @@ export default function ZXingPDF417() {
               dataUrlLength: imageDataUrl.length
             });
             
-            stopCamera();
+            // NOW: Attempt to decode the captured image with ZXing
+            const codeReader = codeReaderRef.current;
+            if (codeReader) {
+              remoteLogger.info("ZXing PDF417: Attempting to decode captured image...");
+              
+              (async () => {
+                try {
+                  // Decode from the offscreen canvas containing the captured image
+                  const result = await (codeReader as any).decodeFromImageElement(offscreenCanvas);
+                  
+                  if (result) {
+                    const text = result.getText();
+                    const format = result.getBarcodeFormat().toString();
+                    
+                    remoteLogger.info("ZXing PDF417: ✅ DECODED SUCCESSFULLY!", {
+                      format,
+                      textLength: text.length,
+                      preview: text.substring(0, 100)
+                    });
+                    
+                    // Update live data overlay
+                    setLiveData(text);
+                    
+                    // Parse and add to results
+                    const scanResult: ScanResult = {
+                      text,
+                      format,
+                      timestamp: Date.now(),
+                      fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+                    };
+                    
+                    setResults(prev => [scanResult, ...prev].slice(0, 50));
+                    
+                    playBeep();
+                    
+                    toast({
+                      title: "✅ Decoded Successfully!",
+                      description: scanResult.fields 
+                        ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+                        : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+                    });
+                  }
+                } catch (error) {
+                  remoteLogger.error("ZXing PDF417: ❌ Failed to decode captured image", {
+                    error: error instanceof Error ? error.message : String(error),
+                    errorType: error?.constructor?.name
+                  });
+                  
+                  toast({
+                    title: "❌ Decoding Failed",
+                    description: "ZXing could not decode the captured image",
+                    variant: "destructive",
+                  });
+                }
+              })();
+            }
             
-            toast({
-              title: "Image Captured!",
-              description: "Snapshot saved - check the display",
-            });
+            stopCamera();
           }
         }
       }, 3000); // Wait 3 seconds for autofocus to fully lock on
