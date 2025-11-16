@@ -312,3 +312,24 @@ body > div:not(#root):not([id]):not([class]) {
     inset: -1px;
   }
 }
+
+/* Ensure Dynamsoft video container and video elements are properly sized on mobile */
+.dce-video-container {
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+}
+
+.dce-video-container video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.dce-video-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}

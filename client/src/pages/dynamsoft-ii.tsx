@@ -357,15 +357,15 @@ export default function DynamsoftII() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="fixed inset-0 flex flex-col bg-black">
       {/* Fullscreen Camera View */}
-      <div className="relative flex-1 flex flex-col">
+      <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className="relative flex-1 bg-black"
+          className="absolute inset-0 bg-black"
           data-testid="video-container"
         >
-          <div ref={containerRef} className="dce-video-container w-full h-full"></div>
+          <div ref={containerRef} className="dce-video-container w-full h-full" style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}></div>
           
           {/* Top Controls Overlay */}
           <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
