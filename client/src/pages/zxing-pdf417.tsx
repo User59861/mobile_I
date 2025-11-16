@@ -48,6 +48,7 @@ interface ScanResult {
   format: string;
   timestamp: number;
   fields?: Record<string, string>;
+  scanId?: string; // ID for fetching full telemetry from database
 }
 
 export default function ZXingPDF417() {
@@ -372,9 +373,9 @@ export default function ZXingPDF417() {
     apiProvider: string,
     retryAttempts: number,
     isSuccessful: boolean = true
-  ) => {
+  ): Promise<string | null> => {
     try {
-      if (!telemetryCollectorRef.current || !videoRef.current) return;
+      if (!telemetryCollectorRef.current || !videoRef.current) return null;
 
       // Collect comprehensive telemetry
       const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(retryAttempts);
@@ -422,14 +423,17 @@ export default function ZXingPDF417() {
       
       if (response.ok) {
         remoteLogger.info("Scan saved to database", { scanId });
+        return scanId; // Return scanId for storing in results
       } else {
         remoteLogger.error("Failed to save scan to database", {
           status: response.status,
           statusText: response.statusText
         });
+        return null;
       }
     } catch (error) {
       remoteLogger.error("Error saving scan to database", { error });
+      return null;
     }
   };
 
@@ -466,11 +470,28 @@ export default function ZXingPDF417() {
         
         setLiveData(text);
         
+        const parsedFields = format === "PDF_417" ? parsePDF417Data(text) : undefined;
+        
+        // Save scan with telemetry to database
+        const scanId = await saveScanToDatabase(
+          'pdf417',
+          imageDataUrl,
+          text,
+          parsedFields,
+          undefined,
+          undefined,
+          { format, result: text.substring(0, 200) },
+          'zxing',
+          attempt - 1,
+          true
+        );
+        
         const scanResult: ScanResult = {
           text,
           format,
           timestamp: Date.now(),
-          fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+          fields: parsedFields,
+          scanId: scanId || undefined
         };
         
         setResults(prev => [scanResult, ...prev].slice(0, 50));
@@ -482,20 +503,6 @@ export default function ZXingPDF417() {
             ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
             : text.substring(0, 50),
         });
-        
-        // Save scan with telemetry to database
-        await saveScanToDatabase(
-          'pdf417',
-          imageDataUrl,
-          text,
-          scanResult.fields,
-          undefined,
-          undefined,
-          { format, result: text.substring(0, 200) },
-          'zxing',
-          attempt - 1,
-          true
-        );
         
         setRetryAttempt(0);
         setIsProcessing(false);
@@ -550,22 +557,8 @@ export default function ZXingPDF417() {
 
       setLiveData(extractedText);
       
-      const scanResult: ScanResult = {
-        text: extractedText,
-        format: "OCR_ID",
-        timestamp: Date.now()
-      };
-      
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
-      playBeep();
-      
-      toast({
-        title: "✅ ID Text Extracted!",
-        description: "Successfully extracted text from ID card",
-      });
-      
       // Save scan with telemetry to database
-      await saveScanToDatabase(
+      const scanId = await saveScanToDatabase(
         'ocr-id',
         imageDataUrl,
         '',
@@ -577,6 +570,21 @@ export default function ZXingPDF417() {
         0,
         true
       );
+      
+      const scanResult: ScanResult = {
+        text: extractedText,
+        format: "OCR_ID",
+        timestamp: Date.now(),
+        scanId: scanId || undefined
+      };
+      
+      setResults(prev => [scanResult, ...prev].slice(0, 50));
+      playBeep();
+      
+      toast({
+        title: "✅ ID Text Extracted!",
+        description: "Successfully extracted text from ID card",
+      });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ ID OCR failed", {
@@ -630,22 +638,8 @@ export default function ZXingPDF417() {
 
       setLiveData(extractedText);
       
-      const scanResult: ScanResult = {
-        text: extractedText,
-        format: "OCR_CARD",
-        timestamp: Date.now()
-      };
-      
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
-      playBeep();
-      
-      toast({
-        title: "✅ Card Info Extracted!",
-        description: "Successfully extracted payment card information",
-      });
-      
       // Save scan with telemetry to database
-      await saveScanToDatabase(
+      const scanId = await saveScanToDatabase(
         'ocr-card',
         imageDataUrl,
         '',
@@ -657,6 +651,21 @@ export default function ZXingPDF417() {
         0,
         true
       );
+      
+      const scanResult: ScanResult = {
+        text: extractedText,
+        format: "OCR_CARD",
+        timestamp: Date.now(),
+        scanId: scanId || undefined
+      };
+      
+      setResults(prev => [scanResult, ...prev].slice(0, 50));
+      playBeep();
+      
+      toast({
+        title: "✅ Card Info Extracted!",
+        description: "Successfully extracted payment card information",
+      });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ Card OCR failed", {
@@ -1395,9 +1404,16 @@ export default function ZXingPDF417() {
               {results.map((result, index) => (
                 <div key={index} className="border rounded-lg p-3 space-y-2 bg-card" data-testid={`result-${index}`}>
                   <div className="flex items-center justify-between">
-                    <Badge variant="secondary" data-testid={`badge-format-${index}`}>
-                      {result.format}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" data-testid={`badge-format-${index}`}>
+                        {result.format}
+                      </Badge>
+                      {result.scanId && (
+                        <Badge variant="outline" className="text-xs" data-testid={`badge-telemetry-${index}`}>
+                          📊 Telemetry Saved
+                        </Badge>
+                      )}
+                    </div>
                     <span className="text-xs text-muted-foreground">
                       {new Date(result.timestamp).toLocaleTimeString()}
                     </span>

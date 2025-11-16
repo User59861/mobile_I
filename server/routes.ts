@@ -147,7 +147,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get scan by scanId
+  // Get all scans (paginated, most recent first)
+  app.get("/api/scans", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const scans = await storage.getRecentScans(limit);
+      res.json({ scans, limit, offset });
+    } catch (error) {
+      console.error("Error fetching scans:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch scans",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get single scan by ID with full telemetry
   app.get("/api/scans/:scanId", async (req, res) => {
     try {
       const { scanId } = req.params;
@@ -159,25 +176,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(scan);
     } catch (error) {
-      console.error("Error retrieving scan:", error);
+      console.error("Error fetching scan:", error);
       res.status(500).json({ 
-        error: "Failed to retrieve scan",
-        details: error instanceof Error ? error.message : String(error)
-      });
-    }
-  });
-
-  // Get recent scans
-  app.get("/api/scans", async (req, res) => {
-    try {
-      const limit = parseInt(req.query.limit as string) || 50;
-      const scans = await storage.getRecentScans(limit);
-      
-      res.json(scans);
-    } catch (error) {
-      console.error("Error retrieving scans:", error);
-      res.status(500).json({ 
-        error: "Failed to retrieve scans",
+        error: "Failed to fetch scan data",
         details: error instanceof Error ? error.message : String(error)
       });
     }
