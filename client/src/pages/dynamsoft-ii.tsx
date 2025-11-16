@@ -129,8 +129,14 @@ export default function DynamsoftII() {
             isMeasuredInPercentage: true
           });
         } else {
-          // Full image scanning
-          cameraEnhancerRef.current.setScanRegion(null);
+          // Full image scanning - set to full region
+          cameraEnhancerRef.current.setScanRegion({
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            isMeasuredInPercentage: true
+          });
         }
       }
 
@@ -143,11 +149,12 @@ export default function DynamsoftII() {
 
         const resultReceiver: CapturedResultReceiver = {
           onDecodedBarcodesReceived: (result) => {
-            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            const items = (result as any).barcodeResultItems;
+            if (!items || items.length === 0) return;
 
             const newResults: ScanResult[] = [];
             
-            for (const item of result.barcodeResultItems) {
+            for (const item of items) {
               const text = item.text;
               const format = formatBarcodeType(item.formatString);
               
@@ -294,9 +301,10 @@ export default function DynamsoftII() {
       }
 
       const result = await routerRef.current.capture(file, "ReadBarcodes_Balance");
+      const items = (result as any).barcodeResultItems;
 
-      if (result.barcodeResultItems && result.barcodeResultItems.length > 0) {
-        for (const item of result.barcodeResultItems) {
+      if (items && items.length > 0) {
+        for (const item of items) {
           const text = item.text;
           const format = formatBarcodeType(item.formatString);
           
@@ -409,7 +417,13 @@ export default function DynamsoftII() {
                       onClick={() => {
                         setScanMode("full");
                         if (cameraEnhancerRef.current) {
-                          cameraEnhancerRef.current.setScanRegion(null);
+                          cameraEnhancerRef.current.setScanRegion({
+                            x: 0,
+                            y: 0,
+                            width: 100,
+                            height: 100,
+                            isMeasuredInPercentage: true
+                          });
                         }
                       }}
                       className="px-2 py-1"
