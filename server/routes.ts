@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScanSchema } from "@shared/schema";
+import { insertScanSchema, insertDeviceInfoSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 
@@ -183,6 +183,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error fetching scan:", error);
       res.status(500).json({ 
         error: "Failed to fetch scan data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Device tracking endpoints
+  
+  // Track or update device information (upsert)
+  app.post("/api/devices", async (req, res) => {
+    try {
+      const deviceData = insertDeviceInfoSchema.parse(req.body);
+      const device = await storage.upsertDeviceInfo(deviceData);
+      
+      res.json(device);
+    } catch (error) {
+      console.error("Error tracking device:", error);
+      res.status(400).json({ 
+        error: "Invalid device data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get all tracked devices
+  app.get("/api/devices", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const devices = await storage.getAllDevices(limit);
+      res.json({ devices, count: devices.length });
+    } catch (error) {
+      console.error("Error fetching devices:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch devices",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get device info by user agent
+  app.get("/api/devices/:userAgent", async (req, res) => {
+    try {
+      const userAgent = decodeURIComponent(req.params.userAgent);
+      const device = await storage.getDeviceInfo(userAgent);
+      
+      if (!device) {
+        return res.status(404).json({ error: "Device not found" });
+      }
+      
+      res.json(device);
+    } catch (error) {
+      console.error("Error fetching device:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Update device instructions
+  app.patch("/api/devices/:userAgent/instructions", async (req, res) => {
+    try {
+      const userAgent = decodeURIComponent(req.params.userAgent);
+      const { instructionText } = req.body;
+      
+      if (!instructionText) {
+        return res.status(400).json({ error: "instructionText is required" });
+      }
+      
+      const device = await storage.updateDeviceInstructions(userAgent, instructionText);
+      
+      if (!device) {
+        return res.status(404).json({ error: "Device not found" });
+      }
+      
+      res.json(device);
+    } catch (error) {
+      console.error("Error updating device instructions:", error);
+      res.status(500).json({ 
+        error: "Failed to update device instructions",
         details: error instanceof Error ? error.message : String(error)
       });
     }
