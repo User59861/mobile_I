@@ -125,6 +125,15 @@ export default function ZXingPDF417() {
 
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
 
+      // Log actual camera settings
+      const videoTrack = stream.getVideoTracks()[0];
+      const settings = videoTrack.getSettings();
+      console.log("[ZXing PDF417] Requested constraints:", constraints.video);
+      console.log("[ZXing PDF417] Actual video track settings:", settings);
+      console.log("[ZXing PDF417] Resolution:", settings.width, "x", settings.height);
+      console.log("[ZXing PDF417] Aspect ratio:", settings.aspectRatio);
+      console.log("[ZXing PDF417] Facing mode:", settings.facingMode);
+
       // Store the MediaStream for cleanup
       streamRef.current = stream;
       
@@ -132,6 +141,9 @@ export default function ZXingPDF417() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        
+        // Log video element dimensions
+        console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
       // Start ZXing decoding on the already-streaming video element

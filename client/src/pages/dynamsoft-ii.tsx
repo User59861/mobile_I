@@ -122,8 +122,17 @@ export default function DynamsoftII() {
         // Set higher resolution for better ID scanning on mobile
         try {
           await cameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+          console.log("[Dynamsoft] Resolution set to 1920x1080");
         } catch (e) {
-          console.log("Resolution setting not supported, using default");
+          console.log("[Dynamsoft] Resolution setting not supported, using default");
+        }
+        
+        // Log camera capabilities
+        try {
+          const videoSettings = (cameraEnhancerRef.current as any).getVideoSettings();
+          console.log("[Dynamsoft] Video settings:", videoSettings);
+        } catch (e) {
+          console.log("[Dynamsoft] Could not get video settings");
         }
         
         // Configure scan region based on mode
