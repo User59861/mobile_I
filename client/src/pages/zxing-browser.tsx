@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Zap, ZapOff } from "lucide-react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
+import { MobileQR } from "@/components/mobile-qr";
 
 interface ScanResult {
   text: string;
@@ -432,6 +433,8 @@ export default function ZXingBrowser() {
               </div>
             </CardContent>
           </Card>
+
+          <MobileQR />
 
           {results.length > 0 && (
             <Card>

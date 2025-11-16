@@ -52,6 +52,7 @@ Preferred communication style: Simple, everyday language.
 - `Menu`: Landing page with three selection cards linking to Dinosaurs, Zebra Crossing, and ZXing Browser
 - `Dinosaurs`: Educational page displaying information about 6 different dinosaurs with details on era, diet, and length
 - `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
+  - Mobile QR code for easy access from phone
 - `ZXingBrowser`: Advanced scanner demo featuring:
   - Reader type selection (Multi-Format vs QR Code Only)
   - Camera device selection from available video inputs
@@ -61,6 +62,7 @@ Preferred communication style: Simple, everyday language.
   - Torch/flash toggle (when device supports it)
   - Comprehensive camera cleanup on unmount to prevent stream leaks
   - Abort mechanism for single-shot promises
+  - Mobile QR code for easy access from phone
 
 ### Backend Architecture
 
@@ -152,6 +154,9 @@ Preferred communication style: Simple, everyday language.
 **Barcode Scanning**:
 - `@zxing/library`: Core ZXing barcode scanning functionality
 - `@zxing/browser`: Browser-specific ZXing utilities and helpers
+
+**QR Code Generation**:
+- `qrcode`: QR code generation for mobile access links
 
 **Utilities**:
 - `date-fns`: Date manipulation

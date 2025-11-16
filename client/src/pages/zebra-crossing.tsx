@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { MobileQR } from "@/components/mobile-qr";
 
 interface ScanResult {
   text: string;
@@ -227,6 +228,8 @@ export default function ZebraCrossing() {
               </div>
             </CardContent>
           </Card>
+
+          <MobileQR />
 
           {results.length > 0 && (
             <Card>
