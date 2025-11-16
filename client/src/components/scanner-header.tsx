@@ -1,6 +1,7 @@
 import { Camera, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./theme-toggle";
+import { QRShare } from "./qr-share";
 import { type ScanMode } from "@shared/schema";
 
 interface ScannerHeaderProps {
@@ -46,6 +47,7 @@ export function ScannerHeader({ mode, onModeChange }: ScannerHeaderProps) {
             </Button>
           </div>
           
+          <QRShare />
           <ThemeToggle />
         </div>
       </div>
