@@ -31,14 +31,20 @@ export default function ZXingBrowser() {
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [codeReader, setCodeReader] = useState<BrowserMultiFormatReader | BrowserQRCodeReader | null>(null);
   const controlsRef = useRef<any>(null);
+  const abortScanRef = useRef(false);
   const { toast } = useToast();
 
   useEffect(() => {
     loadCameras();
     createReader(readerType);
+
+    return () => {
+      stopScanning();
+    };
   }, []);
 
   useEffect(() => {
+    stopScanning();
     createReader(readerType);
   }, [readerType]);
 
@@ -116,6 +122,7 @@ export default function ZXingBrowser() {
   const startSingleShotScanning = async () => {
     if (!codeReader || !videoRef.current) return;
 
+    abortScanRef.current = false;
     setIsInitializing(true);
     setIsSingleShot(true);
     try {
@@ -123,6 +130,10 @@ export default function ZXingBrowser() {
         selectedCamera || undefined,
         videoRef.current
       );
+
+      if (abortScanRef.current) {
+        return;
+      }
 
       const newResult: ScanResult = {
         text: result.getText(),
@@ -140,6 +151,9 @@ export default function ZXingBrowser() {
       setIsSingleShot(false);
       setIsInitializing(false);
     } catch (error) {
+      if (abortScanRef.current) {
+        return;
+      }
       console.error("Error in single shot scan:", error);
       toast({
         title: "No Barcode Found",
@@ -174,16 +188,35 @@ export default function ZXingBrowser() {
   };
 
   const stopScanning = () => {
+    abortScanRef.current = true;
+
     if (controlsRef.current) {
       try {
         controlsRef.current.stop();
       } catch (e) {
         console.error("Error stopping controls:", e);
       }
+      controlsRef.current = null;
     }
+
+    if (codeReader) {
+      try {
+        (codeReader as any).reset?.();
+      } catch (e) {
+        console.error("Error resetting code reader:", e);
+      }
+    }
+
+    if (videoRef.current) {
+      const stream = videoRef.current.srcObject as MediaStream | null;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      videoRef.current.srcObject = null;
+    }
+
     setIsScanning(false);
     setIsSingleShot(false);
-    controlsRef.current = null;
     setHasTorch(false);
     setTorchEnabled(false);
   };
