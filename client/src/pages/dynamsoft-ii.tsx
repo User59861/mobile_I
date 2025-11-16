@@ -119,6 +119,13 @@ export default function DynamsoftII() {
       if (!cameraEnhancerRef.current && cameraViewRef.current) {
         cameraEnhancerRef.current = await CameraEnhancer.createInstance(cameraViewRef.current);
         
+        // Set higher resolution for better ID scanning on mobile
+        try {
+          await cameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+        } catch (e) {
+          console.log("Resolution setting not supported, using default");
+        }
+        
         // Configure scan region based on mode
         if (scanMode === "zonal") {
           // Focus on the middle-left area where driver's license barcodes typically appear
