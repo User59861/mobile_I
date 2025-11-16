@@ -291,7 +291,7 @@ export default function ZXingPDF417() {
         >
           <video
             ref={videoRef}
-            className="absolute inset-0 w-full h-full object-contain"
+            className="absolute inset-0 w-full h-full object-cover"
             playsInline
             autoPlay
             muted
