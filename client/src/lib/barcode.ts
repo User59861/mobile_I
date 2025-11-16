@@ -6,9 +6,9 @@ import {
 } from "dynamsoft-barcode-reader-bundle";
 import { type BarcodeResult } from "@shared/schema";
 
-// Use jsDelivr with correct versioned path to the bundle's dist folder
-// This ensures WASM decoder files load properly
-CoreModule.engineResourcePaths.rootDirectory = "https://cdn.jsdelivr.net/npm/dynamsoft-barcode-reader-bundle@11.2.4000/dist/";
+// Host WASM files locally to avoid CDN packaging/rewriting issues on mobile
+// Files copied from node_modules/dynamsoft-barcode-reader-bundle/dist to public/dynamsoft
+CoreModule.engineResourcePaths.rootDirectory = "/dynamsoft/";
 
 // Try to hide the license banner
 if (typeof window !== 'undefined') {
