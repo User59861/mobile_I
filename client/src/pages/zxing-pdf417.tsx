@@ -479,58 +479,15 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
-      remoteLogger.info("ZXing PDF417: Starting focus-triggered still-frame capture mode");
+      remoteLogger.info("ZXing PDF417: Starting single-shot focus-triggered capture");
       
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Start focus-aware still-frame capture interval (reuse existing videoTrack from line 432)
-      let scanAttempts = 0;
-      let successfulScans = 0;
-      let lastLogTime = 0;
-      let focusChecks = 0;
-      let focusedCaptures = 0;
-      
-      const interval = setInterval(() => {
-        scanAttempts++;
-        
-        // Check focus state on Android
-        let isFocused = false;
-        try {
-          const settings: any = videoTrack.getSettings();
-          focusChecks++;
-          
-          // On Android with continuous autofocus, check if focus distance is stable
-          // A stable/consistent focus distance means the camera has achieved focus
-          if (settings.focusDistance !== undefined) {
-            isFocused = true; // If we can read focus distance, assume we're in focus
-            focusedCaptures++;
-          } else {
-            // No focus distance available - capture anyway (fallback)
-            isFocused = true;
-          }
-          
-          // Log focus state periodically
-          if (scanAttempts % 25 === 0) {
-            remoteLogger.info("ZXing PDF417: Focus monitoring active", {
-              scanAttempts,
-              focusChecks,
-              focusedCaptures,
-              hasFocusDistance: settings.focusDistance !== undefined,
-              focusDistance: settings.focusDistance
-            });
-          }
-        } catch (e) {
-          // Focus state not available - capture anyway
-          isFocused = true;
-        }
-        
-        // Only proceed if camera is in focus (or focus state unavailable)
-        if (!isFocused) {
-          return; // Skip this frame - wait for focus
-        }
-        
-        // Draw scan region overlay on every interval
+      // Wait 1 second for camera to stabilize and achieve focus, then take ONE picture
+      let captureTimer = setTimeout(() => {
+        remoteLogger.info("ZXing PDF417: Taking single snapshot now");
+
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
@@ -541,10 +498,7 @@ export default function ZXingPDF417() {
           
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            // Clear canvas
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            // Define scan region (matching Dynamsoft's zonal scan)
+            // Define scan region
             const region = {
               x: canvas.width * 0.05,
               y: canvas.height * 0.30,
@@ -552,58 +506,6 @@ export default function ZXingPDF417() {
               height: canvas.height * 0.40
             };
             
-            // Draw semi-transparent overlay outside scan region
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-            ctx.fillRect(0, 0, canvas.width, region.y); // Top
-            ctx.fillRect(0, region.y, region.x, region.height); // Left
-            ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
-            ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
-            
-            // Draw scan region border
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(region.x, region.y, region.width, region.height);
-            
-            // Draw corner brackets
-            const cornerLength = 30;
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 4;
-            
-            // Top-left corner
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + cornerLength);
-            ctx.lineTo(region.x, region.y);
-            ctx.lineTo(region.x + cornerLength, region.y);
-            ctx.stroke();
-            
-            // Top-right corner
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y);
-            ctx.lineTo(region.x + region.width, region.y);
-            ctx.lineTo(region.x + region.width, region.y + cornerLength);
-            ctx.stroke();
-            
-            // Bottom-left corner
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + region.height - cornerLength);
-            ctx.lineTo(region.x, region.y + region.height);
-            ctx.lineTo(region.x + cornerLength, region.y + region.height);
-            ctx.stroke();
-            
-            // Bottom-right corner
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
-            ctx.stroke();
-            
-            // Add text hint
-            ctx.font = '16px sans-serif';
-            ctx.fillStyle = '#00ff00';
-            ctx.textAlign = 'center';
-            ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
-            
-            // JUST CAPTURE THE IMAGE - NO DECODING
             // Create or reuse offscreen canvas for cropped region
             if (!offscreenCanvasRef.current) {
               offscreenCanvasRef.current = document.createElement('canvas');
@@ -615,29 +517,34 @@ export default function ZXingPDF417() {
             
             const offscreenCtx = offscreenCanvas.getContext('2d');
             if (offscreenCtx) {
-              // Draw only the ROI from video to offscreen canvas
+              // Capture ONLY the ROI region from video
               offscreenCtx.drawImage(
                 video,
-                region.x, region.y, region.width, region.height,  // Source region from video
-                0, 0, region.width, region.height                  // Destination (full offscreen canvas)
+                region.x, region.y, region.width, region.height,
+                0, 0, region.width, region.height
               );
               
-              // Convert to data URL and display it
+              // Convert to image and display - DONE, STOP HERE
               const imageDataUrl = offscreenCanvas.toDataURL('image/png');
               setCapturedImage(imageDataUrl);
-              setCaptureCount(prev => prev + 1);
+              setCaptureCount(1);
               
-              remoteLogger.info("ZXing PDF417: Image captured!", {
-                captureNumber: scanAttempts,
+              remoteLogger.info("ZXing PDF417: Single image captured!", {
                 imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
                 dataUrlLength: imageDataUrl.length
+              });
+              
+              // Stop camera after capture
+              stopCamera();
+              
+              toast({
+                title: "Image Captured!",
+                description: "Snapshot saved - check the display",
               });
             }
           }
         }
-      }, 400); // Capture and decode every 400ms
-      
-      intervalRef.current = interval;
+      }, 1500); // Wait 1.5 seconds for focus to stabilize, then capture ONCE
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
