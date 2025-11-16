@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import { BarcodeReader } from "dynamsoft-javascript-barcode";
-import { initBarcodeReader, convertToAppResult } from "@/lib/barcode";
+import { createBarcodeRouter, convertToAppResult } from "@/lib/barcode";
 import { type BarcodeResult } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Upload, X, Loader2, FileImage } from "lucide-react";
@@ -37,18 +36,33 @@ export function ImageUploader({ onScan }: ImageUploaderProps) {
   };
 
   const scanImage = async (file: File) => {
+    let router = null;
     try {
       setIsProcessing(true);
       
-      const reader = await initBarcodeReader();
-      const results = await reader.decode(file);
+      router = await createBarcodeRouter();
       
-      if (results.length > 0) {
-        const appResults = results.map((r, i) => convertToAppResult(r, i));
+      // Create an image element to load the file
+      const img = new Image();
+      const imageUrl = URL.createObjectURL(file);
+      
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = imageUrl;
+      });
+      
+      const captureResult = await router.capture(img, "ReadSingleBarcode");
+      const barcodes = captureResult.items;
+      
+      URL.revokeObjectURL(imageUrl);
+      
+      if (barcodes && barcodes.length > 0) {
+        const appResults = barcodes.map((r, i) => convertToAppResult(r, i));
         onScan(appResults);
         toast({
           title: "Success!",
-          description: `Found ${results.length} barcode${results.length > 1 ? "s" : ""}`,
+          description: `Found ${barcodes.length} barcode${barcodes.length > 1 ? "s" : ""}`,
         });
       } else {
         toast({
@@ -65,6 +79,10 @@ export function ImageUploader({ onScan }: ImageUploaderProps) {
         variant: "destructive",
       });
     } finally {
+      // Clean up resources
+      if (router) {
+        router.dispose();
+      }
       setIsProcessing(false);
     }
   };
@@ -190,9 +208,11 @@ export function ImageUploader({ onScan }: ImageUploaderProps) {
               variant="outline"
               size="lg"
               data-testid="button-clear-image"
+              aria-label="Clear uploaded image"
             >
               <X className="h-5 w-5 mr-2" />
               Clear
+              <span className="sr-only">Clear uploaded image</span>
             </Button>
             
             {selectedFile && (

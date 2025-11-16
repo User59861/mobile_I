@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { BarcodeReader } from "dynamsoft-javascript-barcode";
-import { initBarcodeReader, convertToAppResult } from "@/lib/barcode";
+import { 
+  CaptureVisionRouter,
+  CameraEnhancer,
+  CameraView,
+} from "dynamsoft-barcode-reader-bundle";
+import { createBarcodeRouter, convertToAppResult } from "@/lib/barcode";
 import { type BarcodeResult } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Camera, CameraOff, Loader2, SwitchCamera, Zap, ZapOff } from "lucide-react";
@@ -11,17 +15,59 @@ interface BarcodeScannerProps {
 }
 
 export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const cameraViewRef = useRef<CameraView | null>(null);
+  const resultReceiverRef = useRef<any>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
-  const [reader, setReader] = useState<BarcodeReader | null>(null);
+  const [router, setRouter] = useState<CaptureVisionRouter | null>(null);
+  const [cameraEnhancer, setCameraEnhancer] = useState<CameraEnhancer | null>(null);
   const [hasFlash, setHasFlash] = useState(false);
   const [flashEnabled, setFlashEnabled] = useState(false);
-  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
-  const scanIntervalRef = useRef<number | null>(null);
   const { toast } = useToast();
 
+  // Helper function to clean up resources - takes actual instances, not state
+  const cleanupResources = async (
+    routerInstance: CaptureVisionRouter | null,
+    enhancerInstance: CameraEnhancer | null,
+    cameraViewInstance: CameraView | null
+  ) => {
+    try {
+      if (routerInstance) {
+        try {
+          await routerInstance.stopCapturing();
+        } catch (e) {
+          console.error("Error stopping capture:", e);
+        }
+
+        // Remove result receiver before disposing router
+        if (resultReceiverRef.current) {
+          routerInstance.removeResultReceiver(resultReceiverRef.current);
+          resultReceiverRef.current = null;
+        }
+
+        routerInstance.dispose();
+      }
+
+      if (enhancerInstance) {
+        await enhancerInstance.close();
+        enhancerInstance.dispose();
+      }
+
+      // Dispose CameraView
+      if (cameraViewInstance) {
+        cameraViewInstance.dispose();
+      }
+
+      if (containerRef.current) {
+        containerRef.current.innerHTML = "";
+      }
+    } catch (error) {
+      console.error("Error cleaning up resources:", error);
+    }
+  };
+
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopScanning();
@@ -29,140 +75,167 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
   }, []);
 
   const startScanning = async () => {
+    let cvRouter: CaptureVisionRouter | null = null;
+    let cameraView: CameraView | null = null;
+    let enhancer: CameraEnhancer | null = null;
+    
     try {
       setIsInitializing(true);
       
-      // Initialize barcode reader
-      const barcodeReader = await initBarcodeReader();
-      setReader(barcodeReader);
+      // Create CaptureVisionRouter
+      cvRouter = await createBarcodeRouter();
+      setRouter(cvRouter);
 
-      // Get video stream
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode,
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-      });
+      // Create CameraView
+      cameraView = await CameraView.createInstance();
+      cameraViewRef.current = cameraView;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      // Create CameraEnhancer
+      enhancer = await CameraEnhancer.createInstance(cameraView);
+      setCameraEnhancer(enhancer);
+
+      // Attach CameraView to container
+      if (containerRef.current) {
+        containerRef.current.innerHTML = "";
+        containerRef.current.appendChild(cameraView.getUIElement());
       }
 
-      // Check if flash is available
-      const track = stream.getVideoTracks()[0];
-      const capabilities = track.getCapabilities() as any;
-      setHasFlash(!!capabilities.torch);
+      // Connect CameraEnhancer to Router
+      cvRouter.setInput(enhancer);
+
+      // Register result receiver
+      const resultReceiver = {
+        onCapturedResultReceived: (result: any) => {
+          const items = result.barcodeResultItems || [];
+          if (items.length > 0) {
+            const appResults = items.map((r: any, i: number) => convertToAppResult(r, i));
+            onScan(appResults);
+          }
+        },
+      };
+      resultReceiverRef.current = resultReceiver;
+      cvRouter.addResultReceiver(resultReceiver);
+
+      // Open camera
+      await enhancer.open();
+
+      // Check for flash support
+      const cameras = await enhancer.getAllCameras();
+      const currentCamera = enhancer.getSelectedCamera();
+      if (currentCamera) {
+        const capabilities = currentCamera.getCapabilities?.() as any;
+        setHasFlash(!!capabilities?.torch);
+      }
+
+      // Start capturing
+      await cvRouter.startCapturing("ReadSingleBarcode");
 
       setIsScanning(true);
-      setIsInitializing(false);
-
-      // Start continuous scanning
-      startContinuousScan(barcodeReader);
     } catch (error) {
       console.error("Error starting scanner:", error);
-      setIsInitializing(false);
+      
+      // Clean up using local variables (not stale state)
+      await cleanupResources(cvRouter, enhancer, cameraView);
+      cameraViewRef.current = null;
+      setRouter(null);
+      setCameraEnhancer(null);
+      setIsScanning(false);
+      setFlashEnabled(false);
+      
       toast({
         title: "Camera Error",
         description: "Could not access camera. Please check permissions.",
         variant: "destructive",
       });
+    } finally {
+      setIsInitializing(false);
     }
   };
 
-  const stopScanning = () => {
-    if (scanIntervalRef.current) {
-      clearInterval(scanIntervalRef.current);
-      scanIntervalRef.current = null;
-    }
-
-    if (videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((track) => track.stop());
-      videoRef.current.srcObject = null;
-    }
-
+  const stopScanning = async () => {
+    // Clean up using current state
+    await cleanupResources(router, cameraEnhancer, cameraViewRef.current);
+    
+    cameraViewRef.current = null;
     setIsScanning(false);
     setFlashEnabled(false);
-  };
-
-  const startContinuousScan = (barcodeReader: BarcodeReader) => {
-    if (scanIntervalRef.current) {
-      clearInterval(scanIntervalRef.current);
-    }
-
-    scanIntervalRef.current = window.setInterval(async () => {
-      if (!videoRef.current || !overlayRef.current) return;
-
-      try {
-        const results = await barcodeReader.decode(videoRef.current);
-        
-        if (results.length > 0) {
-          const appResults = results.map((r, i) => convertToAppResult(r, i));
-          onScan(appResults);
-          
-          // Visual feedback
-          overlayRef.current.classList.add("border-green-500");
-          setTimeout(() => {
-            overlayRef.current?.classList.remove("border-green-500");
-          }, 500);
-        }
-      } catch (error) {
-        console.error("Scanning error:", error);
-      }
-    }, 100);
+    setRouter(null);
+    setCameraEnhancer(null);
   };
 
   const toggleFlash = async () => {
-    if (!videoRef.current?.srcObject) return;
-
-    const stream = videoRef.current.srcObject as MediaStream;
-    const track = stream.getVideoTracks()[0];
+    if (!cameraEnhancer || !isScanning) {
+      console.warn("Cannot toggle flash: camera not active");
+      return;
+    }
 
     try {
-      await track.applyConstraints({
-        advanced: [{ torch: !flashEnabled } as any],
-      });
-      setFlashEnabled(!flashEnabled);
+      if (flashEnabled) {
+        await cameraEnhancer.turnOffTorch();
+        setFlashEnabled(false);
+      } else {
+        await cameraEnhancer.turnOnTorch();
+        setFlashEnabled(true);
+      }
     } catch (error) {
       console.error("Flash toggle error:", error);
+      toast({
+        title: "Flash Error",
+        description: "Could not toggle flash. This feature may not be supported on your device.",
+        variant: "destructive",
+      });
     }
   };
 
   const switchCamera = async () => {
-    stopScanning();
-    setFacingMode(facingMode === "environment" ? "user" : "environment");
-    setTimeout(startScanning, 100);
+    if (!cameraEnhancer || !isScanning) {
+      console.warn("Cannot switch camera: camera not active");
+      return;
+    }
+
+    try {
+      const cameras = await cameraEnhancer.getAllCameras();
+      if (cameras.length < 2) {
+        toast({
+          title: "Single Camera",
+          description: "No other cameras available on this device.",
+        });
+        return;
+      }
+
+      const currentCamera = cameraEnhancer.getSelectedCamera();
+      const currentIndex = cameras.findIndex(c => c.deviceId === currentCamera?.deviceId);
+      const nextIndex = (currentIndex + 1) % cameras.length;
+      
+      await cameraEnhancer.selectCamera(cameras[nextIndex]);
+      
+      // Re-check flash support for new camera
+      const newCamera = cameraEnhancer.getSelectedCamera();
+      if (newCamera) {
+        const capabilities = newCamera.getCapabilities?.() as any;
+        setHasFlash(!!capabilities?.torch);
+        if (!capabilities?.torch) {
+          setFlashEnabled(false);
+        }
+      }
+    } catch (error) {
+      console.error("Camera switch error:", error);
+      toast({
+        title: "Switch Error",
+        description: "Could not switch camera. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
     <div className="space-y-4">
       <div className="relative aspect-[4/3] sm:aspect-video bg-muted rounded-lg overflow-hidden">
-        <video
-          ref={videoRef}
-          className="w-full h-full object-cover"
-          playsInline
-          muted
+        <div 
+          ref={containerRef} 
+          className="w-full h-full"
+          data-testid="camera-container"
         />
-        
-        {isScanning && (
-          <>
-            <div
-              ref={overlayRef}
-              className="absolute inset-8 border-4 border-primary/50 rounded-lg transition-colors duration-300 pointer-events-none"
-            >
-              <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-primary rounded-tl-lg" />
-              <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-primary rounded-tr-lg" />
-              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-primary rounded-bl-lg" />
-              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-primary rounded-br-lg" />
-            </div>
-            
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium shadow-lg animate-pulse">
-              Scanning...
-            </div>
-          </>
-        )}
         
         {!isScanning && !isInitializing && (
           <div className="absolute inset-0 flex items-center justify-center bg-muted/50">
@@ -212,8 +285,10 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
               variant="outline"
               size="icon"
               data-testid="button-switch-camera"
+              aria-label="Switch camera"
             >
               <SwitchCamera className="h-5 w-5" />
+              <span className="sr-only">Switch camera</span>
             </Button>
 
             {hasFlash && (
@@ -222,12 +297,14 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
                 variant="outline"
                 size="icon"
                 data-testid="button-toggle-flash"
+                aria-label={flashEnabled ? "Turn off flash" : "Turn on flash"}
               >
                 {flashEnabled ? (
                   <Zap className="h-5 w-5" />
                 ) : (
                   <ZapOff className="h-5 w-5" />
                 )}
+                <span className="sr-only">{flashEnabled ? "Turn off flash" : "Turn on flash"}</span>
               </Button>
             )}
           </>

@@ -1,37 +1,35 @@
-import { BarcodeReader } from "dynamsoft-javascript-barcode";
+import { 
+  CaptureVisionRouter,
+  type CapturedResultReceiver,
+  LicenseManager,
+  CoreModule
+} from "dynamsoft-barcode-reader-bundle";
 import { type BarcodeResult } from "@shared/schema";
+
+// Configure resource paths BEFORE initializing anything
+CoreModule.engineResourcePaths.rootDirectory = "https://cdn.jsdelivr.net/npm/";
 
 // Initialize the license (using public trial license for demo)
 // Users can replace with their own license key
 export const LICENSE_KEY = "DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAxLTE2NDk4Mjk3OTI2MzUiLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSIsInNlc3Npb25QYXNzd29yZCI6IndTcGR6Vm05WDJrcEQ5YUoifQ==";
 
-let reader: BarcodeReader | null = null;
-let isInitialized = false;
+let licenseInitialized = false;
 
-export async function initBarcodeReader(): Promise<BarcodeReader> {
-  if (reader && isInitialized) {
-    return reader;
-  }
-
+export async function initLicense(): Promise<void> {
+  if (licenseInitialized) return;
+  
   try {
-    // Set license
-    BarcodeReader.license = LICENSE_KEY;
-    
-    // Create instance
-    reader = await BarcodeReader.createInstance();
-    
-    // Configure runtime settings for optimal performance
-    const settings = await reader.getRuntimeSettings();
-    settings.expectedBarcodesCount = 512;
-    settings.timeout = 10000;
-    await reader.updateRuntimeSettings(settings);
-    
-    isInitialized = true;
-    return reader;
+    await LicenseManager.initLicense(LICENSE_KEY);
+    licenseInitialized = true;
   } catch (error) {
-    console.error("Failed to initialize barcode reader:", error);
+    console.error("Failed to initialize license:", error);
     throw error;
   }
+}
+
+export async function createBarcodeRouter(): Promise<CaptureVisionRouter> {
+  await initLicense();
+  return await CaptureVisionRouter.createInstance();
 }
 
 export function formatBarcodeType(format: string): string {
@@ -50,6 +48,9 @@ export function formatBarcodeType(format: string): string {
     "UPC_E": "UPC-E",
     "ITF": "ITF",
     "CODABAR": "Codabar",
+    "CODE_11": "Code 11",
+    "MSI": "MSI",
+    "GS1_DATABAR": "GS1 DataBar",
   };
   
   return formatMap[format] || format;
@@ -58,8 +59,8 @@ export function formatBarcodeType(format: string): string {
 export function convertToAppResult(result: any, index: number): BarcodeResult {
   return {
     id: `${Date.now()}-${index}`,
-    text: result.barcodeText,
-    format: result.barcodeFormatString,
+    text: result.text || result.barcodeText,
+    format: result.formatString || result.barcodeFormatString,
     confidence: result.confidence,
     timestamp: Date.now(),
   };

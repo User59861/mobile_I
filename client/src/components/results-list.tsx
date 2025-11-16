@@ -101,12 +101,14 @@ export function ResultsList({ results, onClear }: ResultsListProps) {
                   variant="ghost"
                   size="icon"
                   data-testid={`button-copy-${result.id}`}
+                  aria-label="Copy barcode text to clipboard"
                 >
                   {copiedId === result.id ? (
                     <Check className="h-4 w-4 text-green-600" />
                   ) : (
                     <Copy className="h-4 w-4" />
                   )}
+                  <span className="sr-only">Copy barcode text to clipboard</span>
                 </Button>
               </div>
             </CardContent>
