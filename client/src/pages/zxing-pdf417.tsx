@@ -425,11 +425,20 @@ export default function ZXingPDF417() {
 
       if (!response.ok) {
         const errorData = await response.json();
+        remoteLogger.error("OCR ID API error", {
+          status: response.status,
+          errorData
+        });
         throw new Error(errorData.error || "Failed to extract text from ID");
       }
 
       const data = await response.json();
       const extractedText = data.text || "";
+      
+      remoteLogger.info("OCR ID response received", {
+        textLength: extractedText.length,
+        preview: extractedText.substring(0, 100)
+      });
       
       remoteLogger.info("✅ ID OCR SUCCESS!", {
         textLength: extractedText.length
@@ -480,11 +489,20 @@ export default function ZXingPDF417() {
 
       if (!response.ok) {
         const errorData = await response.json();
+        remoteLogger.error("OCR Card API error", {
+          status: response.status,
+          errorData
+        });
         throw new Error(errorData.error || "Failed to extract card information");
       }
 
       const data = await response.json();
       const extractedText = data.text || "";
+      
+      remoteLogger.info("OCR Card response received", {
+        textLength: extractedText.length,
+        preview: extractedText.substring(0, 100)
+      });
       
       remoteLogger.info("✅ CARD OCR SUCCESS!", {
         textLength: extractedText.length
