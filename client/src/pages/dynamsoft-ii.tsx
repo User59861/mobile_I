@@ -13,6 +13,7 @@ import {
   type CapturedResultReceiver
 } from "dynamsoft-barcode-reader-bundle";
 import { initLicense, formatBarcodeType } from "@/lib/barcode";
+import { remoteLogger } from "@/lib/remoteLogger";
 
 interface ScanResult {
   text: string;
@@ -123,16 +124,20 @@ export default function DynamsoftII() {
         try {
           await cameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
           console.log("[Dynamsoft] Resolution set to 1920x1080");
+          await remoteLogger.info("Dynamsoft: Resolution set to 1920x1080");
         } catch (e) {
           console.log("[Dynamsoft] Resolution setting not supported, using default");
+          await remoteLogger.warn("Dynamsoft: Resolution setting not supported, using default");
         }
         
         // Log camera capabilities
         try {
           const videoSettings = (cameraEnhancerRef.current as any).getVideoSettings();
           console.log("[Dynamsoft] Video settings:", videoSettings);
+          await remoteLogger.info("Dynamsoft: Video settings retrieved", videoSettings);
         } catch (e) {
           console.log("[Dynamsoft] Could not get video settings");
+          await remoteLogger.warn("Dynamsoft: Could not get video settings");
         }
         
         // Configure scan region based on mode
@@ -199,6 +204,14 @@ export default function DynamsoftII() {
                 };
 
                 newResults.push(scanResult);
+                
+                // Log scan result to remote logger
+                remoteLogger.info("Dynamsoft: Barcode scanned", {
+                  format,
+                  textLength: text.length,
+                  fields: scanResult.fields,
+                  rawText: text.substring(0, 200)
+                });
 
                 toast({
                   title: `${format} Detected`,
@@ -237,6 +250,13 @@ export default function DynamsoftII() {
       }
 
       setIsScanning(true);
+      
+      // Log successful camera start
+      await remoteLogger.info("Dynamsoft: Camera started successfully", {
+        scanMode,
+        userAgent: navigator.userAgent
+      });
+      
       toast({
         title: "Camera Started",
         description: "Position a driver's license PDF417 barcode in view",
