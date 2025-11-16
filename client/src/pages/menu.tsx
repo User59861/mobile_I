@@ -33,25 +33,6 @@ export default function Menu() {
             </Card>
           </Link>
 
-          <Link href="/dynamsoft">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft">
-              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
-                <div className="rounded-full bg-primary/10 p-6">
-                  <Camera className="h-12 w-12 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Dynamsoft Demo Code</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center pb-8">
-                <CardDescription className="text-base">
-                  Enterprise barcode scanning
-                </CardDescription>
-                <Button className="mt-6" size="lg" data-testid="button-dynamsoft">
-                  Start Scanning
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
-
           <Link href="/zebra-crossing">
             <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-zebra-crossing">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">

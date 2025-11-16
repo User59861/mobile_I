@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import Menu from "@/pages/menu";
 import DynamsoftII from "@/pages/dynamsoft-ii";
-import Dynamsoft from "@/pages/dynamsoft";
 import ZebraCrossing from "@/pages/zebra-crossing";
 import ZXingBrowser from "@/pages/zxing-browser";
 import NotFound from "@/pages/not-found";
@@ -16,7 +15,6 @@ function Router() {
     <Switch>
       <Route path="/" component={Menu} />
       <Route path="/dynamsoft-ii" component={DynamsoftII} />
-      <Route path="/dynamsoft" component={Dynamsoft} />
       <Route path="/zebra-crossing" component={ZebraCrossing} />
       <Route path="/zxing-browser" component={ZXingBrowser} />
       <Route component={NotFound} />
