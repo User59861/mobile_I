@@ -386,8 +386,8 @@ export default function ZXingPDF417() {
         3000 // 3-second autofocus delay
       );
       
-      // Add image metrics
-      const imageMetrics = telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      // Add image metrics (await since it's async now)
+      const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
       
       // Generate unique scan ID
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;

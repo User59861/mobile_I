@@ -292,16 +292,30 @@ export class TelemetryCollector {
   /**
    * Collect image quality metrics
    */
-  collectImageMetrics(imageDataUrl: string): Partial<DeviceTelemetry> {
-    // Create temporary image to get dimensions
-    const img = new Image();
-    img.src = imageDataUrl;
-    
-    return {
-      imageFileSize: imageDataUrl.length,
-      imageWidth: img.width,
-      imageHeight: img.height,
-    };
+  async collectImageMetrics(imageDataUrl: string): Promise<Partial<DeviceTelemetry>> {
+    // Create temporary image to get dimensions - wait for load
+    return new Promise((resolve) => {
+      const img = new Image();
+      
+      img.onload = () => {
+        resolve({
+          imageFileSize: imageDataUrl.length,
+          imageWidth: img.naturalWidth || 0,
+          imageHeight: img.naturalHeight || 0,
+        });
+      };
+      
+      img.onerror = () => {
+        // If image fails to load, return what we can
+        resolve({
+          imageFileSize: imageDataUrl.length,
+          imageWidth: 0,
+          imageHeight: 0,
+        });
+      };
+      
+      img.src = imageDataUrl;
+    });
   }
   
   /**
