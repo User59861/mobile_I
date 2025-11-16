@@ -31,7 +31,9 @@ export default function ZXingPDF417() {
   const controlsRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const isDecodingRef = useRef<boolean>(false);
+  const lastDetectionRef = useRef<number>(0);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -43,6 +45,16 @@ export default function ZXingPDF417() {
 
     return () => {
       // Critical: Stop camera resources IMMEDIATELY when unmounting
+      try {
+        // Stop still-frame capture interval
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping interval:", e);
+      }
+
       try {
         // Stop animation frame
         if (animationFrameRef.current) {
@@ -464,14 +476,195 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
-      remoteLogger.info("ZXing PDF417: Starting ROI-restricted decoding");
+      remoteLogger.info("ZXing PDF417: Starting still-frame capture mode");
       
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Start drawing scan region overlay AND decoding from ROI
+      // Start still-frame capture interval (capture every 400ms)
+      let scanAttempts = 0;
+      let successfulScans = 0;
+      let lastLogTime = 0;
+      
+      const interval = setInterval(() => {
+        scanAttempts++;
+        
+        // Draw scan region overlay on every interval
+        const canvas = canvasRef.current;
+        const video = videoRef.current;
+        
+        if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
+          // Set canvas size to match video
+          canvas.width = video.videoWidth || video.clientWidth;
+          canvas.height = video.videoHeight || video.clientHeight;
+          
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Define scan region (matching Dynamsoft's zonal scan)
+            const region = {
+              x: canvas.width * 0.05,
+              y: canvas.height * 0.30,
+              width: canvas.width * 0.90,
+              height: canvas.height * 0.40
+            };
+            
+            // Draw semi-transparent overlay outside scan region
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(0, 0, canvas.width, region.y); // Top
+            ctx.fillRect(0, region.y, region.x, region.height); // Left
+            ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+            ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+            
+            // Draw scan region border
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(region.x, region.y, region.width, region.height);
+            
+            // Draw corner brackets
+            const cornerLength = 30;
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 4;
+            
+            // Top-left corner
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + cornerLength);
+            ctx.lineTo(region.x, region.y);
+            ctx.lineTo(region.x + cornerLength, region.y);
+            ctx.stroke();
+            
+            // Top-right corner
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y);
+            ctx.lineTo(region.x + region.width, region.y);
+            ctx.lineTo(region.x + region.width, region.y + cornerLength);
+            ctx.stroke();
+            
+            // Bottom-left corner
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + region.height - cornerLength);
+            ctx.lineTo(region.x, region.y + region.height);
+            ctx.lineTo(region.x + cornerLength, region.y + region.height);
+            ctx.stroke();
+            
+            // Bottom-right corner
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+            ctx.stroke();
+            
+            // Add text hint
+            ctx.font = '16px sans-serif';
+            ctx.fillStyle = '#00ff00';
+            ctx.textAlign = 'center';
+            ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 20);
+            
+            // Capture still frame and decode
+            if (codeReaderRef.current) {
+              // Create or reuse offscreen canvas for cropped region
+              if (!offscreenCanvasRef.current) {
+                offscreenCanvasRef.current = document.createElement('canvas');
+              }
+              
+              const offscreenCanvas = offscreenCanvasRef.current;
+              offscreenCanvas.width = region.width;
+              offscreenCanvas.height = region.height;
+              
+              const offscreenCtx = offscreenCanvas.getContext('2d');
+              if (offscreenCtx) {
+                // Draw only the ROI from video to offscreen canvas
+                offscreenCtx.drawImage(
+                  video,
+                  region.x, region.y, region.width, region.height,  // Source region from video
+                  0, 0, region.width, region.height                  // Destination (full offscreen canvas)
+                );
+                
+                // Decode from the still-frame snapshot
+                (async () => {
+                  try {
+                    const result = await (codeReaderRef.current as any).decodeFromImageElement(offscreenCanvas);
+                    
+                    if (result) {
+                      successfulScans++;
+                      const text = result.getText();
+                      const format = result.getBarcodeFormat().toString();
+                      
+                      // Prevent duplicate notifications within 2 seconds
+                      const now = Date.now();
+                      if (now - lastDetectionRef.current < 2000) {
+                        return;
+                      }
+                      lastDetectionRef.current = now;
+                      
+                      remoteLogger.info("ZXing PDF417: Barcode detected from still frame!", {
+                        format,
+                        textLength: text.length,
+                        scanAttempts,
+                        successfulScans,
+                        region
+                      });
+                      
+                      // Update live data overlay
+                      setLiveData(text);
+                      
+                      // Parse fields if it's a PDF417
+                      const parsedFields = parsePDF417Data(text);
+                      
+                      // Play detection sound
+                      if (soundEnabled) {
+                        playBeep();
+                      }
+                      
+                      // Add to results
+                      const newResult: ScanResult = {
+                        text,
+                        format,
+                        timestamp: now,
+                        fields: parsedFields
+                      };
+                      
+                      setResults((prev) => {
+                        const isDuplicate = prev.some(
+                          (r) => r.text === newResult.text && r.format === newResult.format
+                        );
+                        if (!isDuplicate) {
+                          toast({
+                            title: "PDF417 Detected!",
+                            description: parsedFields ? 
+                              `Driver's License: ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}` :
+                              `${newResult.format}: ${text.substring(0, 50)}...`,
+                          });
+                          return [newResult, ...prev].slice(0, 50);
+                        }
+                        return prev;
+                      });
+                    }
+                  } catch (error: any) {
+                    // Log periodically (every 5 seconds) to avoid spam
+                    const now = Date.now();
+                    if (now - lastLogTime > 5000) {
+                      remoteLogger.info("ZXing PDF417: Still-frame scanning ongoing", {
+                        scanAttempts,
+                        successfulScans,
+                        frameSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`
+                      });
+                      lastLogTime = now;
+                    }
+                  }
+                })();
+              }
+            }
+          }
+        }
+      }, 400); // Capture and decode every 400ms
+      
+      intervalRef.current = interval;
+      
       setTimeout(() => {
-        drawScanRegionAndDecode();
+        // Initial draw (not used anymore but keep structure)
       }, 100);
       
       remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
@@ -499,6 +692,12 @@ export default function ZXingPDF417() {
     // Stop scanning flag
     setIsScanning(false);
     isDecodingRef.current = false;
+
+    // Stop still-frame capture interval
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
 
     // Stop animation frame
     if (animationFrameRef.current) {

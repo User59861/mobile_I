@@ -8,6 +8,8 @@ A React-based web application featuring a menu system with four barcode scanning
 
 Preferred communication style: Simple, everyday language.
 
+**Terminology**: When user says "Zebra Crossing", they mean **ZXing PDF417** (the open-source driver's license scanner at `/zxing-pdf417`), NOT the multi-format scanner at `/zebra-crossing`.
+
 ## System Architecture
 
 ### Frontend Architecture
