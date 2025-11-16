@@ -78,6 +78,7 @@ export default function ZXingPDF417() {
   const lastFocusCheckRef = useRef<number>(0);
   const telemetryCollectorRef = useRef<TelemetryCollector | null>(null);
   const scanStartTimeRef = useRef<number>(0);
+  const deviceTrackedRef = useRef<boolean>(false);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -173,7 +174,12 @@ export default function ZXingPDF417() {
   }, []);
 
   // Track device information on mount
+  // Note: Ref guard persists across StrictMode remounts to prevent double tracking
   useEffect(() => {
+    // Prevent double execution (guards against React StrictMode)
+    if (deviceTrackedRef.current) return;
+    deviceTrackedRef.current = true;
+    
     const trackDevice = async () => {
       try {
         const userAgent = navigator.userAgent;
@@ -210,6 +216,8 @@ export default function ZXingPDF417() {
     };
     
     trackDevice();
+    
+    // DON'T reset flag - it should persist to prevent StrictMode double execution
   }, []);
 
   // Draw scan region box on canvas and process ROI

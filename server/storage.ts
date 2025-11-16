@@ -50,17 +50,33 @@ export class DbStorage implements IStorage {
 
   // Upsert device info (insert or update access count and last seen)
   async upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo> {
-    // Try to insert, on conflict update lastSeen and increment accessCount
+    // Build set object conditionally to properly handle omitted, empty, and null values
+    const setClause: any = {
+      lastSeen: sql`NOW()`,
+      accessCount: sql`${deviceInfo.accessCount} + 1`,
+    };
+    
+    // Only update platform if explicitly provided (not undefined)
+    if (device.platform !== undefined) {
+      setClause.platform = device.platform;
+    }
+    
+    // Only update instructionText if explicitly provided (not undefined)
+    // This allows: 
+    // - new instructions to be set
+    // - existing instructions to be cleared (empty string or null)
+    // - existing instructions to be preserved (when omitted)
+    if (device.instructionText !== undefined) {
+      setClause.instructionText = device.instructionText;
+    }
+    
+    // Try to insert, on conflict update with conditional fields
     const [result] = await db
       .insert(deviceInfo)
       .values(device)
       .onConflictDoUpdate({
         target: deviceInfo.userAgent,
-        set: {
-          lastSeen: sql`NOW()`,
-          accessCount: sql`${deviceInfo.accessCount} + 1`,
-          platform: device.platform || sql`${deviceInfo.platform}`,
-        },
+        set: setClause,
       })
       .returning();
     return result;

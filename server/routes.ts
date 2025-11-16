@@ -247,8 +247,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userAgent = decodeURIComponent(req.params.userAgent);
       const { instructionText } = req.body;
       
-      if (!instructionText) {
-        return res.status(400).json({ error: "instructionText is required" });
+      // Allow empty string or null to clear instructions
+      if (instructionText === undefined) {
+        return res.status(400).json({ error: "instructionText field is required (can be empty string or null to clear)" });
       }
       
       const device = await storage.updateDeviceInstructions(userAgent, instructionText);
