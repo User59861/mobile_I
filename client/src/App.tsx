@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import Menu from "@/pages/menu";
 import DynamsoftII from "@/pages/dynamsoft-ii";
 import ZXingPDF417 from "@/pages/zxing-pdf417";
+import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -15,6 +16,7 @@ function Router() {
       <Route path="/" component={Menu} />
       <Route path="/dynamsoft-ii" component={DynamsoftII} />
       <Route path="/zxing-pdf417" component={ZXingPDF417} />
+      <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>
   );
