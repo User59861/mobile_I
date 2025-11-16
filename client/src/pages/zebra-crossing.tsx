@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { MobileQR } from "@/components/mobile-qr";
+import { remoteLogger } from "@/lib/remoteLogger";
 
 interface ScanResult {
   text: string;
@@ -57,9 +58,14 @@ export default function ZebraCrossing() {
   }, []);
 
   const startScanning = async () => {
-    if (!codeReader || !videoRef.current) return;
+    if (!codeReader || !videoRef.current) {
+      remoteLogger.error("Zebra Crossing: Code reader or video ref not available");
+      return;
+    }
 
     setIsInitializing(true);
+    remoteLogger.info("Zebra Crossing: Starting camera initialization");
+    
     try {
       // Request camera with same resolution as Dynamsoft (1920x1080)
       const constraints: MediaStreamConstraints = {
@@ -70,7 +76,9 @@ export default function ZebraCrossing() {
         }
       };
 
+      remoteLogger.info("Zebra Crossing: Requesting camera", constraints);
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      remoteLogger.info("Zebra Crossing: Camera stream obtained");
 
       // Store the MediaStream for cleanup
       streamRef.current = stream;
@@ -81,6 +89,8 @@ export default function ZebraCrossing() {
         await videoRef.current.play();
       }
 
+      remoteLogger.info("Zebra Crossing: Starting ZXing decoding");
+      
       // Start ZXing decoding on the already-streaming video element
       const controls = await codeReader.decodeFromStream(
         stream,
@@ -92,6 +102,11 @@ export default function ZebraCrossing() {
               format: result.getBarcodeFormat().toString(),
               timestamp: Date.now(),
             };
+
+            remoteLogger.info("Zebra Crossing: Barcode detected", {
+              format: newResult.format,
+              textLength: newResult.text.length
+            });
 
             setResults((prev) => {
               const isDuplicate = prev.some(
@@ -113,6 +128,8 @@ export default function ZebraCrossing() {
       controlsRef.current = controls;
       setIsScanning(true);
       setIsInitializing(false);
+      
+      remoteLogger.info("Zebra Crossing: Camera started successfully");
     } catch (error) {
       console.error("Error starting scanner:", error);
       toast({
