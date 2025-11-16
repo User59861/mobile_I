@@ -168,7 +168,10 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         // Verify configuration
         const verifySettings = await cvRouter.getSimplifiedSettings("ReadBarcodes_ReadRateFirst");
         const formatIds = verifySettings.barcodeSettings.barcodeFormatIds;
-        const pdf417Bit = formatIds & 2048;
+        
+        // Convert to BigInt if needed for bitwise operation
+        const formatIdsBigInt = typeof formatIds === 'bigint' ? formatIds : BigInt(formatIds);
+        const pdf417Bit = formatIdsBigInt & BigInt(2048); // PDF417 flag is 2048
         
         const statusMsg = pdf417Bit ? "✓ PDF417 ENABLED" : "✗ PDF417 NOT ENABLED";
         setConfigStatus(statusMsg);
