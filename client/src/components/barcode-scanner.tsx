@@ -26,6 +26,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
   const [flashEnabled, setFlashEnabled] = useState(false);
   const [scanCount, setScanCount] = useState(0);
   const [debugInfo, setDebugInfo] = useState<string[]>([]);
+  const [configStatus, setConfigStatus] = useState<string>("Not configured");
   const { toast } = useToast();
 
   // Helper function to clean up resources - takes actual instances, not state
@@ -105,33 +106,41 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
-      // Configure barcode formats - explicitly enable PDF417
+      // Configure barcode formats - use ReadBarcodes template which supports more formats
       try {
-        const settings = await cvRouter.getSimplifiedSettings("ReadSingleBarcode");
+        // Try using ReadBarcodes template instead of ReadSingleBarcode
+        const settings = await cvRouter.getSimplifiedSettings("ReadBarcodes");
         
-        // Enable ALL barcode formats to ensure PDF417 is included
-        settings.barcodeSettings.barcodeFormatIds = 0x3FFFFFFF; // All formats
+        // Enable ALL barcode formats
+        settings.barcodeSettings.barcodeFormatIds = 0x3FFFFFFF; // All formats including PDF417
         
-        // Set expected barcode count (0 means at least one)
+        // Set expected barcode count
         settings.barcodeSettings.expectedBarcodesCount = 0;
         
-        // Increase timeout for better detection
+        // Add deblur modes for better PDF417 detection
+        settings.barcodeSettings.deblurModes = [1, 2, 4, 8]; // All deblur modes
+        
+        // Increase timeout
         settings.timeout = 10000;
         
-        await cvRouter.updateSettings("ReadSingleBarcode", settings);
+        await cvRouter.updateSettings("ReadBarcodes", settings);
         
-        // Verify what formats are actually enabled
-        const verifySettings = await cvRouter.getSimplifiedSettings("ReadSingleBarcode");
+        // Verify configuration
+        const verifySettings = await cvRouter.getSimplifiedSettings("ReadBarcodes");
         const formatIds = verifySettings.barcodeSettings.barcodeFormatIds;
-        const pdf417Enabled = (formatIds & 2048) !== 0; // Check bit for PDF417
+        const pdf417Bit = formatIds & 2048;
         
-        const debugMsg = `Formats: ALL (${formatIds.toString(16)}) PDF417=${pdf417Enabled}`;
+        const statusMsg = pdf417Bit ? "✓ PDF417 ENABLED" : "✗ PDF417 NOT ENABLED";
+        setConfigStatus(statusMsg);
+        
+        const debugMsg = `Config: ${statusMsg} (formats=${formatIds.toString(16)})`;
         console.log(`[Barcode Scanner] ${debugMsg}`);
-        setDebugInfo(prev => [...prev.slice(-9), debugMsg].slice(-10));
+        setDebugInfo(prev => [...prev, debugMsg].slice(-10));
       } catch (error) {
         console.error("Error configuring barcode formats:", error);
-        const errorMsg = `Config Error: ${error.message}`;
-        setDebugInfo(prev => [...prev.slice(-9), errorMsg].slice(-10));
+        const errorMsg = `❌ Config failed: ${error.message}`;
+        setConfigStatus(errorMsg);
+        setDebugInfo(prev => [...prev, errorMsg].slice(-10));
       }
 
       // Register result receiver
@@ -183,8 +192,8 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         setHasFlash(!!capabilities?.torch);
       }
 
-      // Start capturing
-      await cvRouter.startCapturing("ReadSingleBarcode");
+      // Start capturing with ReadBarcodes template
+      await cvRouter.startCapturing("ReadBarcodes");
 
       setIsScanning(true);
     } catch (error) {
@@ -219,6 +228,7 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
     setCameraEnhancer(null);
     setScanCount(0);
     setDebugInfo([]);
+    setConfigStatus("Not configured");
   };
 
   const toggleFlash = async () => {
@@ -306,16 +316,23 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         
         {isScanning && (
           <>
-            <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-              <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-                <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
-                Scanning Active
-              </div>
-              {scanCount > 0 && (
-                <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
-                  {scanCount} scanned
+            <div className="absolute top-3 left-3 right-3 flex flex-col gap-2 pointer-events-none">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 bg-green-600 text-white px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+                  <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
+                  Scanning Active
                 </div>
-              )}
+                {scanCount > 0 && (
+                  <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-full text-xs font-medium shadow-lg">
+                    {scanCount} scanned
+                  </div>
+                )}
+              </div>
+              <div className={`px-3 py-1.5 rounded-md text-xs font-bold shadow-lg ${
+                configStatus.includes("✓") ? "bg-green-600 text-white" : "bg-red-600 text-white"
+              }`}>
+                {configStatus}
+              </div>
             </div>
             
             {/* Debug Panel - Shows most recent messages */}
