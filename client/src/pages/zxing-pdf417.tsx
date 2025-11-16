@@ -38,13 +38,25 @@ export default function ZXingPDF417() {
 
     return () => {
       stopCamera();
+      // Close AudioContext on unmount
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+        audioContextRef.current = null;
+      }
     };
   }, []);
+
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const playBeep = () => {
     if (!soundEnabled) return;
     
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    // Reuse or create AudioContext
+    if (!audioContextRef.current) {
+      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    
+    const audioContext = audioContextRef.current;
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -372,12 +384,12 @@ export default function ZXingPDF417() {
                   data-testid="input-file"
                 />
               </div>
-            </div>
-          </div>
 
-          {/* Mobile QR Code - Hidden on mobile, visible on desktop */}
-          <div className="hidden md:block">
-            <MobileQR path="/zxing-pdf417" />
+              {/* QR Code - Hidden on mobile devices */}
+              <div className="pointer-events-auto hidden md:block">
+                <MobileQR path="/zxing-pdf417" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
