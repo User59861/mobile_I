@@ -62,6 +62,8 @@ Preferred communication style: Simple, everyday language.
   - Retry logic and error handling for camera initialization
 - `ZXingPDF417` (route: `/zxing-pdf417`): Open-source driver's license scanner with identical UI to Dynamsoft II for side-by-side comparison
   - BrowserMultiFormatReader from @zxing/library configured specifically for PDF417 format
+  - Camera configuration matching Dynamsoft: 1920x1080 resolution, rear-facing camera
+  - Uses getUserMedia + decodeFromStream for explicit camera control
   - Automatic parsing of AAMVA driver's license fields (Name, DOB, Address, License #, etc.)
   - Fullscreen camera view with transparent overlay showing raw data
   - Sound feedback on detection with AudioContext reuse to prevent memory leaks
@@ -71,6 +73,10 @@ Preferred communication style: Simple, everyday language.
   - Page-specific QR code for mobile access
   - Comprehensive resource cleanup (ZXing controls, MediaStream, AudioContext)
 - `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
+  - Camera configuration matching Dynamsoft: 1920x1080 resolution, rear-facing camera
+  - Uses getUserMedia + decodeFromStream for explicit camera control
+  - Multi-format support (QR, PDF417, Data Matrix, Aztec, Code 128/39, EAN, UPC)
+  - Comprehensive resource cleanup (ZXing controls, MediaStream)
   - Page-specific QR code for mobile access
 - `ZXingBrowser`: Advanced scanner demo featuring:
   - Reader type selection (Multi-Format vs QR Code Only)

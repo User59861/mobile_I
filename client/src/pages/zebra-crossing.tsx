@@ -16,6 +16,8 @@ interface ScanResult {
 export default function ZebraCrossing() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const controlsRef = useRef<any>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [results, setResults] = useState<ScanResult[]>([]);
@@ -43,7 +45,14 @@ export default function ZebraCrossing() {
     setCodeReader(reader);
 
     return () => {
+      // Cleanup on unmount
+      if (controlsRef.current) {
+        controlsRef.current.stop();
+      }
       reader.reset();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
     };
   }, []);
 
@@ -52,8 +61,29 @@ export default function ZebraCrossing() {
 
     setIsInitializing(true);
     try {
-      await codeReader.decodeFromVideoDevice(
-        null,
+      // Request camera with same resolution as Dynamsoft (1920x1080)
+      const constraints: MediaStreamConstraints = {
+        video: {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          facingMode: 'environment'
+        }
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      // Store the MediaStream for cleanup
+      streamRef.current = stream;
+      
+      // Set the stream to the video element
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      // Start ZXing decoding on the already-streaming video element
+      const controls = await codeReader.decodeFromStream(
+        stream,
         videoRef.current,
         (result: Result | null, error: Error | undefined) => {
           if (result) {
@@ -79,6 +109,8 @@ export default function ZebraCrossing() {
           }
         }
       );
+
+      controlsRef.current = controls;
       setIsScanning(true);
       setIsInitializing(false);
     } catch (error) {
@@ -93,10 +125,29 @@ export default function ZebraCrossing() {
   };
 
   const stopScanning = () => {
+    // Stop ZXing controls
+    if (controlsRef.current) {
+      controlsRef.current.stop();
+      controlsRef.current = null;
+    }
+
+    // Reset ZXing reader
     if (codeReader) {
       codeReader.reset();
-      setIsScanning(false);
     }
+
+    // Stop MediaStream tracks
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+
+    // Clear video element
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+
+    setIsScanning(false);
   };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
