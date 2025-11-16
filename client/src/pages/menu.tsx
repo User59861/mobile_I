@@ -39,7 +39,7 @@ export default function Menu() {
                 <div className="rounded-full bg-primary/10 p-6">
                   <Camera className="h-12 w-12 text-primary" />
                 </div>
-                <CardTitle className="text-2xl">Dynamsoft</CardTitle>
+                <CardTitle className="text-2xl">Dynamsoft demo code</CardTitle>
               </CardHeader>
               <CardContent className="text-center pb-8">
                 <CardDescription className="text-base">

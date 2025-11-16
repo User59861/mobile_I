@@ -117,6 +117,21 @@ export default function DynamsoftII() {
 
       if (!cameraEnhancerRef.current && cameraViewRef.current) {
         cameraEnhancerRef.current = await CameraEnhancer.createInstance(cameraViewRef.current);
+        
+        // Configure scan region based on mode
+        if (scanMode === "zonal") {
+          // Focus on the middle-left area where driver's license barcodes typically appear
+          cameraEnhancerRef.current.setScanRegion({
+            x: 5,
+            y: 30,
+            width: 90,
+            height: 40,
+            isMeasuredInPercentage: true
+          });
+        } else {
+          // Full image scanning
+          cameraEnhancerRef.current.setScanRegion(null);
+        }
       }
 
       if (!routerRef.current) {
@@ -175,9 +190,15 @@ export default function DynamsoftII() {
         try {
           await cameraEnhancerRef.current.open();
         } catch (openError) {
-          console.warn("Camera open error:", openError);
+          console.warn("Camera open error, retrying:", openError);
           await new Promise(resolve => setTimeout(resolve, 1000));
-          await cameraEnhancerRef.current.open();
+          
+          try {
+            await cameraEnhancerRef.current.open();
+          } catch (retryError) {
+            console.error("Camera open retry failed:", retryError);
+            throw new Error("Failed to open camera after retry. Please check permissions and try again.");
+          }
         }
       }
 
@@ -196,12 +217,30 @@ export default function DynamsoftII() {
       setIsInitializing(false);
       setIsScanning(false);
       
+      if (routerRef.current) {
+        try {
+          routerRef.current.dispose();
+          routerRef.current = null;
+        } catch (e) {
+          console.warn("Router cleanup error:", e);
+        }
+      }
+      
+      if (cameraEnhancerRef.current) {
+        try {
+          cameraEnhancerRef.current.dispose();
+          cameraEnhancerRef.current = null;
+        } catch (e) {
+          console.warn("Camera enhancer cleanup error:", e);
+        }
+      }
+      
       if (cameraViewRef.current) {
         try {
           cameraViewRef.current.dispose();
           cameraViewRef.current = null;
         } catch (e) {
-          console.warn("Cleanup error:", e);
+          console.warn("Camera view cleanup error:", e);
         }
       }
       
@@ -346,18 +385,36 @@ export default function DynamsoftII() {
                 <div className="flex items-center gap-2">
                   <Badge variant={scanMode === "zonal" ? "default" : "outline"}>
                     <button
-                      onClick={() => setScanMode("zonal")}
+                      onClick={() => {
+                        setScanMode("zonal");
+                        if (cameraEnhancerRef.current) {
+                          cameraEnhancerRef.current.setScanRegion({
+                            x: 5,
+                            y: 30,
+                            width: 90,
+                            height: 40,
+                            isMeasuredInPercentage: true
+                          });
+                        }
+                      }}
                       className="px-2 py-1"
                       data-testid="button-zonal-mode"
+                      disabled={isInitializing}
                     >
                       Zonal Scan
                     </button>
                   </Badge>
                   <Badge variant={scanMode === "full" ? "default" : "outline"}>
                     <button
-                      onClick={() => setScanMode("full")}
+                      onClick={() => {
+                        setScanMode("full");
+                        if (cameraEnhancerRef.current) {
+                          cameraEnhancerRef.current.setScanRegion(null);
+                        }
+                      }}
                       className="px-2 py-1"
                       data-testid="button-full-mode"
+                      disabled={isInitializing}
                     >
                       Full Image
                     </button>
