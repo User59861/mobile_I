@@ -105,6 +105,42 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
       // Connect CameraEnhancer to Router
       cvRouter.setInput(enhancer);
 
+      // Configure barcode formats - explicitly enable PDF417
+      try {
+        const settings = await cvRouter.getSimplifiedSettings("ReadSingleBarcode");
+        
+        // Enable all common formats including PDF417
+        // Using the EnumBarcodeFormat values
+        settings.barcodeSettings.barcodeFormatIds = 
+          1 |        // BF_CODE_39
+          2 |        // BF_CODE_128
+          4 |        // BF_CODE_93
+          8 |        // BF_CODABAR
+          16 |       // BF_ITF
+          32 |       // BF_EAN_13
+          64 |       // BF_EAN_8
+          128 |      // BF_UPC_A
+          256 |      // BF_UPC_E
+          512 |      // BF_INDUSTRIAL_25
+          2048 |     // BF_PDF417 - THIS IS THE KEY ONE
+          4096 |     // BF_QR_CODE
+          8192 |     // BF_DATAMATRIX
+          16384;     // BF_AZTEC
+        
+        // Set expected barcode count (0 means at least one)
+        settings.barcodeSettings.expectedBarcodesCount = 0;
+        
+        await cvRouter.updateSettings("ReadSingleBarcode", settings);
+        
+        const debugMsg = `Enabled formats including PDF417`;
+        console.log(`[Barcode Scanner] ${debugMsg}`);
+        setDebugInfo(prev => [...prev.slice(-9), debugMsg].slice(-10));
+      } catch (error) {
+        console.error("Error configuring barcode formats:", error);
+        const errorMsg = `Warning: Could not configure formats`;
+        setDebugInfo(prev => [...prev.slice(-9), errorMsg].slice(-10));
+      }
+
       // Register result receiver
       const resultReceiver = {
         onCapturedResultReceived: (result: any) => {
