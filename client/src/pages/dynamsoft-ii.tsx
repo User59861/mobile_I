@@ -39,14 +39,34 @@ export default function DynamsoftII() {
 
   useEffect(() => {
     return () => {
-      if (routerRef.current) {
-        routerRef.current.dispose();
+      // Critical: Stop all camera resources IMMEDIATELY when unmounting
+      try {
+        if (routerRef.current) {
+          routerRef.current.stopCapturing();
+          routerRef.current.dispose();
+          routerRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping router:", e);
       }
-      if (cameraEnhancerRef.current) {
-        cameraEnhancerRef.current.dispose();
+
+      try {
+        if (cameraEnhancerRef.current) {
+          cameraEnhancerRef.current.close();
+          cameraEnhancerRef.current.dispose();
+          cameraEnhancerRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error closing camera enhancer:", e);
       }
-      if (cameraViewRef.current) {
-        cameraViewRef.current.dispose();
+
+      try {
+        if (cameraViewRef.current) {
+          cameraViewRef.current.dispose();
+          cameraViewRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error disposing camera view:", e);
       }
     };
   }, []);
@@ -124,20 +144,20 @@ export default function DynamsoftII() {
         try {
           await cameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
           console.log("[Dynamsoft] Resolution set to 1920x1080");
-          await remoteLogger.info("Dynamsoft: Resolution set to 1920x1080");
+          remoteLogger.info("Dynamsoft: Resolution set to 1920x1080");
         } catch (e) {
           console.log("[Dynamsoft] Resolution setting not supported, using default");
-          await remoteLogger.warn("Dynamsoft: Resolution setting not supported, using default");
+          remoteLogger.warn("Dynamsoft: Resolution setting not supported, using default");
         }
         
         // Log camera capabilities
         try {
           const videoSettings = (cameraEnhancerRef.current as any).getVideoSettings();
           console.log("[Dynamsoft] Video settings:", videoSettings);
-          await remoteLogger.info("Dynamsoft: Video settings retrieved", videoSettings);
+          remoteLogger.info("Dynamsoft: Video settings retrieved", videoSettings);
         } catch (e) {
           console.log("[Dynamsoft] Could not get video settings");
-          await remoteLogger.warn("Dynamsoft: Could not get video settings");
+          remoteLogger.warn("Dynamsoft: Could not get video settings");
         }
         
         // Configure scan region based on mode
@@ -252,7 +272,7 @@ export default function DynamsoftII() {
       setIsScanning(true);
       
       // Log successful camera start
-      await remoteLogger.info("Dynamsoft: Camera started successfully", {
+      remoteLogger.info("Dynamsoft: Camera started successfully", {
         scanMode,
         userAgent: navigator.userAgent
       });

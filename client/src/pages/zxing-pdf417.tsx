@@ -38,11 +38,56 @@ export default function ZXingPDF417() {
     codeReaderRef.current = new BrowserMultiFormatReader(hints);
 
     return () => {
-      stopCamera();
-      // Close AudioContext on unmount
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-        audioContextRef.current = null;
+      // Critical: Stop camera resources IMMEDIATELY when unmounting
+      try {
+        // Stop ZXing controls
+        if (controlsRef.current) {
+          controlsRef.current.stop();
+          controlsRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping controls:", e);
+      }
+
+      try {
+        // Reset ZXing reader
+        if (codeReaderRef.current) {
+          codeReaderRef.current.reset();
+        }
+      } catch (e) {
+        console.error("Error resetting reader:", e);
+      }
+
+      try {
+        // CRITICAL: Stop all MediaStream tracks immediately
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => {
+            track.stop();
+            console.log("Stopped track:", track.label);
+          });
+          streamRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping stream:", e);
+      }
+
+      try {
+        // Clear video element
+        if (videoRef.current) {
+          videoRef.current.srcObject = null;
+        }
+      } catch (e) {
+        console.error("Error clearing video:", e);
+      }
+
+      try {
+        // Close AudioContext on unmount
+        if (audioContextRef.current) {
+          audioContextRef.current.close();
+          audioContextRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error closing audio context:", e);
       }
     };
   }, []);
@@ -111,12 +156,12 @@ export default function ZXingPDF417() {
 
   const startCamera = async () => {
     if (!codeReaderRef.current || !videoRef.current) {
-      await remoteLogger.error("ZXing PDF417: Code reader or video ref not available");
+      remoteLogger.error("ZXing PDF417: Code reader or video ref not available");
       return;
     }
 
     setIsInitializing(true);
-    await remoteLogger.info("ZXing PDF417: Starting camera initialization");
+    remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
     try {
       // Request camera with same resolution as Dynamsoft (1920x1080)
@@ -128,9 +173,9 @@ export default function ZXingPDF417() {
         }
       };
 
-      await remoteLogger.info("ZXing PDF417: Requesting camera with constraints", constraints);
+      remoteLogger.info("ZXing PDF417: Requesting camera with constraints", constraints);
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      await remoteLogger.info("ZXing PDF417: Camera stream obtained");
+      remoteLogger.info("ZXing PDF417: Camera stream obtained");
 
       // Log actual camera settings
       const videoTrack = stream.getVideoTracks()[0];
@@ -146,10 +191,10 @@ export default function ZXingPDF417() {
       
       // Set the stream to the video element
       if (videoRef.current) {
-        await remoteLogger.info("ZXing PDF417: Setting stream to video element");
+        remoteLogger.info("ZXing PDF417: Setting stream to video element");
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        await remoteLogger.info("ZXing PDF417: Video element playing", {
+        remoteLogger.info("ZXing PDF417: Video element playing", {
           width: videoRef.current.videoWidth,
           height: videoRef.current.videoHeight
         });
@@ -158,7 +203,7 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
-      await remoteLogger.info("ZXing PDF417: Starting ZXing decoding");
+      remoteLogger.info("ZXing PDF417: Starting ZXing decoding");
       // Start ZXing decoding on the already-streaming video element
       const controls = await codeReaderRef.current.decodeFromStream(
         stream,
@@ -206,7 +251,7 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
-      await remoteLogger.info("ZXing PDF417: Camera started successfully");
+      remoteLogger.info("ZXing PDF417: Camera started successfully");
       
       toast({
         title: "Camera Started",
@@ -214,7 +259,7 @@ export default function ZXingPDF417() {
       });
     } catch (error) {
       console.error("Failed to start camera:", error);
-      await remoteLogger.error("ZXing PDF417: Camera start failed", {
+      remoteLogger.error("ZXing PDF417: Camera start failed", {
         error: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined
       });
