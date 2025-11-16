@@ -325,15 +325,17 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
               )}
             </div>
             
-            {/* Debug Panel */}
-            <div className="absolute bottom-3 left-3 right-3 bg-black/80 text-white text-[10px] p-2 rounded font-mono max-h-32 overflow-y-auto pointer-events-none">
-              <div className="font-bold mb-1">Debug Log:</div>
+            {/* Debug Panel - Shows most recent messages */}
+            <div className="absolute bottom-3 left-3 right-3 bg-black/90 text-white text-xs p-3 rounded-md font-mono shadow-lg pointer-events-none">
+              <div className="font-bold mb-2 text-yellow-300">📊 Debug Status:</div>
               {debugInfo.length === 0 ? (
-                <div className="text-yellow-300">Waiting for barcode detection...</div>
+                <div className="text-yellow-300">⏳ Waiting for barcode detection...</div>
               ) : (
-                debugInfo.map((info, i) => (
-                  <div key={i} className="text-green-300">{info}</div>
-                ))
+                <div className="space-y-1">
+                  {debugInfo.slice(-3).map((info, i) => (
+                    <div key={i} className="text-green-300 leading-tight">{info}</div>
+                  ))}
+                </div>
               )}
             </div>
           </>
