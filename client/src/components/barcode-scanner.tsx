@@ -232,8 +232,8 @@ export function BarcodeScanner({ onScan }: BarcodeScannerProps) {
         setHasFlash(!!capabilities?.torch);
       }
 
-      // Start capturing with ReadBarcodes template
-      await cvRouter.startCapturing("ReadBarcodes");
+      // Start capturing with ReadBarcodes_ReadRateFirst (prioritizes accuracy for PDF417)
+      await cvRouter.startCapturing("ReadBarcodes_ReadRateFirst");
 
       setIsScanning(true);
     } catch (error) {
