@@ -342,35 +342,10 @@ export default function ZXingPDF417() {
                 region
               });
               
-              // Update live data overlay
+              // Note: Results will be added only after user confirms via Save & Continue
+              // For now, just show the data overlay for quick visual feedback
               setLiveData(text);
-              
-              setResults(prev => {
-                const isDuplicate = prev.some(r => 
-                  r.text === text && 
-                  Date.now() - r.timestamp < 2000
-                );
-                
-                if (isDuplicate) return prev;
-
-                playBeep();
-
-                const scanResult: ScanResult = {
-                  text,
-                  format,
-                  timestamp: Date.now(),
-                  fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
-                };
-
-                toast({
-                  title: `${format} Detected`,
-                  description: scanResult.fields 
-                    ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
-                    : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-                });
-
-                return [scanResult, ...prev].slice(0, 50);
-              });
+              playBeep();
             }
           } catch (error) {
             // Silent fail - no barcode found in this frame
