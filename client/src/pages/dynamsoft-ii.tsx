@@ -352,7 +352,7 @@ export default function DynamsoftII() {
           <div className="flex items-center gap-3 flex-1">
             <ScanLine className="h-6 w-6 text-primary" />
             <div>
-              <h1 className="text-2xl font-bold text-foreground">Dynamsoft II</h1>
+              <h1 className="text-2xl font-bold text-foreground">Dynamsoft Demo</h1>
               <p className="text-xs text-muted-foreground">Driver's License Scanner</p>
             </div>
           </div>

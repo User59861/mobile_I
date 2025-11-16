@@ -2,7 +2,7 @@
 
 ## Overview
 
-A React-based web application featuring a menu system with four barcode scanning options: Dynamsoft II (driver's license scanner), Dynamsoft Demo (enterprise scanner), ZXing Crossing (ZXing library scanner), and ZXing Browser (advanced scanner features). The scanners support real-time camera scanning and image upload for multiple formats including PDF417, QR codes, Data Matrix, and linear barcodes. Built with React, TypeScript, Dynamsoft SDK, ZXing library, and shadcn/ui components.
+A React-based web application featuring a menu system with three barcode scanning options: Dynamsoft Demo (driver's license scanner), ZXing Crossing (ZXing library scanner), and ZXing Browser (advanced scanner features). The scanners support real-time camera scanning and image upload for multiple formats including PDF417, QR codes, Data Matrix, and linear barcodes. Built with React, TypeScript, Dynamsoft SDK, ZXing library, and shadcn/ui components.
 
 ## User Preferences
 
@@ -14,10 +14,9 @@ Preferred communication style: Simple, everyday language.
 
 **Framework**: React 18 with TypeScript using Vite as the build tool and development server.
 
-**Routing**: Wouter for lightweight client-side routing with five main pages:
-- `/` - Menu page with four scanner options (Dynamsoft II appears first)
-- `/dynamsoft-ii` - Driver's license PDF417 scanner with field parsing
-- `/dynamsoft` - Enterprise barcode scanner demo using Dynamsoft SDK
+**Routing**: Wouter for lightweight client-side routing with four main pages:
+- `/` - Menu page with three scanner options
+- `/dynamsoft-ii` - Dynamsoft Demo - Driver's license PDF417 scanner with field parsing
 - `/zebra-crossing` - Barcode scanner using BrowserMultiFormatReader from @zxing/library
 - `/zxing-browser` - Advanced scanner demo showcasing @zxing/browser features
 
@@ -50,8 +49,8 @@ Preferred communication style: Simple, everyday language.
 - **Result Handling**: Duplicate filtering, timestamp tracking, toast notifications
 
 **Key Pages**:
-- `Menu`: Landing page with four scanner cards (Dynamsoft II, Dynamsoft Demo, ZXing Crossing, ZXing Browser)
-- `DynamsoftII`: Driver's license scanner optimized for PDF417 barcodes
+- `Menu`: Landing page with three scanner cards (Dynamsoft Demo, ZXing Crossing, ZXing Browser)
+- `DynamsoftDemo` (route: `/dynamsoft-ii`): Driver's license scanner optimized for PDF417 barcodes
   - CameraView, CameraEnhancer, and CaptureVisionRouter from Dynamsoft SDK
   - Automatic parsing of AAMVA driver's license fields (Name, DOB, Address, License #, etc.)
   - Zonal scan vs Full image modes
@@ -60,7 +59,6 @@ Preferred communication style: Simple, everyday language.
   - Image upload support for offline scanning
   - Page-specific QR code for mobile access
   - Retry logic and error handling for camera initialization
-- `Dynamsoft`: Enterprise barcode scanner demo using Dynamsoft SDK
 - `ZebraCrossing`: Barcode scanner page with camera controls and scan results display using BrowserMultiFormatReader
   - Page-specific QR code for mobile access
 - `ZXingBrowser`: Advanced scanner demo featuring:

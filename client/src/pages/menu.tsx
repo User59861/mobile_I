@@ -20,7 +20,7 @@ export default function Menu() {
                 <div className="rounded-full bg-primary/10 p-6">
                   <ScanBarcode className="h-12 w-12 text-primary" />
                 </div>
-                <CardTitle className="text-2xl">Dynamsoft II</CardTitle>
+                <CardTitle className="text-2xl">Dynamsoft Demo</CardTitle>
               </CardHeader>
               <CardContent className="text-center pb-8">
                 <CardDescription className="text-base">
@@ -28,25 +28,6 @@ export default function Menu() {
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-dynamsoft-ii">
                   Scan License
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/dynamsoft">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft">
-              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
-                <div className="rounded-full bg-primary/10 p-6">
-                  <Camera className="h-12 w-12 text-primary" />
-                </div>
-                <CardTitle className="text-2xl">Dynamsoft Demo</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center pb-8">
-                <CardDescription className="text-base">
-                  Enterprise barcode scanning
-                </CardDescription>
-                <Button className="mt-6" size="lg" data-testid="button-dynamsoft">
-                  Start Scanning
                 </Button>
               </CardContent>
             </Card>
