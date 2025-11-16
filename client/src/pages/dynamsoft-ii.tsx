@@ -358,99 +358,129 @@ export default function DynamsoftII() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <header className="border-b border-border bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center gap-4">
-          <Link href="/">
-            <Button variant="ghost" size="icon" data-testid="button-back">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
-          <div className="flex items-center gap-3 flex-1">
-            <ScanLine className="h-6 w-6 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Dynamsoft II</h1>
-              <p className="text-xs text-muted-foreground">Driver's License Scanner</p>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            data-testid="button-sound-toggle"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-5 w-5" />
-            ) : (
-              <VolumeX className="h-5 w-5" />
-            )}
-          </Button>
-        </div>
-      </header>
-
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
-        <div className="space-y-8">
-          <Card data-testid="card-scanner">
-            <CardHeader>
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div>
-                  <CardTitle>PDF417 Barcode Scanner</CardTitle>
-                  <CardDescription>
-                    Scan driver's licenses and ID cards
-                  </CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={scanMode === "zonal" ? "default" : "outline"}>
-                    <button
-                      onClick={() => {
-                        setScanMode("zonal");
-                        if (cameraEnhancerRef.current) {
-                          cameraEnhancerRef.current.setScanRegion({
-                            x: 5,
-                            y: 30,
-                            width: 90,
-                            height: 40,
-                            isMeasuredInPercentage: true
-                          });
-                        }
-                      }}
-                      className="px-2 py-1"
-                      data-testid="button-zonal-mode"
-                      disabled={isInitializing}
-                    >
-                      Zonal Scan
-                    </button>
-                  </Badge>
-                  <Badge variant={scanMode === "full" ? "default" : "outline"}>
-                    <button
-                      onClick={() => {
-                        setScanMode("full");
-                        if (cameraEnhancerRef.current) {
-                          cameraEnhancerRef.current.setScanRegion({
-                            x: 0,
-                            y: 0,
-                            width: 100,
-                            height: 100,
-                            isMeasuredInPercentage: true
-                          });
-                        }
-                      }}
-                      className="px-2 py-1"
-                      data-testid="button-full-mode"
-                      disabled={isInitializing}
-                    >
-                      Full Image
-                    </button>
-                  </Badge>
+      {/* Fullscreen Camera View */}
+      <div className="relative flex-1 flex flex-col">
+        {/* Camera Container - Takes full remaining height */}
+        <div 
+          className="relative flex-1 bg-black"
+          data-testid="video-container"
+        >
+          <div ref={containerRef} className="dce-video-container w-full h-full"></div>
+          
+          {/* Top Controls Overlay */}
+          <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Link href="/">
+                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" data-testid="button-back">
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                </Link>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Dynamsoft II</h1>
+                  <p className="text-xs text-white/80">Driver's License Scanner</p>
                 </div>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex flex-wrap gap-4">
+              
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-white hover:bg-white/20"
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  data-testid="button-sound-toggle"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-5 w-5" />
+                  ) : (
+                    <VolumeX className="h-5 w-5" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Center Controls Overlay */}
+          {!isScanning && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+              <ScanLine className="h-20 w-20 text-white/60" />
+              <div className="text-center px-4">
+                <p className="text-xl font-semibold mb-2 text-white">Ready to Scan</p>
+                <p className="text-sm text-white/80">
+                  Click Camera to start scanning driver's licenses
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Live Data Overlay */}
+          {isScanning && liveData && (
+            <div className="absolute inset-0 flex items-end justify-center p-4 z-30 pointer-events-none">
+              <div className="bg-black/80 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
+                <div className="text-xs font-mono whitespace-pre-wrap break-all">
+                  {liveData}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Controls Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+            <div className="flex flex-col items-center gap-4">
+              {/* Mode Toggle */}
+              <div className="flex items-center gap-2">
+                <Badge variant={scanMode === "zonal" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
+                  <button
+                    onClick={() => {
+                      setScanMode("zonal");
+                      if (cameraEnhancerRef.current) {
+                        cameraEnhancerRef.current.setScanRegion({
+                          x: 5,
+                          y: 30,
+                          width: 90,
+                          height: 40,
+                          isMeasuredInPercentage: true
+                        });
+                      }
+                    }}
+                    className="px-3 py-1"
+                    data-testid="button-zonal-mode"
+                    disabled={isInitializing}
+                  >
+                    Zonal Scan
+                  </button>
+                </Badge>
+                <Badge variant={scanMode === "full" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
+                  <button
+                    onClick={() => {
+                      setScanMode("full");
+                      if (cameraEnhancerRef.current) {
+                        cameraEnhancerRef.current.setScanRegion({
+                          x: 0,
+                          y: 0,
+                          width: 100,
+                          height: 100,
+                          isMeasuredInPercentage: true
+                        });
+                      }
+                    }}
+                    className="px-3 py-1"
+                    data-testid="button-full-mode"
+                    disabled={isInitializing}
+                  >
+                    Full Image
+                  </button>
+                </Badge>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-3 justify-center pointer-events-auto">
                 {!isScanning ? (
                   <Button
                     onClick={startCamera}
                     disabled={isInitializing}
                     size="lg"
+                    className="bg-primary hover:bg-primary/90"
                     data-testid="button-start-camera"
                   >
                     {isInitializing ? (
@@ -481,6 +511,7 @@ export default function DynamsoftII() {
                   onClick={() => fileInputRef.current?.click()}
                   variant="outline"
                   size="lg"
+                  className="bg-white/10 border-white/40 text-white hover:bg-white/20"
                   disabled={isInitializing}
                   data-testid="button-upload"
                 >
@@ -498,85 +529,14 @@ export default function DynamsoftII() {
                 />
               </div>
 
-              <div 
-                className="relative bg-muted rounded-lg overflow-hidden aspect-video"
-                data-testid="video-container"
-              >
-                <div ref={containerRef} className="dce-video-container w-full h-full"></div>
-                {!isScanning && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10 pointer-events-none">
-                    <ScanLine className="h-16 w-16 text-muted-foreground" />
-                    <div className="text-center px-4">
-                      <p className="text-lg font-semibold mb-1">Ready to Scan</p>
-                      <p className="text-sm text-muted-foreground">
-                        Click Camera to start scanning driver's licenses
-                      </p>
-                    </div>
-                  </div>
-                )}
-                {isScanning && liveData && (
-                  <div className="absolute inset-0 flex items-end justify-center p-4 z-10 pointer-events-none">
-                    <div className="bg-black/70 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
-                      <div className="text-xs font-mono whitespace-pre-wrap break-all">
-                        {liveData}
-                      </div>
-                    </div>
-                  </div>
-                )}
+              {/* QR Code */}
+              <div className="pointer-events-auto">
+                <MobileQR path="/dynamsoft-ii" />
               </div>
-
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Badge variant="secondary">PDF417</Badge>
-                <span>Optimized for driver's licenses and ID cards</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <MobileQR path="/dynamsoft-ii" />
-
-          {results.length > 0 && (
-            <Card data-testid="card-results">
-              <CardHeader>
-                <CardTitle>Scan Results ({results.length})</CardTitle>
-                <CardDescription>Decoded barcode information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {results.map((result, index) => (
-                    <Card key={index} className="hover-elevate" data-testid={`result-${index}`}>
-                      <CardContent className="p-4">
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <Badge variant="default">{result.format}</Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(result.timestamp).toLocaleTimeString()}
-                            </span>
-                          </div>
-                          
-                          {result.fields && Object.keys(result.fields).length > 0 ? (
-                            <div className="grid gap-2">
-                              {Object.entries(result.fields).map(([key, value]) => (
-                                <div key={key} className="flex gap-2 text-sm">
-                                  <span className="font-medium text-muted-foreground min-w-32">{key}:</span>
-                                  <span className="font-mono">{value}</span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="font-mono text-sm break-all bg-muted p-2 rounded">
-                              {result.text}
-                            </p>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+            </div>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
