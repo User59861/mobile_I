@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Camera, ScanBarcode, Laptop } from "lucide-react";
+import { Camera, ScanBarcode, Laptop, Scan } from "lucide-react";
 
 export default function Menu() {
   return (
@@ -24,9 +24,28 @@ export default function Menu() {
               </CardHeader>
               <CardContent className="text-center pb-8">
                 <CardDescription className="text-base">
-                  Driver's license scanner
+                  Driver's license scanner (Proprietary SDK)
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-dynamsoft-ii">
+                  Scan License
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href="/zxing-pdf417">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-zxing-pdf417">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-green-500/10 p-6">
+                  <Scan className="h-12 w-12 text-green-600" />
+                </div>
+                <CardTitle className="text-2xl">ZXing PDF417</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Driver's license scanner (Open Source)
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-zxing-pdf417">
                   Scan License
                 </Button>
               </CardContent>

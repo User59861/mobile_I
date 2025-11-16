@@ -1,0 +1,437 @@
+import { useState, useRef, useEffect } from "react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
+import { MobileQR } from "@/components/mobile-qr";
+import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
+
+interface ScanResult {
+  text: string;
+  format: string;
+  timestamp: number;
+  fields?: Record<string, string>;
+}
+
+export default function ZXingPDF417() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [results, setResults] = useState<ScanResult[]>([]);
+  const [liveData, setLiveData] = useState<string>("");
+  const { toast } = useToast();
+
+  const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
+  const controlsRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    // Create reader configured for PDF417
+    const hints = new Map();
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+    
+    codeReaderRef.current = new BrowserMultiFormatReader(hints);
+
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
+  const playBeep = () => {
+    if (!soundEnabled) return;
+    
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 520;
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.1);
+  };
+
+  const parsePDF417Data = (text: string): Record<string, string> | undefined => {
+    const lines = text.split('\n');
+    if (lines.length < 5) return undefined;
+
+    const fields: Record<string, string> = {};
+    
+    const fieldPatterns = [
+      { key: 'Last Name', regex: /^DCS(.+)/ },
+      { key: 'First Name', regex: /^DAC(.+)/ },
+      { key: 'Middle Name', regex: /^DAD(.+)/ },
+      { key: 'License Number', regex: /^DAQ(.+)/ },
+      { key: 'DOB', regex: /^DBB(.+)/ },
+      { key: 'Sex', regex: /^DBC(.+)/ },
+      { key: 'Eye Color', regex: /^DAY(.+)/ },
+      { key: 'Height', regex: /^DAU(.+)/ },
+      { key: 'Address', regex: /^DAG(.+)/ },
+      { key: 'City', regex: /^DAI(.+)/ },
+      { key: 'State', regex: /^DAJ(.+)/ },
+      { key: 'ZIP', regex: /^DAK(.+)/ },
+      { key: 'Issue Date', regex: /^DBD(.+)/ },
+      { key: 'Expiration Date', regex: /^DBA(.+)/ },
+    ];
+
+    for (const line of lines) {
+      for (const { key, regex } of fieldPatterns) {
+        const match = line.match(regex);
+        if (match) {
+          fields[key] = match[1].trim();
+        }
+      }
+    }
+
+    return Object.keys(fields).length > 0 ? fields : undefined;
+  };
+
+  const startCamera = async () => {
+    if (!codeReaderRef.current || !videoRef.current) return;
+
+    setIsInitializing(true);
+    
+    try {
+      const controls = await codeReaderRef.current.decodeFromVideoDevice(
+        null, // Use default camera
+        videoRef.current,
+        (result, error) => {
+          if (result) {
+            const text = result.getText();
+            const format = result.getBarcodeFormat().toString();
+            
+            // Update live data overlay
+            setLiveData(text);
+            
+            setResults(prev => {
+              const isDuplicate = prev.some(r => 
+                r.text === text && 
+                Date.now() - r.timestamp < 2000
+              );
+              
+              if (isDuplicate) return prev;
+
+              playBeep();
+
+              const scanResult: ScanResult = {
+                text,
+                format,
+                timestamp: Date.now(),
+                fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+              };
+
+              toast({
+                title: `${format} Detected`,
+                description: scanResult.fields 
+                  ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+                  : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+              });
+
+              return [scanResult, ...prev].slice(0, 50);
+            });
+          }
+        }
+      );
+      
+      controlsRef.current = controls;
+      
+      // Store the MediaStream for cleanup
+      if (videoRef.current.srcObject) {
+        streamRef.current = videoRef.current.srcObject as MediaStream;
+      }
+      
+      setIsScanning(true);
+      setIsInitializing(false);
+      
+      toast({
+        title: "Camera Started",
+        description: "Position a driver's license PDF417 barcode in view",
+      });
+    } catch (error) {
+      console.error("Failed to start camera:", error);
+      toast({
+        title: "Camera Error",
+        description: error instanceof Error ? error.message : "Failed to start camera",
+        variant: "destructive",
+      });
+      setIsInitializing(false);
+    }
+  };
+
+  const stopCamera = () => {
+    // Stop ZXing controls
+    if (controlsRef.current) {
+      controlsRef.current.stop();
+      controlsRef.current = null;
+    }
+
+    // Reset ZXing reader
+    if (codeReaderRef.current) {
+      codeReaderRef.current.reset();
+    }
+
+    // Stop MediaStream tracks
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+
+    // Clear video element
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+
+    setIsScanning(false);
+    
+    toast({
+      title: "Camera Stopped",
+      description: "Scanner has been stopped",
+    });
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !codeReaderRef.current) return;
+
+    setIsInitializing(true);
+
+    try {
+      const result = await codeReaderRef.current.decodeFromImageUrl(URL.createObjectURL(file));
+      const text = result.getText();
+      const format = result.getBarcodeFormat().toString();
+
+      const scanResult: ScanResult = {
+        text,
+        format,
+        timestamp: Date.now(),
+        fields: format === "PDF_417" ? parsePDF417Data(text) : undefined
+      };
+
+      setResults(prev => [scanResult, ...prev].slice(0, 50));
+
+      toast({
+        title: `${format} Detected`,
+        description: scanResult.fields 
+          ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+          : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+      });
+    } catch (error) {
+      console.error("Failed to process image:", error);
+      toast({
+        title: "No Barcode Found",
+        description: "No PDF417 barcode detected in image",
+        variant: "destructive",
+      });
+    } finally {
+      setIsInitializing(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-black">
+      {/* Fullscreen Camera View */}
+      <div className="relative flex-1 flex flex-col overflow-hidden">
+        {/* Camera Container - Takes full remaining height */}
+        <div 
+          className="absolute inset-0 bg-black"
+          data-testid="video-container"
+        >
+          <video
+            ref={videoRef}
+            className="absolute inset-0 w-full h-full object-cover"
+            playsInline
+            autoPlay
+            muted
+            data-testid="video-element"
+          />
+          
+          {/* Top Controls Overlay */}
+          <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Link href="/">
+                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" data-testid="button-back">
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                </Link>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">ZXing PDF417</h1>
+                  <p className="text-xs text-white/80">Open Source Scanner</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-white hover:bg-white/20"
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  data-testid="button-sound-toggle"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-5 w-5" />
+                  ) : (
+                    <VolumeX className="h-5 w-5" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Center Controls Overlay */}
+          {!isScanning && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+              <ScanLine className="h-20 w-20 text-white/60" />
+              <div className="text-center px-4">
+                <p className="text-xl font-semibold mb-2 text-white">Ready to Scan</p>
+                <p className="text-sm text-white/80">
+                  Click Camera to start scanning driver's licenses
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Live Data Overlay */}
+          {liveData && (
+            <div className="absolute inset-0 flex items-end justify-center p-4 z-30 pointer-events-none">
+              <div className="bg-black/80 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
+                <div className="text-xs font-mono whitespace-pre-wrap break-all">
+                  {liveData}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Controls Overlay */}
+          <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+            <div className="flex flex-col items-center gap-4">
+              {/* Action Buttons */}
+              <div className="flex flex-wrap gap-3 justify-center pointer-events-auto">
+                {!isScanning ? (
+                  <Button
+                    onClick={startCamera}
+                    disabled={isInitializing}
+                    size="lg"
+                    className="bg-primary hover:bg-primary/90"
+                    data-testid="button-start-camera"
+                  >
+                    {isInitializing ? (
+                      <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        Starting Camera...
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="mr-2 h-5 w-5" />
+                        Camera
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={stopCamera}
+                    size="lg"
+                    variant="destructive"
+                    data-testid="button-stop-camera"
+                  >
+                    <CameraOff className="mr-2 h-5 w-5" />
+                    Stop Camera
+                  </Button>
+                )}
+
+                <Button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isInitializing}
+                  size="lg"
+                  variant="outline"
+                  className="bg-white/10 text-white border-white/40 hover:bg-white/20"
+                  data-testid="button-upload"
+                >
+                  <Upload className="mr-2 h-5 w-5" />
+                  Upload Image
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  data-testid="input-file"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Mobile QR Code - Hidden on mobile, visible on desktop */}
+          <div className="hidden md:block">
+            <MobileQR path="/zxing-pdf417" />
+          </div>
+        </div>
+      </div>
+
+      {/* Results Panel - Slides up from bottom */}
+      {results.length > 0 && (
+        <div className="absolute bottom-0 left-0 right-0 max-h-[40vh] bg-background border-t overflow-hidden z-50">
+          <div className="overflow-y-auto max-h-[40vh]">
+            <div className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Scan Results ({results.length})</h3>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setResults([])}
+                  data-testid="button-clear-results"
+                >
+                  Clear All
+                </Button>
+              </div>
+              
+              {results.map((result, index) => (
+                <div key={index} className="border rounded-lg p-3 space-y-2 bg-card" data-testid={`result-${index}`}>
+                  <div className="flex items-center justify-between">
+                    <Badge variant="secondary" data-testid={`badge-format-${index}`}>
+                      {result.format}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(result.timestamp).toLocaleTimeString()}
+                    </span>
+                  </div>
+
+                  {result.fields ? (
+                    <div className="space-y-1">
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        {Object.entries(result.fields).map(([key, value]) => (
+                          <div key={key}>
+                            <span className="text-muted-foreground">{key}: </span>
+                            <span className="font-mono">{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm font-mono break-all text-muted-foreground">
+                      {result.text}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
