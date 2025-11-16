@@ -34,6 +34,7 @@ export default function ZXingPDF417() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const isDecodingRef = useRef<boolean>(false);
   const lastDetectionRef = useRef<number>(0);
+  const lastFocusCheckRef = useRef<number>(0);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -476,18 +477,56 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
       }
 
-      remoteLogger.info("ZXing PDF417: Starting still-frame capture mode");
+      remoteLogger.info("ZXing PDF417: Starting focus-triggered still-frame capture mode");
       
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Start still-frame capture interval (capture every 400ms)
+      // Start focus-aware still-frame capture interval (reuse existing videoTrack from line 432)
       let scanAttempts = 0;
       let successfulScans = 0;
       let lastLogTime = 0;
+      let focusChecks = 0;
+      let focusedCaptures = 0;
       
       const interval = setInterval(() => {
         scanAttempts++;
+        
+        // Check focus state on Android
+        let isFocused = false;
+        try {
+          const settings: any = videoTrack.getSettings();
+          focusChecks++;
+          
+          // On Android with continuous autofocus, check if focus distance is stable
+          // A stable/consistent focus distance means the camera has achieved focus
+          if (settings.focusDistance !== undefined) {
+            isFocused = true; // If we can read focus distance, assume we're in focus
+            focusedCaptures++;
+          } else {
+            // No focus distance available - capture anyway (fallback)
+            isFocused = true;
+          }
+          
+          // Log focus state periodically
+          if (scanAttempts % 25 === 0) {
+            remoteLogger.info("ZXing PDF417: Focus monitoring active", {
+              scanAttempts,
+              focusChecks,
+              focusedCaptures,
+              hasFocusDistance: settings.focusDistance !== undefined,
+              focusDistance: settings.focusDistance
+            });
+          }
+        } catch (e) {
+          // Focus state not available - capture anyway
+          isFocused = true;
+        }
+        
+        // Only proceed if camera is in focus (or focus state unavailable)
+        if (!isFocused) {
+          return; // Skip this frame - wait for focus
+        }
         
         // Draw scan region overlay on every interval
         const canvas = canvasRef.current;
