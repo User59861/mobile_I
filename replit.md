@@ -87,8 +87,21 @@ Preferred communication style: Simple, everyday language.
     - ZXing library for barcode decoding
     - OpenAI integration via Replit AI Integrations for ID card OCR (no API key needed)
     - Gemini integration via Replit AI Integrations for payment card OCR (no API key needed)
+  - **Telemetry Collection:**
+    - TelemetryCollector captures comprehensive device and scan metrics
+    - Motion sensors with iOS permission handling (DeviceMotion/DeviceOrientation)
+    - GPS location (optional, requires user permission)
+    - IP geolocation via ipapi.co (ISP, city, region, country)
+    - Network Information API (connection type: 4g, wifi, etc.)
+    - Image metrics (file size, dimensions via HTMLImageElement.decode())
+    - Camera metadata (resolution, facing, autofocus duration)
+    - Scan metrics (retry attempts, total duration, stability detection)
+  - **Database Persistence:**
+    - All scans saved to PostgreSQL with full telemetry
+    - UI displays "Telemetry Saved" badge for scans with database IDs
+    - API endpoint POST /api/scans with Zod validation
   - **Resource Management:**
-    - Comprehensive cleanup (ZXing controls, MediaStream, AudioContext, OpenAI client)
+    - Comprehensive cleanup (ZXing controls, MediaStream, AudioContext, TelemetryCollector, OpenAI client)
   - Page-specific QR code for mobile access
 
 ### Backend Architecture
@@ -97,7 +110,7 @@ Preferred communication style: Simple, everyday language.
 
 **Server Setup**: HTTP server with middleware for JSON parsing, request logging, and development tooling. Custom logging middleware tracks API requests with timing and response data.
 
-**Storage Interface**: Abstracted storage layer with in-memory implementation (`MemStorage`) for user data. Interface designed for future database integration with methods for CRUD operations.
+**Storage Interface**: Database storage using PostgreSQL via Drizzle ORM with type-safe CRUD operations. Stores scan data with comprehensive telemetry including device info, motion sensors, GPS, IP geolocation, camera metadata, and image metrics.
 
 **Development Tools**: 
 - Vite integration for HMR and development server
@@ -107,33 +120,41 @@ Preferred communication style: Simple, everyday language.
 **API Structure**: RESTful API endpoints prefixed with `/api`:
 - `/api/ocr/id` - POST endpoint for ID card text extraction using OpenAI Vision
 - `/api/ocr/card` - POST endpoint for payment card information extraction using Gemini Vision
+- `/api/scans` - POST endpoint for creating scan records with comprehensive telemetry (Zod validation)
+- `/api/scans` - GET endpoint for retrieving scans with pagination (limit/offset support)
+- `/api/scans/:scanId` - GET endpoint for retrieving single scan with full telemetry
 - `/api/logs` - Remote logging endpoints for mobile device debugging
 
 ### Data Storage Solutions
 
-**Current Implementation**: In-memory storage using JavaScript Maps for session-based data persistence. Suitable for development and demo purposes.
+**Current Implementation**: PostgreSQL database via Neon serverless driver with Drizzle ORM for type-safe database operations. All scan data with comprehensive telemetry is persisted to the database.
 
-**Database Configuration**: Drizzle ORM configured for PostgreSQL via Neon serverless driver, though not actively used. Schema defines user model with UUID primary keys. Migration files stored in `/migrations` directory.
+**Database Configuration**: Drizzle ORM configured for PostgreSQL via Neon serverless driver. Database stores complete scan records with telemetry fields. Push schema changes with `npm run db:push` or `npm run db:push --force` for data-loss scenarios.
 
-**Session Management**: Express-session with connect-pg-simple for PostgreSQL session storage (configured but not fully implemented).
+**Telemetry Storage**: Comprehensive scan telemetry persisted to `scans` table including:
+- **Device Info**: User agent, screen dimensions, pixel ratio, language, timezone, platform
+- **Camera Info**: Resolution, facing direction (front/back), autofocus duration, capture timestamp
+- **Motion Sensors**: Device orientation (alpha, beta, gamma), motion data (x, y, z), stability detection
+- **Location**: GPS coordinates (latitude/longitude/accuracy), IP geolocation (city/region/country)
+- **Network**: Connection type (4g, wifi, slow-2g, ethernet), ISP from IP data
+- **Scan Metrics**: Retry attempts, total duration, image file size, image dimensions
+- **Scan Data**: Raw text, parsed fields (for PDF417), OCR text, card data, API responses
 
-**Client-Side Storage**: Scan results maintained in React component state with deduplication logic. Results limited to 50 most recent scans.
+**Client-Side Storage**: Scan results maintained in React component state for UI display with real-time updates. Backend persists all data to database.
 
 ### Schema Design
 
-**BarcodeResult Schema** (Zod):
-- `id`: Unique identifier for each scan
-- `text`: Decoded barcode content
-- `format`: Barcode type (QR_CODE, EAN_13, etc.)
-- `confidence`: Optional confidence score
-- `timestamp`: Scan time in milliseconds
+**Scans Table** (PostgreSQL):
+- **Core Fields**: `id` (serial), `scanId` (unique UUID), `useCase` (PDF417/OCR-ID/OCR-Card), `isSuccessful`, `timestamp`
+- **Scan Data**: `rawText`, `imageDataUrl`, `parsedFields` (JSON), `ocrText`, `cardData` (JSON), `apiResponse` (JSON), `apiProvider`, `errorMessage`
+- **Device Telemetry**: `userAgent`, `screenWidth`, `screenHeight`, `pixelRatio`, `language`, `timezone`, `platform`
+- **Camera Telemetry**: `cameraResolution`, `cameraFacing`, `autofocusDuration`, `captureTimestamp`
+- **Motion Telemetry**: `deviceOrientation` (JSON: alpha/beta/gamma), `deviceMotion` (JSON: x/y/z), `isDeviceStable`
+- **Location Telemetry**: `gpsLatitude`, `gpsLongitude`, `gpsAccuracy`, `ipAddress`, `ipCity`, `ipRegion`, `ipCountry`, `ipLatitude`, `ipLongitude`
+- **Network Telemetry**: `connectionType` (4g/wifi/ethernet), `isp` (from IP data)
+- **Scan Metrics**: `retryAttempts`, `totalScanDuration`, `imageFileSize`, `imageWidth`, `imageHeight`
 
-**ScanMode Type**: Union type for "camera" or "upload" modes.
-
-**User Schema** (Database, not actively used):
-- `id`: UUID primary key
-- `username`: String identifier
-- Additional fields as defined in schema
+**insertScanSchema** (Zod): Validates POST /api/scans requests with all telemetry fields marked as optional (graceful degradation when sensors unavailable)
 
 ## External Dependencies
 
