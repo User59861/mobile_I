@@ -421,7 +421,7 @@ export default function DynamsoftII() {
           )}
 
           {/* Live Data Overlay */}
-          {isScanning && liveData && (
+          {liveData && (
             <div className="absolute inset-0 flex items-end justify-center p-4 z-30 pointer-events-none">
               <div className="bg-black/80 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
                 <div className="text-xs font-mono whitespace-pre-wrap break-all">
