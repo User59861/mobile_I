@@ -125,6 +125,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Scan storage endpoints
+  // Create a new scan with telemetry
+  app.post("/api/scans", async (req, res) => {
+    try {
+      const scanData = req.body;
+      
+      if (!scanData.scanId || !scanData.useCase) {
+        return res.status(400).json({ error: "scanId and useCase are required" });
+      }
+
+      const scan = await storage.createScan(scanData);
+      
+      res.json({ success: true, scan });
+    } catch (error) {
+      console.error("Error saving scan:", error);
+      res.status(500).json({ 
+        error: "Failed to save scan",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get scan by scanId
+  app.get("/api/scans/:scanId", async (req, res) => {
+    try {
+      const { scanId } = req.params;
+      const scan = await storage.getScan(scanId);
+      
+      if (!scan) {
+        return res.status(404).json({ error: "Scan not found" });
+      }
+      
+      res.json(scan);
+    } catch (error) {
+      console.error("Error retrieving scan:", error);
+      res.status(500).json({ 
+        error: "Failed to retrieve scan",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get recent scans
+  app.get("/api/scans", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const scans = await storage.getRecentScans(limit);
+      
+      res.json(scans);
+    } catch (error) {
+      console.error("Error retrieving scans:", error);
+      res.status(500).json({ 
+        error: "Failed to retrieve scans",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // OCR endpoint for payment cards using Gemini
   app.post("/api/ocr/card", async (req, res) => {
     if (!isGeminiConfigured()) {

@@ -7,6 +7,7 @@ import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLi
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
+import { TelemetryCollector } from "@/lib/telemetry";
 
 type UseCase = "pdf417" | "ocr-id" | "ocr-card";
 
@@ -74,6 +75,8 @@ export default function ZXingPDF417() {
   const isDecodingRef = useRef<boolean>(false);
   const lastDetectionRef = useRef<number>(0);
   const lastFocusCheckRef = useRef<number>(0);
+  const telemetryCollectorRef = useRef<TelemetryCollector | null>(null);
+  const scanStartTimeRef = useRef<number>(0);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -154,6 +157,16 @@ export default function ZXingPDF417() {
         }
       } catch (e) {
         console.error("Error closing audio context:", e);
+      }
+
+      try {
+        // Cleanup telemetry collector
+        if (telemetryCollectorRef.current) {
+          telemetryCollectorRef.current.cleanup();
+          telemetryCollectorRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error cleaning up telemetry:", e);
       }
     };
   }, []);
@@ -347,6 +360,79 @@ export default function ZXingPDF417() {
     oscillator.stop(audioContext.currentTime + 0.1);
   };
 
+  // Save scan data with comprehensive telemetry to database
+  const saveScanToDatabase = async (
+    useCase: UseCase,
+    imageDataUrl: string,
+    rawText: string,
+    parsedFields: Record<string, string> | undefined,
+    ocrText: string | undefined,
+    cardData: any | undefined,
+    apiResponse: any | undefined,
+    apiProvider: string,
+    retryAttempts: number,
+    isSuccessful: boolean = true
+  ) => {
+    try {
+      if (!telemetryCollectorRef.current || !videoRef.current) return;
+
+      // Collect comprehensive telemetry
+      const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(retryAttempts);
+      
+      // Add camera metadata
+      const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+        videoRef.current,
+        'environment',
+        3000 // 3-second autofocus delay
+      );
+      
+      // Add image metrics
+      const imageMetrics = telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      
+      // Generate unique scan ID
+      const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      
+      // Prepare scan data
+      const scanData = {
+        scanId,
+        useCase,
+        rawText: rawText || null,
+        imageDataUrl: imageDataUrl || null,
+        parsedFields: parsedFields ? JSON.stringify(parsedFields) : null,
+        ocrText: ocrText || null,
+        cardData: cardData ? JSON.stringify(cardData) : null,
+        apiResponse: apiResponse ? JSON.stringify(apiResponse) : null,
+        apiProvider,
+        isSuccessful,
+        
+        // Device telemetry
+        ...telemetry,
+        ...cameraMetadata,
+        ...imageMetrics,
+      };
+      
+      // Send to API
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(scanData),
+      });
+      
+      if (response.ok) {
+        remoteLogger.info("Scan saved to database", { scanId });
+      } else {
+        remoteLogger.error("Failed to save scan to database", {
+          status: response.status,
+          statusText: response.statusText
+        });
+      }
+    } catch (error) {
+      remoteLogger.error("Error saving scan to database", { error });
+    }
+  };
+
   // Processing handlers for each use case
   const processPDF417 = async (imageDataUrl: string, attempt: number = 1): Promise<boolean> => {
     const codeReader = codeReaderRef.current;
@@ -396,6 +482,20 @@ export default function ZXingPDF417() {
             ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
             : text.substring(0, 50),
         });
+        
+        // Save scan with telemetry to database
+        await saveScanToDatabase(
+          'pdf417',
+          imageDataUrl,
+          text,
+          scanResult.fields,
+          undefined,
+          undefined,
+          { format, result: text.substring(0, 200) },
+          'zxing',
+          attempt - 1,
+          true
+        );
         
         setRetryAttempt(0);
         setIsProcessing(false);
@@ -463,6 +563,20 @@ export default function ZXingPDF417() {
         title: "✅ ID Text Extracted!",
         description: "Successfully extracted text from ID card",
       });
+      
+      // Save scan with telemetry to database
+      await saveScanToDatabase(
+        'ocr-id',
+        imageDataUrl,
+        '',
+        undefined,
+        extractedText,
+        undefined,
+        data,
+        'openai',
+        0,
+        true
+      );
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ ID OCR failed", {
@@ -529,6 +643,20 @@ export default function ZXingPDF417() {
         title: "✅ Card Info Extracted!",
         description: "Successfully extracted payment card information",
       });
+      
+      // Save scan with telemetry to database
+      await saveScanToDatabase(
+        'ocr-card',
+        imageDataUrl,
+        '',
+        undefined,
+        undefined,
+        { cardInfo: extractedText },
+        data,
+        'gemini',
+        0,
+        true
+      );
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       remoteLogger.error("❌ Card OCR failed", {
@@ -719,6 +847,20 @@ export default function ZXingPDF417() {
       
       setIsScanning(true);
       setIsInitializing(false);
+      
+      // Initialize telemetry collector
+      telemetryCollectorRef.current = new TelemetryCollector();
+      scanStartTimeRef.current = Date.now();
+      
+      // Start motion tracking (will prompt for permission on iOS)
+      try {
+        await telemetryCollectorRef.current.startMotionTracking();
+        // Fetch IP geolocation in background
+        telemetryCollectorRef.current.fetchIPGeolocation();
+        remoteLogger.info("ZXing PDF417: Telemetry tracking started");
+      } catch (error) {
+        remoteLogger.warn("ZXing PDF417: Could not start telemetry tracking", { error });
+      }
       
       // Draw scan region box on canvas - EXACT ORIGINAL CODE
       const drawScanRegion = () => {
