@@ -89,13 +89,18 @@ export default function ZebraCrossing() {
         await videoRef.current.play();
       }
 
-      remoteLogger.info("Zebra Crossing: Starting ZXing decoding");
+      remoteLogger.info("Zebra Crossing: Starting ZXing decoding with multi-format support");
+      
+      let scanAttempts = 0;
+      let lastErrorLog = 0;
       
       // Start ZXing decoding on the already-streaming video element
       const controls = await codeReader.decodeFromStream(
         stream,
         videoRef.current,
         (result: Result | null, error: Error | undefined) => {
+          scanAttempts++;
+          
           if (result) {
             const newResult: ScanResult = {
               text: result.getText(),
@@ -103,9 +108,10 @@ export default function ZebraCrossing() {
               timestamp: Date.now(),
             };
 
-            remoteLogger.info("Zebra Crossing: Barcode detected", {
+            remoteLogger.info("Zebra Crossing: Barcode detected!", {
               format: newResult.format,
-              textLength: newResult.text.length
+              textLength: newResult.text.length,
+              scanAttempts
             });
 
             setResults((prev) => {
@@ -121,6 +127,17 @@ export default function ZebraCrossing() {
               }
               return prev;
             });
+          } else if (error) {
+            // Log errors periodically (every 3 seconds) to avoid spam
+            const now = Date.now();
+            if (now - lastErrorLog > 3000) {
+              remoteLogger.warn("Zebra Crossing: Multi-format decode attempts ongoing", {
+                scanAttempts,
+                errorName: error.name,
+                errorMessage: error.message
+              });
+              lastErrorLog = now;
+            }
           }
         }
       );
