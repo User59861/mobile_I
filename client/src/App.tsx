@@ -4,13 +4,17 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
-import Home from "@/pages/home";
+import Menu from "@/pages/menu";
+import Dinosaurs from "@/pages/dinosaurs";
+import ZebraCrossing from "@/pages/zebra-crossing";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={Menu} />
+      <Route path="/dinosaurs" component={Dinosaurs} />
+      <Route path="/zebra-crossing" component={ZebraCrossing} />
       <Route component={NotFound} />
     </Switch>
   );

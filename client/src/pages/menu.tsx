@@ -1,0 +1,58 @@
+import { Link } from "wouter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Bone, ScanBarcode } from "lucide-react";
+
+export default function Menu() {
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <header className="border-b border-border bg-card sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4">
+          <h1 className="text-2xl font-bold text-foreground">Select an Option</h1>
+        </div>
+      </header>
+
+      <main className="flex-1 container mx-auto px-4 py-12 max-w-4xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Link href="/dinosaurs">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dinosaurs">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-primary/10 p-6">
+                  <Bone className="h-12 w-12 text-primary" />
+                </div>
+                <CardTitle className="text-2xl">Dinosaurs</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Explore the world of dinosaurs
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-dinosaurs">
+                  Enter
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href="/zebra-crossing">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-zebra-crossing">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-primary/10 p-6">
+                  <ScanBarcode className="h-12 w-12 text-primary" />
+                </div>
+                <CardTitle className="text-2xl">Zebra Crossing</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Scan barcodes with ZXing library
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-zebra-crossing">
+                  Start Scanning
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
