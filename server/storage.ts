@@ -72,6 +72,8 @@ export class DbStorage implements IStorage {
         totalScanDuration: scans.totalScanDuration,
         isSuccessful: scans.isSuccessful,
         errorMessage: scans.errorMessage,
+        cameraCount: scans.cameraCount,
+        cameraFingerprints: scans.cameraFingerprints, // Include for fraud detection
       })
       .from(scans)
       .orderBy(desc(scans.timestamp))
