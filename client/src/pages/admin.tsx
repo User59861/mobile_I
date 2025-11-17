@@ -756,6 +756,7 @@ export default function Admin() {
                         <TableRow>
                           <TableHead>Timestamp</TableHead>
                           <TableHead>Type</TableHead>
+                          <TableHead>Device</TableHead>
                           <TableHead>Preview</TableHead>
                           <TableHead>Attempts</TableHead>
                           <TableHead>Duration</TableHead>
@@ -781,6 +782,15 @@ export default function Admin() {
                                 <Badge>OCR Payment Card</Badge>
                               ) : (
                                 <Badge variant="outline">Unknown</Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {scan.platform ? (
+                                <Badge variant="outline" className="font-mono text-xs" data-testid={`badge-platform-${scan.id}`}>
+                                  {scan.platform}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
                               )}
                             </TableCell>
                             <TableCell className="max-w-xs truncate">
