@@ -2245,55 +2245,51 @@ export default function ZXingPDF417() {
 
           {/* iOS Auto-Save Success Overlay - Shows after successful iOS barcode scan */}
           {iosAutoSaveSuccess && (
-            <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/95 pointer-events-auto">
-              <div className="max-w-2xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
-                <div className="p-8 flex flex-col items-center gap-6">
-                  {/* Captured Image with Green Checkmark Overlay */}
-                  <div className="relative w-full max-w-lg">
-                    <img 
-                      src={iosAutoSaveSuccess.imageDataUrl} 
-                      alt="Captured barcode" 
-                      className="w-full h-auto rounded-lg border-2 border-green-500"
-                    />
-                    {/* Green Checkmark Overlay */}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="bg-green-500/90 rounded-full p-6 shadow-2xl">
-                        <CheckCircle className="h-24 w-24 text-white" strokeWidth={2.5} />
-                      </div>
-                    </div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 z-50 bg-black pointer-events-auto">
+              {/* Captured Image with Green Checkmark Overlay */}
+              <div className="relative w-full max-w-lg mb-8">
+                <img 
+                  src={iosAutoSaveSuccess.imageDataUrl} 
+                  alt="Captured barcode" 
+                  className="w-full h-auto rounded-sm"
+                />
+                {/* Green Checkmark Overlay */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="bg-green-500/95 rounded-full p-8 shadow-2xl backdrop-blur-sm">
+                    <CheckCircle className="h-32 w-32 text-white" strokeWidth={3} />
                   </div>
-                  
-                  {/* Success Message */}
-                  <div className="text-center">
-                    <h2 className="text-3xl font-bold text-green-500 mb-2">
-                      Scan Saved!
-                    </h2>
-                    {iosAutoSaveSuccess.parsedFields && (
-                      <p className="text-lg text-muted-foreground">
-                        License for {iosAutoSaveSuccess.parsedFields['First Name'] || ''} {iosAutoSaveSuccess.parsedFields['Last Name'] || ''}
-                      </p>
-                    )}
-                  </div>
-                  
-                  {/* OK Button */}
-                  <Button
-                    onClick={() => {
-                      setIosAutoSaveSuccess(null);
-                      setLiveData("");
-                      setCapturedImage(null);
-                      toast({
-                        title: "Ready to Scan",
-                        description: "Camera ready for next scan",
-                      });
-                    }}
-                    size="lg"
-                    className="bg-green-600 hover:bg-green-700 min-w-[200px]"
-                    data-testid="button-ios-ok"
-                  >
-                    OK
-                  </Button>
                 </div>
               </div>
+              
+              {/* Success Message */}
+              <div className="text-center mb-8">
+                <h2 className="text-4xl font-bold text-green-400 mb-3">
+                  Scan Saved!
+                </h2>
+                {iosAutoSaveSuccess.parsedFields && (
+                  <p className="text-xl text-white/80">
+                    {iosAutoSaveSuccess.parsedFields['First Name'] || ''} {iosAutoSaveSuccess.parsedFields['Last Name'] || ''}
+                  </p>
+                )}
+              </div>
+              
+              {/* OK Button */}
+              <Button
+                onClick={() => {
+                  setIosAutoSaveSuccess(null);
+                  setLiveData("");
+                  setCapturedImage(null);
+                  toast({
+                    title: "Ready to Scan",
+                    description: "Camera ready for next scan",
+                  });
+                }}
+                size="lg"
+                className="bg-green-500 hover:bg-green-600 text-white min-w-[240px] h-14 text-lg font-semibold rounded-full"
+                data-testid="button-ios-ok"
+              >
+                OK
+              </Button>
             </div>
           )}
 
