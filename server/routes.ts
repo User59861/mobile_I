@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { insertScanSchema, insertDeviceInfoSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
 interface RemoteLog {
   timestamp: string;
@@ -76,6 +77,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/logs", (req, res) => {
     remoteLogs.length = 0;
     res.json({ success: true });
+  });
+
+  // Object Storage: Get presigned upload URL for scan images
+  app.post("/api/scan-images/upload", async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const { uploadURL, objectPath } = await objectStorageService.getScanImageUploadURL();
+      res.json({ uploadURL, objectPath });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ 
+        error: "Failed to get upload URL",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Object Storage: Serve scan images from storage
+  app.get("/objects/:objectPath(*)", async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      await objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error serving object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.status(404).json({ error: "Image not found" });
+      }
+      res.status(500).json({ 
+        error: "Failed to serve image",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
   });
 
   // OCR endpoint for ID cards
