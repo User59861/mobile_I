@@ -71,6 +71,8 @@ export const scans = pgTable("scans", {
   cameraFacing: varchar("camera_facing"), // 'user' or 'environment'
   autofocusDuration: integer("autofocus_duration"), // milliseconds
   captureTimestamp: varchar("capture_timestamp"),
+  cameraCount: integer("camera_count"), // Total number of cameras available on device
+  availableCameras: jsonb("available_cameras"), // Array of { deviceId, label, kind, facingMode? }
   
   // Motion & orientation sensors - Initial (when camera starts)
   initialDeviceOrientation: jsonb("initial_device_orientation"), // { alpha, beta, gamma } at scan start
@@ -147,6 +149,8 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   cameraFacing: z.string().optional().nullable(),
   autofocusDuration: z.number().optional().nullable(),
   captureTimestamp: z.string().optional().nullable(),
+  cameraCount: z.number().optional().nullable(),
+  availableCameras: z.any().optional().nullable(),
   initialDeviceOrientation: z.any().optional().nullable(),
   initialDeviceMotion: z.any().optional().nullable(),
   finalDeviceOrientation: z.any().optional().nullable(),
