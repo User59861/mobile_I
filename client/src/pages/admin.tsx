@@ -230,13 +230,197 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
             {device.deviceType} • ID: {device.id}
           </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="info" className="w-full">
+        <Tabs defaultValue="fingerprint" className="w-full">
           <TabsList className="w-full justify-start rounded-none border-b bg-muted/50">
+            <TabsTrigger value="fingerprint">Device Fingerprint</TabsTrigger>
             <TabsTrigger value="info">Device Info</TabsTrigger>
             <TabsTrigger value="capabilities">Camera Capabilities</TabsTrigger>
             <TabsTrigger value="constraints">Optimal Constraints</TabsTrigger>
             <TabsTrigger value="useragent">User Agent</TabsTrigger>
           </TabsList>
+          
+          <TabsContent value="fingerprint" className="p-6 space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Fingerprint className="w-5 h-5" />
+                What Makes This Device Type Unique
+              </h3>
+              <p className="text-sm text-muted-foreground mb-6">
+                These characteristics distinguish this device type from others and enable device fingerprinting.
+              </p>
+            </div>
+
+            {/* Core Device Identification */}
+            <div className="border rounded-lg p-4 bg-card">
+              <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Core Identification</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="border-l-2 border-primary pl-3">
+                  <div className="text-xs text-muted-foreground mb-1">Device Type</div>
+                  <Badge className="font-mono">{device.deviceType}</Badge>
+                </div>
+                <div className="border-l-2 border-primary pl-3">
+                  <div className="text-xs text-muted-foreground mb-1">Platform</div>
+                  <div className="font-mono text-sm">{device.platform || 'Unknown'}</div>
+                </div>
+                <div className="border-l-2 border-primary pl-3">
+                  <div className="text-xs text-muted-foreground mb-1">OS Version</div>
+                  <div className="font-mono text-sm">{extractOsVersion(device.userAgent) || 'Unknown'}</div>
+                </div>
+                <div className="border-l-2 border-primary pl-3">
+                  <div className="text-xs text-muted-foreground mb-1">Camera Count</div>
+                  <div className="font-mono text-sm">
+                    {device.cameraCount !== null && device.cameraCount !== undefined ? 
+                      `${device.cameraCount} camera${device.cameraCount !== 1 ? 's' : ''}` : 
+                      'Unknown'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Camera Hardware Fingerprint */}
+            {device.cameraCapabilities && (
+              <div className="border rounded-lg p-4 bg-card">
+                <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Camera Hardware Fingerprint</h4>
+                <div className="space-y-3">
+                  {(() => {
+                    const caps = device.cameraCapabilities as any;
+                    return (
+                      <div className="grid grid-cols-2 gap-4">
+                        {caps.width && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Resolution Width</div>
+                            <div className="font-mono text-sm">
+                              {caps.width.min} - {caps.width.max} px
+                            </div>
+                          </div>
+                        )}
+                        {caps.height && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Resolution Height</div>
+                            <div className="font-mono text-sm">
+                              {caps.height.min} - {caps.height.max} px
+                            </div>
+                          </div>
+                        )}
+                        {caps.frameRate && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Frame Rate</div>
+                            <div className="font-mono text-sm">
+                              {caps.frameRate.min} - {caps.frameRate.max} fps
+                            </div>
+                          </div>
+                        )}
+                        {caps.aspectRatio && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Aspect Ratio</div>
+                            <div className="font-mono text-sm">
+                              {caps.aspectRatio.min?.toFixed(2)} - {caps.aspectRatio.max?.toFixed(2)}
+                            </div>
+                          </div>
+                        )}
+                        {caps.facingMode && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Facing Mode</div>
+                            <div className="font-mono text-sm">
+                              {Array.isArray(caps.facingMode) ? caps.facingMode.join(', ') : caps.facingMode}
+                            </div>
+                          </div>
+                        )}
+                        {caps.focusMode && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Focus Modes</div>
+                            <div className="font-mono text-sm">
+                              {Array.isArray(caps.focusMode) ? caps.focusMode.join(', ') : caps.focusMode}
+                            </div>
+                          </div>
+                        )}
+                        {caps.torch !== undefined && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Torch/Flash</div>
+                            <Badge variant={caps.torch ? 'default' : 'secondary'}>
+                              {caps.torch ? 'Available' : 'Not Available'}
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {/* Device Type Fingerprint (if available) */}
+            {device.deviceTypeFingerprint && (
+              <div className="border rounded-lg p-4 bg-card">
+                <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Additional Hardware Fingerprint</h4>
+                <div className="space-y-2">
+                  {(() => {
+                    const fingerprint = device.deviceTypeFingerprint as any;
+                    return (
+                      <div className="grid grid-cols-2 gap-4">
+                        {fingerprint.cpuCores && (
+                          <div className="border-l-2 border-green-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">CPU Cores</div>
+                            <div className="font-mono text-sm">{fingerprint.cpuCores} cores</div>
+                          </div>
+                        )}
+                        {fingerprint.ramGB && (
+                          <div className="border-l-2 border-green-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">RAM</div>
+                            <div className="font-mono text-sm">{fingerprint.ramGB} GB</div>
+                          </div>
+                        )}
+                        {fingerprint.maxTouchPoints !== undefined && (
+                          <div className="border-l-2 border-green-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Touch Points</div>
+                            <div className="font-mono text-sm">
+                              {fingerprint.maxTouchPoints} {fingerprint.maxTouchPoints === 0 ? '(Desktop)' : '(Mobile/Tablet)'}
+                            </div>
+                          </div>
+                        )}
+                        {fingerprint.screenResolution && (
+                          <div className="border-l-2 border-green-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Screen Resolution</div>
+                            <div className="font-mono text-sm">{fingerprint.screenResolution}</div>
+                          </div>
+                        )}
+                        {fingerprint.webglRenderer && (
+                          <div className="border-l-2 border-green-500 pl-3 col-span-2">
+                            <div className="text-xs text-muted-foreground mb-1">GPU Renderer</div>
+                            <div className="font-mono text-sm">{fingerprint.webglRenderer}</div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
+            {/* Fingerprint Summary */}
+            <div className="border rounded-lg p-4 bg-muted/50">
+              <h4 className="font-semibold mb-2 text-sm">Fingerprint Summary</h4>
+              <p className="text-xs text-muted-foreground">
+                This device type can be uniquely identified by the combination of:
+              </p>
+              <ul className="text-xs text-muted-foreground mt-2 space-y-1 list-disc list-inside">
+                <li>Operating System: <span className="font-mono">{device.deviceType} {extractOsVersion(device.userAgent)}</span></li>
+                <li>Platform: <span className="font-mono">{device.platform || 'Unknown'}</span></li>
+                {device.cameraCount && (
+                  <li>Camera Count: <span className="font-mono">{device.cameraCount}</span></li>
+                )}
+                {device.cameraCapabilities && (
+                  <li>Camera Resolution: <span className="font-mono">
+                    {(device.cameraCapabilities as any).width?.max}x{(device.cameraCapabilities as any).height?.max}
+                  </span></li>
+                )}
+                <li>User Agent Hash: <span className="font-mono">{device.userAgent.substring(0, 50)}...</span></li>
+              </ul>
+              <p className="text-xs text-muted-foreground mt-3 italic">
+                These combined attributes create a unique signature that distinguishes this device type from all others in the system.
+              </p>
+            </div>
+          </TabsContent>
           
           <TabsContent value="info" className="p-6 space-y-4">
             <div className="grid grid-cols-2 gap-4">
