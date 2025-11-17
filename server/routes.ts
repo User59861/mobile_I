@@ -275,8 +275,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               webglVendor: scan.webglVendor,
               hardwareConcurrency: scan.hardwareConcurrency,
               maxTouchPoints: scan.maxTouchPoints,
-              cameraDeviceIds,
-              cameraGroupIds,
+              cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
+              cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
             },
             cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
             cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
@@ -496,6 +496,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error fetching individual device:", error);
       res.status(500).json({ 
         error: "Failed to fetch individual device data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Backfill individual devices from historical scans
+  app.post("/api/individual-devices/backfill", async (req, res) => {
+    try {
+      console.log("[Backfill] Starting individual device backfill from historical scans...");
+      
+      const allScans = await storage.getAllScans(1000);
+      const results = {
+        totalScans: allScans.length,
+        processed: 0,
+        devicesCreated: 0,
+        scansUpdated: 0,
+        skipped: 0,
+        errors: 0,
+      };
+      
+      for (const scan of allScans) {
+        try {
+          results.processed++;
+          
+          // Skip if already has individualDeviceId
+          if (scan.individualDeviceId) {
+            results.skipped++;
+            continue;
+          }
+          
+          // Generate fingerprint hash
+          const fingerprintHash = generateIndividualDeviceFingerprintHash(scan);
+          
+          if (!fingerprintHash) {
+            results.skipped++;
+            console.log(`[Backfill] Skipped scan ${scan.scanId} - insufficient telemetry`);
+            continue;
+          }
+          
+          // Extract camera identifiers
+          const cameraDeviceIds: string[] = [];
+          const cameraGroupIds: string[] = [];
+          
+          if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+            for (const cam of scan.cameraFingerprints as any[]) {
+              if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
+              if (cam.groupId) cameraGroupIds.push(cam.groupId);
+            }
+          }
+          
+          // Check if device already exists
+          const existingDevice = await storage.getIndividualDevice(fingerprintHash);
+          const isNewDevice = !existingDevice;
+          
+          // Upsert individual device
+          const individualDevice = await storage.upsertIndividualDevice({
+            deviceFingerprintHash: fingerprintHash,
+            individualFingerprint: {
+              userAgent: scan.userAgent,
+              webglRenderer: scan.webglRenderer,
+              webglVendor: scan.webglVendor,
+              hardwareConcurrency: scan.hardwareConcurrency,
+              maxTouchPoints: scan.maxTouchPoints,
+              cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
+              cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
+            },
+            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
+            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
+          });
+          
+          if (isNewDevice) {
+            results.devicesCreated++;
+          }
+          
+          // Update scan with device ID
+          await storage.updateScan(scan.scanId, { individualDeviceId: individualDevice.id });
+          results.scansUpdated++;
+          
+          if (results.processed % 10 === 0) {
+            console.log(`[Backfill] Progress: ${results.processed}/${results.totalScans} scans processed`);
+          }
+        } catch (scanError) {
+          results.errors++;
+          console.error(`[Backfill] Error processing scan ${scan.scanId}:`, scanError);
+        }
+      }
+      
+      console.log("[Backfill] Complete:", results);
+      res.json({ success: true, results });
+    } catch (error) {
+      console.error("[Backfill] Fatal error:", error);
+      res.status(500).json({ 
+        error: "Backfill failed",
         details: error instanceof Error ? error.message : String(error)
       });
     }
