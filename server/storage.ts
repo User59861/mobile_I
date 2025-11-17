@@ -50,6 +50,7 @@ export class DbStorage implements IStorage {
         scanId: scans.scanId,
         useCase: scans.useCase,
         timestamp: scans.timestamp,
+        imageUrl: scans.imageUrl, // Include imageUrl (small URL string, not large base64)
         // Exclude rawText, ocrText, apiResponse, imageDataUrl (all can be very large)
         parsedFields: scans.parsedFields,
         cardData: scans.cardData,

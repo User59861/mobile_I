@@ -49,13 +49,14 @@ export class ObjectStorageService {
   }
 
   // Get upload URL for a new scan image
-  async getScanImageUploadURL(): Promise<{ uploadURL: string; objectPath: string }> {
+  async getScanImageUploadURL(contentType: string = 'image/jpeg', extension: string = 'jpg'): Promise<{ uploadURL: string; objectPath: string }> {
     const privateObjectDir = this.getPrivateObjectDir();
     const objectId = randomUUID();
-    const fullPath = `${privateObjectDir}/scan-images/${objectId}.jpg`;
+    const fullPath = `${privateObjectDir}/scan-images/${objectId}.${extension}`;
 
     console.log('[ObjectStorage] Upload - privateObjectDir:', privateObjectDir);
     console.log('[ObjectStorage] Upload - fullPath:', fullPath);
+    console.log('[ObjectStorage] Upload - contentType:', contentType);
 
     const { bucketName, objectName } = parseObjectPath(fullPath);
     console.log('[ObjectStorage] Upload - bucketName:', bucketName);
@@ -66,10 +67,11 @@ export class ObjectStorageService {
       objectName,
       method: "PUT",
       ttlSec: 900, // 15 minutes
+      contentType, // Use provided content type for GCS signature
     });
 
     // Return normalized path for database storage
-    const normalizedPath = `/objects/scan-images/${objectId}.jpg`;
+    const normalizedPath = `/objects/scan-images/${objectId}.${extension}`;
     console.log('[ObjectStorage] Upload - normalized path returned:', normalizedPath);
     
     return { uploadURL, objectPath: normalizedPath };
@@ -178,18 +180,26 @@ async function signObjectURL({
   objectName,
   method,
   ttlSec,
+  contentType,
 }: {
   bucketName: string;
   objectName: string;
   method: "GET" | "PUT" | "DELETE" | "HEAD";
   ttlSec: number;
+  contentType?: string;
 }): Promise<string> {
-  const request = {
+  const request: any = {
     bucket_name: bucketName,
     object_name: objectName,
     method,
     expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
   };
+  
+  // Add content_type if provided (required for PUT operations)
+  if (contentType) {
+    request.content_type = contentType;
+  }
+  
   const response = await fetch(
     `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
     {

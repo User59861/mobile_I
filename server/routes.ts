@@ -82,8 +82,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Object Storage: Get presigned upload URL for scan images
   app.post("/api/scan-images/upload", async (req, res) => {
     try {
+      const { contentType = 'image/jpeg' } = req.body;
+      
+      // Validate content type against allowlist and derive extension server-side
+      const typeToExtension: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+      };
+      
+      const extension = typeToExtension[contentType.toLowerCase()];
+      if (!extension) {
+        return res.status(400).json({ 
+          error: "Invalid content type",
+          details: `Content type must be one of: ${Object.keys(typeToExtension).join(', ')}`
+        });
+      }
+      
       const objectStorageService = new ObjectStorageService();
-      const { uploadURL, objectPath } = await objectStorageService.getScanImageUploadURL();
+      const { uploadURL, objectPath } = await objectStorageService.getScanImageUploadURL(contentType, extension);
       res.json({ uploadURL, objectPath });
     } catch (error) {
       console.error("Error getting upload URL:", error);
