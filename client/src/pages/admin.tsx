@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -672,6 +672,31 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
   );
 }
 
+interface FraudFlag {
+  type: 'emulator' | 'gps_mismatch' | 'hardware_inconsistent' | 'motion_anomaly' | 'user_agent_spoof' | 'camera_mismatch';
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  description: string;
+  details?: Record<string, any>;
+}
+
+interface FraudAnalysis {
+  scanId: string;
+  riskScore: number;
+  flags: FraudFlag[];
+  deviceFingerprint: string;
+  isHighRisk: boolean;
+}
+
+interface FraudAnalysisResponse {
+  analyses: FraudAnalysis[];
+  summary: {
+    totalScans: number;
+    highRiskScans: number;
+    totalFlags: number;
+    averageRiskScore: number;
+  };
+}
+
 export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
   const { toast } = useToast();
@@ -684,8 +709,14 @@ export default function Admin() {
     queryKey: ['/api/scans'],
   });
 
+  const { data: fraudData, isLoading: fraudLoading } = useQuery<FraudAnalysisResponse>({
+    queryKey: ['/api/fraud-analysis'],
+  });
+
   const devices = deviceData?.devices || [];
   const scans = scanData?.scans || [];
+  const fraudAnalyses = fraudData?.analyses || [];
+  const fraudSummary = fraudData?.summary;
   
   const filteredDevices = devices.filter(device => 
     device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -729,6 +760,10 @@ export default function Admin() {
             <TabsTrigger value="devices" className="gap-2">
               <Database className="w-4 h-4" />
               Devices
+            </TabsTrigger>
+            <TabsTrigger value="fraud" className="gap-2">
+              <Shield className="w-4 h-4" />
+              Fraud Detection
             </TabsTrigger>
           </TabsList>
 
@@ -956,6 +991,203 @@ export default function Admin() {
           </CardContent>
         </Card>
           </TabsContent>
+
+          <TabsContent value="fraud" className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Analyzed</CardDescription>
+              <CardTitle className="text-3xl">{fraudSummary?.totalScans || 0}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription className="flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" />
+                High Risk Scans
+              </CardDescription>
+              <CardTitle className="text-3xl text-destructive">{fraudSummary?.highRiskScans || 0}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Flags</CardDescription>
+              <CardTitle className="text-3xl">{fraudSummary?.totalFlags || 0}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Avg Risk Score</CardDescription>
+              <CardTitle className="text-3xl">{fraudSummary?.averageRiskScore || 0}</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Fraud Analysis Results</CardTitle>
+            <CardDescription>
+              Scans analyzed for fraud patterns and anomalies
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {fraudLoading ? (
+              <div className="text-center py-8 text-muted-foreground">
+                Analyzing scans for fraud patterns...
+              </div>
+            ) : fraudAnalyses.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No scans to analyze
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Scan ID</TableHead>
+                      <TableHead>Risk Score</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Flags</TableHead>
+                      <TableHead>Device Fingerprint</TableHead>
+                      <TableHead>Details</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fraudAnalyses
+                      .sort((a, b) => b.riskScore - a.riskScore)
+                      .map((analysis) => (
+                        <TableRow 
+                          key={analysis.scanId} 
+                          data-testid={`row-fraud-${analysis.scanId}`}
+                          className={analysis.isHighRisk ? 'bg-destructive/5' : ''}
+                        >
+                          <TableCell>
+                            <code className="text-xs font-mono">{analysis.scanId.substring(0, 20)}...</code>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className="w-16">
+                                <Badge 
+                                  variant={
+                                    analysis.riskScore >= 75 ? 'destructive' : 
+                                    analysis.riskScore >= 50 ? 'default' : 
+                                    analysis.riskScore >= 25 ? 'secondary' : 
+                                    'outline'
+                                  }
+                                  data-testid={`badge-risk-${analysis.scanId}`}
+                                >
+                                  {analysis.riskScore}
+                                </Badge>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {analysis.isHighRisk ? (
+                              <Badge variant="destructive" className="gap-1">
+                                <AlertTriangle className="w-3 h-3" />
+                                High Risk
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline">Normal</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              {analysis.flags.length === 0 ? (
+                                <span className="text-sm text-muted-foreground">None</span>
+                              ) : (
+                                analysis.flags.map((flag, idx) => (
+                                  <Badge 
+                                    key={idx}
+                                    variant={
+                                      flag.severity === 'critical' ? 'destructive' :
+                                      flag.severity === 'high' ? 'default' :
+                                      'secondary'
+                                    }
+                                    className="text-xs"
+                                  >
+                                    {flag.type.replace('_', ' ')}
+                                  </Badge>
+                                ))
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <code className="text-xs text-muted-foreground">
+                              {analysis.deviceFingerprint.substring(0, 30)}...
+                            </code>
+                          </TableCell>
+                          <TableCell>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button variant="ghost" size="sm" data-testid={`button-view-fraud-${analysis.scanId}`}>
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                                <DialogHeader>
+                                  <DialogTitle>Fraud Analysis Details</DialogTitle>
+                                  <DialogDescription>
+                                    Risk assessment for scan {analysis.scanId}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                  <div>
+                                    <h4 className="font-semibold mb-2">Risk Score: {analysis.riskScore}/100</h4>
+                                    <p className="text-sm text-muted-foreground">
+                                      {analysis.isHighRisk ? 'This scan has been flagged as high risk and requires review.' : 'This scan appears to be within normal parameters.'}
+                                    </p>
+                                  </div>
+                                  
+                                  {analysis.flags.length > 0 && (
+                                    <div>
+                                      <h4 className="font-semibold mb-2">Anomaly Flags ({analysis.flags.length})</h4>
+                                      <div className="space-y-3">
+                                        {analysis.flags.map((flag, idx) => (
+                                          <div key={idx} className="p-3 border rounded-md">
+                                            <div className="flex items-center gap-2 mb-1">
+                                              <Badge variant={
+                                                flag.severity === 'critical' ? 'destructive' :
+                                                flag.severity === 'high' ? 'default' :
+                                                flag.severity === 'medium' ? 'secondary' :
+                                                'outline'
+                                              }>
+                                                {flag.severity.toUpperCase()}
+                                              </Badge>
+                                              <span className="font-medium">{flag.type.replace('_', ' ')}</span>
+                                            </div>
+                                            <p className="text-sm text-muted-foreground">{flag.description}</p>
+                                            {flag.details && (
+                                              <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto">
+                                                {JSON.stringify(flag.details, null, 2)}
+                                              </pre>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  <div>
+                                    <h4 className="font-semibold mb-2">Device Fingerprint</h4>
+                                    <code className="text-xs bg-muted p-2 rounded block overflow-x-auto">
+                                      {analysis.deviceFingerprint}
+                                    </code>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
         </Tabs>
       </div>
     </div>
