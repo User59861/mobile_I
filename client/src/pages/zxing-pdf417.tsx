@@ -12,7 +12,7 @@ import { TelemetryCollector } from "@/lib/telemetry";
 import { discoverCameraCapabilities, generateOptimalConstraints, getCapabilitiesSummary, type CameraCapabilities, type OptimalConstraints } from "@/lib/cameraConfig";
 import exampleTexasDL from "@assets/BackTexasDL_1763353203258.jpg";
 
-type UseCase = "pdf417" | "ocr-id" | "ocr-card";
+type UseCase = "pdf417" | "pdf417-2" | "ocr-id" | "ocr-card";
 
 interface UseCaseConfig {
   id: UseCase;
@@ -26,6 +26,13 @@ const USE_CASES: UseCaseConfig[] = [
   {
     id: "pdf417",
     label: "PDF417 Barcode",
+    description: "Decode barcode on back of ID",
+    icon: ScanLine,
+    overlayText: "Align barcode within frame"
+  },
+  {
+    id: "pdf417-2",
+    label: "PDF417-2 Barcode",
     description: "Decode barcode on back of ID",
     icon: ScanLine,
     overlayText: "Align barcode within frame"
@@ -567,13 +574,13 @@ export default function ZXingPDF417() {
         // iOS-specific: Auto-save immediately and show success overlay
         const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
         
-        if (isIOS && selectedUseCase === 'pdf417') {
+        if (isIOS && (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2')) {
           // Auto-save to database immediately for iOS barcode scans
           playBeep();
           
           // Save to database
           const scanId = await saveScanToDatabase(
-            'pdf417',
+            selectedUseCase,
             imageDataUrl,
             text,
             parsedFields,
@@ -1079,7 +1086,7 @@ export default function ZXingPDF417() {
       isSuccessful: false,
       errorMessage,
       retryAttempts: attempt,
-      apiProvider: useCase === 'pdf417' ? 'zxing' : useCase === 'ocr-id' ? 'openai' : 'gemini',
+      apiProvider: (useCase === 'pdf417' || useCase === 'pdf417-2') ? 'zxing' : useCase === 'ocr-id' ? 'openai' : 'gemini',
       ...telemetryData,
     };
 
@@ -1323,6 +1330,7 @@ export default function ZXingPDF417() {
       // Map use case to property name (kebab-case to camelCase)
       const useCasePropertyMap: Record<UseCase, keyof OptimalConstraints> = {
         'pdf417': 'pdf417',
+        'pdf417-2': 'pdf417', // Use same constraints as pdf417
         'ocr-id': 'ocrId',
         'ocr-card': 'ocrCard'
       };
@@ -1571,7 +1579,7 @@ export default function ZXingPDF417() {
         const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
         
         let instructionText = currentUseCase?.overlayText || 'Position item here';
-        if (isIOS && selectedUseCase === 'pdf417') {
+        if (isIOS && (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2')) {
           instructionText = 'Hold barcode close to frame and slowly move backwards';
         }
         
@@ -1590,7 +1598,7 @@ export default function ZXingPDF417() {
       }, 100);
       
       // Enable example mode for PDF417 - show example, don't start scanning yet
-      if (selectedUseCase === 'pdf417') {
+      if (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2') {
         setShowExampleMode(true);
         remoteLogger.info("ZXing PDF417: Example mode enabled - waiting for user to click OK");
         return; // Don't start capture process yet
@@ -1678,6 +1686,7 @@ export default function ZXingPDF417() {
             
             switch (selectedUseCase as UseCase) {
               case "pdf417":
+              case "pdf417-2":
                 success = await processPDF417(imageDataUrl, attemptNumber);
                 
                 // If PDF417 failed and we have attempts left, retry SILENTLY
@@ -1718,7 +1727,7 @@ export default function ZXingPDF417() {
                   
                   // Save failed scan to database
                   const errorMsg = "Could not decode PDF417 barcode after 5 attempts" + (isIOS ? " (Vision API fallback also failed)" : "");
-                  await saveFailedScan('pdf417', errorMsg);
+                  await saveFailedScan(selectedUseCase, errorMsg);
                   
                   // iOS: Show red X overlay with saved image
                   if (isIOS) {
@@ -1803,7 +1812,7 @@ export default function ZXingPDF417() {
         isSuccessful: false,
         errorMessage: `Camera initialization failed: ${errorMsg}`,
         retryAttempts: 0,
-        apiProvider: selectedUseCase === 'pdf417' ? 'zxing' : selectedUseCase === 'ocr-id' ? 'openai' : 'gemini',
+        apiProvider: (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2') ? 'zxing' : selectedUseCase === 'ocr-id' ? 'openai' : 'gemini',
         userAgent: navigator.userAgent,
         screenWidth: window.screen.width,
         screenHeight: window.screen.height,
@@ -1904,7 +1913,7 @@ export default function ZXingPDF417() {
             }
             
             const errorMsg = "Could not decode PDF417 barcode after 5 attempts" + (isIOS ? " (Vision API fallback also failed)" : "");
-            await saveFailedScan('pdf417', errorMsg);
+            await saveFailedScan(selectedUseCase, errorMsg);
             
             if (isIOS) {
               setIosAutoSaveFailure({
@@ -2009,7 +2018,7 @@ export default function ZXingPDF417() {
       const scanData = {
         scanId,
         useCase: pendingScan.useCase,
-        rawText: pendingScan.useCase === 'pdf417' ? (pendingScan.text || null) : null,
+        rawText: (pendingScan.useCase === 'pdf417' || pendingScan.useCase === 'pdf417-2') ? (pendingScan.text || null) : null,
         imageDataUrl: pendingScan.imageDataUrl || null,
         parsedFields: pendingScan.parsedFields || null,
         ocrText: pendingScan.ocrText || null,
@@ -2254,7 +2263,7 @@ export default function ZXingPDF417() {
               <div className="max-w-4xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
                 <div className="bg-green-600 text-white p-4">
                   <h2 className="text-2xl font-bold">
-                    ✅ {pendingScan.useCase === 'pdf417' ? 'Barcode Decoded!' : 
+                    ✅ {(pendingScan.useCase === 'pdf417' || pendingScan.useCase === 'pdf417-2') ? 'Barcode Decoded!' : 
                         pendingScan.useCase === 'ocr-id' ? 'ID Card Scanned!' : 
                         'Payment Card Scanned!'}
                   </h2>
@@ -2278,7 +2287,7 @@ export default function ZXingPDF417() {
                   </TabsList>
                   
                   <TabsContent value="fields" className="p-6 max-h-[50vh] overflow-y-auto">
-                    {pendingScan.useCase === 'pdf417' && (
+                    {(pendingScan.useCase === 'pdf417' || pendingScan.useCase === 'pdf417-2') && (
                       pendingScan.parsedFields ? (
                         <div className="space-y-3">
                           <h3 className="font-semibold text-lg mb-4">Driver's License Information</h3>
@@ -2513,7 +2522,7 @@ export default function ZXingPDF417() {
           )}
 
           {/* Example Mode - Shows example image inside green scan region */}
-          {showExampleMode && selectedUseCase === 'pdf417' && (
+          {showExampleMode && (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2') && (
             <div 
               className="absolute z-40 flex items-center justify-center"
               style={{
