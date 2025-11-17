@@ -1587,9 +1587,14 @@ export default function Admin() {
                         {scans.map((scan: any) => (
                           <TableRow key={scan.id} data-testid={`row-scan-${scan.id}`}>
                             <TableCell>
-                              <span className="text-sm">
-                                {new Date(scan.timestamp).toLocaleString()}
-                              </span>
+                              <div className="flex flex-col gap-1">
+                                <code className="text-xs font-mono text-muted-foreground">
+                                  {scan.scanId}
+                                </code>
+                                <span className="text-sm">
+                                  {new Date(scan.timestamp).toLocaleString()}
+                                </span>
+                              </div>
                             </TableCell>
                             <TableCell>
                               {scan.useCase === 'pdf417' ? (
@@ -2234,7 +2239,23 @@ export default function Admin() {
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Device Type ID:</span>
-                      <Badge variant="outline">{selectedIndividualDevice.deviceTypeId || 'Unknown'}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{selectedIndividualDevice.deviceTypeId || 'Unknown'}</Badge>
+                        {selectedIndividualDevice.deviceTypeId && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setIndividualDeviceDetailOpen(false);
+                              setActiveTab('device-types');
+                            }}
+                            data-testid="button-view-device-type-from-individual"
+                          >
+                            <Database className="w-3 h-3 mr-1" />
+                            View Device Type
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Risk Score:</span>
