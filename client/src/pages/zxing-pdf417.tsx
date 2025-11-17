@@ -2482,7 +2482,7 @@ export default function ZXingPDF417() {
           <canvas
             ref={canvasRef}
             className="absolute inset-0 w-full h-full pointer-events-none"
-            style={{ objectFit: 'cover' }}
+            style={{ objectFit: 'cover', background: 'transparent' }}
             data-testid="scan-region-canvas"
           />
           
