@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>iOS Device Info Report</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 1rem;
+      background: #f5f5f5;
+    }
+    h1 {
+      font-size: 1.2rem;
+    }
+    button {
+      margin: 0.25rem 0.25rem 0.25rem 0;
+      padding: 0.4rem 0.7rem;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      background: #fff;
+    }
+    pre {
+      background: #111;
+      color: #0f0;
+      padding: 0.75rem;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 70vh;
+      overflow: auto;
+      font-size: 0.8rem;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>iOS Device Info Report</h1>
+  <p class="note">
+    Runs in any modern browser. Some fields may be <code>null</code> or missing depending on iOS privacy limits.
+  </p>
+
+  <div>
+    <button id="refreshBtn">Refresh Info</button>
+    <button id="geoBtn">Request Geolocation</button>
+    <button id="motionBtn">Request Motion/Orientation</button>
+    <button id="cameraBtn">Test Camera/Mic Access</button>
+  </div>
+
+  <pre id="output">{}</pre>
+
+  <script>
+    async function collectDeviceInfo() {
+      const info = {
+        timestamp: new Date().toISOString()
+      };
+
+      info.navigator = {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        vendor: navigator.vendor,
+        language: navigator.language,
+        languages: navigator.languages,
+        cookieEnabled: navigator.cookieEnabled,
+        onLine: navigator.onLine,
+        doNotTrack: navigator.doNotTrack ?? null
+      };
+
+      info.hardware = {
+        hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+        deviceMemory: navigator.deviceMemory ?? null,
+        maxTouchPoints: navigator.maxTouchPoints ?? 0,
+        oscpu: navigator.oscpu ?? null
+      };
+
+      info.screen = {
+        width: screen.width,
+        height: screen.height,
+        availWidth: screen.availWidth,
+        availHeight: screen.availHeight,
+        colorDepth: screen.colorDepth,
+        pixelDepth: screen.pixelDepth,
+        devicePixelRatio: window.devicePixelRatio
+      };
+
+      info.viewport = {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        outerWidth: window.outerWidth,
+        outerHeight: window.outerHeight
+      };
+
+      try {
+        const opts = Intl.DateTimeFormat().resolvedOptions();
+        info.locale = {
+          timeZone: opts.timeZone,
+          calendar: opts.calendar,
+          numberingSystem: opts.numberingSystem,
+          locale: opts.locale
+        };
+      } catch (e) {
+        info.locale = { error: e.message };
+      }
+
+      function storageAvailable(type) {
+        try {
+          const storage = window[type];
+          const x = "__storage_test__";
+          storage.setItem(x, x);
+          storage.removeItem(x);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      info.storage = {
+        localStorage: storageAvailable("localStorage"),
+        sessionStorage: storageAvailable("sessionStorage"),
+        indexedDB: !!window.indexedDB
+      };
+
+      const conn =
+        navigator.connection ||
+        navigator.mozConnection ||
+        navigator.webkitConnection ||
+        null;
+
+      if (conn) {
+        info.network = {
+          effectiveType: conn.effectiveType ?? null,
+          downlink: conn.downlink ?? null,
+          rtt: conn.rtt ?? null,
+          saveData: conn.saveData ?? null,
+          type: conn.type ?? null
+        };
+      } else {
+        info.network = { supported: false };
+      }
+
+      info.mediaDevices = {
+        supported: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+      };
+
+      info.webgl = getWebGLInfo();
+      info.audio = await getAudioInfo();
+      info.battery = await getBatteryInfo();
+      info.permissions = await getPermissionStates([
+        "geolocation",
+        "camera",
+        "microphone",
+        "notifications",
+        "persistent-storage"
+      ]);
+
+      info.motion = {
+        DeviceMotionEventSupported: typeof DeviceMotionEvent !== "undefined",
+        DeviceOrientationEventSupported:
+          typeof DeviceOrientationEvent !== "undefined"
+      };
+
+      return info;
+    }
+
+    function getWebGLInfo() {
+      const result = {
+        supported: false,
+        renderer: null,
+        vendor: null,
+        info: null
+      };
+
+      try {
+        const canvas = document.createElement("canvas");
+        const gl =
+          canvas.getContext("webgl") ||
+          canvas.getContext("experimental-webgl");
+        if (!gl) return result;
+
+        result.supported = true;
+        const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        if (debugInfo) {
+          result.renderer = gl.getParameter(
+            debugInfo.UNMASKED_RENDERER_WEBGL
+          );
+          result.vendor = gl.getParameter(
+            debugInfo.UNMASKED_VENDOR_WEBGL
+          );
+        }
+        result.info = {
+          version: gl.getParameter(gl.VERSION),
+          shadingLanguageVersion: gl.getParameter(
+            gl.SHADING_LANGUAGE_VERSION
+          ),
+          vendor: gl.getParameter(gl.VENDOR),
+          renderer: gl.getParameter(gl.RENDERER),
+          maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE)
+        };
+      } catch (e) {
+        result.error = e.message;
+      }
+      return result;
+    }
+
+    async function getAudioInfo() {
+      const result = {
+        supported: false,
+        sampleRate: null,
+        state: null
+      };
+      try {
+        const AC =
+          window.AudioContext || window.webkitAudioContext || null;
+        if (!AC) return result;
+        const ctx = new AC();
+        result.supported = true;
+        result.sampleRate = ctx.sampleRate;
+        result.state = ctx.state;
+        ctx.close();
+      } catch (e) {
+        result.error = e.message;
+      }
+      return result;
+    }
+
+    async function getBatteryInfo() {
+      if (!navigator.getBattery) {
+        return { supported: false };
+      }
+      try {
+        const b = await navigator.getBattery();
+        return {
+          supported: true,
+          charging: b.charging,
+          chargingTime: b.chargingTime,
+          dischargingTime: b.dischargingTime,
+          level: b.level
+        };
+      } catch (e) {
+        return { supported: false, error: e.message };
+      }
+    }
+
+    async function getPermissionStates(names) {
+      if (!navigator.permissions || !navigator.permissions.query) {
+        return { supported: false };
+      }
+      const res = { supported: true, states: {} };
+      for (const name of names) {
+        try {
+          const status = await navigator.permissions.query({ name });
+          res.states[name] = status.state;
+        } catch (e) {
+          res.states[name] = "unknown";
+        }
+      }
+      return res;
+    }
+
+    function requestGeolocation(info) {
+      if (!navigator.geolocation) {
+        alert("Geolocation not supported.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          info.geolocation = {
+            coords: {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+              altitude: pos.coords.altitude,
+              altitudeAccuracy: pos.coords.altitudeAccuracy,
+              heading: pos.coords.heading,
+              speed: pos.coords.speed
+            },
+            timestamp: pos.timestamp
+          };
+          render(info);
+        },
+        (err) => {
+          info.geolocation = { error: err.message, code: err.code };
+          render(info);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function requestMotion(info) {
+      function handleMotion(e) {
+        info.motionEvents = info.motionEvents || {};
+        info.motionEvents.devicemotion = {
+          acceleration: e.acceleration,
+          accelerationIncludingGravity: e.accelerationIncludingGravity,
+          rotationRate: e.rotationRate,
+          interval: e.interval
+        };
+        render(info);
+      }
+
+      function handleOrientation(e) {
+        info.motionEvents = info.motionEvents || {};
+        info.motionEvents.deviceorientation = {
+          alpha: e.alpha,
+          beta: e.beta,
+          gamma: e.gamma,
+          absolute: e.absolute
+        };
+        render(info);
+      }
+
+      if (
+        typeof DeviceMotionEvent !== "undefined" &&
+        typeof DeviceMotionEvent.requestPermission === "function"
+      ) {
+        DeviceMotionEvent.requestPermission()
+          .then((state) => {
+            info.motionPermission = state;
+            if (state === "granted") {
+              window.addEventListener("devicemotion", handleMotion, {
+                once: true
+              });
+            }
+            render(info);
+          })
+          .catch((e) => {
+            info.motionPermissionError = e.message;
+            render(info);
+          });
+      } else if (typeof DeviceMotionEvent !== "undefined") {
+        window.addEventListener("devicemotion", handleMotion, {
+          once: true
+        });
+      }
+
+      if (
+        typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function"
+      ) {
+        DeviceOrientationEvent.requestPermission()
+          .then((state) => {
+            info.orientationPermission = state;
+            if (state === "granted") {
+              window.addEventListener(
+                "deviceorientation",
+                handleOrientation,
+                { once: true }
+              );
+            }
+            render(info);
+          })
+          .catch((e) => {
+            info.orientationPermissionError = e.message;
+            render(info);
+          });
+      } else if (typeof DeviceOrientationEvent !== "undefined") {
+        window.addEventListener("deviceorientation", handleOrientation, {
+          once: true
+        });
+      }
+    }
+
+    async function requestCamera(info) {
+      if (
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        alert("mediaDevices.getUserMedia not supported.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+        info.cameraTest = {
+          success: true,
+          videoTracks: stream.getVideoTracks().map((t) => t.label),
+          audioTracks: stream.getAudioTracks().map((t) => t.label)
+        };
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        info.cameraTest = { success: false, error: e.message };
+      }
+      render(info);
+    }
+
+    let currentInfo = {};
+    function render(info) {
+      currentInfo = info;
+      const output = document.getElementById("output");
+      output.textContent = JSON.stringify(info, null, 2);
+      console.log("Device info:", info);
+    }
+
+    document
+      .getElementById("refreshBtn")
+      .addEventListener("click", async () => {
+        const info = await collectDeviceInfo();
+        render(info);
+      });
+
+    document
+      .getElementById("geoBtn")
+      .addEventListener("click", () => requestGeolocation(currentInfo));
+
+    document
+      .getElementById("motionBtn")
+      .addEventListener("click", () => requestMotion(currentInfo));
+
+    document
+      .getElementById("cameraBtn")
+      .addEventListener("click", () => requestCamera(currentInfo));
+
+    (async () => {
+      const info = await collectDeviceInfo();
+      render(info);
+    })();
+  </script>
+</body>
+</html>
