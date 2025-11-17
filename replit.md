@@ -37,7 +37,7 @@ Users must explicitly choose "Save & Continue" to persist to database or "Discar
 **Camera Configuration System**: Database-driven approach where optimal camera constraints are discovered on first use, stored in PostgreSQL, and automatically reused on subsequent sessions. Scanner fetches device config from `/api/devices/:userAgent` and uses stored constraints for the selected use case (PDF417, OCR-ID, or OCR-Card), including resolution, aspect ratio, and advanced settings (focusMode, exposureMode). Falls back to platform-based defaults for new devices. Admin interface allows viewing and editing device-specific configurations.
 
 **iOS Optimizations**:
-- **Native Camera for PDF417**: On iOS devices, PDF417 scanning automatically uses the native iOS camera (via file input) instead of the web camera API. The native camera provides full autofocus capabilities and superior image quality. OCR-ID and OCR-Card modes still use the web camera since they don't require as precise focus control.
+- **Manual Capture Mode for PDF417**: iOS Safari's web camera API doesn't support programmatic autofocus. For PDF417 scanning on iOS, the app uses web camera with a prominent "Capture Now" button (green, animated) that users tap when the barcode appears sharp. Users are instructed to hold the phone 8-12 inches from the barcode and wait for the image to focus before tapping. OCR-ID and OCR-Card modes use auto-capture after 3 seconds since they don't require precise focus.
 - **Vision API Fallback**: After 5 failed PDF417 barcode decode attempts, automatically switches to OpenAI GPT-4o Vision API with a specialized barcode extraction prompt. Provides seamless fallback for challenging scanning scenarios. Logs cost tracking (~$0.01 per fallback).
 
 ### Backend Architecture
