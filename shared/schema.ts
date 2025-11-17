@@ -140,7 +140,12 @@ export const deviceInfo = pgTable("device_info", {
   userAgent: text("user_agent").notNull().unique(), // Unique browser user agent
   deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   platform: varchar("platform"), // More detailed platform info
-  instructionText: text("instruction_text"), // Device-specific instructions
+  instructionText: text("instruction_text"), // Device-specific instructions (human-readable)
+  
+  // Camera capabilities discovered from device
+  cameraCapabilities: jsonb("camera_capabilities"), // Full MediaTrackCapabilities object
+  optimalConstraints: jsonb("optimal_constraints"), // Optimal constraints for this device
+  
   firstSeen: timestamp("first_seen").notNull().defaultNow(),
   lastSeen: timestamp("last_seen").notNull().defaultNow(),
   accessCount: integer("access_count").notNull().default(1),
@@ -155,6 +160,8 @@ export const insertDeviceInfoSchema = createInsertSchema(deviceInfo).omit({
 }).extend({
   instructionText: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
+  cameraCapabilities: z.any().optional().nullable(),
+  optimalConstraints: z.any().optional().nullable(),
 });
 
 export type InsertDeviceInfo = z.infer<typeof insertDeviceInfoSchema>;
