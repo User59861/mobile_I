@@ -1,7 +1,7 @@
 import type { Scan } from "@shared/schema";
 
 export interface FraudFlag {
-  type: 'emulator' | 'gps_mismatch' | 'hardware_inconsistent' | 'motion_anomaly' | 'user_agent_spoof' | 'camera_mismatch';
+  type: 'emulator' | 'gps_mismatch' | 'ip_mismatch' | 'hardware_inconsistent' | 'motion_anomaly' | 'user_agent_spoof' | 'camera_mismatch';
   severity: 'low' | 'medium' | 'high' | 'critical';
   description: string;
   details?: Record<string, any>;
@@ -364,6 +364,39 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
           },
         });
         locationScore += severity === 'critical' ? 40 : severity === 'high' ? 25 : 15;
+      }
+    }
+  }
+
+  // IP Mismatch Detection: Compare server-side IP vs client-reported IP to detect proxy usage
+  if (scan.serverIp && scan.ipAddress && scan.serverIp !== scan.ipAddress) {
+    // Normalize IPs for comparison (remove IPv6 ::ffff: prefix if present)
+    const normalizeIp = (ip: string) => ip.replace(/^::ffff:/i, '');
+    const normalizedServerIp = normalizeIp(scan.serverIp);
+    const normalizedClientIp = normalizeIp(scan.ipAddress);
+    
+    // Check if they're still different after normalization
+    if (normalizedServerIp !== normalizedClientIp) {
+      // Exclude iCloud Private Relay (IPv6 addresses starting with 2a09)
+      const isICloudPrivateRelay = normalizedServerIp.startsWith('2a09') || normalizedClientIp.startsWith('2a09');
+      
+      // Also exclude common IPv4/IPv6 dual-stack scenarios (localhost, private ranges)
+      const isLocalhost = normalizedServerIp.includes('127.0.0.1') || normalizedClientIp.includes('127.0.0.1') ||
+                          normalizedServerIp.includes('::1') || normalizedClientIp.includes('::1');
+      const isPrivateRange = /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(normalizedServerIp) ||
+                             /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/.test(normalizedClientIp);
+      
+      if (!isICloudPrivateRelay && !isLocalhost && !isPrivateRange) {
+        flags.push({
+          type: 'ip_mismatch',
+          severity: 'medium',
+          description: 'Server-reported IP differs from client-reported IP - possible proxy or VPN usage',
+          details: {
+            serverIp: normalizedServerIp,
+            clientIp: normalizedClientIp,
+          },
+        });
+        locationScore += 20;
       }
     }
   }
