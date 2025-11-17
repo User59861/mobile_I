@@ -2632,7 +2632,7 @@ export default function ZXingPDF417() {
                     data-testid="button-stop-camera"
                   >
                     <CameraOff className="mr-2 h-5 w-5" />
-                    Stop Camera
+                    CANCEL
                   </Button>
                 )}
 
