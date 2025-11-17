@@ -2094,13 +2094,44 @@ export default function Admin() {
               </DialogHeader>
               
               <div className="space-y-6">
-                {/* Device Fingerprint & Basic Info */}
+                {/* Device Identification */}
                 <div>
-                  <h3 className="font-semibold mb-3">Device Fingerprint</h3>
+                  <h3 className="font-semibold mb-3">Device Identification</h3>
                   <div className="space-y-2">
+                    <div className="flex items-start justify-between py-2 border-b">
+                      <span className="text-muted-foreground">User Agent:</span>
+                      <div className="text-right max-w-md">
+                        <code className="text-xs bg-muted px-2 py-1 rounded break-all">
+                          {selectedIndividualDevice.userAgent || 'Not available'}
+                        </code>
+                      </div>
+                    </div>
                     <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Device Type:</span>
+                      <Badge variant="outline">{selectedIndividualDevice.deviceType || 'Unknown'}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Platform:</span>
+                      <span className="text-sm font-medium">{selectedIndividualDevice.platform || 'Unknown'}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">OS Version:</span>
+                      <Badge>{selectedIndividualDevice.osVersion || 'Unknown'}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Camera Count:</span>
+                      <Badge variant="secondary">{selectedIndividualDevice.cameraCount || 0} cameras</Badge>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Device Fingerprint & Tracking */}
+                <div>
+                  <h3 className="font-semibold mb-3">Device Fingerprint & Tracking</h3>
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between py-2 border-b">
                       <span className="text-muted-foreground">Fingerprint Hash:</span>
-                      <code className="text-xs font-mono bg-muted px-2 py-1 rounded">
+                      <code className="text-xs font-mono bg-muted px-2 py-1 rounded break-all">
                         {selectedIndividualDevice.deviceFingerprintHash}
                       </code>
                     </div>
@@ -2129,10 +2160,24 @@ export default function Admin() {
                   </div>
                 </div>
 
+                {/* Hardware & Device Capabilities */}
+                {selectedIndividualDevice.deviceTypeFingerprint && (
+                  <div>
+                    <h3 className="font-semibold mb-3">Hardware Capabilities</h3>
+                    <Card>
+                      <CardContent className="pt-4">
+                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                          {JSON.stringify(selectedIndividualDevice.deviceTypeFingerprint, null, 2)}
+                        </pre>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
                 {/* Camera Configurations */}
                 {selectedIndividualDevice.cameraDeviceIds && selectedIndividualDevice.cameraDeviceIds.length > 0 && (
                   <div>
-                    <h3 className="font-semibold mb-3">Camera Configurations ({selectedIndividualDevice.cameraDeviceIds.length})</h3>
+                    <h3 className="font-semibold mb-3">Camera Unique Identifiers ({selectedIndividualDevice.cameraDeviceIds.length})</h3>
                     <div className="space-y-3">
                       {selectedIndividualDevice.cameraDeviceIds.map((deviceId: string, idx: number) => (
                         <Card key={idx}>
@@ -2140,20 +2185,38 @@ export default function Admin() {
                             <CardTitle className="text-sm">Camera {idx + 1}</CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-2 text-sm">
-                            <div className="flex items-center justify-between py-1">
+                            <div className="flex items-start justify-between py-1">
                               <span className="text-muted-foreground">Device ID:</span>
-                              <code className="text-xs bg-muted px-2 py-1 rounded">{deviceId}</code>
+                              <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
+                                {deviceId}
+                              </code>
                             </div>
                             {selectedIndividualDevice.cameraGroupIds?.[idx] && (
-                              <div className="flex items-center justify-between py-1">
+                              <div className="flex items-start justify-between py-1">
                                 <span className="text-muted-foreground">Group ID:</span>
-                                <code className="text-xs bg-muted px-2 py-1 rounded">{selectedIndividualDevice.cameraGroupIds[idx]}</code>
+                                <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
+                                  {selectedIndividualDevice.cameraGroupIds[idx]}
+                                </code>
                               </div>
                             )}
                           </CardContent>
                         </Card>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Camera Capabilities (from device type) */}
+                {selectedIndividualDevice.cameraCapabilities && (
+                  <div>
+                    <h3 className="font-semibold mb-3">Camera Capabilities (Device Type)</h3>
+                    <Card>
+                      <CardContent className="pt-4">
+                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                          {JSON.stringify(selectedIndividualDevice.cameraCapabilities, null, 2)}
+                        </pre>
+                      </CardContent>
+                    </Card>
                   </div>
                 )}
 

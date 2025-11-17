@@ -329,10 +329,38 @@ export class DbStorage implements IStorage {
     return device;
   }
   
-  async getAllIndividualDevices(limit: number = 100): Promise<IndividualDevice[]> {
-    return db.select().from(individualDevices)
+  async getAllIndividualDevices(limit: number = 100): Promise<any[]> {
+    // Join with trackedDeviceTypes to include user agent and device metadata
+    const results = await db
+      .select({
+        id: individualDevices.id,
+        deviceFingerprintHash: individualDevices.deviceFingerprintHash,
+        deviceTypeId: individualDevices.deviceTypeId,
+        individualFingerprint: individualDevices.individualFingerprint,
+        cameraDeviceIds: individualDevices.cameraDeviceIds,
+        cameraGroupIds: individualDevices.cameraGroupIds,
+        ipAddressesSeen: individualDevices.ipAddressesSeen,
+        riskScore: individualDevices.riskScore,
+        isFlagged: individualDevices.isFlagged,
+        flagReason: individualDevices.flagReason,
+        firstSeen: individualDevices.firstSeen,
+        lastSeen: individualDevices.lastSeen,
+        scanCount: individualDevices.scanCount,
+        // Include device type metadata
+        userAgent: trackedDeviceTypes.userAgent,
+        deviceType: trackedDeviceTypes.deviceType,
+        platform: trackedDeviceTypes.platform,
+        osVersion: trackedDeviceTypes.osVersion,
+        deviceTypeFingerprint: trackedDeviceTypes.deviceTypeFingerprint,
+        cameraCount: trackedDeviceTypes.cameraCount,
+        cameraCapabilities: trackedDeviceTypes.cameraCapabilities,
+      })
+      .from(individualDevices)
+      .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))
       .orderBy(desc(individualDevices.lastSeen))
       .limit(limit);
+    
+    return results;
   }
 }
 

@@ -28,9 +28,16 @@ Preferred communication style: Simple, everyday language.
     2.  **ID Card Text**: Displays captured image with green checkmark immediately, processes OCR extraction in background using OpenAI GPT-4o Vision API, and auto-saves to database upon completion.
     3.  **Payment Card**: Extracts card data using Gemini Vision API.
     Features include camera configuration, fullscreen view, sound feedback, historical scans, and comprehensive telemetry collection (device, motion, location, network, image metrics) persisted to PostgreSQL.
--   **Admin Panel** (`/admin`): Comprehensive administrative interface with three main tabs:
+-   **Admin Panel** (`/admin`): Comprehensive administrative interface with four main tabs:
     -   **Scan History**: Browse, search, and view all scans with detailed tabs (Parsed Fields, Raw Data, Image, Telemetry, Fraud Detection). Device column displays platform badge and extracted OS version (e.g., "iOS 17.2.1", "Android 13"). Fraud Detection tab shows device information (manufacturer, model, OS, browser), risk assessment with color-coded scores (0-100), anomaly flags with severity levels, and device fingerprint.
     -   **Device Tracking**: Monitor unique devices with table columns for Device Type, Platform, OS Version (extracted from user agent), Access Count, First Seen, Last Seen, and custom Instructions. OS version serves as a distinguishing element to identify different device versions (e.g., "iOS 17.2.1" vs "iOS 18.0").
+    -   **Individual Devices**: Track unique physical devices with detailed metadata and camera configurations. Each row shows fingerprint hash, device type, camera count, IP addresses, scan count, risk score, and first/last seen timestamps. "View Details" button opens comprehensive dialog displaying:
+        - **Device Identification**: User agent, device type, platform, OS version, camera count
+        - **Device Fingerprint & Tracking**: Full fingerprint hash, device type ID, risk score, scan count, first/last seen
+        - **Hardware Capabilities**: Complete device type fingerprint (CPU cores, RAM, touch points, screen resolution, WebGL renderer)
+        - **Camera Unique Identifiers**: Individual camera device IDs and group IDs for each camera
+        - **Camera Capabilities**: Device type camera capabilities (resolution ranges, focus modes, facing modes)
+        - **IP Addresses**: All IP addresses seen from this device
     -   **Fraud Detection**: Displays fraud analysis for all scans with summary stats, risk scoring (weighted categories with caps), color-coded badges, detailed anomaly flags, and device fingerprint grouping.
     
 **PDF417 Confirmation Workflow**: After successful barcode decode, displays a tabbed review interface with:
