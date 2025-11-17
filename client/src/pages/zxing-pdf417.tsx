@@ -69,7 +69,6 @@ export default function ZXingPDF417() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [showCaptureFlash, setShowCaptureFlash] = useState(false);
-  const [showLandscapePrompt, setShowLandscapePrompt] = useState(false);
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
@@ -197,28 +196,6 @@ export default function ZXingPDF417() {
       }
     };
   }, []);
-
-  // Monitor orientation changes on iOS for PDF417 (landscape optimization)
-  useEffect(() => {
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (!isIOS || selectedUseCase !== "pdf417" || !isScanning) return;
-
-    const checkOrientation = () => {
-      if (videoRef.current && videoRef.current.videoHeight && videoRef.current.videoWidth) {
-        const isPortrait = videoRef.current.videoHeight > videoRef.current.videoWidth;
-        setShowLandscapePrompt(isPortrait);
-      }
-    };
-
-    // Check on resize/orientation change
-    window.addEventListener('resize', checkOrientation);
-    window.addEventListener('orientationchange', checkOrientation);
-
-    return () => {
-      window.removeEventListener('resize', checkOrientation);
-      window.removeEventListener('orientationchange', checkOrientation);
-    };
-  }, [isScanning, selectedUseCase]);
 
   // Track device information on mount
   // Note: Ref guard persists across StrictMode remounts to prevent double tracking
@@ -1202,12 +1179,20 @@ export default function ZXingPDF417() {
       const storedConstraints = await fetchDeviceConfig();
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
       
+      // Map use case to property name (kebab-case to camelCase)
+      const useCasePropertyMap: Record<UseCase, keyof OptimalConstraints> = {
+        'pdf417': 'pdf417',
+        'ocr-id': 'ocrId',
+        'ocr-card': 'ocrCard'
+      };
+      const constraintKey = useCasePropertyMap[selectedUseCase];
+      
       // Use database constraints for current use case, or fall back to defaults
       let videoConstraints: any;
-      if (storedConstraints && storedConstraints[selectedUseCase]) {
+      if (storedConstraints && storedConstraints[constraintKey]) {
         remoteLogger.info("Using database-stored constraints", { useCase: selectedUseCase });
         videoConstraints = {
-          ...storedConstraints[selectedUseCase],
+          ...storedConstraints[constraintKey],
           deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
           facingMode: 'environment'
         };
@@ -1256,7 +1241,7 @@ export default function ZXingPDF417() {
       });
 
       // Apply advanced constraints from database or use platform-based defaults
-      const dbAdvancedConstraints = storedConstraints && storedConstraints[selectedUseCase]?.advanced;
+      const dbAdvancedConstraints = storedConstraints && storedConstraints[constraintKey]?.advanced;
       
       if (dbAdvancedConstraints && Array.isArray(dbAdvancedConstraints) && dbAdvancedConstraints.length > 0) {
         // Use database-stored advanced constraints
@@ -1346,51 +1331,6 @@ export default function ZXingPDF417() {
         
         // Log video element dimensions
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
-        
-        // iOS PDF417 optimization: Prompt for landscape if in portrait mode
-        // Use screen/window orientation as initial check (video dimensions may be 0)
-        if (isIOS && selectedUseCase === "pdf417") {
-          // Check screen orientation first (more reliable than video dimensions during init)
-          const checkInitialOrientation = () => {
-            // Try screen.orientation API first (most accurate)
-            if (window.screen?.orientation?.type) {
-              const isPortrait = window.screen.orientation.type.includes('portrait');
-              setShowLandscapePrompt(isPortrait);
-              
-              remoteLogger.info("iOS orientation detected", {
-                type: window.screen.orientation.type,
-                isPortrait,
-                showingPrompt: isPortrait
-              });
-            }
-            // Fallback to window dimensions
-            else {
-              const isPortrait = window.innerHeight > window.innerWidth;
-              setShowLandscapePrompt(isPortrait);
-              
-              remoteLogger.info("iOS orientation detected (window fallback)", {
-                windowSize: `${window.innerWidth}x${window.innerHeight}`,
-                isPortrait,
-                showingPrompt: isPortrait
-              });
-            }
-          };
-          
-          checkInitialOrientation();
-          
-          // Also check when video metadata loads (dimensions become available)
-          videoRef.current.addEventListener('loadedmetadata', () => {
-            if (videoRef.current && videoRef.current.videoWidth && videoRef.current.videoHeight) {
-              const isPortrait = videoRef.current.videoHeight > videoRef.current.videoWidth;
-              setShowLandscapePrompt(isPortrait);
-              
-              remoteLogger.info("iOS orientation updated from video dimensions", {
-                videoSize: `${videoRef.current.videoWidth}x${videoRef.current.videoHeight}`,
-                isPortrait
-              });
-            }
-          }, { once: true });
-        }
       }
 
       remoteLogger.info("ZXing PDF417: Starting single-shot focus-triggered capture");
@@ -2038,22 +1978,6 @@ export default function ZXingPDF417() {
             <div 
               className="absolute inset-0 z-40 pointer-events-none bg-yellow-400/40"
             />
-          )}
-
-          {/* iOS Landscape Prompt - Shows when PDF417 scanning on iOS in portrait mode */}
-          {showLandscapePrompt && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 pointer-events-none">
-              <div className="max-w-sm mx-4 bg-orange-600 text-white p-6 rounded-lg text-center shadow-2xl">
-                <div className="text-6xl mb-4">📱 → 🔄</div>
-                <h3 className="text-2xl font-bold mb-2">Rotate to Landscape</h3>
-                <p className="text-sm opacity-90">
-                  For best PDF417 barcode scanning results, please rotate your device to landscape orientation.
-                </p>
-                <p className="text-xs mt-3 opacity-75">
-                  Portrait mode may result in reduced scan accuracy on iOS devices.
-                </p>
-              </div>
-            </div>
           )}
 
           {/* Live Data Overlay */}
