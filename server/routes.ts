@@ -5,6 +5,7 @@ import { insertScanSchema, insertDeviceInfoSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { analyzeScans, groupByDeviceFingerprint } from "./fraudDetection";
 
 interface RemoteLog {
   timestamp: string;
@@ -322,6 +323,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error updating device instructions:", error);
       res.status(500).json({ 
         error: "Failed to update device instructions",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Fraud detection endpoints
+  
+  // Get fraud analysis for all scans
+  app.get("/api/fraud-analysis", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const scans = await storage.getAllScans(limit, offset);
+      const analyses = analyzeScans(scans);
+      
+      const highRiskCount = analyses.filter(a => a.isHighRisk).length;
+      const totalFlags = analyses.reduce((sum, a) => sum + a.flags.length, 0);
+      const avgRiskScore = analyses.length > 0 
+        ? analyses.reduce((sum, a) => sum + a.riskScore, 0) / analyses.length 
+        : 0;
+      
+      res.json({ 
+        analyses,
+        summary: {
+          totalScans: analyses.length,
+          highRiskScans: highRiskCount,
+          totalFlags,
+          averageRiskScore: Math.round(avgRiskScore),
+        }
+      });
+    } catch (error) {
+      console.error("Error analyzing scans for fraud:", error);
+      res.status(500).json({ 
+        error: "Failed to analyze scans",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get device fingerprint grouping
+  app.get("/api/fraud-analysis/fingerprints", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const scans = await storage.getAllScans(limit, 0);
+      const groups = groupByDeviceFingerprint(scans);
+      
+      res.json({ 
+        groups,
+        summary: {
+          totalDevices: groups.length,
+          devicesWithInconsistencies: groups.filter(g => g.hasInconsistencies).length,
+        }
+      });
+    } catch (error) {
+      console.error("Error grouping by device fingerprint:", error);
+      res.status(500).json({ 
+        error: "Failed to group devices",
         details: error instanceof Error ? error.message : String(error)
       });
     }
