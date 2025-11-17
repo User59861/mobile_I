@@ -18,8 +18,8 @@ export default function Menu() {
         </div>
       </header>
 
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-4xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <main className="flex-1 container mx-auto px-4 py-12 max-w-6xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Link href="/dynamsoft-ii">
             <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft-ii">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
@@ -34,6 +34,25 @@ export default function Menu() {
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-dynamsoft-ii">
                   Scan License
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href="/dynamsoft-30">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft-30">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-blue-500/10 p-6">
+                  <ScanBarcode className="h-12 w-12 text-blue-600" />
+                </div>
+                <CardTitle className="text-2xl">Dynamsoft 30</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Advanced barcode scanner with transparent canvas (iOS ID #273)
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-dynamsoft-30">
+                  Scan Barcode
                 </Button>
               </CardContent>
             </Card>

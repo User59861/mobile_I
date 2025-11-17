@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import Menu from "@/pages/menu";
 import DynamsoftII from "@/pages/dynamsoft-ii";
+import Dynamsoft30 from "@/pages/dynamsoft-30";
 import ZXingPDF417 from "@/pages/zxing-pdf417";
 import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
@@ -15,6 +16,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Menu} />
       <Route path="/dynamsoft-ii" component={DynamsoftII} />
+      <Route path="/dynamsoft-30" component={Dynamsoft30} />
       <Route path="/zxing-pdf417" component={ZXingPDF417} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />

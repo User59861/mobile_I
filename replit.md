@@ -20,8 +20,9 @@ Preferred communication style: Simple, everyday language.
 **State Management**: React Query for server state, local component state for UI, and custom toast notifications.
 **Barcode Scanning**: Utilizes ZXing JavaScript library (`@zxing/library`, `@zxing/browser`) for multi-format barcode detection (QR, PDF417, Data Matrix, etc.) from camera feeds or uploaded images. Includes robust resource management and device selection/torch control. Dynamsoft SDK is used for the proprietary Dynamsoft II scanner.
 **Key Pages**:
--   **Menu**: Landing page for scanner selection.
+-   **Menu**: Landing page for scanner selection with three scanner options displayed in a responsive grid.
 -   **DynamsoftII** (`/dynamsoft-ii`): Proprietary PDF417 driver's license scanner with automatic field parsing, image upload, and error handling.
+-   **Dynamsoft 30** (`/dynamsoft-30`): Advanced barcode scanner using Dynamsoft Foundational API (v11.2.4000) with transparent canvas strategy (iOS ID #273). Features continuous scanning with event callbacks, multi-format barcode detection (QR, PDF417, Data Matrix, linear barcodes), scan deduplication, database persistence, sound toggle, and proper resource cleanup. Implements CameraView/CameraEnhancer/CaptureVisionRouter pattern with transparent background styling for iOS compatibility.
 -   **ZXingPDF417** (`/zxing-pdf417` - "Scan ID or Card"): Multi-use-case scanner with 3-second autofocus, supporting:
     1.  **PDF417 Barcode**: Driver's license back scanning with AAMVA field parsing and automatic retry logic. **Two-Step Example Workflow**: When camera starts, displays example Texas DL image inside green scan region with "OK - Start Scanning" button overlay. After clicking OK, normal 5-retry scanning begins with automatic field parsing.
     2.  **ID Card Text**: Displays captured image with green checkmark immediately, processes OCR extraction in background using OpenAI GPT-4o Vision API, and auto-saves to database upon completion.
