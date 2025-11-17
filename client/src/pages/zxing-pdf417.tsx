@@ -27,7 +27,7 @@ const USE_CASES: UseCaseConfig[] = [
     label: "PDF417 Barcode",
     description: "Decode barcode on back of ID",
     icon: ScanLine,
-    overlayText: "Position barcode here"
+    overlayText: "Align barcode within frame"
   },
   {
     id: "ocr-id",
@@ -2118,6 +2118,43 @@ export default function ZXingPDF417() {
                 <div className="mt-2 text-center text-xs text-white/70">
                   {USE_CASES.find(uc => uc.id === selectedUseCase)?.description}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Barcode Scanning Instructions - Only show when scanning PDF417 */}
+          {isScanning && selectedUseCase === 'pdf417' && (
+            <div className="absolute top-20 left-0 right-0 z-40 px-4 pointer-events-none">
+              <div className="bg-black/80 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+                <h3 className="text-white font-semibold text-sm mb-2 flex items-center gap-2">
+                  <ScanLine className="h-4 w-4" />
+                  Scanning Tips
+                </h3>
+                <ul className="space-y-1.5 text-xs text-white/90">
+                  <li className="flex items-start gap-2">
+                    <span className="text-green-400 mt-0.5">•</span>
+                    <span>Hold phone steady and align barcode in frame</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-green-400 mt-0.5">•</span>
+                    <span>Ensure good lighting (avoid shadows or glare)</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-green-400 mt-0.5">•</span>
+                    <span>Keep barcode flat and parallel to camera</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-green-400 mt-0.5">•</span>
+                    <span>Camera will auto-capture when focused</span>
+                  </li>
+                </ul>
+                {retryAttempt > 0 && (
+                  <div className="mt-3 pt-3 border-t border-white/10">
+                    <p className="text-yellow-400 text-xs font-medium">
+                      Retry {retryAttempt}/5 - Adjusting position may help
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
