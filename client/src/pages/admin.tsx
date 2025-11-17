@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -132,6 +132,120 @@ function EditInstructionsDialog({ device }: { device: DeviceInfo }) {
             {updateMutation.isPending ? "Saving..." : "Save Instructions"}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" data-testid={`button-view-device-${device.id}`}>
+          <Eye className="w-4 h-4 mr-1" />
+          View Details
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Device Configuration Details</DialogTitle>
+          <DialogDescription>
+            {device.deviceType} • ID: {device.id}
+          </DialogDescription>
+        </DialogHeader>
+        <Tabs defaultValue="info" className="w-full">
+          <TabsList className="w-full justify-start rounded-none border-b bg-muted/50">
+            <TabsTrigger value="info">Device Info</TabsTrigger>
+            <TabsTrigger value="capabilities">Camera Capabilities</TabsTrigger>
+            <TabsTrigger value="constraints">Optimal Constraints</TabsTrigger>
+            <TabsTrigger value="useragent">User Agent</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="info" className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-sm font-medium mb-1">Device Type</div>
+                <div className="flex items-center gap-2">
+                  <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
+                    {getDeviceIcon(device.deviceType)}
+                  </div>
+                  <Badge>{device.deviceType}</Badge>
+                </div>
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-1">Platform</div>
+                <div className="text-sm text-muted-foreground">{device.platform || 'Unknown'}</div>
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-1">Access Count</div>
+                <Badge variant="secondary">{device.accessCount} {device.accessCount === 1 ? 'access' : 'accesses'}</Badge>
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-1">First Seen</div>
+                <div className="text-sm text-muted-foreground">{new Date(device.firstSeen).toLocaleString()}</div>
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-1">Last Seen</div>
+                <div className="text-sm text-muted-foreground">{new Date(device.lastSeen).toLocaleString()}</div>
+              </div>
+            </div>
+            {device.instructionText && (
+              <div>
+                <div className="text-sm font-medium mb-2">Custom Instructions</div>
+                <div className="bg-muted p-3 rounded text-sm">{device.instructionText}</div>
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="capabilities" className="p-6">
+            {device.cameraCapabilities ? (
+              <div>
+                <div className="text-sm font-medium mb-3">Camera Hardware Capabilities</div>
+                <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                  {JSON.stringify(device.cameraCapabilities, null, 2)}
+                </pre>
+                <p className="text-xs text-muted-foreground mt-3 italic">
+                  These are the raw hardware capabilities reported by the device camera
+                </p>
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No camera capabilities data available yet.
+                <br />
+                <span className="text-xs">Data will be captured automatically when this device starts the camera.</span>
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="constraints" className="p-6">
+            {device.optimalConstraints ? (
+              <div className="space-y-4">
+                <div className="text-sm font-medium mb-3">Optimal Camera Constraints by Use Case</div>
+                <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                  {JSON.stringify(device.optimalConstraints, null, 2)}
+                </pre>
+                <p className="text-xs text-muted-foreground mt-3 italic">
+                  These are the recommended camera settings for each scanning use case (PDF417, OCR-ID, OCR-Card)
+                </p>
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No optimal constraints configured yet.
+                <br />
+                <span className="text-xs">Configuration will be captured automatically when this device starts the camera.</span>
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="useragent" className="p-6">
+            <div className="text-sm font-medium mb-3">Full User Agent String</div>
+            <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-all">
+              {device.userAgent}
+            </pre>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );
@@ -758,7 +872,10 @@ export default function Admin() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <EditInstructionsDialog device={device} />
+                          <div className="flex items-center gap-2">
+                            <ViewDeviceDialog device={device} />
+                            <EditInstructionsDialog device={device} />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
