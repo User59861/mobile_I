@@ -100,6 +100,9 @@ export default function ZXingPDF417() {
     imageDataUrl: string;
   } | null>(null);
   
+  // Example mode - show sample image before starting scan
+  const [showExampleMode, setShowExampleMode] = useState(false);
+  
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -1462,7 +1465,7 @@ export default function ZXingPDF417() {
         remoteLogger.warn("ZXing PDF417: Could not start telemetry tracking", { error });
       }
       
-      // Draw scan region box on canvas - EXACT ORIGINAL CODE
+      // Draw scan region box on canvas
       const drawScanRegion = () => {
         const canvas = canvasRef.current;
         const video = videoRef.current;
@@ -1494,57 +1497,106 @@ export default function ZXingPDF417() {
         ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
         ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
         
-        // Draw scan region border
-        ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(region.x, region.y, region.width, region.height);
-        
-        // Draw corner brackets
-        const cornerLength = 30;
-        ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = 8;
-        
-        // Top-left corner
-        ctx.beginPath();
-        ctx.moveTo(region.x, region.y + cornerLength);
-        ctx.lineTo(region.x, region.y);
-        ctx.lineTo(region.x + cornerLength, region.y);
-        ctx.stroke();
-        
-        // Top-right corner
-        ctx.beginPath();
-        ctx.moveTo(region.x + region.width - cornerLength, region.y);
-        ctx.lineTo(region.x + region.width, region.y);
-        ctx.lineTo(region.x + region.width, region.y + cornerLength);
-        ctx.stroke();
-        
-        // Bottom-left corner
-        ctx.beginPath();
-        ctx.moveTo(region.x, region.y + region.height - cornerLength);
-        ctx.lineTo(region.x, region.y + region.height);
-        ctx.lineTo(region.x + cornerLength, region.y + region.height);
-        ctx.stroke();
-        
-        // Bottom-right corner
-        ctx.beginPath();
-        ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
-        ctx.lineTo(region.x + region.width, region.y + region.height);
-        ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
-        ctx.stroke();
-        
-        // Add text hint - iOS-specific instruction for PDF417
-        ctx.font = '16px sans-serif';
-        ctx.fillStyle = '#00ff00';
-        ctx.textAlign = 'center';
-        const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
-        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        
-        let instructionText = currentUseCase?.overlayText || 'Position item here';
-        if (isIOS && selectedUseCase === 'pdf417') {
-          instructionText = 'Hold barcode close to frame and slowly move backwards';
+        // If in example mode, draw the example image inside scan region
+        if (showExampleMode && selectedUseCase === 'pdf417') {
+          const exampleImg = new Image();
+          exampleImg.src = '/attached_assets/BackTexasDL_1763353203258.jpg';
+          exampleImg.onload = () => {
+            // Draw image to fit within scan region
+            ctx.drawImage(exampleImg, region.x, region.y, region.width, region.height);
+            
+            // Draw scan region border on top of image
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(region.x, region.y, region.width, region.height);
+            
+            // Draw corner brackets
+            const cornerLength = 30;
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 8;
+            
+            // Top-left corner
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + cornerLength);
+            ctx.lineTo(region.x, region.y);
+            ctx.lineTo(region.x + cornerLength, region.y);
+            ctx.stroke();
+            
+            // Top-right corner
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y);
+            ctx.lineTo(region.x + region.width, region.y);
+            ctx.lineTo(region.x + region.width, region.y + cornerLength);
+            ctx.stroke();
+            
+            // Bottom-left corner
+            ctx.beginPath();
+            ctx.moveTo(region.x, region.y + region.height - cornerLength);
+            ctx.lineTo(region.x, region.y + region.height);
+            ctx.lineTo(region.x + cornerLength, region.y + region.height);
+            ctx.stroke();
+            
+            // Bottom-right corner
+            ctx.beginPath();
+            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height);
+            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+            ctx.stroke();
+          };
+        } else {
+          // Normal mode - just draw green box
+          // Draw scan region border
+          ctx.strokeStyle = '#00ff00';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(region.x, region.y, region.width, region.height);
+          
+          // Draw corner brackets
+          const cornerLength = 30;
+          ctx.strokeStyle = '#00ff00';
+          ctx.lineWidth = 8;
+          
+          // Top-left corner
+          ctx.beginPath();
+          ctx.moveTo(region.x, region.y + cornerLength);
+          ctx.lineTo(region.x, region.y);
+          ctx.lineTo(region.x + cornerLength, region.y);
+          ctx.stroke();
+          
+          // Top-right corner
+          ctx.beginPath();
+          ctx.moveTo(region.x + region.width - cornerLength, region.y);
+          ctx.lineTo(region.x + region.width, region.y);
+          ctx.lineTo(region.x + region.width, region.y + cornerLength);
+          ctx.stroke();
+          
+          // Bottom-left corner
+          ctx.beginPath();
+          ctx.moveTo(region.x, region.y + region.height - cornerLength);
+          ctx.lineTo(region.x, region.y + region.height);
+          ctx.lineTo(region.x + cornerLength, region.y + region.height);
+          ctx.stroke();
+          
+          // Bottom-right corner
+          ctx.beginPath();
+          ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+          ctx.lineTo(region.x + region.width, region.y + region.height);
+          ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+          ctx.stroke();
+          
+          // Add text hint - iOS-specific instruction for PDF417
+          ctx.font = '16px sans-serif';
+          ctx.fillStyle = '#00ff00';
+          ctx.textAlign = 'center';
+          const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
+          const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+          
+          let instructionText = currentUseCase?.overlayText || 'Position item here';
+          if (isIOS && selectedUseCase === 'pdf417') {
+            instructionText = 'Hold barcode close to frame and slowly move backwards';
+          }
+          
+          ctx.fillText(instructionText, canvas.width / 2, region.y - 20);
         }
-        
-        ctx.fillText(instructionText, canvas.width / 2, region.y - 20);
         
         // Continue animation loop - with safety check
         // Check both isScanning flag and that video stream is still active
@@ -1557,6 +1609,13 @@ export default function ZXingPDF417() {
       setTimeout(() => {
         drawScanRegion();
       }, 100);
+      
+      // Enable example mode for PDF417 - show example, don't start scanning yet
+      if (selectedUseCase === 'pdf417') {
+        setShowExampleMode(true);
+        remoteLogger.info("ZXing PDF417: Example mode enabled - waiting for user to click OK");
+        return; // Don't start capture process yet
+      }
       
       // Capture and process function with retry support
       const captureAndProcess = async (attemptNumber: number) => {
@@ -1668,7 +1727,7 @@ export default function ZXingPDF417() {
             // Route to the appropriate processing handler based on selected use case
             let success = false;
             
-            switch (selectedUseCase) {
+            switch (selectedUseCase as UseCase) {
               case "pdf417":
                 success = await processPDF417(imageDataUrl, attemptNumber);
                 
@@ -1819,6 +1878,130 @@ export default function ZXingPDF417() {
     }
   };
 
+  // Function to start normal scanning process (after OK is clicked in example mode)
+  const startNormalScanning = () => {
+    remoteLogger.info("ZXing PDF417: Starting normal scanning process");
+    setShowExampleMode(false);
+    
+    // Now start the normal capture and process flow
+    const captureAndProcess = async (attemptNumber: number) => {
+      remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
+
+      // CRITICAL iOS FIX: Re-trigger autofocus before each capture
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      if (isIOS && streamRef.current) {
+        const videoTrack = streamRef.current.getVideoTracks()[0];
+        const capabilities: any = videoTrack.getCapabilities();
+        
+        try {
+          // Re-apply single-shot focus to trigger a new autofocus cycle
+          if (capabilities.focusMode?.includes('single-shot')) {
+            await videoTrack.applyConstraints({
+              advanced: [{ focusMode: 'single-shot' } as any]
+            });
+            remoteLogger.info("iOS: Re-triggered single-shot autofocus before capture");
+            // Brief wait for focus to engage
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } else if (capabilities.focusMode?.includes('continuous')) {
+            // Fallback: Try continuous if available
+            await videoTrack.applyConstraints({
+              advanced: [{ focusMode: 'continuous' } as any]
+            });
+            remoteLogger.info("iOS: Applied continuous autofocus before capture");
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+        } catch (e) {
+          remoteLogger.warn("iOS: Could not re-trigger autofocus", { error: e });
+        }
+      }
+
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+
+      if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+        // Create offscreen canvas
+        const offscreenCanvas = document.createElement('canvas');
+        offscreenCanvas.width = video.videoWidth;
+        offscreenCanvas.height = video.videoHeight;
+        const offscreenCtx = offscreenCanvas.getContext('2d');
+
+        if (offscreenCtx) {
+          offscreenCtx.drawImage(video, 0, 0);
+          const imageDataUrl = offscreenCanvas.toDataURL('image/jpeg', 0.95);
+          
+          // Show capture flash
+          setShowCaptureFlash(true);
+          setTimeout(() => setShowCaptureFlash(false), 150);
+          
+          remoteLogger.info("ZXing PDF417: Processing capture in background", {
+            imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
+            dataUrlLength: imageDataUrl.length,
+            attempt: attemptNumber
+          });
+          
+          // Process PDF417
+          const success = await processPDF417(imageDataUrl, attemptNumber);
+          
+          // If PDF417 failed and we have attempts left, retry SILENTLY
+          if (!success && attemptNumber < 5) {
+            setRetryAttempt(attemptNumber);
+            remoteLogger.info(`PDF417 decode failed - silent retry ${attemptNumber}/5`);
+            
+            // Wait 3 seconds for autofocus, then try again
+            setTimeout(() => {
+              captureAndProcess(attemptNumber + 1);
+            }, 3000);
+            return;
+          } else if (!success && attemptNumber >= 5) {
+            // All attempts exhausted - handle failure
+            const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+            if (isIOS) {
+              remoteLogger.info("PDF417 failed on iOS - attempting Vision API fallback");
+              toast({
+                title: "Trying Alternative Method",
+                description: "Switching to AI vision analysis",
+              });
+              
+              const fallbackSuccess = await processOCRID(imageDataUrl, true);
+              if (fallbackSuccess) {
+                stopCamera();
+                return;
+              } else {
+                remoteLogger.error("Vision API fallback also failed");
+              }
+            }
+            
+            const errorMsg = "Could not decode PDF417 barcode after 5 attempts" + (isIOS ? " (Vision API fallback also failed)" : "");
+            await saveFailedScan('pdf417', errorMsg);
+            
+            if (isIOS) {
+              setIosAutoSaveFailure({
+                imageDataUrl: imageDataUrl,
+                errorMessage: errorMsg
+              });
+              setRetryAttempt(0);
+              stopCamera();
+            } else {
+              toast({
+                title: "❌ Decode Failed",
+                description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
+                variant: "destructive",
+              });
+              setRetryAttempt(0);
+              stopCamera();
+            }
+          }
+        }
+      }
+    };
+    
+    // Wait 3 seconds for camera autofocus to lock on and stabilize, then take first picture
+    setTimeout(() => {
+      setRetryAttempt(0);
+      captureAndProcess(1);
+    }, 3000);
+  };
+  
   const stopCamera = () => {
     // Stop scanning flag
     setIsScanning(false);
@@ -2394,6 +2577,22 @@ export default function ZXingPDF417() {
               >
                 Try Again
               </Button>
+            </div>
+          )}
+
+          {/* Example Mode OK Button - Shows when example image is displayed */}
+          {showExampleMode && selectedUseCase === 'pdf417' && (
+            <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+              <div className="pointer-events-auto">
+                <Button
+                  onClick={startNormalScanning}
+                  size="lg"
+                  className="bg-green-500 hover:bg-green-600 text-white min-w-[240px] h-16 text-xl font-semibold rounded-full shadow-2xl"
+                  data-testid="button-start-scanning"
+                >
+                  OK - Start Scanning
+                </Button>
+              </div>
             </div>
           )}
 
