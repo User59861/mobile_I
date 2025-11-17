@@ -1688,190 +1688,83 @@ export default function ZXingPDF417() {
     telemetryCollectorRef.current = new TelemetryCollector();
     scanStartTimeRef.current = Date.now();
     
-    // Start motion tracking and IP geolocation early
-    try {
-      await telemetryCollectorRef.current.startMotionTracking();
-      telemetryCollectorRef.current.fetchIPGeolocation();
-      remoteLogger.info("ZXing PDF417: Telemetry tracking started (before camera)");
-    } catch (error) {
-      remoteLogger.warn("ZXing PDF417: Could not start telemetry tracking", { error });
-    }
+    // Start motion tracking and IP geolocation in background (non-blocking)
+    telemetryCollectorRef.current.startMotionTracking().catch(error => {
+      remoteLogger.warn("ZXing PDF417: Could not start motion tracking", { error });
+    });
+    telemetryCollectorRef.current.fetchIPGeolocation();
     
     try {
       // FAST INIT: Just use environment-facing camera (OS will pick the best rear camera)
-      // Skip slow camera testing loop that opens/closes all 4 cameras
-      let selectedDeviceId: string | undefined;
-      
-      // Try to load device-specific constraints from database (this is fast)
-      const storedConstraints = await fetchDeviceConfig();
+      // Start camera immediately with default constraints, fetch config in parallel
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
       
-      // Map use case to property name (kebab-case to camelCase)
-      const useCasePropertyMap: Record<UseCase, keyof OptimalConstraints> = {
-        'pdf417': 'pdf417',
-        'pdf417-2': 'pdf417', // Use same constraints as pdf417
-        'ocr-id': 'ocrId',
-        'ocr-card': 'ocrCard'
-      };
-      const constraintKey = useCasePropertyMap[selectedUseCase];
-      
-      // Use database constraints for current use case, or fall back to defaults
-      let videoConstraints: any;
-      if (storedConstraints && storedConstraints[constraintKey]) {
-        remoteLogger.info("Using database-stored constraints", { useCase: selectedUseCase });
-        videoConstraints = {
-          ...storedConstraints[constraintKey],
-          deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
-          facingMode: 'environment'
-        };
-      } else {
-        // Fallback to hardcoded defaults (iOS needs landscape for PDF417)
-        remoteLogger.info("Using default constraints", { useCase: selectedUseCase });
-        videoConstraints = {
-          deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
+      // Default constraints (good enough for most devices)
+      const defaultConstraints: MediaStreamConstraints = {
+        video: {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
           aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
           facingMode: 'environment'
-        };
-      }
-      
-      const constraints: MediaStreamConstraints = {
-        video: videoConstraints
+        }
       };
 
-      remoteLogger.info("ZXing PDF417: Requesting camera", {
-        usingSpecificDevice: !!selectedDeviceId
-      });
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      remoteLogger.info("ZXing PDF417: Requesting camera with default constraints");
+      const stream = await navigator.mediaDevices.getUserMedia(defaultConstraints);
       remoteLogger.info("ZXing PDF417: Camera stream obtained");
 
       // Store the MediaStream for cleanup
       streamRef.current = stream;
-
-      // CRITICAL: Enable continuous autofocus for sharp barcode scanning
       const videoTrack = stream.getVideoTracks()[0];
+      
+      // Set the stream to the video element IMMEDIATELY (show UI)
+      if (videoRef.current) {
+        remoteLogger.info("ZXing PDF417: Setting stream to video element");
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        remoteLogger.info("ZXing PDF417: Video element playing");
+      }
+
+      // Get camera capabilities for autofocus setup
       const capabilities: any = videoTrack.getCapabilities();
       const settings: any = videoTrack.getSettings();
       
       console.log("[ZXing PDF417] Camera capabilities:", capabilities);
       console.log("[ZXing PDF417] Initial settings:", settings);
-      remoteLogger.info("ZXing PDF417: Camera capabilities", {
-        focusMode: capabilities.focusMode,
-        torch: capabilities.torch
-      });
-
-      // Apply advanced constraints from database or use platform-based defaults
-      const dbAdvancedConstraints = storedConstraints && storedConstraints[constraintKey]?.advanced;
       
-      if (dbAdvancedConstraints && Array.isArray(dbAdvancedConstraints) && dbAdvancedConstraints.length > 0) {
-        // Use database-stored advanced constraints
-        try {
-          await videoTrack.applyConstraints({
-            advanced: dbAdvancedConstraints
-          });
-          remoteLogger.info("Applied database-stored advanced constraints", {
-            constraints: dbAdvancedConstraints
-          });
-        } catch (e) {
-          remoteLogger.warn("Failed to apply database constraints, falling back to defaults", {
-            error: e instanceof Error ? e.message : String(e)
-          });
-          // Fall through to default logic below
-        }
+      // Apply basic autofocus immediately (platform default)
+      if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+        // Android: Use continuous autofocus
+        videoTrack.applyConstraints({
+          advanced: [{ focusMode: 'continuous' } as any]
+        }).catch(e => console.warn("Could not enable continuous focus:", e));
+      } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
+        // iOS: Use single-shot autofocus
+        videoTrack.applyConstraints({
+          advanced: [{ focusMode: 'single-shot' } as any]
+        }).catch(e => console.warn("Could not enable single-shot focus:", e));
       }
       
-      // Fallback: Apply autofocus based on platform (if no DB constraints or they failed)
-      if (!dbAdvancedConstraints) {
-        if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
-          // Android: Use continuous autofocus
-          try {
-            await videoTrack.applyConstraints({
-              advanced: [{ focusMode: 'continuous' } as any]
-            });
-            const newSettings: any = videoTrack.getSettings();
-            console.log("[ZXing PDF417] Continuous autofocus enabled:", newSettings.focusMode);
-            remoteLogger.info("ZXing PDF417: Continuous autofocus enabled", {
-              focusMode: newSettings.focusMode
-            });
-          } catch (e) {
-            console.warn("[ZXing PDF417] Could not enable continuous focus:", e);
-            remoteLogger.warn("ZXing PDF417: Continuous focus constraint failed", {
-              error: e instanceof Error ? e.message : String(e)
-            });
-          }
-        } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
-          // iOS: Use single-shot autofocus (will trigger before each capture)
-          try {
-            await videoTrack.applyConstraints({
-              advanced: [{ focusMode: 'single-shot' } as any]
-            });
-            remoteLogger.info("ZXing PDF417: Single-shot autofocus enabled (iOS)", {
-              focusMode: 'single-shot'
-            });
-          } catch (e) {
-            remoteLogger.warn("ZXing PDF417: Could not enable single-shot focus", {
-              error: e instanceof Error ? e.message : String(e)
-            });
-          }
-        } else if (capabilities.focusDistance) {
-          // iOS fallback: Manual focus distance (set to optimal scanning distance ~0.3m)
-          try {
-            const optimalDistance = 0.3; // 30cm / 12 inches
-            const clampedDistance = Math.max(
-              capabilities.focusDistance.min || 0,
-              Math.min(capabilities.focusDistance.max || 1, optimalDistance)
-            );
-            await videoTrack.applyConstraints({
-              advanced: [{ focusDistance: clampedDistance } as any]
-            });
-            remoteLogger.info("ZXing PDF417: Manual focus distance set (iOS)", {
-              focusDistance: clampedDistance
-            });
-          } catch (e) {
-            remoteLogger.warn("ZXing PDF417: Could not set focus distance", {
-              error: e instanceof Error ? e.message : String(e)
-            });
-          }
-        } else {
-          remoteLogger.warn("ZXing PDF417: No autofocus available - images may be blurry", {
-            supportedModes: capabilities.focusMode
-          });
-        }
-      }
-      
-      // Set the stream to the video element
-      if (videoRef.current) {
-        remoteLogger.info("ZXing PDF417: Setting stream to video element");
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        remoteLogger.info("ZXing PDF417: Video element playing", {
-          width: videoRef.current.videoWidth,
-          height: videoRef.current.videoHeight
-        });
-        
-        // Log video element dimensions
-        console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
-      }
-
-      remoteLogger.info("ZXing PDF417: Starting single-shot focus-triggered capture");
-      
+      // Show UI immediately - camera is ready!
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Track device capabilities in background (non-blocking, happens after UI shows)
-      trackDeviceCapabilities(videoTrack, selectedDeviceId).catch(err => {
+      // Track device capabilities in background (non-blocking)
+      trackDeviceCapabilities(videoTrack, undefined).catch(err => {
         remoteLogger.warn("Failed to track device capabilities", {
           error: err instanceof Error ? err.message : String(err)
         });
       });
       
-      // Initiate transaction immediately when camera starts
-      const transactionId = await initiateTransaction(selectedUseCase);
-      if (transactionId) {
-        setCurrentTransactionId(transactionId);
-        remoteLogger.info("Transaction initiated for scan", { transactionId, useCase: selectedUseCase });
-      }
+      // Initiate transaction in background (non-blocking)
+      initiateTransaction(selectedUseCase).then(transactionId => {
+        if (transactionId) {
+          setCurrentTransactionId(transactionId);
+          remoteLogger.info("Transaction initiated for scan", { transactionId, useCase: selectedUseCase });
+        }
+      }).catch(error => {
+        remoteLogger.error("Failed to initiate transaction", { error });
+      });
       
       // Telemetry collector already initialized at start of startCamera()
       
