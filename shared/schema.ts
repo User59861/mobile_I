@@ -98,7 +98,8 @@ export const scans = pgTable("scans", {
   gpsState: varchar("gps_state"), // From reverse geocoding GPS coords
   gpsCountry: varchar("gps_country"), // From reverse geocoding GPS coords
   gpsPostalCode: varchar("gps_postal_code"), // From reverse geocoding GPS coords
-  ipAddress: varchar("ip_address"),
+  ipAddress: varchar("ip_address"), // Client-reported IP from geolocation API
+  serverIp: varchar("server_ip"), // Server-side IP from Express req.ip (proxy detection)
   ipCity: varchar("ip_city"),
   ipRegion: varchar("ip_region"),
   ipCountry: varchar("ip_country"),
