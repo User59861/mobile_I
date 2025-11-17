@@ -689,6 +689,152 @@ export default function ZXingPDF417() {
     return false;
   };
 
+  const processPDF417Background = async (
+    imageDataUrl: string,
+    telemetrySnapshot?: {
+      telemetry: any;
+      cameraMetadata: any;
+      imageMetrics: any;
+    }
+  ): Promise<boolean> => {
+    setIsProcessing(true);
+    remoteLogger.info("Processing: PDF417-2 Barcode decode (background)");
+
+    try {
+      // Load image into Image element for ZXing
+      const img = new Image();
+      img.src = imageDataUrl;
+      
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+      
+      remoteLogger.info("Image loaded, attempting PDF417 decode...");
+      
+      // Decode using ZXing
+      if (!codeReaderRef.current) {
+        codeReaderRef.current = new BrowserMultiFormatReader();
+      }
+      
+      const result = await codeReaderRef.current.decodeFromImageElement(img);
+      const text = result.getText();
+      const format = result.getBarcodeFormat();
+      
+      remoteLogger.info("✅ PDF417-2 DECODED!", {
+        format: format.toString(),
+        textLength: text.length,
+      });
+      
+      // Parse AAMVA fields
+      let parsedFields: Record<string, string> | undefined;
+      try {
+        parsedFields = parsePDF417Data(text);
+      } catch (e) {
+        remoteLogger.warn("Could not parse AAMVA fields", { error: e });
+      }
+      
+      setLiveData(text);
+      
+      // Use telemetry snapshot if provided
+      let telemetry, cameraMetadata, imageMetrics;
+      
+      if (telemetrySnapshot) {
+        telemetry = telemetrySnapshot.telemetry;
+        cameraMetadata = telemetrySnapshot.cameraMetadata;
+        imageMetrics = telemetrySnapshot.imageMetrics;
+      } else {
+        // Minimal telemetry if not provided
+        telemetry = {};
+        cameraMetadata = {};
+        imageMetrics = {};
+      }
+      
+      // Auto-save to database
+      const scanData = {
+        useCase: 'pdf417-2' as UseCase,
+        rawText: text,
+        parsedFields: parsedFields || null,
+        ocrText: null,
+        cardData: null,
+        imageDataUrl: imageDataUrl,
+        format: format.toString(),
+        apiResponse: { format: format.toString(), text: text.substring(0, 200) },
+        apiProvider: 'zxing',
+        ...telemetry,
+        ...cameraMetadata,
+        ...imageMetrics,
+        retryAttempts: 0,
+      };
+      
+      const saveResponse = await fetch("/api/scans", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(scanData),
+      });
+
+      if (!saveResponse.ok) {
+        throw new Error("Failed to save scan to database");
+      }
+
+      remoteLogger.info("PDF417-2 scan saved to database");
+      
+      // Clear the processing overlay and show success
+      setOcrIdProcessing(null);
+      playBeep();
+      toast({
+        title: "✅ Barcode Decoded!",
+        description: parsedFields 
+          ? `License for ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}`.trim()
+          : "Barcode decoded successfully",
+      });
+      
+      return true; // Success
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      
+      remoteLogger.error("❌ PDF417-2 decode failed", {
+        error: errorMessage,
+        errorType: error?.constructor?.name
+      });
+      
+      // Save failed scan if telemetry available
+      if (telemetrySnapshot) {
+        try {
+          lastFailedAttemptRef.current = {
+            imageDataUrl,
+            telemetryData: {
+              ...telemetrySnapshot.telemetry,
+              ...telemetrySnapshot.cameraMetadata,
+              ...telemetrySnapshot.imageMetrics,
+            },
+            attempt: 0,
+            errorMessage
+          };
+          
+          await saveFailedScan('pdf417-2', errorMessage);
+        } catch (e) {
+          console.error("Error saving failed PDF417-2 scan:", e);
+        }
+      }
+      
+      // Clear processing overlay
+      setOcrIdProcessing(null);
+      
+      toast({
+        title: "❌ Decode Failed",
+        description: errorMessage || "Could not decode barcode",
+        variant: "destructive",
+      });
+      
+      return false; // Failure
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const processOCRID = async (
     imageDataUrl: string, 
     isBarcodeFallback = false, 
@@ -1686,7 +1832,6 @@ export default function ZXingPDF417() {
             
             switch (selectedUseCase as UseCase) {
               case "pdf417":
-              case "pdf417-2":
                 success = await processPDF417(imageDataUrl, attemptNumber);
                 
                 // If PDF417 failed and we have attempts left, retry SILENTLY
@@ -1748,6 +1893,31 @@ export default function ZXingPDF417() {
                     stopCamera();
                   }
                 }
+                break;
+              case "pdf417-2":
+                // PDF417-2: Use OCR-ID style capture (instant green check, background processing)
+                // but submit to ZXing barcode decoder instead of Vision API
+                
+                // Collect telemetry snapshot BEFORE stopping camera
+                const telemetrySnapshotPDF417_2 = telemetryCollectorRef.current && videoRef.current ? {
+                  telemetry: await telemetryCollectorRef.current.collectAllTelemetry(0),
+                  cameraMetadata: telemetryCollectorRef.current.collectCameraMetadata(
+                    videoRef.current,
+                    'environment',
+                    3000
+                  ),
+                  imageMetrics: await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl)
+                } : undefined;
+                
+                // Show green check immediately
+                setOcrIdProcessing({ imageDataUrl });
+                stopCamera(); // Stop camera immediately (cleans up telemetry)
+                
+                // Process barcode in background with ZXing decoder
+                processPDF417Background(imageDataUrl, telemetrySnapshotPDF417_2).catch((error) => {
+                  console.error("Background PDF417-2 processing error:", error);
+                  setOcrIdProcessing(null);
+                });
                 break;
               case "ocr-id":
                 // Collect telemetry snapshot BEFORE stopping camera
