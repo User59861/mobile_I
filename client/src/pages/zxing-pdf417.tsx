@@ -2713,12 +2713,12 @@ export default function ZXingPDF417() {
                 }}
               />
               
-              {/* Yellow instruction box - Positioned on top of green scan region */}
+              {/* Yellow instruction box - Positioned above "Hold barcode close" text */}
               <div 
                 className="absolute z-50 pointer-events-none"
                 style={{
                   left: '5%',
-                  top: '30%',
+                  top: 'calc(30% - 130px)', // Position above the green box and instruction text
                   width: '90%',
                 }}
               >
