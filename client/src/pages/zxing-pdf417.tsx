@@ -69,8 +69,6 @@ export default function ZXingPDF417() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [showCaptureFlash, setShowCaptureFlash] = useState(false);
-  const [tapToFocusMode, setTapToFocusMode] = useState(false);
-  const [focusIndicatorPos, setFocusIndicatorPos] = useState<{ x: number; y: number } | null>(null);
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
@@ -97,7 +95,6 @@ export default function ZXingPDF417() {
   const telemetryCollectorRef = useRef<TelemetryCollector | null>(null);
   const scanStartTimeRef = useRef<number>(0);
   const deviceTrackedRef = useRef<boolean>(false);
-  const captureAndProcessRef = useRef<((attempt: number) => Promise<void>) | null>(null);
   
   // Track last failed attempt data for saving failed scans to database
   const lastFailedAttemptRef = useRef<{
@@ -1009,64 +1006,6 @@ export default function ZXingPDF417() {
   };
 
   /**
-   * Handle tap-to-focus on iOS
-   */
-  const handleTapToFocus = async (event: React.TouchEvent | React.MouseEvent) => {
-    if (!streamRef.current || !videoRef.current || isProcessing) return;
-    
-    const videoTrack = streamRef.current.getVideoTracks()[0];
-    if (!videoTrack) return;
-    
-    // Get tap coordinates relative to video element
-    const rect = videoRef.current.getBoundingClientRect();
-    const x = ('touches' in event) ? event.touches[0].clientX - rect.left : (event as React.MouseEvent).clientX - rect.left;
-    const y = ('touches' in event) ? event.touches[0].clientY - rect.top : (event as React.MouseEvent).clientY - rect.top;
-    
-    // Show focus indicator at tap position
-    setFocusIndicatorPos({ x, y });
-    
-    remoteLogger.info("Tap-to-focus triggered", { x, y });
-    
-    try {
-      const capabilities: any = videoTrack.getCapabilities();
-      
-      // Try to trigger manual focus
-      if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
-        // Re-apply single-shot focus to trigger a new focus operation
-        await videoTrack.applyConstraints({
-          advanced: [{ focusMode: 'single-shot' } as any]
-        });
-        remoteLogger.info("Single-shot focus triggered");
-      } else if (capabilities.focusMode && capabilities.focusMode.includes('manual')) {
-        // Use manual focus if available
-        await videoTrack.applyConstraints({
-          advanced: [{ focusMode: 'manual' } as any]
-        });
-        remoteLogger.info("Manual focus mode activated");
-      }
-      
-      // Wait 1 second for focus to complete, then capture
-      setTimeout(async () => {
-        setFocusIndicatorPos(null); // Clear focus indicator
-        
-        remoteLogger.info("Capturing after tap-to-focus");
-        
-        // Call the stored capture function
-        if (captureAndProcessRef.current) {
-          const attemptNumber = retryAttempt + 1;
-          await captureAndProcessRef.current(attemptNumber);
-        }
-      }, 1000);
-      
-    } catch (error) {
-      remoteLogger.error("Tap-to-focus failed", {
-        error: error instanceof Error ? error.message : String(error)
-      });
-      setFocusIndicatorPos(null);
-    }
-  };
-
-  /**
    * Track device camera capabilities in database
    */
   const trackDeviceCapabilities = async (videoTrack: MediaStreamTrack, deviceId?: string) => {
@@ -1396,10 +1335,15 @@ export default function ZXingPDF417() {
 
       remoteLogger.info("ZXing PDF417: Starting single-shot focus-triggered capture");
       
-      // Enable tap-to-focus mode on iOS for manual focus control
-      if (isIOS) {
-        setTapToFocusMode(true);
-        remoteLogger.info("iOS detected - tap-to-focus mode enabled");
+      // iOS: Inform user that native camera quality is limited in web browser
+      // Tap-to-focus doesn't work in iOS Safari due to API limitations
+      if (isIOS && selectedUseCase === 'pdf417') {
+        remoteLogger.info("iOS detected - web camera has limited focus control");
+        toast({
+          title: "📱 iOS Camera Tip",
+          description: "Hold phone 8-12 inches from barcode. If blurry, try Upload Photo button for better results.",
+          duration: 7000,
+        });
       }
       
       setIsScanning(true);
@@ -1660,20 +1604,11 @@ export default function ZXingPDF417() {
         }
       };
       
-      // Store reference for tap-to-focus handler
-      captureAndProcessRef.current = captureAndProcess;
-      
-      // On iOS: Wait for manual tap-to-focus
-      // On Android: Auto-capture after 3 seconds for autofocus
-      if (!isIOS) {
-        setTimeout(() => {
-          setRetryAttempt(0); // Reset retry counter
-          captureAndProcess(1); // Start with attempt 1
-        }, 3000);
-      } else {
-        remoteLogger.info("iOS tap-to-focus mode - waiting for manual tap");
+      // Wait 3 seconds for camera autofocus to stabilize, then start auto-capture
+      setTimeout(() => {
         setRetryAttempt(0); // Reset retry counter
-      }
+        captureAndProcess(1); // Start with attempt 1
+      }, 3000);
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
@@ -1951,8 +1886,6 @@ export default function ZXingPDF417() {
         <div 
           className="absolute inset-0 bg-black"
           data-testid="video-container"
-          onTouchStart={tapToFocusMode ? handleTapToFocus : undefined}
-          onClick={tapToFocusMode ? handleTapToFocus : undefined}
         >
           <video
             ref={videoRef}
@@ -2056,33 +1989,6 @@ export default function ZXingPDF417() {
             <div 
               className="absolute inset-0 z-40 pointer-events-none bg-yellow-400/40"
             />
-          )}
-
-          {/* Focus Indicator - Shows tap position on iOS */}
-          {focusIndicatorPos && (
-            <div
-              className="absolute z-45 pointer-events-none"
-              style={{
-                left: focusIndicatorPos.x,
-                top: focusIndicatorPos.y,
-                transform: 'translate(-50%, -50%)'
-              }}
-            >
-              <div className="w-20 h-20 border-2 border-yellow-400 rounded-full animate-pulse" />
-              <div className="absolute top-1/2 left-1/2 w-1 h-1 bg-yellow-400 rounded-full transform -translate-x-1/2 -translate-y-1/2" />
-            </div>
-          )}
-
-          {/* iOS Tap-to-Focus Instructions */}
-          {tapToFocusMode && isScanning && !pendingScan && (
-            <div className="absolute bottom-32 left-0 right-0 z-40 px-4 pointer-events-none">
-              <div className="max-w-md mx-auto bg-blue-600/90 backdrop-blur-sm text-white px-4 py-3 rounded-lg text-center shadow-lg">
-                <p className="text-sm font-semibold">📸 Tap screen to focus & capture</p>
-                <p className="text-xs mt-1 opacity-90">
-                  Position barcode, then tap anywhere to trigger focus and take photo
-                </p>
-              </div>
-            </div>
           )}
 
           {/* Live Data Overlay */}
