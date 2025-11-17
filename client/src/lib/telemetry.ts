@@ -50,11 +50,15 @@ export interface DeviceTelemetry {
   autofocusDuration?: number;
   captureTimestamp?: string;
   cameraCount?: number;
-  availableCameras?: Array<{
+  
+  // Enhanced camera fingerprinting - all cameras on device
+  cameraFingerprints?: Array<{
     deviceId: string;
+    groupId: string;
     label: string;
     kind: string;
-    facingMode?: string;
+    capabilities?: MediaTrackCapabilities;
+    settings?: MediaTrackSettings;
   }>;
   
   // Motion & orientation - Initial (when camera starts)
@@ -560,7 +564,8 @@ export class TelemetryCollector {
   }
   
   /**
-   * Enumerate all available cameras on the device
+   * Enumerate all cameras and collect detailed fingerprints
+   * (deviceId, groupId, capabilities, settings) for fraud detection
    */
   async enumerateCameras(): Promise<Partial<DeviceTelemetry>> {
     try {
@@ -568,8 +573,16 @@ export class TelemetryCollector {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
         return {
           cameraCount: 0,
-          availableCameras: [],
+          cameraFingerprints: [],
         };
+      }
+      
+      // Request camera permission first (needed for device labels on most browsers)
+      try {
+        const permissionStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        permissionStream.getTracks().forEach(track => track.stop());
+      } catch (permErr) {
+        console.warn('Camera permission denied, limited fingerprint data available:', permErr);
       }
       
       // Get all media devices
@@ -578,23 +591,57 @@ export class TelemetryCollector {
       // Filter for video input devices (cameras)
       const cameras = devices.filter(device => device.kind === 'videoinput');
       
-      // Map to our camera info structure
-      const availableCameras = cameras.map(camera => ({
-        deviceId: camera.deviceId,
-        label: camera.label || 'Unknown Camera',
-        kind: camera.kind,
-        facingMode: undefined, // facingMode not available from enumerateDevices
-      }));
+      const fingerprints = [];
+      
+      // For each camera, get detailed capabilities and settings
+      for (const camera of cameras) {
+        try {
+          // Open this specific camera
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: camera.deviceId } }
+          });
+          
+          const track = stream.getVideoTracks()[0];
+          
+          // Get capabilities and settings
+          const capabilities = track.getCapabilities ? track.getCapabilities() : undefined;
+          const settings = track.getSettings ? track.getSettings() : undefined;
+          
+          fingerprints.push({
+            deviceId: camera.deviceId,
+            groupId: camera.groupId || '',
+            label: camera.label || 'Unknown Camera',
+            kind: camera.kind,
+            capabilities,
+            settings,
+          });
+          
+          // Stop using this camera
+          stream.getTracks().forEach(t => t.stop());
+        } catch (camError) {
+          console.warn(`Failed to get capabilities for camera ${camera.deviceId}:`, camError);
+          
+          // Add basic info even if we can't get capabilities
+          fingerprints.push({
+            deviceId: camera.deviceId,
+            groupId: camera.groupId || '',
+            label: camera.label || 'Unknown Camera',
+            kind: camera.kind,
+            capabilities: undefined,
+            settings: undefined,
+          });
+        }
+      }
       
       return {
         cameraCount: cameras.length,
-        availableCameras,
+        cameraFingerprints: fingerprints,
       };
     } catch (error) {
       console.error('Failed to enumerate cameras:', error);
       return {
         cameraCount: 0,
-        availableCameras: [],
+        cameraFingerprints: [],
       };
     }
   }

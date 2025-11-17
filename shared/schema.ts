@@ -72,7 +72,9 @@ export const scans = pgTable("scans", {
   autofocusDuration: integer("autofocus_duration"), // milliseconds
   captureTimestamp: varchar("capture_timestamp"),
   cameraCount: integer("camera_count"), // Total number of cameras available on device
-  availableCameras: jsonb("available_cameras"), // Array of { deviceId, label, kind, facingMode? }
+  
+  // Enhanced camera fingerprinting for fraud detection
+  cameraFingerprints: jsonb("camera_fingerprints"), // Array of { deviceId, groupId, label, kind, capabilities, settings }
   
   // Motion & orientation sensors - Initial (when camera starts)
   initialDeviceOrientation: jsonb("initial_device_orientation"), // { alpha, beta, gamma } at scan start
@@ -160,7 +162,7 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   autofocusDuration: z.number().optional().nullable(),
   captureTimestamp: z.string().optional().nullable(),
   cameraCount: z.number().optional().nullable(),
-  availableCameras: z.any().optional().nullable(),
+  cameraFingerprints: z.any().optional().nullable(),
   initialDeviceOrientation: z.any().optional().nullable(),
   initialDeviceMotion: z.any().optional().nullable(),
   finalDeviceOrientation: z.any().optional().nullable(),
