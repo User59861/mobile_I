@@ -120,7 +120,12 @@ export const scans = pgTable("scans", {
   imageWidth: integer("image_width"),
   imageHeight: integer("image_height"),
   
-  // Success/failure tracking
+  // Transaction status tracking
+  status: varchar("status").notNull().default("initiated"), // 'initiated', 'completed', 'failed', 'cancelled'
+  initiatedAt: timestamp("initiated_at").notNull().defaultNow(), // When camera started
+  completedAt: timestamp("completed_at"), // When transaction finished (success/fail/cancel)
+  
+  // Success/failure tracking (legacy - kept for backward compatibility)
   isSuccessful: boolean("is_successful").notNull().default(true),
   errorMessage: text("error_message"),
 });
@@ -129,7 +134,11 @@ export const scans = pgTable("scans", {
 export const insertScanSchema = createInsertSchema(scans).omit({
   id: true,
   timestamp: true,
+  initiatedAt: true, // Auto-generated
+  completedAt: true, // Set on completion
 }).extend({
+  // Transaction status fields
+  status: z.enum(['initiated', 'completed', 'failed', 'cancelled']).optional().default('initiated'),
   // Make all optional fields explicitly optional
   rawText: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
