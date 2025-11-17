@@ -1767,20 +1767,11 @@ export default function ZXingPDF417() {
       
       remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
       
-      // iOS-specific instruction for landscape orientation (PDF417 only)
-      // isIOS already declared earlier in this function
-      if (isIOS && selectedUseCase === 'pdf417') {
-        toast({
-          title: "Rotate to Landscape",
-          description: "For best PDF417 scanning, rotate your device horizontally and position the barcode in the highlighted region.",
-          duration: 6000, // Show longer for iOS users
-        });
-      } else {
-        toast({
-          title: "Camera Started",
-          description: "Position ID or card in the highlighted region",
-        });
-      }
+      // Camera started notification
+      toast({
+        title: "Camera Started",
+        description: "Position ID or card in the highlighted region",
+      });
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Failed to start camera";
       console.error("Failed to start camera:", error);
