@@ -53,25 +53,28 @@ const extractOsVersion = (userAgent: string | null): string => {
   
   const ua = userAgent;
   
-  // iOS detection
+  // iOS/iPadOS detection (both iPhone and iPad)
   if (/iPhone/.test(ua) || /iPad/.test(ua)) {
-    const iosVersionMatch = ua.match(/OS ([\d_]+)/);
+    // Modern iPadOS format: "CPU iPad OS 15_0 like Mac OS X" or older "CPU OS 15_0"
+    const iosVersionMatch = ua.match(/(?:CPU iPad OS|CPU iPhone OS|OS) ([\d_]+)/);
     if (iosVersionMatch) {
-      return 'iOS ' + iosVersionMatch[1].replace(/_/g, '.');
+      const version = iosVersionMatch[1].replace(/_/g, '.');
+      return /iPad/.test(ua) ? 'iPadOS ' + version : 'iOS ' + version;
     }
-    return 'iOS';
+    return /iPad/.test(ua) ? 'iPadOS' : 'iOS';
   }
   
-  // Android detection
+  // Android detection (handles both standard and WebView formats)
   if (/Android/.test(ua)) {
-    const androidVersionMatch = ua.match(/Android ([\d.]+)/);
+    // Standard format: "Android 13" or WebView format: "Android 13;"
+    const androidVersionMatch = ua.match(/Android\s+([\d.]+)[;\s)]/);
     if (androidVersionMatch) {
       return 'Android ' + androidVersionMatch[1];
     }
     return 'Android';
   }
   
-  // Windows detection
+  // Windows detection (Windows 10 and 11 share NT 10.0, cannot reliably distinguish without build number)
   if (/Windows/.test(ua)) {
     if (/Windows NT 10/.test(ua)) {
       return 'Windows 10/11';
@@ -94,8 +97,26 @@ const extractOsVersion = (userAgent: string | null): string => {
     return 'macOS';
   }
   
-  // Linux detection
+  // Linux distribution detection
   if (/Linux/.test(ua)) {
+    // ChromeOS detection
+    if (/CrOS/.test(ua)) {
+      const crosVersionMatch = ua.match(/CrOS\s+[\w]+\s+([\d.]+)/);
+      return crosVersionMatch ? 'ChromeOS ' + crosVersionMatch[1] : 'ChromeOS';
+    }
+    // Ubuntu detection
+    if (/Ubuntu/.test(ua)) {
+      const ubuntuVersionMatch = ua.match(/Ubuntu[\/\s]?([\d.]+)?/);
+      return ubuntuVersionMatch && ubuntuVersionMatch[1] ? 'Ubuntu ' + ubuntuVersionMatch[1] : 'Ubuntu';
+    }
+    // Fedora detection
+    if (/Fedora/.test(ua)) {
+      return 'Fedora';
+    }
+    // Debian detection
+    if (/Debian/.test(ua)) {
+      return 'Debian';
+    }
     return 'Linux';
   }
   
@@ -1147,6 +1168,7 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>Device Type</TableHead>
                       <TableHead>Platform</TableHead>
+                      <TableHead>OS Version</TableHead>
                       <TableHead>Access Count</TableHead>
                       <TableHead>First Seen</TableHead>
                       <TableHead>Last Seen</TableHead>
@@ -1168,6 +1190,11 @@ export default function Admin() {
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
                             {device.platform || "Unknown"}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
+                            {extractOsVersion(device.userAgent)}
                           </span>
                         </TableCell>
                         <TableCell>
