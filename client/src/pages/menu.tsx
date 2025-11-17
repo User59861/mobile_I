@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ScanBarcode, Scan, Settings } from "lucide-react";
+import { ScanBarcode, Scan, Settings, TestTube } from "lucide-react";
 
 export default function Menu() {
   return (
@@ -72,6 +72,25 @@ export default function Menu() {
                 </CardDescription>
                 <Button className="mt-6" size="lg" data-testid="button-zxing-pdf417">
                   Start Scanning
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link href="/demo-hello-world">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-demo-hello-world">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-orange-500/10 p-6">
+                  <TestTube className="h-12 w-12 text-orange-600" />
+                </div>
+                <CardTitle className="text-2xl">Hello World Demo</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Simple standalone scanner from Dynamsoft SDK samples
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-demo-hello-world">
+                  Open Demo
                 </Button>
               </CardContent>
             </Card>
