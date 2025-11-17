@@ -46,6 +46,11 @@ function generateDeviceFingerprint(scan: Scan): string {
 export function analyzeScan(scan: Scan): FraudAnalysis {
   const flags: FraudFlag[] = [];
   let riskScore = 0;
+  
+  let emulatorScore = 0;
+  let locationScore = 0;
+  let spoofScore = 0;
+  let hardwareScore = 0;
 
   const deviceFingerprint = generateDeviceFingerprint(scan);
 
@@ -66,7 +71,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
           dischargingTime: scan.batteryDischargingTime,
         },
       });
-      riskScore += 35;
+      emulatorScore += 35;
     }
   }
 
@@ -80,7 +85,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
         maxTouchPoints: scan.maxTouchPoints,
       },
     });
-    riskScore += 45;
+    emulatorScore += 45;
   }
 
   if (scan.gpsLatitude && scan.gpsLongitude && scan.ipLatitude && scan.ipLongitude) {
@@ -104,7 +109,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
             distanceKm: distance.toFixed(1),
           },
         });
-        riskScore += severity === 'critical' ? 40 : severity === 'high' ? 25 : 15;
+        locationScore += severity === 'critical' ? 40 : severity === 'high' ? 25 : 15;
       }
     }
   }
@@ -120,7 +125,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
         webglVendor: scan.webglVendor,
       },
     });
-    riskScore += 50;
+    spoofScore += 50;
   }
 
   if (scan.platform === 'iOS' && scan.webglRenderer && !scan.webglRenderer.includes('Apple')) {
@@ -134,58 +139,46 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
         webglVendor: scan.webglVendor,
       },
     });
-    riskScore += 30;
+    spoofScore += 30;
   }
 
   if (!scan.initialDeviceOrientation && !scan.finalDeviceOrientation && (scan.platform === 'iOS' || scan.platform === 'Android')) {
-    flags.push({
-      type: 'motion_anomaly',
-      severity: 'medium',
-      description: 'Mobile device with no orientation sensors - possible emulator or desktop spoof',
-      details: {
-        platform: scan.platform,
-        hasOrientationData: false,
-      },
-    });
-    riskScore += 20;
-  }
-
-  if (scan.isDeviceStable && scan.finalAcceleration) {
-    const accel = scan.finalAcceleration as { x?: number; y?: number; z?: number };
-    if (
-      typeof accel.x === 'number' &&
-      typeof accel.y === 'number' &&
-      typeof accel.z === 'number' &&
-      Math.abs(accel.x) < 0.01 &&
-      Math.abs(accel.y) < 0.01 &&
-      Math.abs(accel.z) < 0.01
-    ) {
+    if (!scan.hasLocalStorage && !scan.hasSessionStorage) {
       flags.push({
         type: 'motion_anomaly',
         severity: 'medium',
-        description: 'Unrealistically stable device - possible emulator (zero acceleration)',
+        description: 'Mobile device with no orientation sensors AND no storage APIs - likely desktop spoofing mobile',
         details: {
-          acceleration: accel,
-          isDeviceStable: scan.isDeviceStable,
+          platform: scan.platform,
+          hasOrientationData: false,
+          hasLocalStorage: scan.hasLocalStorage,
+          hasSessionStorage: scan.hasSessionStorage,
         },
       });
-      riskScore += 15;
+      hardwareScore += 20;
     }
   }
 
-  if (!scan.hasLocalStorage || !scan.hasSessionStorage) {
+  if (!scan.hasLocalStorage && !scan.hasSessionStorage && !scan.hasIndexedDB) {
     flags.push({
       type: 'hardware_inconsistent',
       severity: 'low',
-      description: 'Missing browser storage APIs - unusual configuration',
+      description: 'All browser storage APIs disabled - unusual configuration',
       details: {
         hasLocalStorage: scan.hasLocalStorage,
         hasSessionStorage: scan.hasSessionStorage,
         hasIndexedDB: scan.hasIndexedDB,
       },
     });
-    riskScore += 5;
+    hardwareScore += 5;
   }
+  
+  emulatorScore = Math.min(50, emulatorScore);
+  locationScore = Math.min(30, locationScore);
+  spoofScore = Math.min(50, spoofScore);
+  hardwareScore = Math.min(25, hardwareScore);
+  
+  riskScore = emulatorScore + locationScore + spoofScore + hardwareScore;
 
   riskScore = Math.min(100, riskScore);
 
@@ -228,15 +221,15 @@ export function groupByDeviceFingerprint(scans: Scan[]): DeviceFingerprintGroup[
 
   const result: DeviceFingerprintGroup[] = [];
 
-  for (const [fingerprint, groupScans] of groups) {
+  for (const [fingerprint, groupScans] of Array.from(groups.entries())) {
     const inconsistencies: string[] = [];
     
-    const uniqueUserAgents = new Set(groupScans.map(s => s.userAgent).filter(Boolean));
+    const uniqueUserAgents = new Set(groupScans.map((s: Scan) => s.userAgent).filter(Boolean));
     if (uniqueUserAgents.size > 1) {
       inconsistencies.push(`Multiple user agents for same device: ${uniqueUserAgents.size} different UA strings`);
     }
 
-    const uniqueGPUs = new Set(groupScans.map(s => s.webglRenderer).filter(Boolean));
+    const uniqueGPUs = new Set(groupScans.map((s: Scan) => s.webglRenderer).filter(Boolean));
     if (uniqueGPUs.size > 1) {
       inconsistencies.push(`GPU changed: ${Array.from(uniqueGPUs).join(', ')}`);
     }
@@ -246,7 +239,7 @@ export function groupByDeviceFingerprint(scans: Scan[]): DeviceFingerprintGroup[
     result.push({
       fingerprint,
       scanCount: groupScans.length,
-      scans: groupScans.map((scan, idx) => ({
+      scans: groupScans.map((scan: Scan, idx: number) => ({
         scanId: scan.scanId,
         timestamp: scan.timestamp,
         platform: scan.platform,
