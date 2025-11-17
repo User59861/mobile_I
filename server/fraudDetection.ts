@@ -18,6 +18,7 @@ export interface DeviceInfo {
 
 export interface FraudAnalysis {
   scanId: string;
+  timestamp: string | null;
   riskScore: number;
   flags: FraudFlag[];
   deviceFingerprint: string;
@@ -308,24 +309,37 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
   const deviceFingerprint = generateDeviceFingerprint(scan);
   const deviceInfo = parseDeviceInfo(scan.userAgent);
 
-  if (scan.batteryLevel !== null && scan.batteryChargingTime !== null && scan.batteryDischargingTime !== null) {
-    const batteryLevel = parseFloat(scan.batteryLevel);
-    if (
-      batteryLevel === 1.0 &&
-      scan.batteryChargingTime === 0 &&
-      scan.batteryDischargingTime === 0
-    ) {
-      flags.push({
-        type: 'emulator',
-        severity: 'high',
-        description: 'Battery always at 100% with infinite charge time - typical emulator behavior',
-        details: {
-          batteryLevel: scan.batteryLevel,
-          chargingTime: scan.batteryChargingTime,
-          dischargingTime: scan.batteryDischargingTime,
-        },
-      });
-      emulatorScore += 35;
+  if (scan.batteryLevel && scan.batteryChargingTime && scan.batteryDischargingTime) {
+    // Trim and validate strings before parsing
+    const levelStr = scan.batteryLevel.trim();
+    const chargeTimeStr = scan.batteryChargingTime.trim();
+    const dischargeTimeStr = scan.batteryDischargingTime.trim();
+    
+    if (levelStr.length > 0 && chargeTimeStr.length > 0 && dischargeTimeStr.length > 0) {
+      const batteryLevel = Number(levelStr);
+      const batteryChargingTime = Number(chargeTimeStr);
+      const batteryDischargingTime = Number(dischargeTimeStr);
+      
+      if (
+        Number.isFinite(batteryLevel) &&
+        Number.isFinite(batteryChargingTime) &&
+        Number.isFinite(batteryDischargingTime) &&
+        batteryLevel === 1.0 &&
+        batteryChargingTime === 0 &&
+        batteryDischargingTime === 0
+      ) {
+        flags.push({
+          type: 'emulator',
+          severity: 'high',
+          description: 'Battery always at 100% with infinite charge time - typical emulator behavior',
+          details: {
+            batteryLevel: scan.batteryLevel,
+            chargingTime: scan.batteryChargingTime,
+            dischargingTime: scan.batteryDischargingTime,
+          },
+        });
+        emulatorScore += 35;
+      }
     }
   }
 
@@ -511,6 +525,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
 
   return {
     scanId: scan.scanId,
+    timestamp: scan.timestamp ? (typeof scan.timestamp === 'string' ? scan.timestamp : scan.timestamp.toISOString()) : null,
     riskScore,
     flags,
     deviceFingerprint,

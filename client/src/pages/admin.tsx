@@ -913,6 +913,7 @@ interface FraudDeviceInfo {
 
 interface FraudAnalysis {
   scanId: string;
+  timestamp: string | null;
   riskScore: number;
   flags: FraudFlag[];
   deviceFingerprint: string;
@@ -1290,6 +1291,7 @@ export default function Admin() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Timestamp</TableHead>
                       <TableHead>Device</TableHead>
                       <TableHead>Risk Score</TableHead>
                       <TableHead>Status</TableHead>
@@ -1307,6 +1309,13 @@ export default function Admin() {
                           data-testid={`row-fraud-${analysis.scanId}`}
                           className={analysis.isHighRisk ? 'bg-destructive/5' : ''}
                         >
+                          <TableCell>
+                            <span className="text-sm">
+                              {analysis.timestamp && !Number.isNaN(Date.parse(analysis.timestamp)) 
+                                ? new Date(analysis.timestamp).toLocaleString() 
+                                : '—'}
+                            </span>
+                          </TableCell>
                           <TableCell>
                             <div className="space-y-1">
                               <div className="font-medium text-sm">
