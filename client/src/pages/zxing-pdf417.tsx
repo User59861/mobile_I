@@ -932,14 +932,19 @@ export default function ZXingPDF417() {
       
       // If autoSave is enabled, save directly to database
       if (autoSave) {
-        // Save to database
+        // Upload image to App Storage
+        remoteLogger.info("Uploading image to App Storage");
+        const imageUrl = await uploadScanImage(imageDataUrl);
+        remoteLogger.info("Image uploaded successfully", { imageUrl });
+        
+        // Save to database with imageUrl
         const scanData = {
           useCase: 'ocr-id' as UseCase,
           rawText: null,
           parsedFields: null,
           ocrText: extractedText,
           cardData: null,
-          imageDataUrl: imageDataUrl,
+          imageUrl: imageUrl,
           format: "OCR_ID",
           apiResponse: data,
           apiProvider: 'openai',
@@ -2187,6 +2192,11 @@ export default function ZXingPDF417() {
     if (!pendingScan) return;
 
     try {
+      // Upload image to App Storage first
+      remoteLogger.info("Uploading image to App Storage");
+      const imageUrl = await uploadScanImage(pendingScan.imageDataUrl);
+      remoteLogger.info("Image uploaded successfully", { imageUrl });
+      
       // Generate unique scan ID
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
@@ -2195,7 +2205,7 @@ export default function ZXingPDF417() {
         scanId,
         useCase: pendingScan.useCase,
         rawText: (pendingScan.useCase === 'pdf417' || pendingScan.useCase === 'pdf417-2') ? (pendingScan.text || null) : null,
-        imageDataUrl: pendingScan.imageDataUrl || null,
+        imageUrl: imageUrl || null, // Use App Storage URL instead of base64
         parsedFields: pendingScan.parsedFields || null,
         ocrText: pendingScan.ocrText || null,
         cardData: pendingScan.cardData || null,
