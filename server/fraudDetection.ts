@@ -377,18 +377,13 @@ export function generateIndividualDeviceFingerprintHash(scan: Scan): string | nu
       .filter(Boolean)
       .sort();
     
-    const groupIds = scan.cameraFingerprints
-      .map((cam: any) => cam.groupId)
-      .filter(Boolean)
-      .sort();
-    
     if (cameraIds.length > 0) {
       components.push(`cameraIds:${cameraIds.join(',')}`);
     }
     
-    if (groupIds.length > 0) {
-      components.push(`groupIds:${groupIds.join(',')}`);
-    }
+    // NOTE: groupId intentionally excluded from fingerprint (unstable, changes between sessions)
+    // Browser can reassign groupIds on restart due to privacy protections
+    // We only use stable deviceId for reliable device tracking
   }
   
   if (components.length < 3) {

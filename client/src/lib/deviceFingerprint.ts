@@ -50,12 +50,8 @@ export async function generateDeviceFingerprintHash(components: FingerprintCompo
     }
   }
   
-  if (components.cameraGroupIds && components.cameraGroupIds.length > 0) {
-    const sortedIds = [...components.cameraGroupIds].filter(Boolean).sort();
-    if (sortedIds.length > 0) {
-      parts.push(`groupIds:${sortedIds.join(',')}`);
-    }
-  }
+  // NOTE: groupId intentionally excluded from fingerprint (unstable, changes between sessions)
+  // We only use stable deviceId for reliable device tracking
   
   // Require minimum 3 components for reliable fingerprinting
   if (parts.length < 3) {
