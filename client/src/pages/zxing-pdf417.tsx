@@ -94,6 +94,14 @@ export default function ZXingPDF417() {
   const telemetryCollectorRef = useRef<TelemetryCollector | null>(null);
   const scanStartTimeRef = useRef<number>(0);
   const deviceTrackedRef = useRef<boolean>(false);
+  
+  // Track last failed attempt data for saving failed scans to database
+  const lastFailedAttemptRef = useRef<{
+    imageDataUrl: string;
+    telemetryData: any;
+    attempt: number;
+    errorMessage: string;
+  } | null>(null);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -562,9 +570,41 @@ export default function ZXingPDF417() {
         return true;
       }
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
       remoteLogger.error(`❌ PDF417 decode failed (Attempt ${attempt}/5)`, {
-        error: error instanceof Error ? error.message : String(error)
+        error: errorMsg
       });
+      
+      // Store failed attempt data in case all 5 attempts fail
+      // Collect telemetry for failed attempt
+      let telemetryData = {};
+      if (telemetryCollectorRef.current && videoRef.current) {
+        try {
+          const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(attempt - 1);
+          const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+            videoRef.current,
+            'environment',
+            3000
+          );
+          const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+          
+          telemetryData = {
+            ...telemetry,
+            ...cameraMetadata,
+            ...imageMetrics,
+          };
+        } catch (e) {
+          console.error("Error collecting telemetry for failed attempt:", e);
+        }
+      }
+      
+      // Store last failed attempt data
+      lastFailedAttemptRef.current = {
+        imageDataUrl,
+        telemetryData,
+        attempt: attempt - 1,
+        errorMessage: errorMsg
+      };
       
       setIsProcessing(false);
       return false;
@@ -652,6 +692,34 @@ export default function ZXingPDF417() {
         error: errorMessage,
         errorType: error?.constructor?.name
       });
+      
+      // Collect telemetry and save failed OCR attempt
+      if (telemetryCollectorRef.current && videoRef.current) {
+        try {
+          const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+          const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+            videoRef.current,
+            'environment',
+            3000
+          );
+          const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+          
+          lastFailedAttemptRef.current = {
+            imageDataUrl,
+            telemetryData: {
+              ...telemetry,
+              ...cameraMetadata,
+              ...imageMetrics,
+            },
+            attempt: 0,
+            errorMessage
+          };
+          
+          await saveFailedScan('ocr-id', errorMessage);
+        } catch (e) {
+          console.error("Error saving failed OCR ID scan:", e);
+        }
+      }
       
       toast({
         title: "❌ OCR Failed",
@@ -742,6 +810,34 @@ export default function ZXingPDF417() {
         errorType: error?.constructor?.name
       });
       
+      // Collect telemetry and save failed OCR attempt
+      if (telemetryCollectorRef.current && videoRef.current) {
+        try {
+          const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+          const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+            videoRef.current,
+            'environment',
+            3000
+          );
+          const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+          
+          lastFailedAttemptRef.current = {
+            imageDataUrl,
+            telemetryData: {
+              ...telemetry,
+              ...cameraMetadata,
+              ...imageMetrics,
+            },
+            attempt: 0,
+            errorMessage
+          };
+          
+          await saveFailedScan('ocr-card', errorMessage);
+        } catch (e) {
+          console.error("Error saving failed OCR Card scan:", e);
+        }
+      }
+      
       toast({
         title: "❌ OCR Failed",
         description: errorMessage || "Could not extract card information",
@@ -785,6 +881,56 @@ export default function ZXingPDF417() {
     }
 
     return Object.keys(fields).length > 0 ? fields : undefined;
+  };
+
+  // Save failed scan to database with telemetry
+  const saveFailedScan = async (useCase: UseCase, errorMessage: string) => {
+    if (!lastFailedAttemptRef.current) {
+      remoteLogger.warn("No failed attempt data to save");
+      return;
+    }
+
+    const { imageDataUrl, telemetryData, attempt } = lastFailedAttemptRef.current;
+    
+    const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    
+    const scanData = {
+      scanId,
+      useCase,
+      imageDataUrl,
+      rawText: null,
+      isSuccessful: false,
+      errorMessage,
+      retryAttempts: attempt,
+      apiProvider: useCase === 'pdf417' ? 'zxing' : useCase === 'ocr-id' ? 'openai' : 'gemini',
+      ...telemetryData,
+    };
+
+    try {
+      remoteLogger.info("Saving FAILED scan to database", {
+        scanId,
+        useCase,
+        attempts: attempt,
+        errorMessage
+      });
+
+      const response = await fetch("/api/scans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(scanData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to save scan");
+      }
+
+      remoteLogger.info("Failed scan saved successfully", { scanId, useCase });
+    } catch (error) {
+      remoteLogger.error("Error saving failed scan to database", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
   };
 
   const startCamera = async () => {
@@ -1095,7 +1241,12 @@ export default function ZXingPDF417() {
                   }, 3000);
                   return; // Don't stop camera - keep viewfinder running
                 } else if (!success && attemptNumber >= 5) {
-                  // All attempts exhausted - only NOW show error
+                  // All attempts exhausted - save failed scan to database
+                  const errorMsg = "Could not decode PDF417 barcode after 5 attempts";
+                  
+                  await saveFailedScan('pdf417', errorMsg);
+                  
+                  // Now show error to user
                   toast({
                     title: "❌ Decode Failed",
                     description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
@@ -1138,14 +1289,52 @@ export default function ZXingPDF417() {
         description: "Position ID or card in the highlighted region",
       });
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "Failed to start camera";
       console.error("Failed to start camera:", error);
       remoteLogger.error("ZXing PDF417: Camera start failed", {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMsg,
         stack: error instanceof Error ? error.stack : undefined
       });
+      
+      // Save camera initialization failure to database
+      const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+      const scanData = {
+        scanId,
+        useCase: selectedUseCase,
+        imageDataUrl: null,
+        rawText: null,
+        isSuccessful: false,
+        errorMessage: `Camera initialization failed: ${errorMsg}`,
+        retryAttempts: 0,
+        apiProvider: selectedUseCase === 'pdf417' ? 'zxing' : selectedUseCase === 'ocr-id' ? 'openai' : 'gemini',
+        userAgent: navigator.userAgent,
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
+        pixelRatio: window.devicePixelRatio.toString(),
+        language: navigator.language,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        platform: navigator.platform,
+      };
+      
+      try {
+        remoteLogger.info("Saving camera initialization failure to database", { scanId });
+        const response = await fetch("/api/scans", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(scanData),
+        });
+        if (response.ok) {
+          remoteLogger.info("Camera failure saved to database", { scanId });
+        }
+      } catch (e) {
+        remoteLogger.error("Error saving camera failure", {
+          error: e instanceof Error ? e.message : String(e)
+        });
+      }
+      
       toast({
         title: "Camera Error",
-        description: error instanceof Error ? error.message : "Failed to start camera",
+        description: errorMsg,
         variant: "destructive",
       });
       setIsInitializing(false);
