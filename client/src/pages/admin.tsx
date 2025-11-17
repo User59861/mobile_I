@@ -314,9 +314,9 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
           </TabsContent>
           
           <TabsContent value="image" className="flex justify-center">
-            {scan.imageDataUrl ? (
+            {scan.imageUrl ? (
               <img 
-                src={scan.imageDataUrl} 
+                src={scan.imageUrl} 
                 alt="Scan capture" 
                 className="max-w-full max-h-[50vh] object-contain border rounded"
               />

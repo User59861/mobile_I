@@ -10,6 +10,7 @@ import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/
 import { remoteLogger } from "@/lib/remoteLogger";
 import { TelemetryCollector } from "@/lib/telemetry";
 import { discoverCameraCapabilities, generateOptimalConstraints, getCapabilitiesSummary, type CameraCapabilities, type OptimalConstraints } from "@/lib/cameraConfig";
+import { uploadScanImage } from "@/lib/imageUpload";
 import exampleTexasDL from "@assets/BackTexasDL_1763353203258.jpg";
 
 type UseCase = "pdf417" | "pdf417-2" | "ocr-id" | "ocr-card";
@@ -453,6 +454,11 @@ export default function ZXingPDF417() {
     try {
       if (!telemetryCollectorRef.current || !videoRef.current) return null;
 
+      // Upload image to App Storage first
+      remoteLogger.info("Uploading image to App Storage");
+      const imageUrl = await uploadScanImage(imageDataUrl);
+      remoteLogger.info("Image uploaded successfully", { imageUrl });
+
       // Collect comprehensive telemetry
       const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(retryAttempts);
       
@@ -469,12 +475,12 @@ export default function ZXingPDF417() {
       // Generate unique scan ID
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
-      // Prepare scan data
+      // Prepare scan data with image URL (not base64)
       const scanData = {
         scanId,
         useCase,
         rawText: rawText || null,
-        imageDataUrl: imageDataUrl || null,
+        imageUrl: imageUrl || null, // Store GCS URL instead of base64
         parsedFields: parsedFields ? JSON.stringify(parsedFields) : null,
         ocrText: ocrText || null,
         cardData: cardData ? JSON.stringify(cardData) : null,
