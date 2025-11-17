@@ -39,9 +39,13 @@ export const scans = pgTable("scans", {
   autofocusDuration: integer("autofocus_duration"), // milliseconds
   captureTimestamp: varchar("capture_timestamp"),
   
-  // Motion & orientation sensors
-  deviceOrientation: jsonb("device_orientation"), // { alpha, beta, gamma }
-  deviceMotion: jsonb("device_motion"), // { x, y, z }
+  // Motion & orientation sensors - Initial (when camera starts)
+  initialDeviceOrientation: jsonb("initial_device_orientation"), // { alpha, beta, gamma } at scan start
+  initialDeviceMotion: jsonb("initial_device_motion"), // { x, y, z } at scan start
+  
+  // Motion & orientation sensors - Final (at capture moment)
+  finalDeviceOrientation: jsonb("final_device_orientation"), // { alpha, beta, gamma } at capture
+  finalDeviceMotion: jsonb("final_device_motion"), // { x, y, z } at capture
   isDeviceStable: boolean("is_device_stable"), // Calculated from motion data
   
   // Location data (GPS or IP-based)
@@ -95,8 +99,10 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   cameraFacing: z.string().optional().nullable(),
   autofocusDuration: z.number().optional().nullable(),
   captureTimestamp: z.string().optional().nullable(),
-  deviceOrientation: z.any().optional().nullable(),
-  deviceMotion: z.any().optional().nullable(),
+  initialDeviceOrientation: z.any().optional().nullable(),
+  initialDeviceMotion: z.any().optional().nullable(),
+  finalDeviceOrientation: z.any().optional().nullable(),
+  finalDeviceMotion: z.any().optional().nullable(),
   isDeviceStable: z.boolean().optional().nullable(),
   gpsLatitude: z.string().optional().nullable(),
   gpsLongitude: z.string().optional().nullable(),

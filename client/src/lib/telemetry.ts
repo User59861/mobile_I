@@ -18,9 +18,13 @@ export interface DeviceTelemetry {
   autofocusDuration?: number;
   captureTimestamp?: string;
   
-  // Motion & orientation
-  deviceOrientation?: { alpha: number; beta: number; gamma: number };
-  deviceMotion?: { x: number; y: number; z: number };
+  // Motion & orientation - Initial (when camera starts)
+  initialDeviceOrientation?: { alpha: number; beta: number; gamma: number };
+  initialDeviceMotion?: { x: number; y: number; z: number };
+  
+  // Motion & orientation - Final (at capture moment)
+  finalDeviceOrientation?: { alpha: number; beta: number; gamma: number };
+  finalDeviceMotion?: { x: number; y: number; z: number };
   isDeviceStable?: boolean;
   
   // Location data
@@ -50,6 +54,8 @@ export class TelemetryCollector {
   private startTime: number;
   private motionData: { x: number; y: number; z: number }[] = [];
   private orientationData: { alpha: number; beta: number; gamma: number } | null = null;
+  private initialMotionData: { x: number; y: number; z: number } | null = null;
+  private initialOrientationData: { alpha: number; beta: number; gamma: number } | null = null;
   private motionListener: ((event: DeviceMotionEvent) => void) | null = null;
   private orientationListener: ((event: DeviceOrientationEvent) => void) | null = null;
   private ipData: any = null;
