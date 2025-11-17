@@ -2478,8 +2478,7 @@ export default function ZXingPDF417() {
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className="absolute inset-0"
-          style={{ backgroundColor: 'transparent' }}
+          className="absolute inset-0 bg-black"
           data-testid="video-container"
         >
           <video
