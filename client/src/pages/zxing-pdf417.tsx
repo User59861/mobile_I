@@ -1109,24 +1109,6 @@ export default function ZXingPDF417() {
       return;
     }
 
-    // iOS Safari: Use native camera for PDF417 scanning (has full autofocus support)
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (isIOS && selectedUseCase === 'pdf417') {
-      remoteLogger.info("iOS detected with PDF417 mode - using native camera");
-      toast({
-        title: "📱 Using iOS Native Camera",
-        description: "Opening native camera with full autofocus for best scanning quality.",
-        duration: 4000,
-      });
-      
-      // Automatically trigger the file input to open native camera
-      setTimeout(() => {
-        fileInputRef.current?.click();
-      }, 500);
-      
-      return; // Skip web camera initialization
-    }
-
     setIsInitializing(true);
     remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
@@ -1352,17 +1334,6 @@ export default function ZXingPDF417() {
       }
 
       remoteLogger.info("ZXing PDF417: Starting single-shot focus-triggered capture");
-      
-      // iOS: Inform user that native camera quality is limited in web browser
-      // Tap-to-focus doesn't work in iOS Safari due to API limitations
-      if (isIOS && selectedUseCase === 'pdf417') {
-        remoteLogger.info("iOS detected - web camera has limited focus control");
-        toast({
-          title: "📱 iOS Camera Tip",
-          description: "Hold phone 8-12 inches from barcode. If blurry, try Upload Photo button for better results.",
-          duration: 7000,
-        });
-      }
       
       setIsScanning(true);
       setIsInitializing(false);
@@ -1622,7 +1593,7 @@ export default function ZXingPDF417() {
         }
       };
       
-      // Wait 3 seconds for camera autofocus to stabilize, then start auto-capture
+      // Wait 3 seconds for camera autofocus to lock on and stabilize, then take first picture
       setTimeout(() => {
         setRetryAttempt(0); // Reset retry counter
         captureAndProcess(1); // Start with attempt 1
@@ -2235,7 +2206,6 @@ export default function ZXingPDF417() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   onChange={handleFileUpload}
                   className="hidden"
                   data-testid="input-file"
