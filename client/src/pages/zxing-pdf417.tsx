@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, Image, FileText, Activity } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
@@ -1421,7 +1421,7 @@ export default function ZXingPDF417() {
                       Parsed Data
                     </TabsTrigger>
                     <TabsTrigger value="image" className="gap-2" data-testid="tab-image">
-                      <Image className="h-4 w-4" />
+                      <ImageIcon className="h-4 w-4" />
                       Captured Image
                     </TabsTrigger>
                     <TabsTrigger value="telemetry" className="gap-2" data-testid="tab-telemetry">
