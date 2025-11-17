@@ -271,6 +271,11 @@ export class DbStorage implements IStorage {
     return device;
   }
   
+  async getDeviceTypeByFingerprint(fingerprintHash: string): Promise<TrackedDeviceType | undefined> {
+    const [device] = await db.select().from(trackedDeviceTypes).where(eq(trackedDeviceTypes.deviceTypeFingerprintHash, fingerprintHash));
+    return device;
+  }
+  
   async getAllDeviceTypes(limit: number = 100): Promise<TrackedDeviceType[]> {
     return db.select().from(trackedDeviceTypes)
       .orderBy(desc(trackedDeviceTypes.lastSeen))

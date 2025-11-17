@@ -264,11 +264,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
+        // Look up device type by fingerprint
+        const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+          userAgent: scan.userAgent || '',
+          cameraCount: scan.cameraCount,
+          hardwareConcurrency: scan.hardwareConcurrency,
+          maxTouchPoints: scan.maxTouchPoints,
+        });
+        
+        const deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
+        
+        console.log(`[PATCH Individual Device] Device type lookup: ${deviceType ? `found ID ${deviceType.id}` : 'not found'}`);
+        
         // Upsert individual device record
         const currentIp = scan.ipAddress || scan.serverIp || undefined;
         const individualDevice = await storage.upsertIndividualDevice({
           deviceFingerprintHash: fingerprintHash,
-          deviceTypeId: scan.platform ? undefined : undefined,
+          deviceTypeId: deviceType?.id,
           individualFingerprint: {
             userAgent: scan.userAgent,
             webglRenderer: scan.webglRenderer,
@@ -347,6 +359,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const scan = await storage.createScan(scanData);
+      
+      // Generate and track individual device fingerprint (same logic as PATCH route)
+      const fingerprintHash = generateIndividualDeviceFingerprintHash(scan);
+      
+      if (fingerprintHash) {
+        console.log(`[POST Individual Device] Generated fingerprint hash for scan ${scan.scanId}: ${fingerprintHash.substring(0, 16)}...`);
+        
+        // Extract camera identifiers for storage
+        const cameraDeviceIds: string[] = [];
+        const cameraGroupIds: string[] = [];
+        
+        if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+          for (const cam of scan.cameraFingerprints as any[]) {
+            if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
+            if (cam.groupId) cameraGroupIds.push(cam.groupId);
+          }
+        }
+        
+        // Look up device type by fingerprint
+        const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+          userAgent: scan.userAgent || '',
+          cameraCount: scan.cameraCount,
+          hardwareConcurrency: scan.hardwareConcurrency,
+          maxTouchPoints: scan.maxTouchPoints,
+        });
+        
+        const deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
+        
+        console.log(`[POST Individual Device] Device type lookup: ${deviceType ? `found ID ${deviceType.id}` : 'not found'}`);
+        
+        // Upsert individual device record
+        const currentIp = scan.ipAddress || scan.serverIp || undefined;
+        const individualDevice = await storage.upsertIndividualDevice({
+          deviceFingerprintHash: fingerprintHash,
+          deviceTypeId: deviceType?.id,
+          individualFingerprint: {
+            userAgent: scan.userAgent,
+            webglRenderer: scan.webglRenderer,
+            webglVendor: scan.webglVendor,
+            hardwareConcurrency: scan.hardwareConcurrency,
+            maxTouchPoints: scan.maxTouchPoints,
+            cameraDeviceIds,
+            cameraGroupIds,
+          },
+          cameraDeviceIds,
+          cameraGroupIds,
+          currentIpAddress: currentIp,
+          ipAddressesSeen: currentIp ? [currentIp] : [],
+          riskScore: 0,
+          isFlagged: false,
+        });
+        
+        console.log(`[POST Individual Device] Upserted device ID: ${individualDevice.id}, scan count: ${individualDevice.scanCount}`);
+        
+        // Update scan with individual device ID
+        const updatedScan = await storage.updateScan(scan.scanId, { individualDeviceId: individualDevice.id });
+        
+        if (updatedScan) {
+          console.log(`[POST Individual Device] Successfully linked scan ${scan.scanId} to device ${individualDevice.id}`);
+          return res.json({ success: true, scan: updatedScan });
+        }
+      } else {
+        console.log(`[POST Individual Device] Insufficient telemetry to generate fingerprint for scan ${scan.scanId}`);
+      }
       
       res.json({ success: true, scan });
     } catch (error) {
