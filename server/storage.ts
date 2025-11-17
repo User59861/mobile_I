@@ -211,8 +211,8 @@ export class DbStorage implements IStorage {
     if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
     
     // CRITICAL FIX: Handle existing rows with NULL fingerprints
-    // Since PostgreSQL unique constraints ignore NULLs, we must backfill existing rows
-    // Use atomic UPDATE to avoid race conditions when multiple requests arrive simultaneously
+    // Since PostgreSQL partial indexes cannot be used as ON CONFLICT targets,
+    // we must use userAgent (which has a full unique constraint) for conflict resolution
     
     if (device.deviceTypeFingerprintHash) {
       // Atomic backfill: Try to UPDATE any existing row with matching userAgent and NULL fingerprint
@@ -235,13 +235,13 @@ export class DbStorage implements IStorage {
         return backfilled[0];
       }
       
-      // No legacy row found - proceed with fingerprint-based upsert
-      // Now that we've handled backfilling, we can use the fingerprint hash as conflict target
+      // No legacy row found - proceed with upsert using userAgent as conflict target
+      // Note: We must use userAgent because partial indexes cannot be conflict targets
       const [result] = await db
         .insert(trackedDeviceTypes)
         .values(device)
         .onConflictDoUpdate({
-          target: trackedDeviceTypes.deviceTypeFingerprintHash,
+          target: trackedDeviceTypes.userAgent,
           set: setClause,
         })
         .returning();
