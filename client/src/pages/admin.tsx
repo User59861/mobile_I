@@ -238,10 +238,10 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                 <h4 className="font-semibold mb-2">Initial Motion & Orientation (Camera Start)</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
                   {scan.initialDeviceOrientation && (
-                    <div><strong>Initial Orientation:</strong> {String(JSON.stringify(scan.initialDeviceOrientation))}</div>
+                    <div><strong>Initial Orientation:</strong> {JSON.stringify(scan.initialDeviceOrientation)}</div>
                   )}
                   {scan.initialDeviceMotion && (
-                    <div><strong>Initial Motion:</strong> {String(JSON.stringify(scan.initialDeviceMotion))}</div>
+                    <div><strong>Initial Motion:</strong> {JSON.stringify(scan.initialDeviceMotion)}</div>
                   )}
                 </div>
               </div>
@@ -252,10 +252,10 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                 <h4 className="font-semibold mb-2">Final Motion & Orientation (Capture Moment)</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
                   {scan.finalDeviceOrientation && (
-                    <div><strong>Final Orientation:</strong> {String(JSON.stringify(scan.finalDeviceOrientation))}</div>
+                    <div><strong>Final Orientation:</strong> {JSON.stringify(scan.finalDeviceOrientation)}</div>
                   )}
                   {scan.finalDeviceMotion && (
-                    <div><strong>Final Motion:</strong> {String(JSON.stringify(scan.finalDeviceMotion))}</div>
+                    <div><strong>Final Motion:</strong> {JSON.stringify(scan.finalDeviceMotion)}</div>
                   )}
                   {scan.isDeviceStable !== null && (
                     <div><strong>Device Stable:</strong> {scan.isDeviceStable ? 'Yes' : 'No'}</div>
@@ -263,6 +263,83 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                 </div>
               </div>
             )}
+            
+            {(scan.initialDeviceOrientation && scan.finalDeviceOrientation && scan.initialDeviceMotion && scan.finalDeviceMotion) && (() => {
+              const initialOrient = scan.initialDeviceOrientation as any;
+              const finalOrient = scan.finalDeviceOrientation as any;
+              const initialMotion = scan.initialDeviceMotion as any;
+              const finalMotion = scan.finalDeviceMotion as any;
+              
+              const alphaDelta = Math.abs((finalOrient.alpha || 0) - (initialOrient.alpha || 0));
+              const betaDelta = Math.abs((finalOrient.beta || 0) - (initialOrient.beta || 0));
+              const gammaDelta = Math.abs((finalOrient.gamma || 0) - (initialOrient.gamma || 0));
+              
+              const motionDelta = Math.sqrt(
+                Math.pow((finalMotion.x || 0) - (initialMotion.x || 0), 2) +
+                Math.pow((finalMotion.y || 0) - (initialMotion.y || 0), 2) +
+                Math.pow((finalMotion.z || 0) - (initialMotion.z || 0), 2)
+              );
+              
+              const totalOrientationChange = alphaDelta + betaDelta + gammaDelta;
+              const wasMoving = motionDelta > 2.0;
+              const significantRotation = totalOrientationChange > 30;
+              const minimalMovement = motionDelta < 0.5 && totalOrientationChange < 10;
+              
+              let devicePosition = 'Unknown';
+              if (finalOrient.beta !== undefined) {
+                if (finalOrient.beta > 45 && finalOrient.beta < 135) devicePosition = 'Portrait (Upright)';
+                else if (finalOrient.beta > -45 && finalOrient.beta < 45) devicePosition = 'Landscape (Flat)';
+                else if (finalOrient.beta < -45 || finalOrient.beta > 135) devicePosition = 'Upside Down';
+              }
+              
+              const riskLevel = wasMoving || significantRotation ? 'High' : minimalMovement ? 'Low' : 'Medium';
+              const riskColor = riskLevel === 'High' ? 'text-red-600 dark:text-red-400' : riskLevel === 'Low' ? 'text-green-600 dark:text-green-400' : 'text-yellow-600 dark:text-yellow-400';
+              
+              return (
+                <div>
+                  <h4 className="font-semibold mb-2">Motion & Orientation Analysis</h4>
+                  <div className="bg-muted p-3 rounded space-y-2 text-xs">
+                    <div className="pb-2 border-b border-border">
+                      <strong className="text-sm">Fraud Risk Assessment: </strong>
+                      <span className={`font-bold ${riskColor}`}>{riskLevel}</span>
+                    </div>
+                    
+                    <div>
+                      <strong>Device Position at Capture:</strong> {devicePosition}
+                    </div>
+                    
+                    <div>
+                      <strong>Rotation Change:</strong> {totalOrientationChange.toFixed(1)}° total
+                      {significantRotation && <span className="text-yellow-600 dark:text-yellow-400 ml-2">⚠ Significant rotation detected</span>}
+                    </div>
+                    
+                    <div>
+                      <strong>Motion Delta:</strong> {motionDelta.toFixed(2)} m/s²
+                      {wasMoving && <span className="text-red-600 dark:text-red-400 ml-2">⚠ Device was moving</span>}
+                    </div>
+                    
+                    <div>
+                      <strong>Stability:</strong> {scan.isDeviceStable ? '✓ Stable' : '✗ Unstable'}
+                      {!scan.isDeviceStable && <span className="text-muted-foreground ml-2">(Hand shake or movement detected)</span>}
+                    </div>
+                    
+                    <div className="pt-2 border-t border-border">
+                      <strong>Interpretation:</strong>
+                      <ul className="list-disc list-inside mt-1 space-y-1 text-muted-foreground">
+                        {minimalMovement && <li>Excellent scan quality - device was steady with minimal movement</li>}
+                        {wasMoving && <li>Device was in motion during autofocus - may indicate handheld scanning in vehicle or while walking</li>}
+                        {significantRotation && <li>Device was rotated significantly - user may have adjusted grip or orientation during scan</li>}
+                        {!scan.isDeviceStable && !wasMoving && <li>Minor hand shake detected but overall stable position</li>}
+                        {devicePosition === 'Portrait (Upright)' && <li>Normal vertical orientation - typical for handheld phone scanning</li>}
+                        {devicePosition === 'Landscape (Flat)' && <li>Horizontal/flat orientation - may indicate device on flat surface or scanning from table</li>}
+                        {riskLevel === 'High' && <li className="text-red-600 dark:text-red-400">High fraud risk: Excessive movement or rotation could indicate photo-of-photo scan or unstable environment</li>}
+                        {riskLevel === 'Low' && <li className="text-green-600 dark:text-green-400">Low fraud risk: Clean, stable scan with minimal movement indicates genuine in-person verification</li>}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             
             {(scan.gpsLatitude && scan.gpsLongitude) && (
               <div>
