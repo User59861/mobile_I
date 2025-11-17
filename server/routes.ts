@@ -274,11 +274,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             webglVendor: scan.webglVendor,
             hardwareConcurrency: scan.hardwareConcurrency,
             maxTouchPoints: scan.maxTouchPoints,
-            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
-            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
+            cameraDeviceIds,
+            cameraGroupIds,
           },
-          cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
-          cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
+          cameraDeviceIds,
+          cameraGroupIds,
+          ipAddressesSeen: [],
+          riskScore: 0,
+          isFlagged: false,
         });
         
         console.log(`[Individual Device] Upserted device ID: ${individualDevice.id}, scan count: ${individualDevice.scanCount}`);
@@ -558,11 +561,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
               webglVendor: scan.webglVendor,
               hardwareConcurrency: scan.hardwareConcurrency,
               maxTouchPoints: scan.maxTouchPoints,
-              cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
-              cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
+              cameraDeviceIds,
+              cameraGroupIds,
             },
-            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
-            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
+            cameraDeviceIds,
+            cameraGroupIds,
+            ipAddressesSeen: [],
+            riskScore: 0,
+            isFlagged: false,
           });
           
           if (isNewDevice) {
