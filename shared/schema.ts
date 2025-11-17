@@ -241,11 +241,16 @@ export type Scan = typeof scans.$inferSelect;
 // Example: "iPhone 13 Pro on iOS 17.2.1" - all devices of this type share these characteristics
 export const trackedDeviceTypes = pgTable("tracked_device_types", {
   id: serial("id").primaryKey(),
-  userAgent: text("user_agent").notNull().unique(), // User agent string identifying this device type
+  userAgent: text("user_agent").notNull(), // User agent string (not unique - same UA can have different camera counts)
   deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   platform: varchar("platform"), // More detailed platform info
   osVersion: varchar("os_version"), // Extracted OS version (e.g., "17.2.1", "Android 13")
   instructionText: text("instruction_text"), // Device-specific scanning instructions
+  
+  // Device type fingerprint hash - unique identifier for this device type configuration
+  // Generated from userAgent + cameraCount + hardwareConcurrency + maxTouchPoints
+  // TODO: Add .unique() after backfilling existing rows
+  deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }), // SHA-256 hash
   
   // Device type fingerprint - hardware/software configuration expected for this device type
   deviceTypeFingerprint: jsonb("device_type_fingerprint"), // {
@@ -277,6 +282,7 @@ export const insertTrackedDeviceTypeSchema = createInsertSchema(trackedDeviceTyp
   instructionText: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
   osVersion: z.string().optional().nullable(),
+  deviceTypeFingerprintHash: z.string().optional().nullable(),
   deviceTypeFingerprint: z.any().optional().nullable(),
   cameraCapabilities: z.any().optional().nullable(),
   optimalConstraints: z.any().optional().nullable(),

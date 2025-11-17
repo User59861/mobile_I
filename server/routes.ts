@@ -5,7 +5,7 @@ import { insertScanSchema, insertDeviceInfoSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
-import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash } from "./fraudDetection";
+import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
 
 interface RemoteLog {
   timestamp: string;
@@ -390,9 +390,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/devices", async (req, res) => {
     try {
       const deviceData = insertDeviceInfoSchema.parse(req.body);
+      
+      // Generate device type fingerprint hash for proper device type distinction
+      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+        userAgent: deviceData.userAgent,
+        cameraCount: req.body.cameraCount,
+        hardwareConcurrency: req.body.hardwareConcurrency,
+        maxTouchPoints: req.body.maxTouchPoints,
+      });
+      
+      // Upsert into tracked_device_types table with fingerprint
+      const trackedDevice = await storage.upsertDeviceType({
+        userAgent: deviceData.userAgent,
+        deviceType: deviceData.deviceType,
+        platform: deviceData.platform,
+        deviceTypeFingerprintHash,
+        cameraCount: req.body.cameraCount,
+      });
+      
+      // Also update legacy deviceInfo table for backward compatibility
       const device = await storage.upsertDeviceInfo(deviceData);
       
-      res.json(device);
+      // Return the tracked device type (with ID for transparent canvas check)
+      res.json(trackedDevice);
     } catch (error) {
       console.error("Error tracking device:", error);
       res.status(400).json({ 

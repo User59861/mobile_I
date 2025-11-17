@@ -1,6 +1,42 @@
 import type { Scan } from "@shared/schema";
 import { createHash } from "crypto";
 
+/**
+ * Generate device TYPE fingerprint hash on server
+ * This distinguishes device TYPES (e.g., iOS 16.3.1 with 2 cameras vs iOS 16.3.1 with 1 camera)
+ */
+export function generateDeviceTypeFingerprint(params: {
+  userAgent: string;
+  cameraCount?: number;
+  hardwareConcurrency?: number;
+  maxTouchPoints?: number;
+}): string {
+  const parts: string[] = [];
+  
+  // Always include userAgent (OS version)
+  parts.push(`ua:${params.userAgent}`);
+  
+  // Include camera count if available
+  if (params.cameraCount !== null && params.cameraCount !== undefined) {
+    parts.push(`cameras:${params.cameraCount}`);
+  }
+  
+  // Include hardware concurrency (CPU cores)
+  if (params.hardwareConcurrency !== null && params.hardwareConcurrency !== undefined) {
+    parts.push(`cores:${params.hardwareConcurrency}`);
+  }
+  
+  // Include max touch points
+  if (params.maxTouchPoints !== null && params.maxTouchPoints !== undefined) {
+    parts.push(`touch:${params.maxTouchPoints}`);
+  }
+  
+  const fingerprintString = parts.sort().join('|');
+  
+  // Generate SHA-256 hash
+  return createHash('sha256').update(fingerprintString).digest('hex');
+}
+
 export interface FraudFlag {
   type: 'emulator' | 'gps_mismatch' | 'ip_mismatch' | 'hardware_inconsistent' | 'motion_anomaly' | 'user_agent_spoof' | 'camera_mismatch';
   severity: 'low' | 'medium' | 'high' | 'critical';

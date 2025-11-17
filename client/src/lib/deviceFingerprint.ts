@@ -13,6 +13,13 @@ export interface FingerprintComponents {
   cameraGroupIds?: string[];
 }
 
+export interface DeviceTypeComponents {
+  userAgent: string;
+  cameraCount?: number;
+  hardwareConcurrency?: number;
+  maxTouchPoints?: number;
+}
+
 export async function generateDeviceFingerprintHash(components: FingerprintComponents): Promise<string | null> {
   const parts: string[] = [];
   
@@ -121,4 +128,51 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
   }
   
   return components;
+}
+
+/**
+ * Generate device TYPE fingerprint hash
+ * This distinguishes device TYPES (e.g., iOS 16.3.1 with 2 cameras vs iOS 16.3.1 with 1 camera)
+ * Unlike individual device fingerprint, this groups devices by shared hardware characteristics
+ */
+export async function generateDeviceTypeFingerprint(components: DeviceTypeComponents): Promise<string> {
+  const parts: string[] = [];
+  
+  // Always include userAgent (OS version)
+  parts.push(`ua:${components.userAgent}`);
+  
+  // Include camera count if available
+  if (components.cameraCount !== null && components.cameraCount !== undefined) {
+    parts.push(`cameras:${components.cameraCount}`);
+  }
+  
+  // Include hardware concurrency (CPU cores)
+  if (components.hardwareConcurrency !== null && components.hardwareConcurrency !== undefined) {
+    parts.push(`cores:${components.hardwareConcurrency}`);
+  }
+  
+  // Include max touch points
+  if (components.maxTouchPoints !== null && components.maxTouchPoints !== undefined) {
+    parts.push(`touch:${components.maxTouchPoints}`);
+  }
+  
+  const fingerprintString = parts.sort().join('|');
+  
+  // Generate SHA-256 hash using Web Crypto API
+  const encoder = new TextEncoder();
+  const data = encoder.encode(fingerprintString);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  
+  return hashHex;
+}
+
+export async function collectDeviceTypeComponents(cameraCount?: number): Promise<DeviceTypeComponents> {
+  return {
+    userAgent: navigator.userAgent,
+    cameraCount,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    maxTouchPoints: navigator.maxTouchPoints,
+  };
 }

@@ -185,19 +185,51 @@ export class DbStorage implements IStorage {
     if (device.platform !== undefined) setClause.platform = device.platform;
     if (device.osVersion !== undefined) setClause.osVersion = device.osVersion;
     if (device.instructionText !== undefined) setClause.instructionText = device.instructionText;
+    if (device.deviceTypeFingerprintHash !== undefined) setClause.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
     if (device.deviceTypeFingerprint !== undefined) setClause.deviceTypeFingerprint = device.deviceTypeFingerprint;
     if (device.cameraCount !== undefined) setClause.cameraCount = device.cameraCount;
     if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
     if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
     
-    const [result] = await db
-      .insert(trackedDeviceTypes)
-      .values(device)
-      .onConflictDoUpdate({
-        target: trackedDeviceTypes.userAgent,
-        set: setClause,
-      })
-      .returning();
+    // Try to insert with fingerprint hash as conflict target (for new fingerprint-based matching)
+    // Fall back to userAgent for backward compatibility with existing rows
+    let result;
+    
+    if (device.deviceTypeFingerprintHash) {
+      // New fingerprint-based approach: match on deviceTypeFingerprintHash
+      try {
+        [result] = await db
+          .insert(trackedDeviceTypes)
+          .values(device)
+          .onConflictDoUpdate({
+            target: trackedDeviceTypes.deviceTypeFingerprintHash,
+            set: setClause,
+          })
+          .returning();
+      } catch (error) {
+        // If conflict on deviceTypeFingerprintHash fails, try userAgent fallback
+        // This handles case where old row exists without hash
+        [result] = await db
+          .insert(trackedDeviceTypes)
+          .values(device)
+          .onConflictDoUpdate({
+            target: trackedDeviceTypes.userAgent,
+            set: setClause,
+          })
+          .returning();
+      }
+    } else {
+      // Legacy approach: match on userAgent (for backward compatibility)
+      [result] = await db
+        .insert(trackedDeviceTypes)
+        .values(device)
+        .onConflictDoUpdate({
+          target: trackedDeviceTypes.userAgent,
+          set: setClause,
+        })
+        .returning();
+    }
+    
     return result;
   }
   
