@@ -1515,13 +1515,14 @@ export default function Admin() {
                           <TableHead>Timestamp</TableHead>
                           <TableHead>Type</TableHead>
                           <TableHead>Device</TableHead>
+                          <TableHead>Device Type</TableHead>
                           <TableHead>Attempts</TableHead>
                           <TableHead>Duration</TableHead>
                           <TableHead>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {scans.map((scan) => (
+                        {scans.map((scan: any) => (
                           <TableRow key={scan.id} data-testid={`row-scan-${scan.id}`}>
                             <TableCell>
                               <span className="text-sm">
@@ -1553,6 +1554,22 @@ export default function Admin() {
                                 {scan.userAgent && (
                                   <span className="text-xs text-muted-foreground" data-testid={`text-os-version-${scan.id}`}>
                                     {extractOsVersion(scan.userAgent)}
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                {scan.deviceTypeId ? (
+                                  <Badge variant="outline" data-testid={`badge-device-type-id-${scan.id}`}>
+                                    #{scan.deviceTypeId}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                                {scan.deviceType && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {scan.deviceType}
                                   </span>
                                 )}
                               </div>

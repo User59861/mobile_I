@@ -96,7 +96,7 @@ export class DbStorage implements IStorage {
   }
 
   // Get recent scans (with pagination, excluding large fields to prevent response too large errors)
-  async getRecentScans(limit: number = 50, offset: number = 0): Promise<Scan[]> {
+  async getRecentScans(limit: number = 50, offset: number = 0): Promise<any[]> {
     // Only select minimal fields needed for list view
     // Full data available via individual scan details endpoint
     const results = await db
@@ -118,13 +118,19 @@ export class DbStorage implements IStorage {
         errorMessage: scans.errorMessage,
         cameraCount: scans.cameraCount,
         cameraFingerprints: scans.cameraFingerprints, // Include for fraud detection
+        individualDeviceId: scans.individualDeviceId,
+        // Join with individual devices to get device type info
+        deviceTypeId: individualDevices.deviceTypeId,
+        deviceType: trackedDeviceTypes.deviceType,
       })
       .from(scans)
+      .leftJoin(individualDevices, eq(scans.individualDeviceId, individualDevices.id))
+      .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))
       .orderBy(desc(scans.timestamp))
       .limit(limit)
       .offset(offset);
     
-    return results as Scan[];
+    return results;
   }
 
   // Upsert device info (insert or update access count and last seen)
