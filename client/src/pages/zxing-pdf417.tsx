@@ -1419,6 +1419,19 @@ export default function ZXingPDF417() {
     setIsInitializing(true);
     remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
+    // Initialize telemetry collector BEFORE camera init (so we can collect data even if camera fails)
+    telemetryCollectorRef.current = new TelemetryCollector();
+    scanStartTimeRef.current = Date.now();
+    
+    // Start motion tracking and IP geolocation early
+    try {
+      await telemetryCollectorRef.current.startMotionTracking();
+      telemetryCollectorRef.current.fetchIPGeolocation();
+      remoteLogger.info("ZXing PDF417: Telemetry tracking started (before camera)");
+    } catch (error) {
+      remoteLogger.warn("ZXing PDF417: Could not start telemetry tracking", { error });
+    }
+    
     try {
       // CRITICAL: Find the main camera with autofocus support
       // Devices have multiple rear cameras (ultra-wide, wide, telephoto)
@@ -1646,19 +1659,7 @@ export default function ZXingPDF417() {
       setIsScanning(true);
       setIsInitializing(false);
       
-      // Initialize telemetry collector
-      telemetryCollectorRef.current = new TelemetryCollector();
-      scanStartTimeRef.current = Date.now();
-      
-      // Start motion tracking (will prompt for permission on iOS)
-      try {
-        await telemetryCollectorRef.current.startMotionTracking();
-        // Fetch IP geolocation in background
-        telemetryCollectorRef.current.fetchIPGeolocation();
-        remoteLogger.info("ZXing PDF417: Telemetry tracking started");
-      } catch (error) {
-        remoteLogger.warn("ZXing PDF417: Could not start telemetry tracking", { error });
-      }
+      // Telemetry collector already initialized at start of startCamera()
       
       // Draw scan region box on canvas
       const drawScanRegion = () => {
@@ -1985,8 +1986,40 @@ export default function ZXingPDF417() {
         stack: error instanceof Error ? error.stack : undefined
       });
       
-      // Save camera initialization failure to database
+      // Save camera initialization failure to database with FULL telemetry
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+      
+      // Collect full telemetry including camera enumeration (even though camera failed)
+      let telemetry: any = {};
+      if (telemetryCollectorRef.current) {
+        try {
+          telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+          remoteLogger.info("Collected telemetry for camera init failure", {
+            hasTelemetryCollector: !!telemetryCollectorRef.current,
+            hasCameraCount: telemetry.cameraCount !== undefined,
+            cameraCount: telemetry.cameraCount,
+            hasAvailableCameras: !!telemetry.availableCameras,
+            availableCamerasLength: telemetry.availableCameras?.length,
+            telemetryKeys: Object.keys(telemetry).length,
+          });
+        } catch (telemetryError) {
+          remoteLogger.error("Failed to collect telemetry for camera init failure", {
+            error: telemetryError instanceof Error ? telemetryError.message : String(telemetryError),
+            stack: telemetryError instanceof Error ? telemetryError.stack : undefined,
+          });
+        }
+      } else {
+        remoteLogger.error("Telemetry collector is NULL during camera init failure!");
+      }
+      
+      // Ensure camera fields are NEVER null (set defaults if not collected)
+      if (telemetry.cameraCount === undefined || telemetry.cameraCount === null) {
+        telemetry.cameraCount = 0;
+      }
+      if (!telemetry.availableCameras) {
+        telemetry.availableCameras = [];
+      }
+      
       const scanData = {
         scanId,
         useCase: selectedUseCase,
@@ -1996,13 +2029,7 @@ export default function ZXingPDF417() {
         errorMessage: `Camera initialization failed: ${errorMsg}`,
         retryAttempts: 0,
         apiProvider: (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2') ? 'zxing' : selectedUseCase === 'ocr-id' ? 'openai' : 'gemini',
-        userAgent: navigator.userAgent,
-        screenWidth: window.screen.width,
-        screenHeight: window.screen.height,
-        pixelRatio: window.devicePixelRatio.toString(),
-        language: navigator.language,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        platform: navigator.platform,
+        ...telemetry, // Include ALL telemetry fields (camera count, available cameras, GPS, battery, etc.)
       };
       
       try {
