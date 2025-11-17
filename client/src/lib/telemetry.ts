@@ -31,6 +31,10 @@ export interface DeviceTelemetry {
   gpsLatitude?: string;
   gpsLongitude?: string;
   gpsAccuracy?: string;
+  gpsCity?: string;
+  gpsState?: string;
+  gpsCountry?: string;
+  gpsPostalCode?: string;
   ipAddress?: string;
   ipCity?: string;
   ipRegion?: string;
@@ -257,11 +261,19 @@ export class TelemetryCollector {
       }
       
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        async (position) => {
+          const lat = position.coords.latitude.toString();
+          const lon = position.coords.longitude.toString();
+          const acc = position.coords.accuracy.toString();
+          
+          // Get reverse geocoded address from GPS coordinates
+          const address = await this.reverseGeocode(lat, lon);
+          
           resolve({
-            gpsLatitude: position.coords.latitude.toString(),
-            gpsLongitude: position.coords.longitude.toString(),
-            gpsAccuracy: position.coords.accuracy.toString(),
+            gpsLatitude: lat,
+            gpsLongitude: lon,
+            gpsAccuracy: acc,
+            ...address,
           });
         },
         (error) => {
@@ -275,6 +287,28 @@ export class TelemetryCollector {
         }
       );
     });
+  }
+  
+  /**
+   * Reverse geocode GPS coordinates to get city, state, country, zip
+   */
+  async reverseGeocode(lat: string, lon: string): Promise<Partial<DeviceTelemetry>> {
+    try {
+      const response = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      const data = await response.json();
+      
+      return {
+        gpsCity: data.city || data.locality || undefined,
+        gpsState: data.principalSubdivision || undefined,
+        gpsCountry: data.countryName || undefined,
+        gpsPostalCode: data.postcode || undefined,
+      };
+    } catch (error) {
+      console.error('Failed to reverse geocode GPS coordinates:', error);
+      return {};
+    }
   }
   
   /**

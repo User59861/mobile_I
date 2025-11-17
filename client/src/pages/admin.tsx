@@ -268,9 +268,32 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               <div>
                 <h4 className="font-semibold mb-2">GPS Location (Device Sensor)</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  {scan.gpsCity && <div><strong>City:</strong> {scan.gpsCity}</div>}
+                  {scan.gpsState && <div><strong>State:</strong> {scan.gpsState}</div>}
+                  {scan.gpsPostalCode && <div><strong>Zip Code:</strong> {scan.gpsPostalCode}</div>}
+                  {scan.gpsCountry && <div><strong>Country:</strong> {scan.gpsCountry}</div>}
                   <div><strong>Latitude:</strong> {scan.gpsLatitude}</div>
                   <div><strong>Longitude:</strong> {scan.gpsLongitude}</div>
                   {scan.gpsAccuracy && <div><strong>Accuracy:</strong> ±{scan.gpsAccuracy} meters</div>}
+                  <div className="mt-2">
+                    <a
+                      href={`https://www.google.com/maps?q=${scan.gpsLatitude},${scan.gpsLongitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        window.open(
+                          `https://www.google.com/maps?q=${scan.gpsLatitude},${scan.gpsLongitude}`,
+                          'googlemaps',
+                          'width=800,height=600,resizable=yes,scrollbars=yes'
+                        );
+                      }}
+                      className="text-primary hover:underline font-medium"
+                      data-testid="link-google-maps"
+                    >
+                      📍 View on Google Maps
+                    </a>
+                  </div>
                   <div className="text-muted-foreground italic mt-1">Precise location from device GPS sensor</div>
                 </div>
               </div>

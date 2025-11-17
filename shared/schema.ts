@@ -52,6 +52,10 @@ export const scans = pgTable("scans", {
   gpsLatitude: varchar("gps_latitude"),
   gpsLongitude: varchar("gps_longitude"),
   gpsAccuracy: varchar("gps_accuracy"), // meters
+  gpsCity: varchar("gps_city"), // From reverse geocoding GPS coords
+  gpsState: varchar("gps_state"), // From reverse geocoding GPS coords
+  gpsCountry: varchar("gps_country"), // From reverse geocoding GPS coords
+  gpsPostalCode: varchar("gps_postal_code"), // From reverse geocoding GPS coords
   ipAddress: varchar("ip_address"),
   ipCity: varchar("ip_city"),
   ipRegion: varchar("ip_region"),
@@ -107,6 +111,10 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   gpsLatitude: z.string().optional().nullable(),
   gpsLongitude: z.string().optional().nullable(),
   gpsAccuracy: z.string().optional().nullable(),
+  gpsCity: z.string().optional().nullable(),
+  gpsState: z.string().optional().nullable(),
+  gpsCountry: z.string().optional().nullable(),
+  gpsPostalCode: z.string().optional().nullable(),
   ipAddress: z.string().optional().nullable(),
   ipCity: z.string().optional().nullable(),
   ipRegion: z.string().optional().nullable(),
