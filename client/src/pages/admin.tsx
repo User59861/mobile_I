@@ -218,24 +218,96 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                 <div><strong>User Agent:</strong> {scan.userAgent}</div>
                 <div><strong>Screen:</strong> {scan.screenWidth}x{scan.screenHeight}</div>
                 <div><strong>Platform:</strong> {scan.platform || 'Unknown'}</div>
+                <div><strong>Pixel Ratio:</strong> {scan.pixelRatio || 'N/A'}</div>
               </div>
             </div>
+            
             {scan.cameraResolution && (
               <div>
                 <h4 className="font-semibold mb-2">Camera</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
                   <div><strong>Resolution:</strong> {scan.cameraResolution}</div>
                   {scan.cameraFacing && <div><strong>Facing:</strong> {scan.cameraFacing}</div>}
-                  {scan.autofocusDuration !== null && <div><strong>Autofocus:</strong> {scan.autofocusDuration}ms</div>}
+                  {scan.autofocusDuration !== null && <div><strong>Autofocus Duration:</strong> {scan.autofocusDuration}ms</div>}
                 </div>
               </div>
             )}
-            {(scan.deviceOrientation !== null || scan.deviceMotion !== null) && (
+            
+            {(scan.initialDeviceOrientation || scan.initialDeviceMotion) && (
               <div>
-                <h4 className="font-semibold mb-2">Motion & Orientation</h4>
+                <h4 className="font-semibold mb-2">Initial Motion & Orientation (Camera Start)</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.deviceOrientation !== null && <div><strong>Orientation:</strong> {String(JSON.stringify(scan.deviceOrientation))}</div>}
-                  {scan.deviceMotion !== null && <div><strong>Motion:</strong> {String(JSON.stringify(scan.deviceMotion))}</div>}
+                  {scan.initialDeviceOrientation && (
+                    <div><strong>Initial Orientation:</strong> {String(JSON.stringify(scan.initialDeviceOrientation))}</div>
+                  )}
+                  {scan.initialDeviceMotion && (
+                    <div><strong>Initial Motion:</strong> {String(JSON.stringify(scan.initialDeviceMotion))}</div>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {(scan.finalDeviceOrientation || scan.finalDeviceMotion || scan.isDeviceStable !== null) && (
+              <div>
+                <h4 className="font-semibold mb-2">Final Motion & Orientation (Capture Moment)</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  {scan.finalDeviceOrientation && (
+                    <div><strong>Final Orientation:</strong> {String(JSON.stringify(scan.finalDeviceOrientation))}</div>
+                  )}
+                  {scan.finalDeviceMotion && (
+                    <div><strong>Final Motion:</strong> {String(JSON.stringify(scan.finalDeviceMotion))}</div>
+                  )}
+                  {scan.isDeviceStable !== null && (
+                    <div><strong>Device Stable:</strong> {scan.isDeviceStable ? 'Yes' : 'No'}</div>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {scan.ipAddress && (
+              <div>
+                <h4 className="font-semibold mb-2">IP Geolocation</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  <div><strong>IP Address:</strong> {scan.ipAddress}</div>
+                  {scan.ipCity && <div><strong>City:</strong> {scan.ipCity}</div>}
+                  {scan.ipRegion && <div><strong>Region:</strong> {scan.ipRegion}</div>}
+                  {scan.ipCountry && <div><strong>Country:</strong> {scan.ipCountry}</div>}
+                  {(scan.ipLatitude && scan.ipLongitude) && (
+                    <div><strong>Coordinates:</strong> {scan.ipLatitude}, {scan.ipLongitude}</div>
+                  )}
+                  {scan.isp && <div><strong>ISP:</strong> {scan.isp}</div>}
+                </div>
+              </div>
+            )}
+            
+            {(scan.gpsLatitude || scan.connectionType) && (
+              <div>
+                <h4 className="font-semibold mb-2">Location & Network</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  {(scan.gpsLatitude && scan.gpsLongitude) && (
+                    <div><strong>GPS:</strong> {scan.gpsLatitude}, {scan.gpsLongitude} (±{scan.gpsAccuracy}m)</div>
+                  )}
+                  {scan.connectionType && <div><strong>Connection:</strong> {scan.connectionType}</div>}
+                </div>
+              </div>
+            )}
+            
+            {(scan.imageWidth || scan.retryAttempts !== null || scan.totalScanDuration) && (
+              <div>
+                <h4 className="font-semibold mb-2">Scan Metrics</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  {(scan.imageWidth && scan.imageHeight) && (
+                    <div><strong>Image Dimensions:</strong> {scan.imageWidth}x{scan.imageHeight}</div>
+                  )}
+                  {scan.imageFileSize && (
+                    <div><strong>Image Size:</strong> {(scan.imageFileSize / 1024).toFixed(1)} KB</div>
+                  )}
+                  {scan.retryAttempts !== null && (
+                    <div><strong>Retry Attempts:</strong> {scan.retryAttempts}</div>
+                  )}
+                  {scan.totalScanDuration && (
+                    <div><strong>Total Duration:</strong> {(scan.totalScanDuration / 1000).toFixed(1)}s</div>
+                  )}
                 </div>
               </div>
             )}

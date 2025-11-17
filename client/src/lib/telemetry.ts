@@ -154,11 +154,18 @@ export class TelemetryCollector {
     if (motionGranted) {
       this.motionListener = (event: DeviceMotionEvent) => {
         if (event.accelerationIncludingGravity) {
-          this.motionData.push({
+          const motionReading = {
             x: event.accelerationIncludingGravity.x || 0,
             y: event.accelerationIncludingGravity.y || 0,
             z: event.accelerationIncludingGravity.z || 0,
-          });
+          };
+          
+          // Capture initial reading
+          if (!this.initialMotionData) {
+            this.initialMotionData = motionReading;
+          }
+          
+          this.motionData.push(motionReading);
           
           // Keep only last 10 readings
           if (this.motionData.length > 10) {
@@ -173,11 +180,18 @@ export class TelemetryCollector {
     if (orientationGranted) {
       this.orientationListener = (event: DeviceOrientationEvent) => {
         if (event.alpha !== null && event.beta !== null && event.gamma !== null) {
-          this.orientationData = {
+          const orientationReading = {
             alpha: event.alpha,
             beta: event.beta,
             gamma: event.gamma,
           };
+          
+          // Capture initial reading
+          if (!this.initialOrientationData) {
+            this.initialOrientationData = orientationReading;
+          }
+          
+          this.orientationData = orientationReading;
         }
       };
       
@@ -346,9 +360,13 @@ export class TelemetryCollector {
       ...basicInfo,
       ...location,
       
-      // Motion & orientation
-      deviceOrientation: this.orientationData || undefined,
-      deviceMotion: avgMotion,
+      // Initial motion & orientation (when camera started)
+      initialDeviceOrientation: this.initialOrientationData || undefined,
+      initialDeviceMotion: this.initialMotionData || undefined,
+      
+      // Final motion & orientation (at capture moment)
+      finalDeviceOrientation: this.orientationData || undefined,
+      finalDeviceMotion: avgMotion,
       isDeviceStable: this.calculateStability(),
       
       // IP geolocation
