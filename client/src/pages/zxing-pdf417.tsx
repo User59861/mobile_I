@@ -2713,9 +2713,15 @@ export default function ZXingPDF417() {
                 }}
               />
               
-              {/* Instructions and OK Button - Positioned at top */}
-              <div className="absolute inset-x-0 top-0 flex flex-col items-center pointer-events-none">
-                {/* Yellow instruction box at very top */}
+              {/* Yellow instruction box - Positioned on top of green scan region */}
+              <div 
+                className="absolute z-50 pointer-events-none"
+                style={{
+                  left: '5%',
+                  top: '30%',
+                  width: '90%',
+                }}
+              >
                 <div className="w-full bg-yellow-400 py-4 px-6 pointer-events-auto">
                   <p className="text-black text-lg mb-1 font-semibold text-center">
                     Place the back of your ID in the box like the example
@@ -2726,7 +2732,7 @@ export default function ZXingPDF417() {
                 </div>
                 
                 {/* OK Button below instructions */}
-                <div className="pointer-events-auto mt-6">
+                <div className="flex justify-center mt-4 pointer-events-auto">
                   <Button
                     onClick={startNormalScanning}
                     size="lg"
