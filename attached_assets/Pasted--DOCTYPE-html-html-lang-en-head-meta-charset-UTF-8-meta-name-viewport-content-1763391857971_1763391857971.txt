@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>All Camera Capabilities</title>
+</head>
+<body>
+  <h1>All Camera Capabilities</h1>
+  <p>This will ask for camera permission, then list all cameras and their capabilities.</p>
+  <pre id="output">Initializing...</pre>
+
+  <script>
+    async function getAllCameraInfo() {
+      const outputEl = document.getElementById("output");
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        outputEl.textContent = "Error: MediaDevices API not supported in this browser.";
+        return;
+      }
+
+      try {
+        outputEl.textContent = "Requesting camera permission...";
+
+        // 1. Request permission once – needed so enumerateDevices returns labels on most browsers.
+        const initialStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        initialStream.getTracks().forEach(t => t.stop());
+
+        // 2. Enumerate all media devices and filter to videoinput (cameras).
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter(d => d.kind === "videoinput");
+
+        if (cameras.length === 0) {
+          outputEl.textContent = "No cameras found.";
+          return;
+        }
+
+        const results = [];
+        outputEl.textContent = `Found ${cameras.length} camera(s). Gathering capabilities...\n`;
+
+        // 3. For each camera, open it and read its capabilities.
+        for (const cam of cameras) {
+          // Use this specific camera by deviceId
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: cam.deviceId } }
+          });
+
+          const track = stream.getVideoTracks()[0];
+          const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+          const settings = track.getSettings ? track.getSettings() : {};
+
+          results.push({
+            label: cam.label || "(label unavailable)",
+            deviceId: cam.deviceId,
+            groupId: cam.groupId,
+            kind: cam.kind,
+            capabilities,
+            settings
+          });
+
+          // Stop using this camera to free it for other apps
+          stream.getTracks().forEach(t => t.stop());
+        }
+
+        // 4. Display everything nicely as JSON
+        outputEl.textContent =
+          JSON.stringify({
+            cameraCount: cameras.length,
+            cameras: results
+          }, null, 2);
+
+      } catch (err) {
+        outputEl.textContent = "Error: " + err.name + " – " + err.message;
+      }
+    }
+
+    // Run on page load
+    getAllCameraInfo();
+  </script>
+</body>
+</html>
