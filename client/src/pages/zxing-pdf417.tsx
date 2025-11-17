@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity, CheckCircle } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
@@ -82,6 +82,13 @@ export default function ZXingPDF417() {
     attempt: number;
     telemetryData?: any;
   } | null>(null);
+  
+  // iOS auto-save success overlay (different from confirmation workflow)
+  const [iosAutoSaveSuccess, setIosAutoSaveSuccess] = useState<{
+    imageDataUrl: string;
+    parsedFields?: Record<string, string>;
+  } | null>(null);
+  
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -542,33 +549,78 @@ export default function ZXingPDF417() {
           }
         }
         
-        // Store pending scan for user confirmation (don't save to DB yet)
-        setPendingScan({
-          imageDataUrl,
-          text,
-          format,
-          parsedFields,
-          useCase: 'pdf417',
-          attempt: attempt - 1,
-          telemetryData
-        });
+        // iOS-specific: Auto-save immediately and show success overlay
+        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
         
-        playBeep();
-        
-        toast({
-          title: "✅ Barcode Decoded!",
-          description: parsedFields 
-            ? `License for ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}`.trim()
-            : text.substring(0, 50),
-        });
-        
-        setRetryAttempt(0);
-        setIsProcessing(false);
-        
-        // SUCCESS - stop camera and show confirmation screen
-        stopCamera();
-        
-        return true;
+        if (isIOS && selectedUseCase === 'pdf417') {
+          // Auto-save to database immediately for iOS barcode scans
+          playBeep();
+          
+          // Save to database
+          const scanId = await saveScanToDatabase(
+            'pdf417',
+            imageDataUrl,
+            text,
+            parsedFields,
+            undefined,
+            undefined,
+            undefined,
+            'zxing',
+            attempt - 1,
+            true
+          );
+          
+          if (scanId) {
+            remoteLogger.info("iOS: Auto-saved barcode scan", { scanId });
+            
+            // Show iOS success overlay with image and green checkmark
+            setIosAutoSaveSuccess({
+              imageDataUrl,
+              parsedFields
+            });
+            
+            toast({
+              title: "✅ Saved!",
+              description: parsedFields 
+                ? `License for ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}`.trim()
+                : "Barcode saved successfully",
+            });
+          }
+          
+          setRetryAttempt(0);
+          setIsProcessing(false);
+          stopCamera();
+          
+          return true;
+        } else {
+          // Non-iOS: Use confirmation workflow
+          setPendingScan({
+            imageDataUrl,
+            text,
+            format,
+            parsedFields,
+            useCase: 'pdf417',
+            attempt: attempt - 1,
+            telemetryData
+          });
+          
+          playBeep();
+          
+          toast({
+            title: "✅ Barcode Decoded!",
+            description: parsedFields 
+              ? `License for ${parsedFields['First Name'] || ''} ${parsedFields['Last Name'] || ''}`.trim()
+              : text.substring(0, 50),
+          });
+          
+          setRetryAttempt(0);
+          setIsProcessing(false);
+          
+          // SUCCESS - stop camera and show confirmation screen
+          stopCamera();
+          
+          return true;
+        }
       }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
@@ -2185,6 +2237,60 @@ export default function ZXingPDF417() {
                     data-testid="button-save-continue"
                   >
                     Save & Continue
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* iOS Auto-Save Success Overlay - Shows after successful iOS barcode scan */}
+          {iosAutoSaveSuccess && (
+            <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/95 pointer-events-auto">
+              <div className="max-w-2xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
+                <div className="p-8 flex flex-col items-center gap-6">
+                  {/* Captured Image with Green Checkmark Overlay */}
+                  <div className="relative w-full max-w-lg">
+                    <img 
+                      src={iosAutoSaveSuccess.imageDataUrl} 
+                      alt="Captured barcode" 
+                      className="w-full h-auto rounded-lg border-2 border-green-500"
+                    />
+                    {/* Green Checkmark Overlay */}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="bg-green-500/90 rounded-full p-6 shadow-2xl">
+                        <CheckCircle className="h-24 w-24 text-white" strokeWidth={2.5} />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Success Message */}
+                  <div className="text-center">
+                    <h2 className="text-3xl font-bold text-green-500 mb-2">
+                      Scan Saved!
+                    </h2>
+                    {iosAutoSaveSuccess.parsedFields && (
+                      <p className="text-lg text-muted-foreground">
+                        License for {iosAutoSaveSuccess.parsedFields['First Name'] || ''} {iosAutoSaveSuccess.parsedFields['Last Name'] || ''}
+                      </p>
+                    )}
+                  </div>
+                  
+                  {/* OK Button */}
+                  <Button
+                    onClick={() => {
+                      setIosAutoSaveSuccess(null);
+                      setLiveData("");
+                      setCapturedImage(null);
+                      toast({
+                        title: "Ready to Scan",
+                        description: "Camera ready for next scan",
+                      });
+                    }}
+                    size="lg"
+                    className="bg-green-600 hover:bg-green-700 min-w-[200px]"
+                    data-testid="button-ios-ok"
+                  >
+                    OK
                   </Button>
                 </div>
               </div>
