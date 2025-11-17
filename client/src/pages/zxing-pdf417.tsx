@@ -69,7 +69,6 @@ export default function ZXingPDF417() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [showCaptureFlash, setShowCaptureFlash] = useState(false);
-  const [showManualCaptureButton, setShowManualCaptureButton] = useState(false);
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
@@ -96,7 +95,6 @@ export default function ZXingPDF417() {
   const telemetryCollectorRef = useRef<TelemetryCollector | null>(null);
   const scanStartTimeRef = useRef<number>(0);
   const deviceTrackedRef = useRef<boolean>(false);
-  const manualCaptureRef = useRef<(() => Promise<void>) | null>(null);
   
   // Track last failed attempt data for saving failed scans to database
   const lastFailedAttemptRef = useRef<{
@@ -1111,6 +1109,24 @@ export default function ZXingPDF417() {
       return;
     }
 
+    // iOS Safari: Use native camera for PDF417 scanning (has full autofocus support)
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (isIOS && selectedUseCase === 'pdf417') {
+      remoteLogger.info("iOS detected with PDF417 mode - using native camera");
+      toast({
+        title: "📱 Using iOS Native Camera",
+        description: "Opening native camera with full autofocus for best scanning quality.",
+        duration: 4000,
+      });
+      
+      // Automatically trigger the file input to open native camera
+      setTimeout(() => {
+        fileInputRef.current?.click();
+      }, 500);
+      
+      return; // Skip web camera initialization
+    }
+
     setIsInitializing(true);
     remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
@@ -1606,38 +1622,32 @@ export default function ZXingPDF417() {
         }
       };
       
-      // iOS + PDF417: Manual capture mode (iOS camera doesn't support programmatic autofocus)
-      // isIOS already declared earlier in this function
-      if (isIOS && selectedUseCase === 'pdf417') {
-        // Store capture function for manual button trigger
-        manualCaptureRef.current = () => captureAndProcess(1);
-        setShowManualCaptureButton(true);
-        setRetryAttempt(0);
-        
-        remoteLogger.info("iOS + PDF417: Manual capture mode enabled");
-        toast({
-          title: "📱 Manual Focus Mode",
-          description: "Hold phone 8-12 inches from barcode. Tap 'Capture Now' when image looks sharp.",
-          duration: 8000,
-        });
-      } else {
-        // Auto-capture after 3 seconds for Android and other use cases
-        setTimeout(() => {
-          setRetryAttempt(0); // Reset retry counter
-          captureAndProcess(1); // Start with attempt 1
-        }, 3000);
-        
-        toast({
-          title: "Camera Started",
-          description: "Position ID or card in the highlighted region",
-        });
-      }
+      // Wait 3 seconds for camera autofocus to stabilize, then start auto-capture
+      setTimeout(() => {
+        setRetryAttempt(0); // Reset retry counter
+        captureAndProcess(1); // Start with attempt 1
+      }, 3000);
       
       setTimeout(() => {
         // Initial draw (not used anymore but keep structure)
       }, 100);
       
       remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
+      
+      // iOS-specific instruction for landscape orientation (PDF417 only)
+      // isIOS already declared earlier in this function
+      if (isIOS && selectedUseCase === 'pdf417') {
+        toast({
+          title: "Rotate to Landscape",
+          description: "For best PDF417 scanning, rotate your device horizontally and position the barcode in the highlighted region.",
+          duration: 6000, // Show longer for iOS users
+        });
+      } else {
+        toast({
+          title: "Camera Started",
+          description: "Position ID or card in the highlighted region",
+        });
+      }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Failed to start camera";
       console.error("Failed to start camera:", error);
@@ -1695,8 +1705,6 @@ export default function ZXingPDF417() {
     // Stop scanning flag
     setIsScanning(false);
     isDecodingRef.current = false;
-    setShowManualCaptureButton(false);
-    manualCaptureRef.current = null;
 
     // Stop still-frame capture interval
     if (intervalRef.current) {
@@ -2209,23 +2217,6 @@ export default function ZXingPDF417() {
                   >
                     <CameraOff className="mr-2 h-5 w-5" />
                     Stop Camera
-                  </Button>
-                )}
-
-                {/* iOS Manual Capture Button */}
-                {showManualCaptureButton && isScanning && (
-                  <Button
-                    onClick={async () => {
-                      if (manualCaptureRef.current) {
-                        await manualCaptureRef.current();
-                      }
-                    }}
-                    size="lg"
-                    className="bg-green-600 hover:bg-green-700 text-white animate-pulse"
-                    data-testid="button-capture-now"
-                  >
-                    <Camera className="mr-2 h-5 w-5" />
-                    Capture Now
                   </Button>
                 )}
 
