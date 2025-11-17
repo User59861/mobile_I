@@ -14,6 +14,7 @@ export const scans = pgTable("scans", {
   // Raw scan data
   rawText: text("raw_text"), // Raw barcode text or OCR result
   imageUrl: varchar("image_url"), // GCS object storage URL (e.g., /objects/scan-images/uuid)
+  imageDataUrl: text("image_data_url"), // Legacy base64 image data (kept for backward compatibility)
   
   // Parsed/extracted results (stored as JSON)
   parsedFields: jsonb("parsed_fields"), // AAMVA fields for PDF417
@@ -87,6 +88,7 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   // Make all optional fields explicitly optional
   rawText: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
+  imageDataUrl: z.string().optional().nullable(),
   parsedFields: z.any().optional().nullable(),
   ocrText: z.string().optional().nullable(),
   cardData: z.any().optional().nullable(),
