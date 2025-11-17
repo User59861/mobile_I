@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo } from "@shared/schema";
+import type { DeviceInfo, Scan } from "@shared/schema";
 
 const getDeviceIcon = (deviceType: string) => {
   switch (deviceType) {
@@ -136,15 +137,130 @@ function EditInstructionsDialog({ device }: { device: DeviceInfo }) {
   );
 }
 
+function ViewScanDialog({ scan }: { scan: Scan }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" data-testid={`button-view-scan-${scan.id}`}>
+          <FileText className="w-4 h-4 mr-1" />
+          View
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Scan Details</DialogTitle>
+          <DialogDescription>
+            Scan ID: {scan.id} • {new Date(scan.timestamp).toLocaleString()}
+          </DialogDescription>
+        </DialogHeader>
+        <Tabs defaultValue="fields" className="w-full">
+          <TabsList className="w-full justify-start">
+            <TabsTrigger value="fields">Parsed Fields</TabsTrigger>
+            <TabsTrigger value="raw">Raw Data</TabsTrigger>
+            <TabsTrigger value="image">Image</TabsTrigger>
+            <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="fields" className="space-y-3">
+            {scan.parsedFields ? (
+              <div className="grid grid-cols-2 gap-3">
+                {Object.entries(scan.parsedFields).map(([key, value]) => (
+                  <div key={key} className="border-b pb-2">
+                    <div className="text-xs text-muted-foreground uppercase">{key}</div>
+                    <div className="font-mono text-sm">{value || 'N/A'}</div>
+                  </div>
+                ))}
+              </div>
+            ) : scan.ocrText ? (
+              <div>
+                <div className="text-sm font-medium mb-2">OCR Text</div>
+                <pre className="text-xs bg-muted p-3 rounded whitespace-pre-wrap">{scan.ocrText}</pre>
+              </div>
+            ) : scan.cardData ? (
+              <div className="space-y-2">
+                <div className="text-sm font-medium mb-2">Card Data</div>
+                {Object.entries(scan.cardData).map(([key, value]) => (
+                  <div key={key} className="border-b pb-2">
+                    <div className="text-xs text-muted-foreground uppercase">{key}</div>
+                    <div className="font-mono text-sm">{value || 'N/A'}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-muted-foreground">No parsed data available</div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="raw">
+            <pre className="text-xs bg-muted p-3 rounded whitespace-pre-wrap break-all">
+              {scan.rawText || 'No raw text available'}
+            </pre>
+          </TabsContent>
+          
+          <TabsContent value="image" className="flex justify-center">
+            {scan.imageDataUrl ? (
+              <img 
+                src={scan.imageDataUrl} 
+                alt="Scan capture" 
+                className="max-w-full max-h-[50vh] object-contain border rounded"
+              />
+            ) : (
+              <div className="text-muted-foreground">No image available</div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="telemetry" className="space-y-3">
+            <div>
+              <h4 className="font-semibold mb-2">Device Info</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>User Agent:</strong> {scan.userAgent}</div>
+                <div><strong>Screen:</strong> {scan.screenWidth}x{scan.screenHeight}</div>
+                <div><strong>Platform:</strong> {scan.platform || 'Unknown'}</div>
+              </div>
+            </div>
+            {scan.cameraResolution && (
+              <div>
+                <h4 className="font-semibold mb-2">Camera</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  <div><strong>Resolution:</strong> {scan.cameraResolution}</div>
+                  {scan.cameraFacing && <div><strong>Facing:</strong> {scan.cameraFacing}</div>}
+                  {scan.autofocusDuration !== null && <div><strong>Autofocus:</strong> {scan.autofocusDuration}ms</div>}
+                </div>
+              </div>
+            )}
+            {(scan.deviceOrientation !== null || scan.deviceMotion !== null) && (
+              <div>
+                <h4 className="font-semibold mb-2">Motion & Orientation</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  {scan.deviceOrientation !== null && <div><strong>Orientation:</strong> {String(JSON.stringify(scan.deviceOrientation))}</div>}
+                  {scan.deviceMotion !== null && <div><strong>Motion:</strong> {String(JSON.stringify(scan.deviceMotion))}</div>}
+                </div>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
   const { toast } = useToast();
 
-  const { data, isLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
+  const { data: deviceData, isLoading: devicesLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
     queryKey: ['/api/devices'],
   });
 
-  const devices = data?.devices || [];
+  const { data: scanData, isLoading: scansLoading } = useQuery<{ scans: Scan[]; limit: number; offset: number }>({
+    queryKey: ['/api/scans'],
+  });
+
+  const devices = deviceData?.devices || [];
+  const scans = scanData?.scans || [];
+  
   const filteredDevices = devices.filter(device => 
     device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
     device.deviceType.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -172,14 +288,116 @@ export default function Admin() {
           <div>
             <h1 className="text-3xl font-bold flex items-center gap-2">
               <Database className="w-8 h-8" />
-              Device Management
+              Admin Dashboard
             </h1>
-            <p className="text-muted-foreground">Track and manage devices accessing your scanner</p>
+            <p className="text-muted-foreground">View scan history and manage devices</p>
           </div>
         </div>
 
+        <Tabs defaultValue="scans" className="w-full">
+          <TabsList className="mb-6">
+            <TabsTrigger value="scans" className="gap-2">
+              <History className="w-4 h-4" />
+              Scan History
+            </TabsTrigger>
+            <TabsTrigger value="devices" className="gap-2">
+              <Database className="w-4 h-4" />
+              Devices
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="scans" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Scans ({scans.length})</CardTitle>
+                <CardDescription>
+                  View all scan records with complete telemetry data
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {scansLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Loading scans...
+                  </div>
+                ) : scans.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No scans recorded yet
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Timestamp</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Preview</TableHead>
+                          <TableHead>Attempts</TableHead>
+                          <TableHead>Duration</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {scans.map((scan) => (
+                          <TableRow key={scan.id} data-testid={`row-scan-${scan.id}`}>
+                            <TableCell>
+                              <span className="text-sm">
+                                {new Date(scan.timestamp).toLocaleString()}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              {scan.parsedFields ? (
+                                <Badge variant="default">PDF417 License</Badge>
+                              ) : scan.ocrText ? (
+                                <Badge variant="secondary">ID Card OCR</Badge>
+                              ) : scan.cardData ? (
+                                <Badge>Payment Card</Badge>
+                              ) : (
+                                <Badge variant="outline">Unknown</Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="max-w-xs truncate">
+                              {scan.parsedFields && typeof scan.parsedFields === 'object' && 'firstName' in scan.parsedFields && 'lastName' in scan.parsedFields ? (
+                                <span className="font-mono text-sm">
+                                  {String(scan.parsedFields.firstName)} {String(scan.parsedFields.lastName)}
+                                </span>
+                              ) : scan.rawText ? (
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  {scan.rawText.substring(0, 50)}...
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {scan.retryAttempts !== null ? (
+                                <Badge variant="secondary">{scan.retryAttempts}</Badge>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {scan.totalScanDuration !== null ? (
+                                <span className="text-sm">{(scan.totalScanDuration / 1000).toFixed(1)}s</span>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <ViewScanDialog scan={scan} />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="devices" className="space-y-6">
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Devices</CardDescription>
@@ -237,7 +455,7 @@ export default function Admin() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {devicesLoading ? (
               <div className="text-center py-8 text-muted-foreground">
                 Loading devices...
               </div>
@@ -310,6 +528,8 @@ export default function Admin() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
