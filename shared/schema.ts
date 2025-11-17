@@ -201,6 +201,7 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   gpsCountry: z.string().optional().nullable(),
   gpsPostalCode: z.string().optional().nullable(),
   ipAddress: z.string().optional().nullable(),
+  serverIp: z.string().optional().nullable(),
   ipCity: z.string().optional().nullable(),
   ipRegion: z.string().optional().nullable(),
   ipCountry: z.string().optional().nullable(),
