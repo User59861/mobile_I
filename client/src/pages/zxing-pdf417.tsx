@@ -73,6 +73,7 @@ export default function ZXingPDF417() {
     format: string;
     parsedFields?: Record<string, string>;
     attempt: number;
+    telemetryData?: any;
   } | null>(null);
   const { toast } = useToast();
 
@@ -503,13 +504,36 @@ export default function ZXingPDF417() {
         
         const parsedFields = format === "PDF_417" ? parsePDF417Data(text) : undefined;
         
+        // Collect telemetry IMMEDIATELY while telemetryCollector is still available
+        let telemetryData = {};
+        if (telemetryCollectorRef.current && videoRef.current) {
+          try {
+            const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(attempt - 1);
+            const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+              videoRef.current,
+              'environment',
+              3000
+            );
+            const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+            
+            telemetryData = {
+              ...telemetry,
+              ...cameraMetadata,
+              ...imageMetrics,
+            };
+          } catch (e) {
+            console.error("Error collecting telemetry:", e);
+          }
+        }
+        
         // Store pending scan for user confirmation (don't save to DB yet)
         setPendingScan({
           imageDataUrl,
           text,
           format,
           parsedFields,
-          attempt: attempt - 1
+          attempt: attempt - 1,
+          telemetryData
         });
         
         playBeep();
@@ -1165,41 +1189,68 @@ export default function ZXingPDF417() {
     if (!pendingScan) return;
 
     try {
-      // Save scan with telemetry to database
-      const scanId = await saveScanToDatabase(
-        'pdf417',
-        pendingScan.imageDataUrl,
-        pendingScan.text,
-        pendingScan.parsedFields,
-        undefined,
-        undefined,
-        { format: pendingScan.format, result: pendingScan.text.substring(0, 200) },
-        'zxing',
-        pendingScan.attempt,
-        true
-      );
+      // Generate unique scan ID
+      const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
-      // Add to results history
-      const scanResult: ScanResult = {
-        text: pendingScan.text,
-        format: pendingScan.format,
-        timestamp: Date.now(),
-        fields: pendingScan.parsedFields,
-        scanId: scanId || undefined
+      // Prepare scan data using the telemetry we collected earlier
+      const scanData = {
+        scanId,
+        useCase: 'pdf417',
+        rawText: pendingScan.text || null,
+        imageDataUrl: pendingScan.imageDataUrl || null,
+        parsedFields: pendingScan.parsedFields || null,
+        ocrText: null,
+        cardData: null,
+        apiResponse: { format: pendingScan.format, result: pendingScan.text.substring(0, 200) },
+        apiProvider: 'zxing',
+        isSuccessful: true,
+        retryAttempts: pendingScan.attempt,
+        
+        // Use the telemetry data we collected when the barcode was decoded
+        ...pendingScan.telemetryData,
       };
       
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
-      
-      toast({
-        title: "✅ Scan Saved!",
-        description: "Ready to scan another ID",
+      // Send to API
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(scanData),
       });
+      
+      if (response.ok) {
+        remoteLogger.info("Scan saved to database", { scanId });
+        
+        // Add to results history
+        const scanResult: ScanResult = {
+          text: pendingScan.text,
+          format: pendingScan.format,
+          timestamp: Date.now(),
+          fields: pendingScan.parsedFields,
+          scanId: scanId
+        };
+        
+        setResults(prev => [scanResult, ...prev].slice(0, 50));
+        
+        toast({
+          title: "✅ Scan Saved!",
+          description: "Ready to scan another ID",
+        });
 
-      // Reset for next scan
-      setPendingScan(null);
-      setLiveData("");
-      setCapturedImage(null);
+        // Reset for next scan
+        setPendingScan(null);
+        setLiveData("");
+        setCapturedImage(null);
+      } else {
+        remoteLogger.error("Failed to save scan to database", {
+          status: response.status,
+          statusText: response.statusText
+        });
+        throw new Error("Failed to save scan");
+      }
     } catch (error) {
+      remoteLogger.error("Error in handleSaveAndContinue", { error });
       toast({
         title: "Save Failed",
         description: "Could not save scan to database",
