@@ -1698,69 +1698,11 @@ export default function ZXingPDF417() {
     }
     
     try {
-      // CRITICAL: Find the main camera with autofocus support
-      // Devices have multiple rear cameras (ultra-wide, wide, telephoto)
-      // We need the main camera which has continuous autofocus + torch
-      
+      // FAST INIT: Just use environment-facing camera (OS will pick the best rear camera)
+      // Skip slow camera testing loop that opens/closes all 4 cameras
       let selectedDeviceId: string | undefined;
       
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const videoCameras = devices.filter(d => d.kind === 'videoinput');
-        
-        remoteLogger.info("ZXing PDF417: Enumerating cameras", {
-          totalCameras: videoCameras.length
-        });
-        
-        // Test each rear camera for continuous focus + torch (main camera indicators)
-        for (const device of videoCameras) {
-          try {
-            const testStream = await navigator.mediaDevices.getUserMedia({
-              video: { deviceId: { exact: device.deviceId } }
-            });
-            
-            const testTrack = testStream.getVideoTracks()[0];
-            const caps: any = testTrack.getCapabilities();
-            
-            // Stop test stream immediately
-            testStream.getTracks().forEach(t => t.stop());
-            
-            remoteLogger.info("ZXing PDF417: Camera tested", {
-              label: device.label,
-              hasContinuousFocus: caps.focusMode?.includes('continuous'),
-              hasTorch: !!caps.torch
-            });
-            
-            // Main camera has both continuous focus AND torch (Android preference)
-            if (caps.focusMode?.includes('continuous') && caps.torch) {
-              selectedDeviceId = device.deviceId;
-              remoteLogger.info("ZXing PDF417: Main camera found!", {
-                label: device.label,
-                deviceId: device.deviceId
-              });
-              break;
-            }
-            // iOS fallback: Accept camera with torch (even without continuous focus)
-            else if (caps.torch && !selectedDeviceId) {
-              selectedDeviceId = device.deviceId;
-              remoteLogger.info("ZXing PDF417: iOS-compatible camera selected (torch, no continuous focus)", {
-                label: device.label,
-                deviceId: device.deviceId,
-                focusModes: caps.focusMode
-              });
-            }
-          } catch (e) {
-            // Skip cameras we can't access
-            continue;
-          }
-        }
-      } catch (e) {
-        remoteLogger.warn("ZXing PDF417: Camera enumeration failed, using default", {
-          error: e instanceof Error ? e.message : String(e)
-        });
-      }
-      
-      // Try to load device-specific constraints from database
+      // Try to load device-specific constraints from database (this is fast)
       const storedConstraints = await fetchDeviceConfig();
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
       
@@ -1817,13 +1759,6 @@ export default function ZXingPDF417() {
       remoteLogger.info("ZXing PDF417: Camera capabilities", {
         focusMode: capabilities.focusMode,
         torch: capabilities.torch
-      });
-      
-      // Track device capabilities in database (non-blocking)
-      trackDeviceCapabilities(videoTrack, selectedDeviceId).catch(err => {
-        remoteLogger.warn("Failed to track device capabilities", {
-          error: err instanceof Error ? err.message : String(err)
-        });
       });
 
       // Apply advanced constraints from database or use platform-based defaults
@@ -1923,6 +1858,13 @@ export default function ZXingPDF417() {
       
       setIsScanning(true);
       setIsInitializing(false);
+      
+      // Track device capabilities in background (non-blocking, happens after UI shows)
+      trackDeviceCapabilities(videoTrack, selectedDeviceId).catch(err => {
+        remoteLogger.warn("Failed to track device capabilities", {
+          error: err instanceof Error ? err.message : String(err)
+        });
+      });
       
       // Initiate transaction immediately when camera starts
       const transactionId = await initiateTransaction(selectedUseCase);
