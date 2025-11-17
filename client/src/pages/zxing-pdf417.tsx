@@ -682,7 +682,16 @@ export default function ZXingPDF417() {
     return false;
   };
 
-  const processOCRID = async (imageDataUrl: string, isBarcodeFallback = false, autoSave = false): Promise<boolean> => {
+  const processOCRID = async (
+    imageDataUrl: string, 
+    isBarcodeFallback = false, 
+    autoSave = false,
+    telemetrySnapshot?: {
+      telemetry: any;
+      cameraMetadata: any;
+      imageMetrics: any;
+    }
+  ): Promise<boolean> => {
     setIsProcessing(true);
     const mode = isBarcodeFallback ? "PDF417 Barcode Vision Fallback" : "OCR ID Card text extraction";
     remoteLogger.info(`Processing: ${mode}`);
@@ -740,18 +749,27 @@ export default function ZXingPDF417() {
 
       setLiveData(extractedText);
       
-      // Collect telemetry for pending scan
-      if (!telemetryCollectorRef.current || !videoRef.current) {
-        throw new Error("Telemetry collector not available");
-      }
+      // Use telemetry snapshot if provided, otherwise collect fresh (for backward compatibility)
+      let telemetry, cameraMetadata, imageMetrics;
       
-      const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
-      const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
-        videoRef.current,
-        'environment',
-        3000
-      );
-      const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      if (telemetrySnapshot) {
+        telemetry = telemetrySnapshot.telemetry;
+        cameraMetadata = telemetrySnapshot.cameraMetadata;
+        imageMetrics = telemetrySnapshot.imageMetrics;
+      } else {
+        // Fallback: collect telemetry if available
+        if (!telemetryCollectorRef.current || !videoRef.current) {
+          throw new Error("Telemetry collector not available");
+        }
+        
+        telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+        cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+          videoRef.current,
+          'environment',
+          3000
+        );
+        imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      }
       
       // If autoSave is enabled, save directly to database
       if (autoSave) {
@@ -837,15 +855,24 @@ export default function ZXingPDF417() {
       }
       
       // Collect telemetry and save failed OCR attempt
-      if (telemetryCollectorRef.current && videoRef.current) {
+      // Use telemetry snapshot if provided, otherwise try to collect
+      if (telemetrySnapshot || (telemetryCollectorRef.current && videoRef.current)) {
         try {
-          const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
-          const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
-            videoRef.current,
-            'environment',
-            3000
-          );
-          const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+          let telemetry, cameraMetadata, imageMetrics;
+          
+          if (telemetrySnapshot) {
+            telemetry = telemetrySnapshot.telemetry;
+            cameraMetadata = telemetrySnapshot.cameraMetadata;
+            imageMetrics = telemetrySnapshot.imageMetrics;
+          } else {
+            telemetry = await telemetryCollectorRef.current!.collectAllTelemetry(0);
+            cameraMetadata = telemetryCollectorRef.current!.collectCameraMetadata(
+              videoRef.current!,
+              'environment',
+              3000
+            );
+            imageMetrics = await telemetryCollectorRef.current!.collectImageMetrics(imageDataUrl);
+          }
           
           lastFailedAttemptRef.current = {
             imageDataUrl,
@@ -1714,12 +1741,23 @@ export default function ZXingPDF417() {
                 }
                 break;
               case "ocr-id":
+                // Collect telemetry snapshot BEFORE stopping camera
+                const telemetrySnapshot = telemetryCollectorRef.current && videoRef.current ? {
+                  telemetry: await telemetryCollectorRef.current.collectAllTelemetry(0),
+                  cameraMetadata: telemetryCollectorRef.current.collectCameraMetadata(
+                    videoRef.current,
+                    'environment',
+                    3000
+                  ),
+                  imageMetrics: await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl)
+                } : undefined;
+                
                 // Show green check immediately
                 setOcrIdProcessing({ imageDataUrl });
-                stopCamera(); // Stop camera immediately
+                stopCamera(); // Stop camera immediately (cleans up telemetry)
                 
-                // Process OCR in background
-                processOCRID(imageDataUrl, false, true).catch((error) => {
+                // Process OCR in background with pre-collected telemetry
+                processOCRID(imageDataUrl, false, true, telemetrySnapshot).catch((error) => {
                   console.error("Background OCR processing error:", error);
                   setOcrIdProcessing(null);
                 });
