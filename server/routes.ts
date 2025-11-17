@@ -188,8 +188,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new scan with telemetry
   app.post("/api/scans", async (req, res) => {
     try {
-      // Validate request body against schema
-      const scanData = insertScanSchema.parse(req.body);
+      // Capture server-side IP from Express request for proxy detection
+      const serverIp = req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress || null;
+      
+      // Validate request body against schema and add server IP
+      const scanData = insertScanSchema.parse({
+        ...req.body,
+        serverIp: typeof serverIp === 'string' ? serverIp : (Array.isArray(serverIp) ? serverIp[0] : null),
+      });
 
       const scan = await storage.createScan(scanData);
       
