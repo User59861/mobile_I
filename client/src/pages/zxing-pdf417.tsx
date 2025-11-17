@@ -2497,7 +2497,7 @@ export default function ZXingPDF417() {
   };
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-black">
+    <div className={`fixed inset-0 flex flex-col ${individualDeviceId === 273 ? 'bg-transparent' : 'bg-black'}`}>
       {/* Fullscreen Camera View */}
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
