@@ -1176,6 +1176,7 @@ export default function Admin() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>ID</TableHead>
                       <TableHead>Device Type</TableHead>
                       <TableHead>Platform</TableHead>
                       <TableHead>OS Version</TableHead>
@@ -1189,6 +1190,11 @@ export default function Admin() {
                   <TableBody>
                     {filteredDevices.map((device) => (
                       <TableRow key={device.id} data-testid={`row-device-${device.id}`}>
+                        <TableCell>
+                          <Badge variant="outline" data-testid={`badge-device-id-${device.id}`}>
+                            {device.id}
+                          </Badge>
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
