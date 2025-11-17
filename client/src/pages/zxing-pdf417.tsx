@@ -154,6 +154,24 @@ export default function ZXingPDF417() {
           console.warn("Could not enumerate cameras:", err);
         }
         
+        // Generate device type fingerprint hash
+        const hardwareConcurrency = navigator.hardwareConcurrency || 0;
+        const maxTouchPoints = navigator.maxTouchPoints || 0;
+        
+        const fingerprintComponents = [
+          userAgent,
+          String(cameraCount),
+          String(hardwareConcurrency),
+          String(maxTouchPoints),
+        ];
+        const fingerprintString = fingerprintComponents.join('|');
+        
+        const encoder = new TextEncoder();
+        const data = encoder.encode(fingerprintString);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const deviceTypeFingerprintHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        
         // Check/create device type in database with hardware fingerprint data
         const response = await fetch('/api/devices', {
           method: 'POST',
@@ -163,8 +181,9 @@ export default function ZXingPDF417() {
             deviceType: /iPhone|iPad|iPod/.test(userAgent) ? 'iOS' : 'Unknown',
             platform: 'Unknown',
             cameraCount,
-            hardwareConcurrency: navigator.hardwareConcurrency || 0,
-            maxTouchPoints: navigator.maxTouchPoints || 0,
+            hardwareConcurrency,
+            maxTouchPoints,
+            deviceTypeFingerprintHash,
           })
         });
         
@@ -295,6 +314,33 @@ export default function ZXingPDF417() {
         // Platform details
         const platform = navigator.platform || 'Unknown';
         
+        // Get camera count and hardware info for fingerprinting
+        let cameraCount = 0;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          cameraCount = devices.filter(d => d.kind === 'videoinput').length;
+        } catch (err) {
+          console.warn("Could not enumerate cameras:", err);
+        }
+        
+        const hardwareConcurrency = navigator.hardwareConcurrency || 0;
+        const maxTouchPoints = navigator.maxTouchPoints || 0;
+        
+        // Generate device type fingerprint hash
+        const fingerprintComponents = [
+          userAgent,
+          String(cameraCount),
+          String(hardwareConcurrency),
+          String(maxTouchPoints),
+        ];
+        const fingerprintString = fingerprintComponents.join('|');
+        
+        const encoder = new TextEncoder();
+        const data = encoder.encode(fingerprintString);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const deviceTypeFingerprintHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        
         // Track device (will upsert if already exists)
         const response = await fetch('/api/devices', {
           method: 'POST',
@@ -303,6 +349,10 @@ export default function ZXingPDF417() {
             userAgent,
             deviceType,
             platform,
+            cameraCount,
+            hardwareConcurrency,
+            maxTouchPoints,
+            deviceTypeFingerprintHash,
           }),
         });
         
@@ -1541,18 +1591,41 @@ export default function ZXingPDF417() {
         remoteLogger.warn("Failed to enumerate cameras for count", { error: String(enumError) });
       }
       
+      // Generate device type fingerprint hash (same logic as server)
+      const hardwareConcurrency = navigator.hardwareConcurrency || 0;
+      const maxTouchPoints = navigator.maxTouchPoints || 0;
+      
+      const fingerprintComponents = [
+        navigator.userAgent,
+        String(cameraCount),
+        String(hardwareConcurrency),
+        String(maxTouchPoints),
+      ];
+      const fingerprintString = fingerprintComponents.join('|');
+      
+      // Use SubtleCrypto to generate SHA-256 hash
+      const encoder = new TextEncoder();
+      const data = encoder.encode(fingerprintString);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const deviceTypeFingerprintHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      
       // Send to backend
       const deviceData = {
         userAgent: navigator.userAgent,
         deviceType,
         platform: navigator.platform,
         cameraCount,
+        hardwareConcurrency,
+        maxTouchPoints,
+        deviceTypeFingerprintHash,
         cameraCapabilities,
         optimalConstraints,
       };
       
       remoteLogger.info("trackDeviceCapabilities: Sending to backend", {
         deviceType,
+        fingerprintHash: deviceTypeFingerprintHash.substring(0, 16) + '...',
         dataSize: JSON.stringify(deviceData).length
       });
       
