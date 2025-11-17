@@ -78,6 +78,7 @@ export default function ZXingPDF417() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [showCaptureFlash, setShowCaptureFlash] = useState(false);
+  const [currentTransactionId, setCurrentTransactionId] = useState<string | null>(null);
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
@@ -438,6 +439,77 @@ export default function ZXingPDF417() {
     oscillator.stop(audioContext.currentTime + 0.1);
   };
 
+  // Initiate a transaction when camera starts
+  const initiateTransaction = async (useCase: UseCase): Promise<string | null> => {
+    try {
+      if (!telemetryCollectorRef.current) return null;
+
+      // Collect basic telemetry at transaction start
+      const basicTelemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+
+      const response = await fetch('/api/scans/initiate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          useCase,
+          userAgent: basicTelemetry.userAgent,
+          platform: basicTelemetry.platform,
+          screenWidth: basicTelemetry.screenWidth,
+          screenHeight: basicTelemetry.screenHeight,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        remoteLogger.info("Transaction initiated", { scanId: data.scanId, useCase });
+        return data.scanId;
+      } else {
+        remoteLogger.error("Failed to initiate transaction", {
+          status: response.status,
+          statusText: response.statusText
+        });
+        return null;
+      }
+    } catch (error) {
+      remoteLogger.error("Error initiating transaction", { error });
+      return null;
+    }
+  };
+
+  // Update a transaction when scan completes, fails, or is cancelled
+  const updateTransaction = async (
+    scanId: string,
+    status: 'completed' | 'failed' | 'cancelled',
+    additionalData?: any
+  ): Promise<void> => {
+    try {
+      const response = await fetch(`/api/scans/${scanId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status,
+          ...additionalData,
+        }),
+      });
+
+      if (response.ok) {
+        remoteLogger.info("Transaction updated", { scanId, status });
+      } else {
+        remoteLogger.error("Failed to update transaction", {
+          scanId,
+          status: response.status,
+          statusText: response.statusText
+        });
+      }
+    } catch (error) {
+      remoteLogger.error("Error updating transaction", { scanId, error });
+    }
+  };
+
   // Save scan data with comprehensive telemetry to database
   const saveScanToDatabase = async (
     useCase: UseCase,
@@ -472,13 +544,15 @@ export default function ZXingPDF417() {
       // Add image metrics (await since it's async now)
       const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
       
-      // Generate unique scan ID
-      const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      // Use existing transaction ID or generate new one
+      const scanId = currentTransactionId || `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const isUpdating = !!currentTransactionId;
       
       // Prepare scan data with image URL (not base64)
       const scanData = {
         scanId,
         useCase,
+        status: isSuccessful ? 'completed' : 'failed',
         rawText: rawText || null,
         imageUrl: imageUrl || null, // Store GCS URL instead of base64
         parsedFields: parsedFields || null, // JSONB expects object, not string
@@ -487,6 +561,7 @@ export default function ZXingPDF417() {
         apiResponse: apiResponse || null, // JSONB expects object, not string
         apiProvider,
         isSuccessful,
+        // retryAttempts already included in telemetry from collectAllTelemetry(retryAttempts)
         
         // Device telemetry
         ...telemetry,
@@ -494,9 +569,12 @@ export default function ZXingPDF417() {
         ...imageMetrics,
       };
       
-      // Send to API
-      const response = await fetch('/api/scans', {
-        method: 'POST',
+      // Update existing transaction or create new record
+      const url = isUpdating ? `/api/scans/${scanId}` : '/api/scans';
+      const method = isUpdating ? 'PATCH' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -504,7 +582,13 @@ export default function ZXingPDF417() {
       });
       
       if (response.ok) {
-        remoteLogger.info("Scan saved to database", { scanId });
+        remoteLogger.info(`Scan ${isUpdating ? 'updated' : 'saved'} in database`, { scanId, isUpdating });
+        
+        // Clear transaction ID after successful save
+        if (isUpdating) {
+          setCurrentTransactionId(null);
+        }
+        
         return scanId; // Return scanId for storing in results
       } else {
         remoteLogger.error("Failed to save scan to database", {
@@ -1235,11 +1319,14 @@ export default function ZXingPDF417() {
 
     const { imageDataUrl, telemetryData, attempt } = lastFailedAttemptRef.current;
     
-    const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    // Use existing transaction ID or generate new one
+    const scanId = currentTransactionId || `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    const isUpdating = !!currentTransactionId;
     
     const scanData = {
       scanId,
       useCase,
+      status: 'failed',
       imageDataUrl,
       rawText: null,
       isSuccessful: false,
@@ -1254,11 +1341,16 @@ export default function ZXingPDF417() {
         scanId,
         useCase,
         attempts: attempt,
-        errorMessage
+        errorMessage,
+        isUpdating
       });
 
-      const response = await fetch("/api/scans", {
-        method: "POST",
+      // Update existing transaction or create new record
+      const url = isUpdating ? `/api/scans/${scanId}` : "/api/scans";
+      const method = isUpdating ? 'PATCH' : 'POST';
+
+      const response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(scanData),
       });
@@ -1268,7 +1360,12 @@ export default function ZXingPDF417() {
         throw new Error(errorData.error || "Failed to save scan");
       }
 
-      remoteLogger.info("Failed scan saved successfully", { scanId, useCase });
+      remoteLogger.info(`Failed scan ${isUpdating ? 'updated' : 'saved'} successfully`, { scanId, useCase, isUpdating });
+      
+      // Clear transaction ID after successful save
+      if (isUpdating) {
+        setCurrentTransactionId(null);
+      }
     } catch (error) {
       remoteLogger.error("Error saving failed scan to database", {
         error: error instanceof Error ? error.message : String(error)
@@ -1658,6 +1755,13 @@ export default function ZXingPDF417() {
       
       setIsScanning(true);
       setIsInitializing(false);
+      
+      // Initiate transaction immediately when camera starts
+      const transactionId = await initiateTransaction(selectedUseCase);
+      if (transactionId) {
+        setCurrentTransactionId(transactionId);
+        remoteLogger.info("Transaction initiated for scan", { transactionId, useCase: selectedUseCase });
+      }
       
       // Telemetry collector already initialized at start of startCamera()
       
@@ -2154,6 +2258,14 @@ export default function ZXingPDF417() {
   };
   
   const stopCamera = () => {
+    // Mark transaction as cancelled if it exists and hasn't been completed
+    if (currentTransactionId) {
+      updateTransaction(currentTransactionId, 'cancelled').catch(err => {
+        remoteLogger.warn("Failed to mark transaction as cancelled", { error: err });
+      });
+      setCurrentTransactionId(null);
+    }
+    
     // Stop scanning flag
     setIsScanning(false);
     isDecodingRef.current = false;
