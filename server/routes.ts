@@ -248,55 +248,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Generate and track individual device fingerprint
-      try {
-        const fingerprintHash = generateIndividualDeviceFingerprintHash(scan);
+      const fingerprintHash = generateIndividualDeviceFingerprintHash(scan);
+      
+      if (fingerprintHash) {
+        console.log(`[Individual Device] Generated fingerprint hash for scan ${scanId}: ${fingerprintHash.substring(0, 16)}...`);
         
-        if (fingerprintHash) {
-          console.log(`[Individual Device] Generated fingerprint hash for scan ${scanId}: ${fingerprintHash.substring(0, 16)}...`);
-          
-          // Extract camera identifiers for storage
-          const cameraDeviceIds: string[] = [];
-          const cameraGroupIds: string[] = [];
-          
-          if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
-            for (const cam of scan.cameraFingerprints as any[]) {
-              if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
-              if (cam.groupId) cameraGroupIds.push(cam.groupId);
-            }
+        // Extract camera identifiers for storage
+        const cameraDeviceIds: string[] = [];
+        const cameraGroupIds: string[] = [];
+        
+        if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+          for (const cam of scan.cameraFingerprints as any[]) {
+            if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
+            if (cam.groupId) cameraGroupIds.push(cam.groupId);
           }
-          
-          // Upsert individual device record
-          const individualDevice = await storage.upsertIndividualDevice({
-            deviceFingerprintHash: fingerprintHash,
-            deviceTypeId: scan.platform ? undefined : undefined,
-            individualFingerprint: {
-              userAgent: scan.userAgent,
-              webglRenderer: scan.webglRenderer,
-              webglVendor: scan.webglVendor,
-              hardwareConcurrency: scan.hardwareConcurrency,
-              maxTouchPoints: scan.maxTouchPoints,
-              cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
-              cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
-            },
-            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
-            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
-          });
-          
-          console.log(`[Individual Device] Upserted device ID: ${individualDevice.id}, scan count: ${individualDevice.scanCount}`);
-          
-          // Update scan with individual device ID
-          await storage.updateScan(scanId, { individualDeviceId: individualDevice.id });
-          
-          // Return updated scan with device ID
-          const updatedScan = await storage.getScan(scanId);
-          if (updatedScan) {
-            return res.json({ success: true, scan: updatedScan });
-          }
-        } else {
-          console.log(`[Individual Device] Insufficient telemetry to generate fingerprint for scan ${scanId}`);
         }
-      } catch (deviceError) {
-        console.error(`[Individual Device] Error creating device record for scan ${scanId}:`, deviceError);
+        
+        // Upsert individual device record
+        const individualDevice = await storage.upsertIndividualDevice({
+          deviceFingerprintHash: fingerprintHash,
+          deviceTypeId: scan.platform ? undefined : undefined,
+          individualFingerprint: {
+            userAgent: scan.userAgent,
+            webglRenderer: scan.webglRenderer,
+            webglVendor: scan.webglVendor,
+            hardwareConcurrency: scan.hardwareConcurrency,
+            maxTouchPoints: scan.maxTouchPoints,
+            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : [],
+            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : [],
+          },
+          cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
+          cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
+        });
+        
+        console.log(`[Individual Device] Upserted device ID: ${individualDevice.id}, scan count: ${individualDevice.scanCount}`);
+        
+        // Update scan with individual device ID
+        const linkedScan = await storage.updateScan(scanId, { individualDeviceId: individualDevice.id });
+        
+        if (!linkedScan) {
+          throw new Error(`Failed to link scan ${scanId} to individual device ${individualDevice.id}`);
+        }
+        
+        console.log(`[Individual Device] Successfully linked scan ${scanId} to device ${individualDevice.id}`);
+        return res.json({ success: true, scan: linkedScan });
+      } else {
+        console.log(`[Individual Device] Insufficient telemetry to generate fingerprint for scan ${scanId}`);
       }
       
       res.json({ success: true, scan });
@@ -513,7 +510,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         devicesCreated: 0,
         scansUpdated: 0,
         skipped: 0,
+        linkageFailures: 0,
         errors: 0,
+        failedScans: [] as string[],
       };
       
       for (const scan of allScans) {
@@ -570,21 +569,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
             results.devicesCreated++;
           }
           
-          // Update scan with device ID
-          await storage.updateScan(scan.scanId, { individualDeviceId: individualDevice.id });
-          results.scansUpdated++;
+          // Update scan with device ID and validate linkage
+          const linkedScan = await storage.updateScan(scan.scanId, { individualDeviceId: individualDevice.id });
+          
+          if (!linkedScan) {
+            results.linkageFailures++;
+            results.failedScans.push(scan.scanId);
+            console.error(`[Backfill] Failed to link scan ${scan.scanId} to device ${individualDevice.id}`);
+          } else {
+            results.scansUpdated++;
+          }
           
           if (results.processed % 10 === 0) {
             console.log(`[Backfill] Progress: ${results.processed}/${results.totalScans} scans processed`);
           }
         } catch (scanError) {
           results.errors++;
+          results.failedScans.push(scan.scanId);
           console.error(`[Backfill] Error processing scan ${scan.scanId}:`, scanError);
         }
       }
       
       console.log("[Backfill] Complete:", results);
-      res.json({ success: true, results });
+      
+      // Return error status if any failures occurred
+      const hasFailures = results.linkageFailures > 0 || results.errors > 0;
+      
+      if (hasFailures) {
+        return res.status(500).json({ 
+          success: false,
+          error: `Backfill failed with ${results.linkageFailures} linkage failures and ${results.errors} errors`,
+          results,
+          failedScans: results.failedScans
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        results,
+        message: "Backfill completed successfully"
+      });
     } catch (error) {
       console.error("[Backfill] Fatal error:", error);
       res.status(500).json({ 
