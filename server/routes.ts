@@ -321,10 +321,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         serverIp = serverIp.substring(7);
       }
       
+      // DEBUG: Log camera fingerprints before validation
+      console.log("📸 [Backend] Received camera data:", {
+        hasCameraCount: 'cameraCount' in req.body,
+        hasCameraFingerprints: 'cameraFingerprints' in req.body,
+        cameraCount: req.body.cameraCount,
+        fingerprintCount: req.body.cameraFingerprints?.length,
+        fingerprintSample: req.body.cameraFingerprints?.[0]
+      });
+      
       // Validate request body against schema and add normalized server IP
       const scanData = insertScanSchema.parse({
         ...req.body,
         serverIp,
+      });
+      
+      // DEBUG: Log camera fingerprints after validation
+      console.log("📸 [Backend] After Zod validation:", {
+        hasCameraCount: 'cameraCount' in scanData,
+        hasCameraFingerprints: 'cameraFingerprints' in scanData,
+        cameraCount: scanData.cameraCount,
+        fingerprintCount: (scanData as any).cameraFingerprints?.length
       });
 
       const scan = await storage.createScan(scanData);

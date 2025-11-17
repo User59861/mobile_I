@@ -580,6 +580,13 @@ export default function ZXingPDF417() {
       // Collect comprehensive telemetry
       const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(retryAttempts);
       
+      // DEBUG: Log camera fingerprints
+      console.log("📸 Camera Fingerprints:", {
+        cameraCount: telemetry.cameraCount,
+        cameraFingerprints: telemetry.cameraFingerprints,
+        fingerprintCount: telemetry.cameraFingerprints?.length
+      });
+      
       // Add camera metadata
       const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
         videoRef.current,
@@ -614,6 +621,14 @@ export default function ZXingPDF417() {
         ...cameraMetadata,
         ...imageMetrics,
       };
+      
+      // DEBUG: Log final scanData before sending
+      console.log("📦 Scan Data before sending:", {
+        hasCameraCount: 'cameraCount' in scanData,
+        hasCameraFingerprints: 'cameraFingerprints' in scanData,
+        cameraCount: scanData.cameraCount,
+        fingerprintCount: (scanData as any).cameraFingerprints?.length
+      });
       
       // Update existing transaction or create new record
       const url = isUpdating ? `/api/scans/${scanId}` : '/api/scans';
