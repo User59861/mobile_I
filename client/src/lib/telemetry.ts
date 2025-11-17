@@ -36,8 +36,8 @@ export interface DeviceTelemetry {
   // Battery status
   batteryCharging?: boolean;
   batteryLevel?: string;
-  batteryChargingTime?: number;
-  batteryDischargingTime?: number;
+  batteryChargingTime?: string;
+  batteryDischargingTime?: string;
   
   // Storage capabilities
   hasLocalStorage?: boolean;
@@ -203,8 +203,8 @@ export class TelemetryCollector {
       return {
         batteryCharging: battery.charging,
         batteryLevel: battery.level.toString(),
-        batteryChargingTime: battery.chargingTime === Infinity ? undefined : battery.chargingTime,
-        batteryDischargingTime: battery.dischargingTime === Infinity ? undefined : battery.dischargingTime,
+        batteryChargingTime: battery.chargingTime === Infinity ? undefined : battery.chargingTime.toString(),
+        batteryDischargingTime: battery.dischargingTime === Infinity ? undefined : battery.dischargingTime.toString(),
       };
     } catch (error) {
       // Battery API not supported or permission denied

@@ -58,8 +58,8 @@ export const scans = pgTable("scans", {
   // Battery status (emulator detection)
   batteryCharging: boolean("battery_charging"),
   batteryLevel: varchar("battery_level"), // 0.0 to 1.0
-  batteryChargingTime: integer("battery_charging_time"), // seconds
-  batteryDischargingTime: integer("battery_discharging_time"), // seconds
+  batteryChargingTime: varchar("battery_charging_time"), // seconds (can be fractional)
+  batteryDischargingTime: varchar("battery_discharging_time"), // seconds (can be fractional)
   
   // Storage capabilities
   hasLocalStorage: boolean("has_local_storage"),
@@ -178,8 +178,8 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   // Battery status
   batteryCharging: z.boolean().optional().nullable(),
   batteryLevel: z.string().optional().nullable(),
-  batteryChargingTime: z.number().optional().nullable(),
-  batteryDischargingTime: z.number().optional().nullable(),
+  batteryChargingTime: z.string().optional().nullable(),
+  batteryDischargingTime: z.string().optional().nullable(),
   // Storage capabilities
   hasLocalStorage: z.boolean().optional().nullable(),
   hasSessionStorage: z.boolean().optional().nullable(),
