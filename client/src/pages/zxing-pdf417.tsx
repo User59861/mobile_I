@@ -1452,6 +1452,36 @@ export default function ZXingPDF417() {
       const captureAndProcess = async (attemptNumber: number) => {
         remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
+        // CRITICAL iOS FIX: Re-trigger autofocus before each capture
+        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        if (isIOS && streamRef.current) {
+          const videoTrack = streamRef.current.getVideoTracks()[0];
+          const capabilities: any = videoTrack.getCapabilities();
+          
+          try {
+            // Re-apply single-shot focus to trigger a new autofocus cycle
+            if (capabilities.focusMode?.includes('single-shot')) {
+              await videoTrack.applyConstraints({
+                advanced: [{ focusMode: 'single-shot' } as any]
+              });
+              remoteLogger.info("iOS: Re-triggered single-shot autofocus before capture");
+              // Brief wait for focus to engage
+              await new Promise(resolve => setTimeout(resolve, 500));
+            } else if (capabilities.focusMode?.includes('continuous')) {
+              // Fallback: Try continuous if available
+              await videoTrack.applyConstraints({
+                advanced: [{ focusMode: 'continuous' } as any]
+              });
+              remoteLogger.info("iOS: Applied continuous autofocus before capture");
+              await new Promise(resolve => setTimeout(resolve, 500));
+            }
+          } catch (e) {
+            remoteLogger.warn("iOS: Could not re-trigger autofocus", {
+              error: e instanceof Error ? e.message : String(e)
+            });
+          }
+        }
+
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
