@@ -1109,6 +1109,24 @@ export default function ZXingPDF417() {
       return;
     }
 
+    // iOS Safari: Use native camera for PDF417 scanning (has full autofocus support)
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (isIOS && selectedUseCase === 'pdf417') {
+      remoteLogger.info("iOS detected with PDF417 mode - using native camera");
+      toast({
+        title: "📱 Using iOS Native Camera",
+        description: "Opening native camera with full autofocus for best scanning quality.",
+        duration: 4000,
+      });
+      
+      // Automatically trigger the file input to open native camera
+      setTimeout(() => {
+        fileInputRef.current?.click();
+      }, 500);
+      
+      return; // Skip web camera initialization
+    }
+
     setIsInitializing(true);
     remoteLogger.info("ZXing PDF417: Starting camera initialization");
     
@@ -2217,6 +2235,7 @@ export default function ZXingPDF417() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   onChange={handleFileUpload}
                   className="hidden"
                   data-testid="input-file"
