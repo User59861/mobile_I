@@ -270,29 +270,65 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               const initialMotion = scan.initialDeviceMotion as any;
               const finalMotion = scan.finalDeviceMotion as any;
               
-              const alphaDelta = Math.abs((finalOrient.alpha || 0) - (initialOrient.alpha || 0));
-              const betaDelta = Math.abs((finalOrient.beta || 0) - (initialOrient.beta || 0));
-              const gammaDelta = Math.abs((finalOrient.gamma || 0) - (initialOrient.gamma || 0));
+              // Calculate orientation angles (beta is tilt from vertical)
+              const initialBeta = initialOrient.beta || 0;
+              const finalBeta = finalOrient.beta || 0;
+              const betaChange = finalBeta - initialBeta;
               
+              // Calculate total rotation change
+              const alphaDelta = Math.abs((finalOrient.alpha || 0) - (initialOrient.alpha || 0));
+              const betaDelta = Math.abs(betaChange);
+              const gammaDelta = Math.abs((finalOrient.gamma || 0) - (initialOrient.gamma || 0));
+              const totalRotation = alphaDelta + betaDelta + gammaDelta;
+              
+              // Calculate motion change
               const motionDelta = Math.sqrt(
                 Math.pow((finalMotion.x || 0) - (initialMotion.x || 0), 2) +
                 Math.pow((finalMotion.y || 0) - (initialMotion.y || 0), 2) +
                 Math.pow((finalMotion.z || 0) - (initialMotion.z || 0), 2)
               );
               
-              const totalOrientationChange = alphaDelta + betaDelta + gammaDelta;
-              const wasMoving = motionDelta > 2.0;
-              const significantRotation = totalOrientationChange > 30;
-              const minimalMovement = motionDelta < 0.5 && totalOrientationChange < 10;
+              // Determine initial position (viewing screen)
+              let initialPosition = '';
+              if (initialBeta >= 45 && initialBeta <= 135) initialPosition = 'Upright (45-90°)';
+              else if (initialBeta >= 0 && initialBeta < 45) initialPosition = 'Slightly Tilted (0-45°)';
+              else initialPosition = 'Unusual Angle';
               
-              let devicePosition = 'Unknown';
-              if (finalOrient.beta !== undefined) {
-                if (finalOrient.beta > 45 && finalOrient.beta < 135) devicePosition = 'Portrait (Upright)';
-                else if (finalOrient.beta > -45 && finalOrient.beta < 45) devicePosition = 'Landscape (Flat)';
-                else if (finalOrient.beta < -45 || finalOrient.beta > 135) devicePosition = 'Upside Down';
+              // Determine final position (camera pointed at ID)
+              let finalPosition = '';
+              if (finalBeta >= 0 && finalBeta <= 45) finalPosition = 'Angled Down (0-45°)';
+              else if (finalBeta > 45 && finalBeta <= 90) finalPosition = 'Moderately Tilted (45-90°)';
+              else if (finalBeta > 90) finalPosition = 'Upright/Vertical (>90°)';
+              else finalPosition = 'Unusual Angle';
+              
+              // Expected workflow: Start upright (45-135°) → End angled down (0-45°)
+              const expectedWorkflow = (initialBeta >= 45 && initialBeta <= 135) && (finalBeta >= 0 && finalBeta <= 45);
+              const stayedUpright = (initialBeta >= 45) && (finalBeta >= 45); // Suspicious - might be scanning screen
+              const stayedFlat = (initialBeta < 45) && (finalBeta < 45); // Unusual - unlikely viewing position
+              const excessiveMovement = motionDelta > 3.0;
+              const excessiveRotation = totalRotation > 100;
+              
+              // Risk assessment
+              let riskLevel = 'Medium';
+              let riskReasons = [];
+              
+              if (expectedWorkflow && !excessiveMovement && scan.isDeviceStable) {
+                riskLevel = 'Low';
+                riskReasons.push('Normal scanning workflow detected');
+              } else if (stayedUpright) {
+                riskLevel = 'High';
+                riskReasons.push('Device remained upright - possible screen-to-screen capture');
+              } else if (excessiveMovement) {
+                riskLevel = 'High';
+                riskReasons.push('Excessive device movement during scan');
+              } else if (excessiveRotation) {
+                riskLevel = 'High';
+                riskReasons.push('Unusual rotation pattern detected');
+              } else if (stayedFlat) {
+                riskLevel = 'Medium';
+                riskReasons.push('Device stayed flat - unusual for viewing screen');
               }
               
-              const riskLevel = wasMoving || significantRotation ? 'High' : minimalMovement ? 'Low' : 'Medium';
               const riskColor = riskLevel === 'High' ? 'text-red-600 dark:text-red-400' : riskLevel === 'Low' ? 'text-green-600 dark:text-green-400' : 'text-yellow-600 dark:text-yellow-400';
               
               return (
@@ -304,37 +340,59 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                       <span className={`font-bold ${riskColor}`}>{riskLevel}</span>
                     </div>
                     
-                    <div>
-                      <strong>Device Position at Capture:</strong> {devicePosition}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <strong>Initial (Viewing Screen):</strong>
+                        <div className="text-muted-foreground">{initialPosition}</div>
+                        <div className="text-muted-foreground text-[10px]">β = {initialBeta.toFixed(1)}°</div>
+                      </div>
+                      <div>
+                        <strong>Final (Capturing ID):</strong>
+                        <div className="text-muted-foreground">{finalPosition}</div>
+                        <div className="text-muted-foreground text-[10px]">β = {finalBeta.toFixed(1)}°</div>
+                      </div>
                     </div>
                     
                     <div>
-                      <strong>Rotation Change:</strong> {totalOrientationChange.toFixed(1)}° total
-                      {significantRotation && <span className="text-yellow-600 dark:text-yellow-400 ml-2">⚠ Significant rotation detected</span>}
+                      <strong>Tilt Change:</strong> {betaChange > 0 ? '+' : ''}{betaChange.toFixed(1)}° 
+                      <span className="text-muted-foreground ml-1">
+                        ({betaChange < 0 ? 'Tilted down ✓' : betaChange > 0 ? 'Tilted up ⚠' : 'No tilt change ⚠'})
+                      </span>
                     </div>
                     
                     <div>
-                      <strong>Motion Delta:</strong> {motionDelta.toFixed(2)} m/s²
-                      {wasMoving && <span className="text-red-600 dark:text-red-400 ml-2">⚠ Device was moving</span>}
+                      <strong>Total Rotation:</strong> {totalRotation.toFixed(1)}°
+                      {excessiveRotation && <span className="text-red-600 dark:text-red-400 ml-2">⚠ Excessive rotation</span>}
                     </div>
                     
                     <div>
-                      <strong>Stability:</strong> {scan.isDeviceStable ? '✓ Stable' : '✗ Unstable'}
-                      {!scan.isDeviceStable && <span className="text-muted-foreground ml-2">(Hand shake or movement detected)</span>}
+                      <strong>Motion Change:</strong> {motionDelta.toFixed(2)} m/s²
+                      {excessiveMovement && <span className="text-red-600 dark:text-red-400 ml-2">⚠ Excessive movement</span>}
+                    </div>
+                    
+                    <div>
+                      <strong>Workflow Pattern:</strong> 
+                      <span className={expectedWorkflow ? 'text-green-600 dark:text-green-400 ml-2' : 'text-yellow-600 dark:text-yellow-400 ml-2'}>
+                        {expectedWorkflow ? '✓ Expected pattern' : '⚠ Unusual pattern'}
+                      </span>
                     </div>
                     
                     <div className="pt-2 border-t border-border">
                       <strong>Interpretation:</strong>
                       <ul className="list-disc list-inside mt-1 space-y-1 text-muted-foreground">
-                        {minimalMovement && <li>Excellent scan quality - device was steady with minimal movement</li>}
-                        {wasMoving && <li>Device was in motion during autofocus - may indicate handheld scanning in vehicle or while walking</li>}
-                        {significantRotation && <li>Device was rotated significantly - user may have adjusted grip or orientation during scan</li>}
-                        {!scan.isDeviceStable && !wasMoving && <li>Minor hand shake detected but overall stable position</li>}
-                        {devicePosition === 'Portrait (Upright)' && <li>Normal vertical orientation - typical for handheld phone scanning</li>}
-                        {devicePosition === 'Landscape (Flat)' && <li>Horizontal/flat orientation - may indicate device on flat surface or scanning from table</li>}
-                        {riskLevel === 'High' && <li className="text-red-600 dark:text-red-400">High fraud risk: Excessive movement or rotation could indicate photo-of-photo scan or unstable environment</li>}
-                        {riskLevel === 'Low' && <li className="text-green-600 dark:text-green-400">Low fraud risk: Clean, stable scan with minimal movement indicates genuine in-person verification</li>}
+                        {expectedWorkflow && <li className="text-green-600 dark:text-green-400">Normal behavior: User viewed screen (upright), then tilted device to scan ID on surface</li>}
+                        {stayedUpright && <li className="text-red-600 dark:text-red-400">⚠ High fraud risk: Device stayed upright throughout scan - may indicate scanning photo on another device screen</li>}
+                        {stayedFlat && <li className="text-yellow-600 dark:text-yellow-400">Unusual: Device stayed flat - user may not have been viewing screen normally</li>}
+                        {excessiveMovement && <li className="text-red-600 dark:text-red-400">⚠ Excessive movement detected - possible scanning while in motion or unstable hand position</li>}
+                        {!scan.isDeviceStable && <li>Hand shake detected - minor instability during scan</li>}
+                        {riskLevel === 'Low' && <li className="text-green-600 dark:text-green-400">✓ Low fraud risk: Scan followed expected workflow pattern with stable device handling</li>}
+                        {betaChange < -20 && <li>Good: Device tilted downward significantly, consistent with pointing camera at flat ID</li>}
+                        {Math.abs(betaChange) < 10 && <li className="text-yellow-600 dark:text-yellow-400">Minimal tilt change - user may not have repositioned device as expected</li>}
                       </ul>
+                    </div>
+                    
+                    <div className="pt-2 border-t border-border text-[10px] text-muted-foreground">
+                      <strong>Expected Pattern:</strong> Start at 45-90° (viewing screen) → End at 0-45° (camera pointed at ID on table)
                     </div>
                   </div>
                 </div>
