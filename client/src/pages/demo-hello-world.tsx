@@ -74,7 +74,7 @@ export default function DemoHelloWorld() {
         cameraView.setScanLaserVisible(true);
         if (isDestroyed) return;
         
-        await cvRouter.startCapturing("ReadBarcodes_SpeedFirst");
+        await cvRouter.startCapturing("ReadDenseBarcodes");
       } catch (ex: any) {
         if (!isDestroyed) {
           const errMsg = ex.message || String(ex);
