@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -2272,34 +2272,48 @@ export default function Admin() {
                 )}
 
                 {/* Camera Configurations */}
-                {selectedIndividualDevice.cameraDeviceIds && selectedIndividualDevice.cameraDeviceIds.length > 0 && (
+                {selectedIndividualDevice.cameraDeviceIds && selectedIndividualDevice.cameraDeviceIds.length > 0 ? (
                   <div>
-                    <h3 className="font-semibold mb-3">Camera Unique Identifiers ({selectedIndividualDevice.cameraDeviceIds.length})</h3>
+                    <h3 className="font-semibold mb-3">
+                      Camera Unique Identifiers
+                      <Badge variant="outline" className="ml-2">{selectedIndividualDevice.cameraDeviceIds.length} cameras</Badge>
+                    </h3>
+                    <p className="text-xs text-muted-foreground mb-3">
+                      These unique identifiers distinguish this specific physical device's cameras from all others
+                    </p>
                     <div className="space-y-3">
                       {selectedIndividualDevice.cameraDeviceIds.map((deviceId: string, idx: number) => (
                         <Card key={idx}>
                           <CardHeader className="pb-3">
-                            <CardTitle className="text-sm">Camera {idx + 1}</CardTitle>
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <Camera className="w-4 h-4" />
+                              Camera {idx + 1}
+                            </CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-2 text-sm">
                             <div className="flex items-start justify-between py-1">
                               <span className="text-muted-foreground">Device ID:</span>
                               <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
-                                {deviceId}
+                                {deviceId || <span className="text-muted-foreground italic">Not available</span>}
                               </code>
                             </div>
-                            {selectedIndividualDevice.cameraGroupIds?.[idx] && (
-                              <div className="flex items-start justify-between py-1">
-                                <span className="text-muted-foreground">Group ID:</span>
-                                <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
-                                  {selectedIndividualDevice.cameraGroupIds[idx]}
-                                </code>
-                              </div>
-                            )}
+                            <div className="flex items-start justify-between py-1">
+                              <span className="text-muted-foreground">Group ID:</span>
+                              <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
+                                {selectedIndividualDevice.cameraGroupIds?.[idx] || <span className="text-muted-foreground italic">Not available</span>}
+                              </code>
+                            </div>
                           </CardContent>
                         </Card>
                       ))}
                     </div>
+                  </div>
+                ) : (
+                  <div>
+                    <h3 className="font-semibold mb-3">Camera Unique Identifiers</h3>
+                    <p className="text-sm text-muted-foreground italic">
+                      No camera identifiers captured yet for this device
+                    </p>
                   </div>
                 )}
 
@@ -2307,10 +2321,30 @@ export default function Admin() {
                 {selectedIndividualDevice.cameraCapabilities && (
                   <div>
                     <h3 className="font-semibold mb-3">Camera Capabilities (Device Type)</h3>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Hardware capabilities detected for this device type's cameras
+                    </p>
                     <Card>
                       <CardContent className="pt-4">
                         <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
                           {JSON.stringify(selectedIndividualDevice.cameraCapabilities, null, 2)}
+                        </pre>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* Optimal Camera Constraints */}
+                {selectedIndividualDevice.optimalConstraints && (
+                  <div>
+                    <h3 className="font-semibold mb-3">Optimal Camera Constraints</h3>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Recommended camera settings for each scanning use case
+                    </p>
+                    <Card>
+                      <CardContent className="pt-4">
+                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                          {JSON.stringify(selectedIndividualDevice.optimalConstraints, null, 2)}
                         </pre>
                       </CardContent>
                     </Card>
