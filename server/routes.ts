@@ -5,7 +5,7 @@ import { insertScanSchema, insertDeviceInfoSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
-import { analyzeScans, groupByDeviceFingerprint } from "./fraudDetection";
+import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash } from "./fraudDetection";
 
 interface RemoteLog {
   timestamp: string;
@@ -245,6 +245,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!scan) {
         return res.status(404).json({ error: "Transaction not found" });
+      }
+      
+      // Generate and track individual device fingerprint
+      try {
+        const fingerprintHash = generateIndividualDeviceFingerprintHash(scan);
+        
+        if (fingerprintHash) {
+          console.log(`[Individual Device] Generated fingerprint hash for scan ${scanId}: ${fingerprintHash.substring(0, 16)}...`);
+          
+          // Extract camera identifiers for storage
+          const cameraDeviceIds: string[] = [];
+          const cameraGroupIds: string[] = [];
+          
+          if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+            for (const cam of scan.cameraFingerprints as any[]) {
+              if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
+              if (cam.groupId) cameraGroupIds.push(cam.groupId);
+            }
+          }
+          
+          // Upsert individual device record
+          const individualDevice = await storage.upsertIndividualDevice({
+            deviceFingerprintHash: fingerprintHash,
+            deviceTypeId: scan.platform ? undefined : undefined,
+            individualFingerprint: {
+              userAgent: scan.userAgent,
+              webglRenderer: scan.webglRenderer,
+              webglVendor: scan.webglVendor,
+              hardwareConcurrency: scan.hardwareConcurrency,
+              maxTouchPoints: scan.maxTouchPoints,
+              cameraDeviceIds,
+              cameraGroupIds,
+            },
+            cameraDeviceIds: cameraDeviceIds.length > 0 ? cameraDeviceIds : undefined,
+            cameraGroupIds: cameraGroupIds.length > 0 ? cameraGroupIds : undefined,
+          });
+          
+          console.log(`[Individual Device] Upserted device ID: ${individualDevice.id}, scan count: ${individualDevice.scanCount}`);
+          
+          // Update scan with individual device ID
+          await storage.updateScan(scanId, { individualDeviceId: individualDevice.id });
+          
+          // Return updated scan with device ID
+          const updatedScan = await storage.getScan(scanId);
+          if (updatedScan) {
+            return res.json({ success: true, scan: updatedScan });
+          }
+        } else {
+          console.log(`[Individual Device] Insufficient telemetry to generate fingerprint for scan ${scanId}`);
+        }
+      } catch (deviceError) {
+        console.error(`[Individual Device] Error creating device record for scan ${scanId}:`, deviceError);
       }
       
       res.json({ success: true, scan });
