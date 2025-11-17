@@ -72,6 +72,11 @@ export default function ZXingPDF417() {
     text: string;
     format: string;
     parsedFields?: Record<string, string>;
+    ocrText?: string;
+    cardData?: any;
+    apiResponse?: any;
+    apiProvider?: string;
+    useCase: UseCase;
     attempt: number;
     telemetryData?: any;
   } | null>(null);
@@ -599,33 +604,41 @@ export default function ZXingPDF417() {
 
       setLiveData(extractedText);
       
-      // Save scan with telemetry to database
-      const scanId = await saveScanToDatabase(
-        'ocr-id',
-        imageDataUrl,
-        '',
-        undefined,
-        extractedText,
-        undefined,
-        data,
-        'openai',
-        0,
-        true
-      );
+      // Collect telemetry for pending scan
+      if (!telemetryCollectorRef.current || !videoRef.current) {
+        throw new Error("Telemetry collector not available");
+      }
       
-      const scanResult: ScanResult = {
+      const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+      const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+        videoRef.current,
+        'environment',
+        3000
+      );
+      const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      
+      // Set pending scan for user confirmation
+      setPendingScan({
+        imageDataUrl,
         text: extractedText,
         format: "OCR_ID",
-        timestamp: Date.now(),
-        scanId: scanId || undefined
-      };
+        ocrText: extractedText,
+        apiResponse: data,
+        apiProvider: 'openai',
+        useCase: 'ocr-id',
+        attempt: 0,
+        telemetryData: {
+          ...telemetry,
+          ...cameraMetadata,
+          ...imageMetrics,
+        }
+      });
       
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
       playBeep();
       
       toast({
         title: "✅ ID Text Extracted!",
-        description: "Successfully extracted text from ID card",
+        description: "Review and save the extracted information",
       });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -680,33 +693,41 @@ export default function ZXingPDF417() {
 
       setLiveData(extractedText);
       
-      // Save scan with telemetry to database
-      const scanId = await saveScanToDatabase(
-        'ocr-card',
-        imageDataUrl,
-        '',
-        undefined,
-        undefined,
-        { cardInfo: extractedText },
-        data,
-        'gemini',
-        0,
-        true
-      );
+      // Collect telemetry for pending scan
+      if (!telemetryCollectorRef.current || !videoRef.current) {
+        throw new Error("Telemetry collector not available");
+      }
       
-      const scanResult: ScanResult = {
+      const telemetry = await telemetryCollectorRef.current.collectAllTelemetry(0);
+      const cameraMetadata = telemetryCollectorRef.current.collectCameraMetadata(
+        videoRef.current,
+        'environment',
+        3000
+      );
+      const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
+      
+      // Set pending scan for user confirmation
+      setPendingScan({
+        imageDataUrl,
         text: extractedText,
         format: "OCR_CARD",
-        timestamp: Date.now(),
-        scanId: scanId || undefined
-      };
+        cardData: { cardInfo: extractedText },
+        apiResponse: data,
+        apiProvider: 'gemini',
+        useCase: 'ocr-card',
+        attempt: 0,
+        telemetryData: {
+          ...telemetry,
+          ...cameraMetadata,
+          ...imageMetrics,
+        }
+      });
       
-      setResults(prev => [scanResult, ...prev].slice(0, 50));
       playBeep();
       
       toast({
         title: "✅ Card Info Extracted!",
-        description: "Successfully extracted payment card information",
+        description: "Review and save the extracted information",
       });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -1193,21 +1214,21 @@ export default function ZXingPDF417() {
       // Generate unique scan ID
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
-      // Prepare scan data using the telemetry we collected earlier
+      // Prepare scan data based on use case
       const scanData = {
         scanId,
-        useCase: 'pdf417',
-        rawText: pendingScan.text || null,
+        useCase: pendingScan.useCase,
+        rawText: pendingScan.useCase === 'pdf417' ? (pendingScan.text || null) : null,
         imageDataUrl: pendingScan.imageDataUrl || null,
         parsedFields: pendingScan.parsedFields || null,
-        ocrText: null,
-        cardData: null,
-        apiResponse: { format: pendingScan.format, result: pendingScan.text.substring(0, 200) },
-        apiProvider: 'zxing',
+        ocrText: pendingScan.ocrText || null,
+        cardData: pendingScan.cardData || null,
+        apiResponse: pendingScan.apiResponse || { format: pendingScan.format, result: pendingScan.text.substring(0, 200) },
+        apiProvider: pendingScan.apiProvider || 'zxing',
         isSuccessful: true,
         retryAttempts: pendingScan.attempt,
         
-        // Use the telemetry data we collected when the barcode was decoded
+        // Use the telemetry data we collected when the scan was processed
         ...pendingScan.telemetryData,
       };
       
@@ -1221,7 +1242,7 @@ export default function ZXingPDF417() {
       });
       
       if (response.ok) {
-        remoteLogger.info("Scan saved to database", { scanId });
+        remoteLogger.info("Scan saved to database", { scanId, useCase: pendingScan.useCase });
         
         // Add to results history
         const scanResult: ScanResult = {
@@ -1236,7 +1257,7 @@ export default function ZXingPDF417() {
         
         toast({
           title: "✅ Scan Saved!",
-          description: "Ready to scan another ID",
+          description: "Ready to scan another",
         });
 
         // Reset for next scan
@@ -1462,7 +1483,11 @@ export default function ZXingPDF417() {
             <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/95 pointer-events-auto">
               <div className="max-w-4xl w-full bg-card rounded-lg shadow-2xl overflow-hidden">
                 <div className="bg-green-600 text-white p-4">
-                  <h2 className="text-2xl font-bold">✅ Barcode Decoded!</h2>
+                  <h2 className="text-2xl font-bold">
+                    ✅ {pendingScan.useCase === 'pdf417' ? 'Barcode Decoded!' : 
+                        pendingScan.useCase === 'ocr-id' ? 'ID Card Scanned!' : 
+                        'Payment Card Scanned!'}
+                  </h2>
                   <p className="text-sm opacity-90">Review all information before saving</p>
                 </div>
                 
@@ -1483,26 +1508,58 @@ export default function ZXingPDF417() {
                   </TabsList>
                   
                   <TabsContent value="fields" className="p-6 max-h-[50vh] overflow-y-auto">
-                    {pendingScan.parsedFields ? (
-                      <div className="space-y-3">
-                        <h3 className="font-semibold text-lg mb-4">Driver's License Information</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {Object.entries(pendingScan.parsedFields).map(([key, value]) => (
-                            <div key={key} className="border-b pb-2">
-                              <div className="text-xs text-muted-foreground uppercase">{key}</div>
-                              <div className="font-mono text-sm">{value || 'N/A'}</div>
-                            </div>
-                          ))}
+                    {pendingScan.useCase === 'pdf417' && (
+                      pendingScan.parsedFields ? (
+                        <div className="space-y-3">
+                          <h3 className="font-semibold text-lg mb-4">Driver's License Information</h3>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {Object.entries(pendingScan.parsedFields).map(([key, value]) => (
+                              <div key={key} className="border-b pb-2">
+                                <div className="text-xs text-muted-foreground uppercase">{key}</div>
+                                <div className="font-mono text-sm">{value || 'N/A'}</div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <h3 className="font-semibold text-lg mb-4">Raw Barcode Data</h3>
+                      ) : (
+                        <div>
+                          <h3 className="font-semibold text-lg mb-4">Raw Barcode Data</h3>
+                          <div className="bg-muted p-4 rounded-lg">
+                            <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                              {pendingScan.text}
+                            </pre>
+                          </div>
+                        </div>
+                      )
+                    )}
+                    
+                    {pendingScan.useCase === 'ocr-id' && pendingScan.ocrText && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-lg mb-4">Extracted ID Card Text</h3>
                         <div className="bg-muted p-4 rounded-lg">
-                          <pre className="text-xs font-mono whitespace-pre-wrap break-all">
-                            {pendingScan.text}
+                          <pre className="text-sm font-mono whitespace-pre-wrap break-all">
+                            {pendingScan.ocrText}
                           </pre>
                         </div>
+                        <p className="text-xs text-muted-foreground mt-4">
+                          Extracted using OpenAI Vision API
+                        </p>
+                      </div>
+                    )}
+                    
+                    {pendingScan.useCase === 'ocr-card' && pendingScan.cardData && (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-lg mb-4">Extracted Payment Card Information</h3>
+                        <div className="bg-muted p-4 rounded-lg">
+                          <pre className="text-sm font-mono whitespace-pre-wrap break-all">
+                            {typeof pendingScan.cardData === 'string' 
+                              ? pendingScan.cardData 
+                              : pendingScan.cardData.cardInfo || JSON.stringify(pendingScan.cardData, null, 2)}
+                          </pre>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-4">
+                          Extracted using Gemini Vision API
+                        </p>
                       </div>
                     )}
                   </TabsContent>
