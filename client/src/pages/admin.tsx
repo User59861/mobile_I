@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -939,6 +939,10 @@ export default function Admin() {
     queryKey: ['/api/devices'],
   });
 
+  const { data: individualDevicesData, isLoading: individualDevicesLoading } = useQuery<{ devices: any[]; count: number }>({
+    queryKey: ['/api/individual-devices'],
+  });
+
   const { data: scanData, isLoading: scansLoading } = useQuery<{ scans: Scan[]; limit: number; offset: number }>({
     queryKey: ['/api/scans'],
   });
@@ -991,9 +995,13 @@ export default function Admin() {
               <History className="w-4 h-4" />
               Scan History
             </TabsTrigger>
-            <TabsTrigger value="devices" className="gap-2">
+            <TabsTrigger value="device-types" className="gap-2">
               <Database className="w-4 h-4" />
-              Devices
+              Device Types
+            </TabsTrigger>
+            <TabsTrigger value="individual-devices" className="gap-2">
+              <Fingerprint className="w-4 h-4" />
+              Individual Devices
             </TabsTrigger>
             <TabsTrigger value="fraud" className="gap-2">
               <Shield className="w-4 h-4" />
@@ -1095,12 +1103,12 @@ export default function Admin() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="devices" className="space-y-6">
+          <TabsContent value="device-types" className="space-y-6">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardDescription>Total Devices</CardDescription>
+              <CardDescription>Total Device Types</CardDescription>
               <CardTitle className="text-3xl">{stats.total}</CardTitle>
             </CardHeader>
           </Card>
@@ -1149,9 +1157,9 @@ export default function Admin() {
         {/* Device Table */}
         <Card>
           <CardHeader>
-            <CardTitle>Tracked Devices ({filteredDevices.length})</CardTitle>
+            <CardTitle>Tracked Device Types ({filteredDevices.length})</CardTitle>
             <CardDescription>
-              View and manage all devices that have accessed the scanner
+              Device types grouped by hardware and software configuration
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1237,6 +1245,93 @@ export default function Admin() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="individual-devices" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Individual Devices ({individualDevicesData?.count || 0})</CardTitle>
+                <CardDescription>
+                  Unique physical devices tracked by camera fingerprints and device identifiers
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {individualDevicesLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Loading individual devices...
+                  </div>
+                ) : !individualDevicesData || individualDevicesData.devices.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No individual devices tracked yet. Individual devices will be created when scans include camera fingerprints.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Fingerprint Hash</TableHead>
+                          <TableHead>Device Type</TableHead>
+                          <TableHead>Camera Count</TableHead>
+                          <TableHead>IP Addresses</TableHead>
+                          <TableHead>Scan Count</TableHead>
+                          <TableHead>Risk Score</TableHead>
+                          <TableHead>First Seen</TableHead>
+                          <TableHead>Last Seen</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {individualDevicesData.devices.map((device: any) => (
+                          <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
+                            <TableCell>
+                              <code className="text-xs font-mono bg-muted px-2 py-1 rounded">
+                                {device.deviceFingerprintHash?.substring(0, 12)}...
+                              </code>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">
+                                {device.deviceTypeId ? `Type ID: ${device.deviceTypeId}` : 'Unknown'}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {device.cameraDeviceIds?.length || 0} cameras
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">
+                                {device.ipAddressesSeen?.length || 0} IPs
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">
+                                {device.scanCount} scans
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge 
+                                variant={device.riskScore > 50 ? 'destructive' : device.riskScore > 25 ? 'secondary' : 'default'}
+                              >
+                                {device.riskScore || 0}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">
+                                {new Date(device.firstSeen).toLocaleDateString()}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">
+                                {new Date(device.lastSeen).toLocaleDateString()}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="fraud" className="space-y-6">

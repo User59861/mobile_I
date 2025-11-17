@@ -412,6 +412,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Individual Device tracking endpoints
+  
+  // Get all individual devices
+  app.get("/api/individual-devices", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const devices = await storage.getAllIndividualDevices(limit);
+      res.json({ devices, count: devices.length });
+    } catch (error) {
+      console.error("Error fetching individual devices:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch individual devices",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Get individual device by fingerprint hash
+  app.get("/api/individual-devices/:fingerprintHash", async (req, res) => {
+    try {
+      const { fingerprintHash } = req.params;
+      const device = await storage.getIndividualDevice(fingerprintHash);
+      
+      if (!device) {
+        return res.status(404).json({ error: "Individual device not found" });
+      }
+      
+      res.json(device);
+    } catch (error) {
+      console.error("Error fetching individual device:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch individual device data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Fraud detection endpoints
   
   // Get fraud analysis for all scans
