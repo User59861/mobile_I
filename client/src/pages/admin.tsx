@@ -582,7 +582,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
   );
 }
 
-function ViewScanDialog({ scan }: { scan: Scan }) {
+function ViewScanDialog({ scan, onNavigateToTab }: { scan: any; onNavigateToTab: (tab: string) => void }) {
   const [open, setOpen] = useState(false);
   
   // Fetch full scan details when dialog opens
@@ -593,6 +593,16 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
   
   // Use full scan data if available, otherwise fall back to list data
   const displayScan = fullScan || scan;
+  
+  const handleNavigateToDeviceType = () => {
+    setOpen(false);
+    onNavigateToTab('device-types');
+  };
+  
+  const handleNavigateToIndividualDevice = () => {
+    setOpen(false);
+    onNavigateToTab('individual-devices');
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -660,6 +670,56 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                   <Badge variant={(displayScan.status === 'completed' && displayScan.isSuccessful) ? 'default' : 'destructive'} className="text-sm">
                     {(displayScan.status === 'completed' && displayScan.isSuccessful) ? '✓ Successful' : '✗ Unsuccessful'}
                   </Badge>
+                </div>
+              </div>
+            </div>
+
+            {/* Device Information */}
+            <div>
+              <h4 className="font-semibold mb-3 text-base">Device Information</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-2">Device Type</div>
+                  {scan.deviceTypeId ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">#{scan.deviceTypeId}</Badge>
+                        {scan.deviceType && (
+                          <span className="text-sm">{scan.deviceType}</span>
+                        )}
+                      </div>
+                      <Button 
+                        size="sm" 
+                        variant="secondary" 
+                        onClick={handleNavigateToDeviceType}
+                        data-testid="button-navigate-device-type"
+                      >
+                        <Database className="w-3 h-3 mr-1" />
+                        View Device Type
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground text-sm">Not tracked</span>
+                  )}
+                </div>
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-2">Individual Device</div>
+                  {scan.individualDeviceId ? (
+                    <div className="space-y-2">
+                      <Badge variant="secondary">ID #{scan.individualDeviceId}</Badge>
+                      <Button 
+                        size="sm" 
+                        variant="secondary" 
+                        onClick={handleNavigateToIndividualDevice}
+                        data-testid="button-navigate-individual-device"
+                      >
+                        <Fingerprint className="w-3 h-3 mr-1" />
+                        View Individual Device
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground text-sm">Not tracked</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1414,6 +1474,7 @@ export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIndividualDevice, setSelectedIndividualDevice] = useState<any | null>(null);
   const [individualDeviceDetailOpen, setIndividualDeviceDetailOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("scans");
   const { toast } = useToast();
 
   const { data: deviceData, isLoading: devicesLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
@@ -1470,7 +1531,7 @@ export default function Admin() {
           </div>
         </div>
 
-        <Tabs defaultValue="scans" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="mb-6">
             <TabsTrigger value="scans" className="gap-2">
               <History className="w-4 h-4" />
@@ -1599,7 +1660,7 @@ export default function Admin() {
                               )}
                             </TableCell>
                             <TableCell>
-                              <ViewScanDialog scan={scan} />
+                              <ViewScanDialog scan={scan} onNavigateToTab={setActiveTab} />
                             </TableCell>
                           </TableRow>
                         ))}
