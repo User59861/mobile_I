@@ -459,8 +459,8 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               <div className="bg-muted p-3 rounded space-y-1 text-xs">
                 <div><strong>Charging:</strong> {displayScan.batteryCharging !== null ? (displayScan.batteryCharging ? 'Yes' : 'No') : 'N/A'}</div>
                 <div><strong>Battery Level:</strong> {displayScan.batteryLevel ? `${(parseFloat(displayScan.batteryLevel) * 100).toFixed(0)}%` : 'N/A'}</div>
-                <div><strong>Time to Full:</strong> {displayScan.batteryChargingTime !== null && displayScan.batteryChargingTime !== undefined ? (displayScan.batteryChargingTime === Infinity ? '∞' : `${Math.floor(displayScan.batteryChargingTime / 60)} min`) : 'N/A'}</div>
-                <div><strong>Time Remaining:</strong> {displayScan.batteryDischargingTime !== null && displayScan.batteryDischargingTime !== undefined ? (displayScan.batteryDischargingTime === Infinity ? '∞' : `${Math.floor(displayScan.batteryDischargingTime / 60)} min`) : 'N/A'}</div>
+                <div><strong>Time to Full:</strong> {displayScan.batteryChargingTime ? (displayScan.batteryChargingTime === 'Infinity' ? '∞' : `${Math.floor(parseFloat(displayScan.batteryChargingTime) / 60)} min`) : 'N/A'}</div>
+                <div><strong>Time Remaining:</strong> {displayScan.batteryDischargingTime ? (displayScan.batteryDischargingTime === 'Infinity' ? '∞' : `${Math.floor(parseFloat(displayScan.batteryDischargingTime) / 60)} min`) : 'N/A'}</div>
                 <div className="text-muted-foreground italic mt-1">Emulators often show unrealistic battery patterns</div>
               </div>
             </div>
