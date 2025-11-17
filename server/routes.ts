@@ -195,6 +195,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, scan });
     } catch (error) {
       if (error instanceof Error && error.name === 'ZodError') {
+        console.error("❌ Zod validation failed:", JSON.stringify(error, null, 2));
+        console.error("Request body keys:", Object.keys(req.body));
         return res.status(400).json({ 
           error: "Invalid scan data",
           details: error.message

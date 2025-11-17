@@ -56,7 +56,7 @@ const USE_CASES: UseCaseConfig[] = [
 
 interface ScanResult {
   text: string;
-  format: string;
+  format?: string;
   timestamp: number;
   fields?: Record<string, string>;
   scanId?: string; // ID for fetching full telemetry from database
@@ -81,7 +81,7 @@ export default function ZXingPDF417() {
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
-    format: string;
+    format?: string;
     parsedFields?: Record<string, string>;
     ocrText?: string;
     cardData?: any;
@@ -932,6 +932,9 @@ export default function ZXingPDF417() {
       
       // If autoSave is enabled, save directly to database
       if (autoSave) {
+        // Generate unique scan ID
+        const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+        
         // Upload image to App Storage
         remoteLogger.info("Uploading image to App Storage");
         const imageUrl = await uploadScanImage(imageDataUrl);
@@ -939,15 +942,16 @@ export default function ZXingPDF417() {
         
         // Save to database with imageUrl
         const scanData = {
+          scanId,
           useCase: 'ocr-id' as UseCase,
           rawText: null,
           parsedFields: null,
           ocrText: extractedText,
           cardData: null,
           imageUrl: imageUrl,
-          format: "OCR_ID",
           apiResponse: data,
           apiProvider: 'openai',
+          isSuccessful: true,
           ...telemetry,
           ...cameraMetadata,
           ...imageMetrics,
@@ -980,7 +984,6 @@ export default function ZXingPDF417() {
         setPendingScan({
           imageDataUrl,
           text: extractedText,
-          format: "OCR_ID",
           ocrText: extractedText,
           apiResponse: data,
           apiProvider: 'openai',
@@ -1125,7 +1128,6 @@ export default function ZXingPDF417() {
       setPendingScan({
         imageDataUrl,
         text: extractedText,
-        format: "OCR_CARD",
         cardData: { cardInfo: extractedText },
         apiResponse: data,
         apiProvider: 'gemini',
