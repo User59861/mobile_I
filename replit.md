@@ -48,8 +48,9 @@ Users must explicitly choose "Save & Continue" to persist to database or "Discar
 **Framework**: Express.js with TypeScript on Node.js.
 **Server Setup**: HTTP server with JSON parsing, logging middleware, and development tooling.
 **Storage Interface**: PostgreSQL via Drizzle ORM for type-safe CRUD operations, storing scan data and telemetry.
-**API Structure**: RESTful API endpoints under `/api` for OCR (ID card, payment card), scan record creation/retrieval, device tracking, and remote logging. Zod validation is used for API requests.
+**API Structure**: RESTful API endpoints under `/api` for OCR (ID card, payment card), scan record creation/retrieval, device tracking, remote logging, and fraud analysis. Zod validation is used for API requests.
 **Performance Optimization**: The `getRecentScans()` method excludes `imageDataUrl` field when fetching scan lists to prevent 64MB response limit errors. Full image data is only included when fetching individual scan details via `/api/scans/:scanId`.
+**Fraud Detection System**: Analyzes scans for anomalies using weighted risk scoring (0-100 scale) with four categories: Emulator Detection (max 50 pts - battery patterns, touch support), Location Verification (max 30 pts - GPS/IP geolocation mismatch), User Agent Spoofing (max 50 pts - platform/GPU inconsistencies), and Hardware Anomalies (max 25 pts - missing sensors/APIs). System generates device fingerprints from 39 telemetry fields and flags high-risk scans (score >50) while minimizing false positives through category caps and evidence-based rules. Admin panel displays suspicious scans, risk scores, anomaly flags, and device fingerprint grouping via `/admin` Fraud Detection tab.
 
 ### Data Storage Solutions
 
