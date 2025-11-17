@@ -40,12 +40,18 @@ export class DbStorage implements IStorage {
       .offset(offset);
   }
 
-  // Get recent scans (with pagination)
+  // Get recent scans (with pagination, excluding imageDataUrl to prevent response too large errors)
   async getRecentScans(limit: number = 50, offset: number = 0): Promise<Scan[]> {
-    return db.select().from(scans)
+    const allScans = await db.select().from(scans)
       .orderBy(desc(scans.timestamp))
       .limit(limit)
       .offset(offset);
+    
+    // Remove imageDataUrl from each scan to prevent response too large error
+    return allScans.map(scan => {
+      const { imageDataUrl, ...scanWithoutImage } = scan;
+      return scanWithoutImage as Scan;
+    });
   }
 
   // Upsert device info (insert or update access count and last seen)

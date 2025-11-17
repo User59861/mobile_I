@@ -49,6 +49,7 @@ Users must explicitly choose "Save & Continue" to persist to database or "Discar
 **Server Setup**: HTTP server with JSON parsing, logging middleware, and development tooling.
 **Storage Interface**: PostgreSQL via Drizzle ORM for type-safe CRUD operations, storing scan data and telemetry.
 **API Structure**: RESTful API endpoints under `/api` for OCR (ID card, payment card), scan record creation/retrieval, device tracking, and remote logging. Zod validation is used for API requests.
+**Performance Optimization**: The `getRecentScans()` method excludes `imageDataUrl` field when fetching scan lists to prevent 64MB response limit errors. Full image data is only included when fetching individual scan details via `/api/scans/:scanId`.
 
 ### Data Storage Solutions
 
