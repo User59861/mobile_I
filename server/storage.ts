@@ -8,6 +8,7 @@ import { desc, eq, sql } from "drizzle-orm";
 export interface IStorage {
   // Scan operations
   createScan(scan: InsertScan): Promise<Scan>;
+  updateScan(scanId: string, updates: Partial<InsertScan>): Promise<Scan | undefined>;
   getScan(scanId: string): Promise<Scan | undefined>;
   getAllScans(limit?: number, offset?: number): Promise<Scan[]>;
   getRecentScans(limit: number, offset?: number): Promise<Scan[]>;
@@ -23,6 +24,16 @@ export class DbStorage implements IStorage {
   // Create a new scan record
   async createScan(insertScan: InsertScan): Promise<Scan> {
     const [scan] = await db.insert(scans).values(insertScan).returning();
+    return scan;
+  }
+
+  // Update an existing scan record
+  async updateScan(scanId: string, updates: Partial<InsertScan>): Promise<Scan | undefined> {
+    const [scan] = await db
+      .update(scans)
+      .set(updates)
+      .where(eq(scans.scanId, scanId))
+      .returning();
     return scan;
   }
 

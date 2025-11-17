@@ -185,7 +185,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Scan storage endpoints
-  // Create a new scan with telemetry
+  
+  // Initiate a transaction (creates initial record when camera starts)
+  app.post("/api/scans/initiate", async (req, res) => {
+    try {
+      // Capture server-side IP
+      let serverIp: string | null = req.ip || null;
+      if (serverIp && serverIp.startsWith('::ffff:')) {
+        serverIp = serverIp.substring(7);
+      }
+      
+      // Generate unique scan ID
+      const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+      
+      // Create minimal initial transaction record
+      const initialData = {
+        scanId,
+        useCase: req.body.useCase,
+        status: 'initiated' as const,
+        serverIp,
+        // Optional initial telemetry if available
+        userAgent: req.body.userAgent || null,
+        platform: req.body.platform || null,
+        screenWidth: req.body.screenWidth || null,
+        screenHeight: req.body.screenHeight || null,
+      };
+      
+      const scan = await storage.createScan(initialData);
+      
+      res.json({ success: true, scanId: scan.scanId });
+    } catch (error) {
+      console.error("Error initiating transaction:", error);
+      res.status(500).json({ 
+        error: "Failed to initiate transaction",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Update a transaction (when scan completes, fails, or is cancelled)
+  app.patch("/api/scans/:scanId", async (req, res) => {
+    try {
+      const { scanId } = req.params;
+      
+      // Capture server-side IP if not already set
+      let serverIp: string | null = req.ip || null;
+      if (serverIp && serverIp.startsWith('::ffff:')) {
+        serverIp = serverIp.substring(7);
+      }
+      
+      // Build update object with completedAt timestamp
+      const updates = {
+        ...req.body,
+        completedAt: new Date(),
+        serverIp: req.body.serverIp || serverIp,
+      };
+      
+      const scan = await storage.updateScan(scanId, updates);
+      
+      if (!scan) {
+        return res.status(404).json({ error: "Transaction not found" });
+      }
+      
+      res.json({ success: true, scan });
+    } catch (error) {
+      console.error("Error updating transaction:", error);
+      res.status(500).json({ 
+        error: "Failed to update transaction",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Create a new scan with telemetry (legacy endpoint - still used for auto-save workflows)
   app.post("/api/scans", async (req, res) => {
     try {
       // Capture and normalize server-side IP from Express request
