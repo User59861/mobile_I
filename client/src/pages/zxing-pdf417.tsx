@@ -10,6 +10,7 @@ import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/
 import { remoteLogger } from "@/lib/remoteLogger";
 import { TelemetryCollector } from "@/lib/telemetry";
 import { discoverCameraCapabilities, generateOptimalConstraints, getCapabilitiesSummary, type CameraCapabilities, type OptimalConstraints } from "@/lib/cameraConfig";
+import exampleTexasDL from "@assets/BackTexasDL_1763353203258.jpg";
 
 type UseCase = "pdf417" | "ocr-id" | "ocr-card";
 
@@ -2544,7 +2545,7 @@ export default function ZXingPDF417() {
             >
               {/* Example Image */}
               <img 
-                src="/attached_assets/BackTexasDL_1763353203258.jpg"
+                src={exampleTexasDL}
                 alt="Example Texas Driver License"
                 className="w-full h-full object-contain"
               />
