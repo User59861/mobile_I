@@ -353,14 +353,237 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
             Scan ID: {displayScan.id} • {new Date(displayScan.timestamp).toLocaleString()}
           </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="fields" className="w-full">
+        <Tabs defaultValue="journey" className="w-full">
           <TabsList className="w-full justify-start">
+            <TabsTrigger value="journey">Transaction Journey</TabsTrigger>
             <TabsTrigger value="fields">Parsed Fields</TabsTrigger>
             <TabsTrigger value="raw">Raw Data</TabsTrigger>
             <TabsTrigger value="image">Image</TabsTrigger>
             <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
             <TabsTrigger value="fraud">Fraud Detection</TabsTrigger>
           </TabsList>
+          
+          <TabsContent value="journey" className="space-y-4">
+            {/* Transaction Overview */}
+            <div>
+              <h4 className="font-semibold mb-3 text-base">Transaction Overview</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-1">Transaction ID</div>
+                  <div className="font-mono text-sm break-all">{displayScan.scanId}</div>
+                </div>
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-1">Use Case</div>
+                  <Badge variant="secondary" className="text-sm">
+                    {displayScan.useCase === 'pdf417' ? 'PDF417 Driver License' : 
+                     displayScan.useCase === 'pdf417-instant' ? 'PDF417 Instant Capture' :
+                     displayScan.useCase === 'ocr-id' ? 'ID Card Front (OCR)' : 
+                     displayScan.useCase === 'ocr-card' ? 'Payment Card (OCR)' : 
+                     displayScan.useCase || 'Unknown'}
+                  </Badge>
+                </div>
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-1">Status</div>
+                  <Badge 
+                    variant={
+                      displayScan.status === 'completed' ? 'default' : 
+                      displayScan.status === 'failed' ? 'destructive' : 
+                      displayScan.status === 'cancelled' ? 'secondary' : 
+                      'outline'
+                    }
+                    className="text-sm"
+                  >
+                    {displayScan.status === 'completed' && '✓ '}
+                    {displayScan.status === 'failed' && '✗ '}
+                    {displayScan.status === 'cancelled' && '⊗ '}
+                    {displayScan.status?.toUpperCase() || 'UNKNOWN'}
+                  </Badge>
+                </div>
+                <div className="border rounded-lg p-3">
+                  <div className="text-xs text-muted-foreground mb-1">Success</div>
+                  <Badge variant={displayScan.isSuccessful ? 'default' : 'destructive'} className="text-sm">
+                    {displayScan.isSuccessful ? '✓ Successful' : '✗ Unsuccessful'}
+                  </Badge>
+                </div>
+              </div>
+            </div>
+
+            {/* Timeline */}
+            <div>
+              <h4 className="font-semibold mb-3 text-base">Transaction Timeline</h4>
+              <div className="space-y-2">
+                <div className="flex items-start gap-3 border-l-2 border-primary pl-4 py-2">
+                  <div className="flex-shrink-0 w-2 h-2 bg-primary rounded-full mt-1.5"></div>
+                  <div className="flex-1">
+                    <div className="font-medium text-sm">Transaction Initiated</div>
+                    <div className="text-xs text-muted-foreground">
+                      {new Date(displayScan.timestamp).toLocaleString()} • 
+                      Camera access requested, telemetry collection started
+                    </div>
+                  </div>
+                </div>
+
+                {displayScan.imageUrl && (
+                  <div className="flex items-start gap-3 border-l-2 border-primary pl-4 py-2">
+                    <div className="flex-shrink-0 w-2 h-2 bg-primary rounded-full mt-1.5"></div>
+                    <div className="flex-1">
+                      <div className="font-medium text-sm">Image Captured</div>
+                      <div className="text-xs text-muted-foreground">
+                        {displayScan.autofocusDuration ? `After ${(displayScan.autofocusDuration / 1000).toFixed(1)}s autofocus delay` : 'Image captured'} • 
+                        {displayScan.captureResolutionWidth && displayScan.captureResolutionHeight ? ` ${displayScan.captureResolutionWidth}x${displayScan.captureResolutionHeight}` : ''}
+                        {displayScan.retryAttempts ? ` (Attempt ${displayScan.retryAttempts})` : ''}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {displayScan.status === 'completed' && (
+                  <div className="flex items-start gap-3 border-l-2 border-green-500 pl-4 py-2">
+                    <div className="flex-shrink-0 w-2 h-2 bg-green-500 rounded-full mt-1.5"></div>
+                    <div className="flex-1">
+                      <div className="font-medium text-sm text-green-700 dark:text-green-400">Transaction Completed</div>
+                      <div className="text-xs text-muted-foreground">
+                        Data processed and saved successfully
+                        {displayScan.totalDuration && ` • Total: ${(displayScan.totalDuration / 1000).toFixed(1)}s`}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {displayScan.status === 'failed' && (
+                  <div className="flex items-start gap-3 border-l-2 border-red-500 pl-4 py-2">
+                    <div className="flex-shrink-0 w-2 h-2 bg-red-500 rounded-full mt-1.5"></div>
+                    <div className="flex-1">
+                      <div className="font-medium text-sm text-red-700 dark:text-red-400">Transaction Failed</div>
+                      <div className="text-xs text-muted-foreground">
+                        {displayScan.errorMessage || 'Processing failed'}
+                        {displayScan.totalDuration && ` • After ${(displayScan.totalDuration / 1000).toFixed(1)}s`}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {displayScan.status === 'cancelled' && (
+                  <div className="flex items-start gap-3 border-l-2 border-yellow-500 pl-4 py-2">
+                    <div className="flex-shrink-0 w-2 h-2 bg-yellow-500 rounded-full mt-1.5"></div>
+                    <div className="flex-1">
+                      <div className="font-medium text-sm text-yellow-700 dark:text-yellow-400">Transaction Cancelled</div>
+                      <div className="text-xs text-muted-foreground">
+                        {displayScan.errorMessage || 'User cancelled or session aborted'}
+                        {displayScan.totalDuration && ` • After ${(displayScan.totalDuration / 1000).toFixed(1)}s`}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {displayScan.status === 'initiated' && (
+                  <div className="flex items-start gap-3 border-l-2 border-blue-500 pl-4 py-2">
+                    <div className="flex-shrink-0 w-2 h-2 bg-blue-500 rounded-full mt-1.5 animate-pulse"></div>
+                    <div className="flex-1">
+                      <div className="font-medium text-sm text-blue-700 dark:text-blue-400">Transaction In Progress</div>
+                      <div className="text-xs text-muted-foreground">
+                        Awaiting completion or cancellation
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Performance Metrics */}
+            {(displayScan.autofocusDuration || displayScan.totalDuration || displayScan.retryAttempts) && (
+              <div>
+                <h4 className="font-semibold mb-3 text-base">Performance Metrics</h4>
+                <div className="grid grid-cols-3 gap-3">
+                  {displayScan.autofocusDuration && (
+                    <div className="border rounded-lg p-3">
+                      <div className="text-xs text-muted-foreground mb-1">Autofocus Duration</div>
+                      <div className="font-mono text-lg font-semibold">
+                        {(displayScan.autofocusDuration / 1000).toFixed(1)}s
+                      </div>
+                    </div>
+                  )}
+                  {displayScan.totalDuration && (
+                    <div className="border rounded-lg p-3">
+                      <div className="text-xs text-muted-foreground mb-1">Total Duration</div>
+                      <div className="font-mono text-lg font-semibold">
+                        {(displayScan.totalDuration / 1000).toFixed(1)}s
+                      </div>
+                    </div>
+                  )}
+                  {displayScan.retryAttempts !== null && displayScan.retryAttempts !== undefined && (
+                    <div className="border rounded-lg p-3">
+                      <div className="text-xs text-muted-foreground mb-1">Retry Attempts</div>
+                      <div className="font-mono text-lg font-semibold">
+                        {displayScan.retryAttempts}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Error Details */}
+            {displayScan.errorMessage && (
+              <div>
+                <h4 className="font-semibold mb-3 text-base text-red-700 dark:text-red-400">Error Details</h4>
+                <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg p-4">
+                  <pre className="text-xs whitespace-pre-wrap break-all text-red-900 dark:text-red-200">
+                    {displayScan.errorMessage}
+                  </pre>
+                </div>
+              </div>
+            )}
+
+            {/* Data Collection Summary */}
+            <div>
+              <h4 className="font-semibold mb-3 text-base">Data Collection Summary</h4>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex items-center gap-2">
+                  {displayScan.imageUrl ? (
+                    <span className="text-green-600 dark:text-green-400">✓ Image captured</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No image</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {displayScan.parsedFields ? (
+                    <span className="text-green-600 dark:text-green-400">✓ Fields parsed</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No parsed fields</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {displayScan.ocrText ? (
+                    <span className="text-green-600 dark:text-green-400">✓ OCR text extracted</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No OCR text</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {displayScan.cardData ? (
+                    <span className="text-green-600 dark:text-green-400">✓ Card data extracted</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No card data</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {displayScan.gpsLatitude && displayScan.gpsLongitude ? (
+                    <span className="text-green-600 dark:text-green-400">✓ GPS location</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No GPS data</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {displayScan.cameraFingerprints ? (
+                    <span className="text-green-600 dark:text-green-400">✓ Camera fingerprints</span>
+                  ) : (
+                    <span className="text-muted-foreground">✗ No camera data</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </TabsContent>
           
           <TabsContent value="fields" className="space-y-3">
             {displayScan.parsedFields ? (
