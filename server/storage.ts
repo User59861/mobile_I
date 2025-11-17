@@ -50,6 +50,7 @@ export interface IStorage {
   getDeviceType(userAgent: string): Promise<TrackedDeviceType | undefined>;
   getAllDeviceTypes(limit?: number): Promise<TrackedDeviceType[]>;
   updateDeviceTypeInstructions(userAgent: string, instructionText: string): Promise<TrackedDeviceType | undefined>;
+  deleteDeviceType(id: number): Promise<boolean>;
   
   // Individual Device operations (tracks unique physical devices)
   upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice>;
@@ -277,6 +278,14 @@ export class DbStorage implements IStorage {
       .where(eq(trackedDeviceTypes.userAgent, userAgent))
       .returning();
     return device;
+  }
+
+  async deleteDeviceType(id: number): Promise<boolean> {
+    const result = await db
+      .delete(trackedDeviceTypes)
+      .where(eq(trackedDeviceTypes.id, id))
+      .returning();
+    return result.length > 0;
   }
   
   // Individual Device operations

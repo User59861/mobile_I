@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -122,6 +123,77 @@ const extractOsVersion = (userAgent: string | null): string => {
   
   return 'Unknown';
 };
+
+function DeleteDeviceTypeButton({ device }: { device: DeviceInfo }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest('DELETE', `/api/device-types/${device.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
+      toast({
+        title: "Device type deleted",
+        description: "The device type has been removed successfully.",
+      });
+      setOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="destructive" data-testid={`button-delete-${device.id}`}>
+          <Trash2 className="w-4 h-4 mr-1" />
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Device Type?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will permanently delete this device type entry. This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-2 py-4">
+          <div className="text-sm">
+            <span className="font-medium">Device Type:</span>{" "}
+            <Badge>{device.deviceType}</Badge>
+          </div>
+          <div className="text-sm">
+            <span className="font-medium">Access Count:</span> {device.accessCount}
+          </div>
+          <div className="text-sm">
+            <span className="font-medium">User Agent:</span>
+            <div className="text-xs text-muted-foreground break-all bg-muted p-2 rounded mt-1">
+              {device.userAgent}
+            </div>
+          </div>
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => deleteMutation.mutate()}
+            disabled={deleteMutation.isPending}
+            className="bg-destructive hover:bg-destructive/90"
+            data-testid="button-confirm-delete"
+          >
+            {deleteMutation.isPending ? "Deleting..." : "Delete"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 
 function EditInstructionsDialog({ device }: { device: DeviceInfo }) {
   const [open, setOpen] = useState(false);
@@ -1658,6 +1730,7 @@ export default function Admin() {
                           <div className="flex items-center gap-2">
                             <ViewDeviceDialog device={device} />
                             <EditInstructionsDialog device={device} />
+                            <DeleteDeviceTypeButton device={device} />
                           </div>
                         </TableCell>
                       </TableRow>

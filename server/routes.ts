@@ -494,6 +494,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete device type by ID
+  app.delete("/api/device-types/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid device type ID" });
+      }
+      
+      const deleted = await storage.deleteDeviceType(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Device type not found" });
+      }
+      
+      res.json({ success: true, message: "Device type deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting device type:", error);
+      res.status(500).json({ 
+        error: "Failed to delete device type",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Individual Device tracking endpoints
   
   // Get all individual devices
