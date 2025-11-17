@@ -1757,12 +1757,12 @@ export default function Admin() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Fingerprint Hash</TableHead>
+                          <TableHead>ID</TableHead>
                           <TableHead>Device Type</TableHead>
-                          <TableHead>Camera Count</TableHead>
-                          <TableHead>IP Addresses</TableHead>
+                          <TableHead>Platform</TableHead>
+                          <TableHead>OS Version</TableHead>
+                          <TableHead>Cameras</TableHead>
                           <TableHead>Scan Count</TableHead>
-                          <TableHead>Risk Score</TableHead>
                           <TableHead>First Seen</TableHead>
                           <TableHead>Last Seen</TableHead>
                           <TableHead>Actions</TableHead>
@@ -1772,35 +1772,40 @@ export default function Admin() {
                         {individualDevicesData.devices.map((device: any) => (
                           <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
                             <TableCell>
-                              <code className="text-xs font-mono bg-muted px-2 py-1 rounded">
-                                {device.deviceFingerprintHash?.substring(0, 12)}...
-                              </code>
-                            </TableCell>
-                            <TableCell>
-                              <span className="text-sm">
-                                {device.deviceTypeId ? `Type ID: ${device.deviceTypeId}` : 'Unknown'}
-                              </span>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {device.cameraDeviceIds?.length || 0} cameras
+                              <Badge variant="outline" data-testid={`badge-individual-device-id-${device.id}`}>
+                                {device.id}
                               </Badge>
                             </TableCell>
                             <TableCell>
-                              <span className="text-sm">
-                                {device.ipAddressesSeen?.length || 0} IPs
+                              <div className="flex items-center gap-2">
+                                <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
+                                  {getDeviceIcon(device.deviceType)}
+                                </div>
+                                <span className="font-medium">{device.deviceType || 'Unknown'}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-muted-foreground">
+                                {device.platform || "Unknown"}
                               </span>
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline">
-                                {device.scanCount} scans
-                              </Badge>
+                              <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
+                                {device.osVersion || extractOsVersion(device.userAgent)}
+                              </span>
                             </TableCell>
                             <TableCell>
-                              <Badge 
-                                variant={device.riskScore > 50 ? 'destructive' : device.riskScore > 25 ? 'secondary' : 'default'}
-                              >
-                                {device.riskScore || 0}
+                              {device.cameraCount !== null && device.cameraCount !== undefined ? (
+                                <Badge variant="outline" data-testid={`badge-camera-count-${device.id}`}>
+                                  {device.cameraCount} {device.cameraCount === 1 ? 'camera' : 'cameras'}
+                                </Badge>
+                              ) : (
+                                <span className="text-sm text-muted-foreground italic">Unknown</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" data-testid={`badge-scan-count-${device.id}`}>
+                                {device.scanCount} {device.scanCount === 1 ? 'scan' : 'scans'}
                               </Badge>
                             </TableCell>
                             <TableCell>
