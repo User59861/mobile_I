@@ -2713,15 +2713,20 @@ export default function ZXingPDF417() {
                 }}
               />
               
-              {/* OK Button Overlay - Positioned at top */}
-              <div className="absolute inset-x-0 top-0 flex flex-col items-center pt-8 pointer-events-none">
-                <div className="pointer-events-auto text-center">
-                  <p className="text-white text-lg mb-2 font-medium">
+              {/* Instructions and OK Button - Positioned at top */}
+              <div className="absolute inset-x-0 top-0 flex flex-col items-center pointer-events-none">
+                {/* Yellow instruction box at very top */}
+                <div className="w-full bg-yellow-400 py-4 px-6 pointer-events-auto">
+                  <p className="text-black text-lg mb-1 font-semibold text-center">
                     Place the back of your ID in the box like the example
                   </p>
-                  <p className="text-white text-base mb-4">
+                  <p className="text-black text-base text-center">
                     Press OK to Begin
                   </p>
+                </div>
+                
+                {/* OK Button below instructions */}
+                <div className="pointer-events-auto mt-6">
                   <Button
                     onClick={startNormalScanning}
                     size="lg"
