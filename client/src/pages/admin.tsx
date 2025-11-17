@@ -757,7 +757,6 @@ export default function Admin() {
                           <TableHead>Timestamp</TableHead>
                           <TableHead>Type</TableHead>
                           <TableHead>Device</TableHead>
-                          <TableHead>Preview</TableHead>
                           <TableHead>Attempts</TableHead>
                           <TableHead>Duration</TableHead>
                           <TableHead>Actions</TableHead>
@@ -789,19 +788,6 @@ export default function Admin() {
                                 <Badge variant="outline" className="font-mono text-xs" data-testid={`badge-platform-${scan.id}`}>
                                   {scan.platform}
                                 </Badge>
-                              ) : (
-                                <span className="text-muted-foreground">—</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="max-w-xs truncate">
-                              {scan.parsedFields && typeof scan.parsedFields === 'object' && 'firstName' in scan.parsedFields && 'lastName' in scan.parsedFields ? (
-                                <span className="font-mono text-sm">
-                                  {String(scan.parsedFields.firstName)} {String(scan.parsedFields.lastName)}
-                                </span>
-                              ) : scan.rawText ? (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {scan.rawText.substring(0, 50)}...
-                                </span>
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
