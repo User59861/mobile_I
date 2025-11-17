@@ -54,7 +54,12 @@ export class ObjectStorageService {
     const objectId = randomUUID();
     const fullPath = `${privateObjectDir}/scan-images/${objectId}.jpg`;
 
+    console.log('[ObjectStorage] Upload - privateObjectDir:', privateObjectDir);
+    console.log('[ObjectStorage] Upload - fullPath:', fullPath);
+
     const { bucketName, objectName } = parseObjectPath(fullPath);
+    console.log('[ObjectStorage] Upload - bucketName:', bucketName);
+    console.log('[ObjectStorage] Upload - objectName:', objectName);
 
     const uploadURL = await signObjectURL({
       bucketName,
@@ -65,32 +70,53 @@ export class ObjectStorageService {
 
     // Return normalized path for database storage
     const normalizedPath = `/objects/scan-images/${objectId}.jpg`;
+    console.log('[ObjectStorage] Upload - normalized path returned:', normalizedPath);
     
     return { uploadURL, objectPath: normalizedPath };
   }
 
   // Get the object file from the normalized path
   async getObjectEntityFile(objectPath: string): Promise<File> {
+    console.log('[ObjectStorage] Retrieve - requested objectPath:', objectPath);
+    
     if (!objectPath.startsWith("/objects/")) {
+      console.log('[ObjectStorage] Retrieve - ERROR: path does not start with /objects/');
       throw new ObjectNotFoundError();
     }
 
     const parts = objectPath.slice(1).split("/");
+    console.log('[ObjectStorage] Retrieve - parts after slice(1).split("/"):', parts);
+    
     if (parts.length < 2) {
+      console.log('[ObjectStorage] Retrieve - ERROR: parts length < 2');
       throw new ObjectNotFoundError();
     }
 
     const entityId = parts.slice(1).join("/");
+    console.log('[ObjectStorage] Retrieve - entityId:', entityId);
+    
     let entityDir = this.getPrivateObjectDir();
+    console.log('[ObjectStorage] Retrieve - entityDir (PRIVATE_OBJECT_DIR):', entityDir);
+    
     if (!entityDir.endsWith("/")) {
       entityDir = `${entityDir}/`;
     }
+    console.log('[ObjectStorage] Retrieve - entityDir with slash:', entityDir);
+    
     const objectEntityPath = `${entityDir}${entityId}`;
+    console.log('[ObjectStorage] Retrieve - objectEntityPath:', objectEntityPath);
+    
     const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    console.log('[ObjectStorage] Retrieve - bucketName:', bucketName);
+    console.log('[ObjectStorage] Retrieve - objectName:', objectName);
+    
     const bucket = objectStorageClient.bucket(bucketName);
     const objectFile = bucket.file(objectName);
     const [exists] = await objectFile.exists();
+    console.log('[ObjectStorage] Retrieve - file exists:', exists);
+    
     if (!exists) {
+      console.log('[ObjectStorage] Retrieve - ERROR: file does not exist in storage');
       throw new ObjectNotFoundError();
     }
     return objectFile;
