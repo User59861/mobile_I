@@ -970,6 +970,42 @@ export default function ZXingPDF417() {
   };
 
   /**
+   * Fetch stored device configuration from database
+   */
+  const fetchDeviceConfig = async (): Promise<OptimalConstraints | null> => {
+    try {
+      const userAgent = encodeURIComponent(navigator.userAgent);
+      const response = await fetch(`/api/devices/${userAgent}`);
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          remoteLogger.info("No stored device config found - will use defaults");
+          return null;
+        }
+        throw new Error(`Failed to fetch device config: ${response.status}`);
+      }
+      
+      const device = await response.json();
+      
+      if (device.optimalConstraints) {
+        remoteLogger.info("Loaded device config from database", {
+          hasPdf417: !!device.optimalConstraints.pdf417,
+          hasOcrId: !!device.optimalConstraints.ocrId,
+          hasOcrCard: !!device.optimalConstraints.ocrCard
+        });
+        return device.optimalConstraints;
+      }
+      
+      return null;
+    } catch (error) {
+      remoteLogger.warn("Failed to fetch device config", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      return null;
+    }
+  };
+
+  /**
    * Track device camera capabilities in database
    */
   const trackDeviceCapabilities = async (videoTrack: MediaStreamTrack, deviceId?: string) => {
@@ -1139,24 +1175,33 @@ export default function ZXingPDF417() {
         });
       }
       
-      // Detect iOS for landscape mode forcing
+      // Try to load device-specific constraints from database
+      const storedConstraints = await fetchDeviceConfig();
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
       
-      // Request camera with landscape constraints for iOS (critical for PDF417)
-      // iOS needs 1920x1080 landscape for sufficient pixel density
+      // Use database constraints for current use case, or fall back to defaults
+      let videoConstraints: any;
+      if (storedConstraints && storedConstraints[selectedUseCase]) {
+        remoteLogger.info("Using database-stored constraints", { useCase: selectedUseCase });
+        videoConstraints = {
+          ...storedConstraints[selectedUseCase],
+          deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
+          facingMode: 'environment'
+        };
+      } else {
+        // Fallback to hardcoded defaults (iOS needs landscape for PDF417)
+        remoteLogger.info("Using default constraints", { useCase: selectedUseCase });
+        videoConstraints = {
+          deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
+          facingMode: 'environment'
+        };
+      }
+      
       const constraints: MediaStreamConstraints = {
-        video: selectedDeviceId ? {
-          deviceId: { exact: selectedDeviceId },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
-          facingMode: 'environment'
-        } : {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
-          facingMode: 'environment'
-        }
+        video: videoConstraints
       };
 
       remoteLogger.info("ZXing PDF417: Requesting camera", {
@@ -1187,61 +1232,83 @@ export default function ZXingPDF417() {
         });
       });
 
-      // Apply autofocus based on platform
-      if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
-        // Android: Use continuous autofocus
+      // Apply advanced constraints from database or use platform-based defaults
+      const dbAdvancedConstraints = storedConstraints && storedConstraints[selectedUseCase]?.advanced;
+      
+      if (dbAdvancedConstraints && Array.isArray(dbAdvancedConstraints) && dbAdvancedConstraints.length > 0) {
+        // Use database-stored advanced constraints
         try {
           await videoTrack.applyConstraints({
-            advanced: [{ focusMode: 'continuous' } as any]
+            advanced: dbAdvancedConstraints
           });
-          const newSettings: any = videoTrack.getSettings();
-          console.log("[ZXing PDF417] Continuous autofocus enabled:", newSettings.focusMode);
-          remoteLogger.info("ZXing PDF417: Continuous autofocus enabled", {
-            focusMode: newSettings.focusMode
+          remoteLogger.info("Applied database-stored advanced constraints", {
+            constraints: dbAdvancedConstraints
           });
         } catch (e) {
-          console.warn("[ZXing PDF417] Could not enable continuous focus:", e);
-          remoteLogger.warn("ZXing PDF417: Continuous focus constraint failed", {
+          remoteLogger.warn("Failed to apply database constraints, falling back to defaults", {
             error: e instanceof Error ? e.message : String(e)
           });
+          // Fall through to default logic below
         }
-      } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
-        // iOS: Use single-shot autofocus (will trigger before each capture)
-        try {
-          await videoTrack.applyConstraints({
-            advanced: [{ focusMode: 'single-shot' } as any]
-          });
-          remoteLogger.info("ZXing PDF417: Single-shot autofocus enabled (iOS)", {
-            focusMode: 'single-shot'
-          });
-        } catch (e) {
-          remoteLogger.warn("ZXing PDF417: Could not enable single-shot focus", {
-            error: e instanceof Error ? e.message : String(e)
+      }
+      
+      // Fallback: Apply autofocus based on platform (if no DB constraints or they failed)
+      if (!dbAdvancedConstraints) {
+        if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+          // Android: Use continuous autofocus
+          try {
+            await videoTrack.applyConstraints({
+              advanced: [{ focusMode: 'continuous' } as any]
+            });
+            const newSettings: any = videoTrack.getSettings();
+            console.log("[ZXing PDF417] Continuous autofocus enabled:", newSettings.focusMode);
+            remoteLogger.info("ZXing PDF417: Continuous autofocus enabled", {
+              focusMode: newSettings.focusMode
+            });
+          } catch (e) {
+            console.warn("[ZXing PDF417] Could not enable continuous focus:", e);
+            remoteLogger.warn("ZXing PDF417: Continuous focus constraint failed", {
+              error: e instanceof Error ? e.message : String(e)
+            });
+          }
+        } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
+          // iOS: Use single-shot autofocus (will trigger before each capture)
+          try {
+            await videoTrack.applyConstraints({
+              advanced: [{ focusMode: 'single-shot' } as any]
+            });
+            remoteLogger.info("ZXing PDF417: Single-shot autofocus enabled (iOS)", {
+              focusMode: 'single-shot'
+            });
+          } catch (e) {
+            remoteLogger.warn("ZXing PDF417: Could not enable single-shot focus", {
+              error: e instanceof Error ? e.message : String(e)
+            });
+          }
+        } else if (capabilities.focusDistance) {
+          // iOS fallback: Manual focus distance (set to optimal scanning distance ~0.3m)
+          try {
+            const optimalDistance = 0.3; // 30cm / 12 inches
+            const clampedDistance = Math.max(
+              capabilities.focusDistance.min || 0,
+              Math.min(capabilities.focusDistance.max || 1, optimalDistance)
+            );
+            await videoTrack.applyConstraints({
+              advanced: [{ focusDistance: clampedDistance } as any]
+            });
+            remoteLogger.info("ZXing PDF417: Manual focus distance set (iOS)", {
+              focusDistance: clampedDistance
+            });
+          } catch (e) {
+            remoteLogger.warn("ZXing PDF417: Could not set focus distance", {
+              error: e instanceof Error ? e.message : String(e)
+            });
+          }
+        } else {
+          remoteLogger.warn("ZXing PDF417: No autofocus available - images may be blurry", {
+            supportedModes: capabilities.focusMode
           });
         }
-      } else if (capabilities.focusDistance) {
-        // iOS fallback: Manual focus distance (set to optimal scanning distance ~0.3m)
-        try {
-          const optimalDistance = 0.3; // 30cm / 12 inches
-          const clampedDistance = Math.max(
-            capabilities.focusDistance.min || 0,
-            Math.min(capabilities.focusDistance.max || 1, optimalDistance)
-          );
-          await videoTrack.applyConstraints({
-            advanced: [{ focusDistance: clampedDistance } as any]
-          });
-          remoteLogger.info("ZXing PDF417: Manual focus distance set (iOS)", {
-            focusDistance: clampedDistance
-          });
-        } catch (e) {
-          remoteLogger.warn("ZXing PDF417: Could not set focus distance", {
-            error: e instanceof Error ? e.message : String(e)
-          });
-        }
-      } else {
-        remoteLogger.warn("ZXing PDF417: No autofocus available - images may be blurry", {
-          supportedModes: capabilities.focusMode
-        });
       }
       
       // Set the stream to the video element
