@@ -615,9 +615,19 @@ export default function ZXingPDF417() {
     return false;
   };
 
-  const processOCRID = async (imageDataUrl: string) => {
+  const processOCRID = async (imageDataUrl: string, isBarcodeFallback = false): Promise<boolean> => {
     setIsProcessing(true);
-    remoteLogger.info("Processing: OCR ID Card text extraction");
+    const mode = isBarcodeFallback ? "PDF417 Barcode Vision Fallback" : "OCR ID Card text extraction";
+    remoteLogger.info(`Processing: ${mode}`);
+    
+    // Log Vision fallback activation for cost tracking
+    if (isBarcodeFallback) {
+      remoteLogger.info("Vision API Fallback Activated (Cost: ~$0.01)", {
+        reason: "PDF417 decode failed after 5 attempts",
+        estimatedCost: "$0.01",
+        provider: "OpenAI GPT-4o Vision"
+      });
+    }
 
     try {
       const response = await fetch("/api/ocr/id", {
@@ -625,14 +635,18 @@ export default function ZXingPDF417() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ imageDataUrl }),
+        body: JSON.stringify({ 
+          imageDataUrl,
+          isBarcodeFallback // Pass to backend for specialized prompt
+        }),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
         remoteLogger.error("OCR ID API error", {
           status: response.status,
-          errorData
+          errorData,
+          wasBarcodeFallback: isBarcodeFallback
         });
         throw new Error(errorData.error || "Failed to extract text from ID");
       }
@@ -642,12 +656,20 @@ export default function ZXingPDF417() {
       
       remoteLogger.info("OCR ID response received", {
         textLength: extractedText.length,
-        preview: extractedText.substring(0, 100)
+        preview: extractedText.substring(0, 100),
+        wasBarcodeFallback: isBarcodeFallback
       });
       
-      remoteLogger.info("✅ ID OCR SUCCESS!", {
-        textLength: extractedText.length
-      });
+      if (isBarcodeFallback) {
+        remoteLogger.info("✅ Vision API Fallback SUCCESS!", {
+          textLength: extractedText.length,
+          provider: "OpenAI GPT-4o Vision"
+        });
+      } else {
+        remoteLogger.info("✅ ID OCR SUCCESS!", {
+          textLength: extractedText.length
+        });
+      }
 
       setLiveData(extractedText);
       
@@ -687,12 +709,23 @@ export default function ZXingPDF417() {
         title: "✅ ID Text Extracted!",
         description: "Review and save the extracted information",
       });
+      
+      return true; // Success
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      remoteLogger.error("❌ ID OCR failed", {
-        error: errorMessage,
-        errorType: error?.constructor?.name
-      });
+      
+      if (isBarcodeFallback) {
+        remoteLogger.error("❌ Vision API Fallback FAILED", {
+          error: errorMessage,
+          errorType: error?.constructor?.name,
+          provider: "OpenAI GPT-4o Vision"
+        });
+      } else {
+        remoteLogger.error("❌ ID OCR failed", {
+          error: errorMessage,
+          errorType: error?.constructor?.name
+        });
+      }
       
       // Collect telemetry and save failed OCR attempt
       if (telemetryCollectorRef.current && videoRef.current) {
@@ -716,9 +749,9 @@ export default function ZXingPDF417() {
             errorMessage
           };
           
-          await saveFailedScan('ocr-id', errorMessage);
+          await saveFailedScan(isBarcodeFallback ? 'pdf417' : 'ocr-id', errorMessage);
         } catch (e) {
-          console.error("Error saving failed OCR ID scan:", e);
+          console.error("Error saving failed OCR scan:", e);
         }
       }
       
@@ -727,6 +760,8 @@ export default function ZXingPDF417() {
         description: errorMessage || "Could not extract text from ID",
         variant: "destructive",
       });
+      
+      return false; // Failure
     } finally {
       setIsProcessing(false);
     }
@@ -1006,15 +1041,22 @@ export default function ZXingPDF417() {
         });
       }
       
-      // Request camera with autofocus support
+      // Detect iOS for landscape mode forcing
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      
+      // Request camera with landscape constraints for iOS (critical for PDF417)
+      // iOS needs 1920x1080 landscape for sufficient pixel density
       const constraints: MediaStreamConstraints = {
         video: selectedDeviceId ? {
           deviceId: { exact: selectedDeviceId },
           width: { ideal: 1920 },
-          height: { ideal: 1080 }
+          height: { ideal: 1080 },
+          aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
+          facingMode: 'environment'
         } : {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
+          aspectRatio: isIOS ? { ideal: 16/9 } : undefined,
           facingMode: 'environment'
         }
       };
@@ -1316,15 +1358,39 @@ export default function ZXingPDF417() {
                   }, 3000);
                   return; // Don't stop camera - keep viewfinder running
                 } else if (!success && attemptNumber >= 5) {
-                  // All attempts exhausted - save failed scan to database
-                  const errorMsg = "Could not decode PDF417 barcode after 5 attempts";
+                  // All attempts exhausted
                   
+                  // iOS FALLBACK: Try Vision API for PDF417 extraction
+                  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+                  if (isIOS) {
+                    remoteLogger.info("PDF417 failed on iOS - attempting Vision API fallback");
+                    toast({
+                      title: "Trying Alternative Method",
+                      description: "Switching to AI vision analysis",
+                    });
+                    
+                    // Use OpenAI Vision with barcode-specific prompt
+                    const fallbackSuccess = await processOCRID(imageDataUrl, true);
+                    if (fallbackSuccess) {
+                      // Vision API succeeded - stop here
+                      stopCamera();
+                      return;
+                    } else {
+                      remoteLogger.error("Vision API fallback also failed");
+                      // Fall through to error below
+                    }
+                  }
+                  
+                  // Save failed scan to database
+                  const errorMsg = "Could not decode PDF417 barcode after 5 attempts";
                   await saveFailedScan('pdf417', errorMsg);
                   
-                  // Now show error to user
+                  // Show error to user
                   toast({
                     title: "❌ Decode Failed",
-                    description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
+                    description: isIOS 
+                      ? "Could not extract data. Please try scanning the front of the ID card instead."
+                      : "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
                     variant: "destructive",
                   });
                   setRetryAttempt(0);
@@ -1359,10 +1425,20 @@ export default function ZXingPDF417() {
       
       remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
       
-      toast({
-        title: "Camera Started",
-        description: "Position ID or card in the highlighted region",
-      });
+      // iOS-specific instruction for landscape orientation (PDF417 only)
+      // isIOS already declared earlier in this function
+      if (isIOS && selectedUseCase === 'pdf417') {
+        toast({
+          title: "Rotate to Landscape",
+          description: "For best PDF417 scanning, rotate your device horizontally and position the barcode in the highlighted region.",
+          duration: 6000, // Show longer for iOS users
+        });
+      } else {
+        toast({
+          title: "Camera Started",
+          description: "Position ID or card in the highlighted region",
+        });
+      }
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Failed to start camera";
       console.error("Failed to start camera:", error);

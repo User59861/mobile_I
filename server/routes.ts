@@ -88,11 +88,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     try {
-      const { imageDataUrl } = req.body;
+      const { imageDataUrl, isBarcodeFallback } = req.body;
       
       if (!imageDataUrl) {
         return res.status(400).json({ error: "Image data URL is required" });
       }
+
+      // Use specialized prompt for PDF417 barcode fallback (iOS)
+      const prompt = isBarcodeFallback 
+        ? "This image contains a PDF417 barcode on the back of a driver's license. Extract ALL visible data from the barcode including: Full Name, Date of Birth, Address (Street, City, State, ZIP), License Number, Issue Date, Expiration Date, Sex, Height, Weight, Eye Color, and any other visible fields. Return the information in a structured format with clear field labels."
+        : "Extract all text from this ID card. Return the information in a structured format with fields like: Full Name, Date of Birth, Address, ID Number, Issue Date, Expiration Date, etc. Only include fields that are visible.";
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -102,7 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             content: [
               {
                 type: "text",
-                text: "Extract all text from this ID card. Return the information in a structured format with fields like: Full Name, Date of Birth, Address, ID Number, Issue Date, Expiration Date, etc. Only include fields that are visible."
+                text: prompt
               },
               {
                 type: "image_url",
