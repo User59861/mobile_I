@@ -974,7 +974,15 @@ export default function ZXingPDF417() {
    */
   const trackDeviceCapabilities = async (videoTrack: MediaStreamTrack, deviceId?: string) => {
     try {
+      remoteLogger.info("trackDeviceCapabilities: Starting");
+      
       const capabilities: any = videoTrack.getCapabilities();
+      remoteLogger.info("trackDeviceCapabilities: Got capabilities", {
+        hasWidth: !!capabilities.width,
+        hasHeight: !!capabilities.height,
+        hasFocusMode: !!capabilities.focusMode,
+        hasTorch: !!capabilities.torch
+      });
       
       // Convert capabilities to CameraCapabilities format
       const cameraCapabilities: CameraCapabilities = {
@@ -1009,8 +1017,15 @@ export default function ZXingPDF417() {
       else if (/Mac/.test(userAgent)) deviceType = 'macOS';
       else if (/Linux/.test(userAgent)) deviceType = 'Linux';
       
+      remoteLogger.info("trackDeviceCapabilities: Device type detected", { deviceType });
+      
       // Generate optimal constraints for this device
       const optimalConstraints = generateOptimalConstraints(cameraCapabilities, deviceType);
+      remoteLogger.info("trackDeviceCapabilities: Generated optimal constraints", {
+        hasPdf417: !!optimalConstraints.pdf417,
+        hasOcrId: !!optimalConstraints.ocrId,
+        hasOcrCard: !!optimalConstraints.ocrCard
+      });
       
       // Send to backend
       const deviceData = {
@@ -1021,10 +1036,9 @@ export default function ZXingPDF417() {
         optimalConstraints,
       };
       
-      remoteLogger.info("Tracking device capabilities", {
+      remoteLogger.info("trackDeviceCapabilities: Sending to backend", {
         deviceType,
-        hasCapabilities: !!cameraCapabilities,
-        hasConstraints: !!optimalConstraints
+        dataSize: JSON.stringify(deviceData).length
       });
       
       const response = await fetch("/api/devices", {
@@ -1034,17 +1048,21 @@ export default function ZXingPDF417() {
       });
       
       if (!response.ok) {
-        throw new Error(`Failed to track device: ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`Failed to track device: ${response.status} - ${errorText}`);
       }
       
       const result = await response.json();
       remoteLogger.info("Device capabilities tracked successfully", {
-        deviceId: result.id
+        deviceId: result.id,
+        hasCapabilitiesInResult: !!result.cameraCapabilities,
+        hasConstraintsInResult: !!result.optimalConstraints
       });
     } catch (error) {
       // Non-critical error - log but don't block camera
       remoteLogger.error("Failed to track device capabilities", {
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
       });
     }
   };
