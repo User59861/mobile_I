@@ -1497,106 +1497,57 @@ export default function ZXingPDF417() {
         ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
         ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
         
-        // If in example mode, draw the example image inside scan region
-        if (showExampleMode && selectedUseCase === 'pdf417') {
-          const exampleImg = new Image();
-          exampleImg.src = '/attached_assets/BackTexasDL_1763353203258.jpg';
-          exampleImg.onload = () => {
-            // Draw image to fit within scan region
-            ctx.drawImage(exampleImg, region.x, region.y, region.width, region.height);
-            
-            // Draw scan region border on top of image
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 6;
-            ctx.strokeRect(region.x, region.y, region.width, region.height);
-            
-            // Draw corner brackets
-            const cornerLength = 30;
-            ctx.strokeStyle = '#00ff00';
-            ctx.lineWidth = 8;
-            
-            // Top-left corner
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + cornerLength);
-            ctx.lineTo(region.x, region.y);
-            ctx.lineTo(region.x + cornerLength, region.y);
-            ctx.stroke();
-            
-            // Top-right corner
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y);
-            ctx.lineTo(region.x + region.width, region.y);
-            ctx.lineTo(region.x + region.width, region.y + cornerLength);
-            ctx.stroke();
-            
-            // Bottom-left corner
-            ctx.beginPath();
-            ctx.moveTo(region.x, region.y + region.height - cornerLength);
-            ctx.lineTo(region.x, region.y + region.height);
-            ctx.lineTo(region.x + cornerLength, region.y + region.height);
-            ctx.stroke();
-            
-            // Bottom-right corner
-            ctx.beginPath();
-            ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height);
-            ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
-            ctx.stroke();
-          };
-        } else {
-          // Normal mode - just draw green box
-          // Draw scan region border
-          ctx.strokeStyle = '#00ff00';
-          ctx.lineWidth = 6;
-          ctx.strokeRect(region.x, region.y, region.width, region.height);
-          
-          // Draw corner brackets
-          const cornerLength = 30;
-          ctx.strokeStyle = '#00ff00';
-          ctx.lineWidth = 8;
-          
-          // Top-left corner
-          ctx.beginPath();
-          ctx.moveTo(region.x, region.y + cornerLength);
-          ctx.lineTo(region.x, region.y);
-          ctx.lineTo(region.x + cornerLength, region.y);
-          ctx.stroke();
-          
-          // Top-right corner
-          ctx.beginPath();
-          ctx.moveTo(region.x + region.width - cornerLength, region.y);
-          ctx.lineTo(region.x + region.width, region.y);
-          ctx.lineTo(region.x + region.width, region.y + cornerLength);
-          ctx.stroke();
-          
-          // Bottom-left corner
-          ctx.beginPath();
-          ctx.moveTo(region.x, region.y + region.height - cornerLength);
-          ctx.lineTo(region.x, region.y + region.height);
-          ctx.lineTo(region.x + cornerLength, region.y + region.height);
-          ctx.stroke();
-          
-          // Bottom-right corner
-          ctx.beginPath();
-          ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
-          ctx.lineTo(region.x + region.width, region.y + region.height);
-          ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
-          ctx.stroke();
-          
-          // Add text hint - iOS-specific instruction for PDF417
-          ctx.font = '16px sans-serif';
-          ctx.fillStyle = '#00ff00';
-          ctx.textAlign = 'center';
-          const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
-          const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-          
-          let instructionText = currentUseCase?.overlayText || 'Position item here';
-          if (isIOS && selectedUseCase === 'pdf417') {
-            instructionText = 'Hold barcode close to frame and slowly move backwards';
-          }
-          
-          ctx.fillText(instructionText, canvas.width / 2, region.y - 20);
+        // Draw scan region border
+        ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(region.x, region.y, region.width, region.height);
+        
+        // Draw corner brackets
+        const cornerLength = 30;
+        ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = 8;
+        
+        // Top-left corner
+        ctx.beginPath();
+        ctx.moveTo(region.x, region.y + cornerLength);
+        ctx.lineTo(region.x, region.y);
+        ctx.lineTo(region.x + cornerLength, region.y);
+        ctx.stroke();
+        
+        // Top-right corner
+        ctx.beginPath();
+        ctx.moveTo(region.x + region.width - cornerLength, region.y);
+        ctx.lineTo(region.x + region.width, region.y);
+        ctx.lineTo(region.x + region.width, region.y + cornerLength);
+        ctx.stroke();
+        
+        // Bottom-left corner
+        ctx.beginPath();
+        ctx.moveTo(region.x, region.y + region.height - cornerLength);
+        ctx.lineTo(region.x, region.y + region.height);
+        ctx.lineTo(region.x + cornerLength, region.y + region.height);
+        ctx.stroke();
+        
+        // Bottom-right corner
+        ctx.beginPath();
+        ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+        ctx.lineTo(region.x + region.width, region.y + region.height);
+        ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+        ctx.stroke();
+        
+        // Add text hint - iOS-specific instruction for PDF417
+        ctx.font = '16px sans-serif';
+        ctx.fillStyle = '#00ff00';
+        ctx.textAlign = 'center';
+        const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
+        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        
+        let instructionText = currentUseCase?.overlayText || 'Position item here';
+        if (isIOS && selectedUseCase === 'pdf417') {
+          instructionText = 'Hold barcode close to frame and slowly move backwards';
         }
+        
+        ctx.fillText(instructionText, canvas.width / 2, region.y - 20);
         
         // Continue animation loop - with safety check
         // Check both isScanning flag and that video stream is still active
@@ -2580,18 +2531,36 @@ export default function ZXingPDF417() {
             </div>
           )}
 
-          {/* Example Mode OK Button - Shows when example image is displayed */}
+          {/* Example Mode - Shows example image inside green scan region */}
           {showExampleMode && selectedUseCase === 'pdf417' && (
-            <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
-              <div className="pointer-events-auto">
-                <Button
-                  onClick={startNormalScanning}
-                  size="lg"
-                  className="bg-green-500 hover:bg-green-600 text-white min-w-[240px] h-16 text-xl font-semibold rounded-full shadow-2xl"
-                  data-testid="button-start-scanning"
-                >
-                  OK - Start Scanning
-                </Button>
+            <div 
+              className="absolute z-40 flex items-center justify-center"
+              style={{
+                left: '5%',
+                top: '30%',
+                width: '90%',
+                height: '40%',
+              }}
+            >
+              {/* Example Image */}
+              <img 
+                src="/attached_assets/BackTexasDL_1763353203258.jpg"
+                alt="Example Texas Driver License"
+                className="w-full h-full object-contain"
+              />
+              
+              {/* OK Button Overlay */}
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="pointer-events-auto">
+                  <Button
+                    onClick={startNormalScanning}
+                    size="lg"
+                    className="bg-green-500 hover:bg-green-600 text-white min-w-[240px] h-16 text-xl font-semibold rounded-full shadow-2xl"
+                    data-testid="button-start-scanning"
+                  >
+                    OK - Start Scanning
+                  </Button>
+                </div>
               </div>
             </div>
           )}
