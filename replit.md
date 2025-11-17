@@ -28,7 +28,7 @@ Preferred communication style: Simple, everyday language.
     3.  **Payment Card**: Extracts card data using Gemini Vision API.
     Features include camera configuration, fullscreen view, sound feedback, historical scans, and comprehensive telemetry collection (device, motion, location, network, image metrics) persisted to PostgreSQL.
 -   **Admin Panel** (`/admin`): Comprehensive administrative interface with three main tabs:
-    -   **Scan History**: Browse, search, and view all scans with detailed tabs (Parsed Fields, Raw Data, Image, Telemetry, Fraud Detection). Fraud Detection tab shows device information (manufacturer, model, OS, browser), risk assessment with color-coded scores (0-100), anomaly flags with severity levels, and device fingerprint.
+    -   **Scan History**: Browse, search, and view all scans with detailed tabs (Parsed Fields, Raw Data, Image, Telemetry, Fraud Detection). Device column displays platform badge and extracted OS version (e.g., "iOS 17.2.1", "Android 13"). Fraud Detection tab shows device information (manufacturer, model, OS, browser), risk assessment with color-coded scores (0-100), anomaly flags with severity levels, and device fingerprint.
     -   **Device Tracking**: Monitor unique devices, platform distribution, access patterns, and configure device-specific camera settings.
     -   **Fraud Detection**: Displays fraud analysis for all scans with summary stats, risk scoring (weighted categories with caps), color-coded badges, detailed anomaly flags, and device fingerprint grouping.
     

@@ -48,6 +48,60 @@ const getDeviceTypeColor = (deviceType: string) => {
   }
 };
 
+const extractOsVersion = (userAgent: string | null): string => {
+  if (!userAgent) return 'Unknown';
+  
+  const ua = userAgent;
+  
+  // iOS detection
+  if (/iPhone/.test(ua) || /iPad/.test(ua)) {
+    const iosVersionMatch = ua.match(/OS ([\d_]+)/);
+    if (iosVersionMatch) {
+      return 'iOS ' + iosVersionMatch[1].replace(/_/g, '.');
+    }
+    return 'iOS';
+  }
+  
+  // Android detection
+  if (/Android/.test(ua)) {
+    const androidVersionMatch = ua.match(/Android ([\d.]+)/);
+    if (androidVersionMatch) {
+      return 'Android ' + androidVersionMatch[1];
+    }
+    return 'Android';
+  }
+  
+  // Windows detection
+  if (/Windows/.test(ua)) {
+    if (/Windows NT 10/.test(ua)) {
+      return 'Windows 10/11';
+    } else if (/Windows NT 6.3/.test(ua)) {
+      return 'Windows 8.1';
+    } else if (/Windows NT 6.2/.test(ua)) {
+      return 'Windows 8';
+    } else if (/Windows NT 6.1/.test(ua)) {
+      return 'Windows 7';
+    }
+    return 'Windows';
+  }
+  
+  // macOS detection
+  if (/Macintosh/.test(ua) || /Mac OS X/.test(ua)) {
+    const macVersionMatch = ua.match(/Mac OS X ([\d_]+)/);
+    if (macVersionMatch) {
+      return 'macOS ' + macVersionMatch[1].replace(/_/g, '.');
+    }
+    return 'macOS';
+  }
+  
+  // Linux detection
+  if (/Linux/.test(ua)) {
+    return 'Linux';
+  }
+  
+  return 'Unknown';
+};
+
 function EditInstructionsDialog({ device }: { device: DeviceInfo }) {
   const [open, setOpen] = useState(false);
   const [instructionText, setInstructionText] = useState(device.instructionText || "");
@@ -976,13 +1030,20 @@ export default function Admin() {
                               )}
                             </TableCell>
                             <TableCell>
-                              {scan.platform ? (
-                                <Badge variant="outline" className="font-mono text-xs" data-testid={`badge-platform-${scan.id}`}>
-                                  {scan.platform}
-                                </Badge>
-                              ) : (
-                                <span className="text-muted-foreground">—</span>
-                              )}
+                              <div className="flex flex-col gap-1">
+                                {scan.platform ? (
+                                  <Badge variant="outline" className="font-mono text-xs" data-testid={`badge-platform-${scan.id}`}>
+                                    {scan.platform}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                                {scan.userAgent && (
+                                  <span className="text-xs text-muted-foreground" data-testid={`text-os-version-${scan.id}`}>
+                                    {extractOsVersion(scan.userAgent)}
+                                  </span>
+                                )}
+                              </div>
                             </TableCell>
                             <TableCell>
                               {scan.retryAttempts !== null ? (
