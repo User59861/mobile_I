@@ -34,6 +34,38 @@ export const scans = pgTable("scans", {
   timezone: varchar("timezone"),
   platform: varchar("platform"), // 'iOS', 'Android', 'Windows', etc.
   
+  // Hardware fingerprinting (fraud detection)
+  hardwareConcurrency: integer("hardware_concurrency"), // CPU cores
+  deviceMemory: integer("device_memory"), // RAM in GB
+  maxTouchPoints: integer("max_touch_points"), // Distinguishes mobile/tablet from desktop
+  
+  // Screen details (additional fingerprinting)
+  screenAvailWidth: integer("screen_avail_width"),
+  screenAvailHeight: integer("screen_avail_height"),
+  colorDepth: integer("color_depth"),
+  pixelDepth: integer("pixel_depth"),
+  viewportInnerWidth: integer("viewport_inner_width"),
+  viewportInnerHeight: integer("viewport_inner_height"),
+  viewportOuterWidth: integer("viewport_outer_width"),
+  viewportOuterHeight: integer("viewport_outer_height"),
+  
+  // WebGL fingerprinting (strongest device identifier)
+  webglRenderer: varchar("webgl_renderer"), // GPU model (e.g., "Apple GPU")
+  webglVendor: varchar("webgl_vendor"), // GPU vendor (e.g., "Apple Inc.")
+  webglVersion: varchar("webgl_version"),
+  webglMaxTextureSize: integer("webgl_max_texture_size"),
+  
+  // Battery status (emulator detection)
+  batteryCharging: boolean("battery_charging"),
+  batteryLevel: varchar("battery_level"), // 0.0 to 1.0
+  batteryChargingTime: integer("battery_charging_time"), // seconds
+  batteryDischargingTime: integer("battery_discharging_time"), // seconds
+  
+  // Storage capabilities
+  hasLocalStorage: boolean("has_local_storage"),
+  hasSessionStorage: boolean("has_session_storage"),
+  hasIndexedDB: boolean("has_indexed_db"),
+  
   // Camera metadata
   cameraResolution: varchar("camera_resolution"), // "1920x1080"
   cameraFacing: varchar("camera_facing"), // 'user' or 'environment'
@@ -47,12 +79,19 @@ export const scans = pgTable("scans", {
   // Motion & orientation sensors - Final (at capture moment)
   finalDeviceOrientation: jsonb("final_device_orientation"), // { alpha, beta, gamma } at capture
   finalDeviceMotion: jsonb("final_device_motion"), // { x, y, z } at capture
+  finalAcceleration: jsonb("final_acceleration"), // { x, y, z } without gravity
+  finalRotationRate: jsonb("final_rotation_rate"), // { alpha, beta, gamma } angular velocity
+  motionInterval: integer("motion_interval"), // Sampling rate in ms
   isDeviceStable: boolean("is_device_stable"), // Calculated from motion data
   
-  // Location data (GPS or IP-based)
+  // Location data (GPS or IP-based) - Enhanced
   gpsLatitude: varchar("gps_latitude"),
   gpsLongitude: varchar("gps_longitude"),
   gpsAccuracy: varchar("gps_accuracy"), // meters
+  gpsAltitude: varchar("gps_altitude"), // meters
+  gpsAltitudeAccuracy: varchar("gps_altitude_accuracy"), // meters
+  gpsHeading: varchar("gps_heading"), // degrees (0-360)
+  gpsSpeed: varchar("gps_speed"), // meters/second
   gpsCity: varchar("gps_city"), // From reverse geocoding GPS coords
   gpsState: varchar("gps_state"), // From reverse geocoding GPS coords
   gpsCountry: varchar("gps_country"), // From reverse geocoding GPS coords
@@ -64,8 +103,11 @@ export const scans = pgTable("scans", {
   ipLatitude: varchar("ip_latitude"),
   ipLongitude: varchar("ip_longitude"),
   
-  // Network info
+  // Network info (enhanced)
   connectionType: varchar("connection_type"), // 'wifi', '4g', '5g', etc.
+  connectionDownlink: varchar("connection_downlink"), // Mbps
+  connectionRtt: integer("connection_rtt"), // Round-trip time in ms
+  connectionSaveData: boolean("connection_save_data"), // Data saver mode enabled
   isp: varchar("isp"), // Internet service provider
   
   // Scan performance metrics
@@ -110,9 +152,45 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   finalDeviceOrientation: z.any().optional().nullable(),
   finalDeviceMotion: z.any().optional().nullable(),
   isDeviceStable: z.boolean().optional().nullable(),
+  // Hardware fingerprinting
+  hardwareConcurrency: z.number().optional().nullable(),
+  deviceMemory: z.number().optional().nullable(),
+  maxTouchPoints: z.number().optional().nullable(),
+  // Screen details
+  screenAvailWidth: z.number().optional().nullable(),
+  screenAvailHeight: z.number().optional().nullable(),
+  colorDepth: z.number().optional().nullable(),
+  pixelDepth: z.number().optional().nullable(),
+  viewportInnerWidth: z.number().optional().nullable(),
+  viewportInnerHeight: z.number().optional().nullable(),
+  viewportOuterWidth: z.number().optional().nullable(),
+  viewportOuterHeight: z.number().optional().nullable(),
+  // WebGL fingerprinting
+  webglRenderer: z.string().optional().nullable(),
+  webglVendor: z.string().optional().nullable(),
+  webglVersion: z.string().optional().nullable(),
+  webglMaxTextureSize: z.number().optional().nullable(),
+  // Battery status
+  batteryCharging: z.boolean().optional().nullable(),
+  batteryLevel: z.string().optional().nullable(),
+  batteryChargingTime: z.number().optional().nullable(),
+  batteryDischargingTime: z.number().optional().nullable(),
+  // Storage capabilities
+  hasLocalStorage: z.boolean().optional().nullable(),
+  hasSessionStorage: z.boolean().optional().nullable(),
+  hasIndexedDB: z.boolean().optional().nullable(),
+  // Enhanced motion
+  finalAcceleration: z.any().optional().nullable(),
+  finalRotationRate: z.any().optional().nullable(),
+  motionInterval: z.number().optional().nullable(),
+  // Enhanced GPS
   gpsLatitude: z.string().optional().nullable(),
   gpsLongitude: z.string().optional().nullable(),
   gpsAccuracy: z.string().optional().nullable(),
+  gpsAltitude: z.string().optional().nullable(),
+  gpsAltitudeAccuracy: z.string().optional().nullable(),
+  gpsHeading: z.string().optional().nullable(),
+  gpsSpeed: z.string().optional().nullable(),
   gpsCity: z.string().optional().nullable(),
   gpsState: z.string().optional().nullable(),
   gpsCountry: z.string().optional().nullable(),
@@ -123,7 +201,11 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   ipCountry: z.string().optional().nullable(),
   ipLatitude: z.string().optional().nullable(),
   ipLongitude: z.string().optional().nullable(),
+  // Enhanced network
   connectionType: z.string().optional().nullable(),
+  connectionDownlink: z.string().optional().nullable(),
+  connectionRtt: z.number().optional().nullable(),
+  connectionSaveData: z.boolean().optional().nullable(),
   isp: z.string().optional().nullable(),
   retryAttempts: z.number().optional().nullable(),
   totalScanDuration: z.number().optional().nullable(),
