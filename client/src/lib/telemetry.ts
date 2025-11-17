@@ -12,6 +12,38 @@ export interface DeviceTelemetry {
   timezone: string;
   platform: string;
   
+  // Hardware fingerprinting
+  hardwareConcurrency?: number;
+  deviceMemory?: number;
+  maxTouchPoints?: number;
+  
+  // Screen details
+  screenAvailWidth?: number;
+  screenAvailHeight?: number;
+  colorDepth?: number;
+  pixelDepth?: number;
+  viewportInnerWidth?: number;
+  viewportInnerHeight?: number;
+  viewportOuterWidth?: number;
+  viewportOuterHeight?: number;
+  
+  // WebGL fingerprinting
+  webglRenderer?: string;
+  webglVendor?: string;
+  webglVersion?: string;
+  webglMaxTextureSize?: number;
+  
+  // Battery status
+  batteryCharging?: boolean;
+  batteryLevel?: string;
+  batteryChargingTime?: number;
+  batteryDischargingTime?: number;
+  
+  // Storage capabilities
+  hasLocalStorage?: boolean;
+  hasSessionStorage?: boolean;
+  hasIndexedDB?: boolean;
+  
   // Camera metadata
   cameraResolution?: string;
   cameraFacing?: 'user' | 'environment';
@@ -25,12 +57,19 @@ export interface DeviceTelemetry {
   // Motion & orientation - Final (at capture moment)
   finalDeviceOrientation?: { alpha: number; beta: number; gamma: number };
   finalDeviceMotion?: { x: number; y: number; z: number };
+  finalAcceleration?: { x: number; y: number; z: number };
+  finalRotationRate?: { alpha: number; beta: number; gamma: number };
+  motionInterval?: number;
   isDeviceStable?: boolean;
   
-  // Location data
+  // Location data - Enhanced
   gpsLatitude?: string;
   gpsLongitude?: string;
   gpsAccuracy?: string;
+  gpsAltitude?: string;
+  gpsAltitudeAccuracy?: string;
+  gpsHeading?: string;
+  gpsSpeed?: string;
   gpsCity?: string;
   gpsState?: string;
   gpsCountry?: string;
@@ -42,8 +81,11 @@ export interface DeviceTelemetry {
   ipLatitude?: string;
   ipLongitude?: string;
   
-  // Network
+  // Network - Enhanced
   connectionType?: string;
+  connectionDownlink?: string;
+  connectionRtt?: number;
+  connectionSaveData?: boolean;
   isp?: string;
   
   // Scan metrics
@@ -57,6 +99,9 @@ export interface DeviceTelemetry {
 export class TelemetryCollector {
   private startTime: number;
   private motionData: { x: number; y: number; z: number }[] = [];
+  private accelerationData: { x: number; y: number; z: number } | null = null;
+  private rotationRateData: { alpha: number; beta: number; gamma: number } | null = null;
+  private motionIntervalData: number | null = null;
   private orientationData: { alpha: number; beta: number; gamma: number } | null = null;
   private initialMotionData: { x: number; y: number; z: number } | null = null;
   private initialOrientationData: { alpha: number; beta: number; gamma: number } | null = null;
@@ -72,10 +117,6 @@ export class TelemetryCollector {
    * Collect basic device information
    */
   collectBasicInfo(): Partial<DeviceTelemetry> {
-    // Get connection type from Network Information API (if available)
-    const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
-    const connectionType = connection?.effectiveType || connection?.type || undefined;
-    
     return {
       userAgent: navigator.userAgent,
       screenWidth: window.screen.width,
@@ -84,7 +125,106 @@ export class TelemetryCollector {
       language: navigator.language,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       platform: this.detectPlatform(),
-      connectionType, // e.g., '4g', 'wifi', 'slow-2g', 'ethernet'
+    };
+  }
+  
+  /**
+   * Collect hardware fingerprinting data
+   */
+  collectHardwareInfo(): Partial<DeviceTelemetry> {
+    const nav = navigator as any;
+    return {
+      hardwareConcurrency: nav.hardwareConcurrency || undefined,
+      deviceMemory: nav.deviceMemory || undefined,
+      maxTouchPoints: nav.maxTouchPoints || 0,
+    };
+  }
+  
+  /**
+   * Collect screen details
+   */
+  collectScreenDetails(): Partial<DeviceTelemetry> {
+    return {
+      screenAvailWidth: screen.availWidth,
+      screenAvailHeight: screen.availHeight,
+      colorDepth: screen.colorDepth,
+      pixelDepth: screen.pixelDepth,
+      viewportInnerWidth: window.innerWidth,
+      viewportInnerHeight: window.innerHeight,
+      viewportOuterWidth: window.outerWidth,
+      viewportOuterHeight: window.outerHeight,
+    };
+  }
+  
+  /**
+   * Collect WebGL fingerprinting data (strongest device identifier)
+   */
+  collectWebGLInfo(): Partial<DeviceTelemetry> {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      
+      if (!gl) {
+        return {};
+      }
+      
+      const debugInfo = (gl as any).getExtension('WEBGL_debug_renderer_info');
+      
+      return {
+        webglRenderer: debugInfo ? (gl as any).getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : undefined,
+        webglVendor: debugInfo ? (gl as any).getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : undefined,
+        webglVersion: (gl as any).getParameter((gl as any).VERSION) || undefined,
+        webglMaxTextureSize: (gl as any).getParameter((gl as any).MAX_TEXTURE_SIZE) || undefined,
+      };
+    } catch (error) {
+      console.error('Failed to collect WebGL info:', error);
+      return {};
+    }
+  }
+  
+  /**
+   * Collect battery status (emulator detection)
+   */
+  async collectBatteryInfo(): Promise<Partial<DeviceTelemetry>> {
+    try {
+      if (!('getBattery' in navigator)) {
+        return {};
+      }
+      
+      const battery = await (navigator as any).getBattery();
+      
+      return {
+        batteryCharging: battery.charging,
+        batteryLevel: battery.level.toString(),
+        batteryChargingTime: battery.chargingTime === Infinity ? undefined : battery.chargingTime,
+        batteryDischargingTime: battery.dischargingTime === Infinity ? undefined : battery.dischargingTime,
+      };
+    } catch (error) {
+      // Battery API not supported or permission denied
+      return {};
+    }
+  }
+  
+  /**
+   * Collect storage capabilities
+   */
+  collectStorageInfo(): Partial<DeviceTelemetry> {
+    const testStorage = (type: 'localStorage' | 'sessionStorage'): boolean => {
+      try {
+        const storage = window[type];
+        const test = '__storage_test__';
+        storage.setItem(test, test);
+        storage.removeItem(test);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+    
+    return {
+      hasLocalStorage: testStorage('localStorage'),
+      hasSessionStorage: testStorage('sessionStorage'),
+      hasIndexedDB: !!window.indexedDB,
     };
   }
   
@@ -157,6 +297,12 @@ export class TelemetryCollector {
     
     if (motionGranted) {
       this.motionListener = (event: DeviceMotionEvent) => {
+        // Capture interval (sampling rate)
+        if (event.interval && !this.motionIntervalData) {
+          this.motionIntervalData = event.interval;
+        }
+        
+        // Acceleration including gravity
         if (event.accelerationIncludingGravity) {
           const motionReading = {
             x: event.accelerationIncludingGravity.x || 0,
@@ -175,6 +321,24 @@ export class TelemetryCollector {
           if (this.motionData.length > 10) {
             this.motionData.shift();
           }
+        }
+        
+        // Acceleration without gravity (more accurate)
+        if (event.acceleration) {
+          this.accelerationData = {
+            x: event.acceleration.x || 0,
+            y: event.acceleration.y || 0,
+            z: event.acceleration.z || 0,
+          };
+        }
+        
+        // Rotation rate (angular velocity)
+        if (event.rotationRate) {
+          this.rotationRateData = {
+            alpha: event.rotationRate.alpha || 0,
+            beta: event.rotationRate.beta || 0,
+            gamma: event.rotationRate.gamma || 0,
+          };
         }
       };
       
@@ -251,7 +415,7 @@ export class TelemetryCollector {
   }
   
   /**
-   * Request GPS location (requires user permission)
+   * Request GPS location (requires user permission) - Enhanced
    */
   async requestLocation(): Promise<Partial<DeviceTelemetry>> {
     return new Promise((resolve) => {
@@ -273,6 +437,10 @@ export class TelemetryCollector {
             gpsLatitude: lat,
             gpsLongitude: lon,
             gpsAccuracy: acc,
+            gpsAltitude: position.coords.altitude?.toString() || undefined,
+            gpsAltitudeAccuracy: position.coords.altitudeAccuracy?.toString() || undefined,
+            gpsHeading: position.coords.heading?.toString() || undefined,
+            gpsSpeed: position.coords.speed?.toString() || undefined,
             ...address,
           });
         },
@@ -325,15 +493,22 @@ export class TelemetryCollector {
   }
   
   /**
-   * Get connection type
+   * Get enhanced network information
    */
-  private getConnectionType(): string | undefined {
+  private getNetworkInfo(): Partial<DeviceTelemetry> {
     const nav = navigator as any;
-    if (nav.connection || nav.mozConnection || nav.webkitConnection) {
-      const connection = nav.connection || nav.mozConnection || nav.webkitConnection;
-      return connection.effectiveType || connection.type || 'unknown';
+    const connection = nav.connection || nav.mozConnection || nav.webkitConnection;
+    
+    if (!connection) {
+      return {};
     }
-    return undefined;
+    
+    return {
+      connectionType: connection.effectiveType || connection.type || undefined,
+      connectionDownlink: connection.downlink?.toString() || undefined,
+      connectionRtt: connection.rtt || undefined,
+      connectionSaveData: connection.saveData || undefined,
+    };
   }
   
   /**
@@ -378,7 +553,7 @@ export class TelemetryCollector {
   }
   
   /**
-   * Collect all telemetry data
+   * Collect all telemetry data (enhanced)
    */
   async collectAllTelemetry(retryAttempts: number = 0): Promise<DeviceTelemetry> {
     // Fetch IP data if not already fetched
@@ -386,13 +561,26 @@ export class TelemetryCollector {
       await this.fetchIPGeolocation();
     }
     
+    // Collect all telemetry categories
     const basicInfo = this.collectBasicInfo();
+    const hardwareInfo = this.collectHardwareInfo();
+    const screenDetails = this.collectScreenDetails();
+    const webglInfo = this.collectWebGLInfo();
+    const batteryInfo = await this.collectBatteryInfo();
+    const storageInfo = this.collectStorageInfo();
     const location = await this.requestLocation();
+    const networkInfo = this.getNetworkInfo();
     const avgMotion = this.getAverageMotion();
     
     return {
       ...basicInfo,
+      ...hardwareInfo,
+      ...screenDetails,
+      ...webglInfo,
+      ...batteryInfo,
+      ...storageInfo,
       ...location,
+      ...networkInfo,
       
       // Initial motion & orientation (when camera started)
       initialDeviceOrientation: this.initialOrientationData || undefined,
@@ -401,6 +589,9 @@ export class TelemetryCollector {
       // Final motion & orientation (at capture moment)
       finalDeviceOrientation: this.orientationData || undefined,
       finalDeviceMotion: avgMotion,
+      finalAcceleration: this.accelerationData || undefined,
+      finalRotationRate: this.rotationRateData || undefined,
+      motionInterval: this.motionIntervalData || undefined,
       isDeviceStable: this.calculateStability(),
       
       // IP geolocation
@@ -411,9 +602,6 @@ export class TelemetryCollector {
       ipLatitude: this.ipData?.latitude?.toString(),
       ipLongitude: this.ipData?.longitude?.toString(),
       isp: this.ipData?.org,
-      
-      // Network
-      connectionType: this.getConnectionType(),
       
       // Scan metrics
       retryAttempts,
