@@ -70,6 +70,16 @@ export class DbStorage implements IStorage {
       setClause.instructionText = device.instructionText;
     }
     
+    // Update camera capabilities if provided
+    if (device.cameraCapabilities !== undefined) {
+      setClause.cameraCapabilities = device.cameraCapabilities;
+    }
+    
+    // Update optimal constraints if provided
+    if (device.optimalConstraints !== undefined) {
+      setClause.optimalConstraints = device.optimalConstraints;
+    }
+    
     // Try to insert, on conflict update with conditional fields
     const [result] = await db
       .insert(deviceInfo)

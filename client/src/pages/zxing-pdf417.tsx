@@ -969,6 +969,86 @@ export default function ZXingPDF417() {
     }
   };
 
+  /**
+   * Track device camera capabilities in database
+   */
+  const trackDeviceCapabilities = async (videoTrack: MediaStreamTrack, deviceId?: string) => {
+    try {
+      const capabilities: any = videoTrack.getCapabilities();
+      
+      // Convert capabilities to CameraCapabilities format
+      const cameraCapabilities: CameraCapabilities = {
+        deviceId: deviceId,
+        label: videoTrack.label,
+        width: capabilities.width,
+        height: capabilities.height,
+        aspectRatio: capabilities.aspectRatio,
+        frameRate: capabilities.frameRate,
+        focusMode: capabilities.focusMode,
+        focusDistance: capabilities.focusDistance,
+        exposureMode: capabilities.exposureMode,
+        exposureCompensation: capabilities.exposureCompensation,
+        exposureTime: capabilities.exposureTime,
+        iso: capabilities.iso,
+        whiteBalanceMode: capabilities.whiteBalanceMode,
+        colorTemperature: capabilities.colorTemperature,
+        torch: capabilities.torch,
+        zoom: capabilities.zoom,
+        brightness: capabilities.brightness,
+        contrast: capabilities.contrast,
+        saturation: capabilities.saturation,
+        sharpness: capabilities.sharpness,
+      };
+      
+      // Detect device type
+      const userAgent = navigator.userAgent;
+      let deviceType = 'Unknown';
+      if (/iPhone|iPad|iPod/.test(userAgent)) deviceType = 'iOS';
+      else if (/Android/.test(userAgent)) deviceType = 'Android';
+      else if (/Windows/.test(userAgent)) deviceType = 'Windows';
+      else if (/Mac/.test(userAgent)) deviceType = 'macOS';
+      else if (/Linux/.test(userAgent)) deviceType = 'Linux';
+      
+      // Generate optimal constraints for this device
+      const optimalConstraints = generateOptimalConstraints(cameraCapabilities, deviceType);
+      
+      // Send to backend
+      const deviceData = {
+        userAgent: navigator.userAgent,
+        deviceType,
+        platform: navigator.platform,
+        cameraCapabilities,
+        optimalConstraints,
+      };
+      
+      remoteLogger.info("Tracking device capabilities", {
+        deviceType,
+        hasCapabilities: !!cameraCapabilities,
+        hasConstraints: !!optimalConstraints
+      });
+      
+      const response = await fetch("/api/devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(deviceData),
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to track device: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      remoteLogger.info("Device capabilities tracked successfully", {
+        deviceId: result.id
+      });
+    } catch (error) {
+      // Non-critical error - log but don't block camera
+      remoteLogger.error("Failed to track device capabilities", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  };
+
   const startCamera = async () => {
     if (!codeReaderRef.current || !videoRef.current) {
       remoteLogger.error("ZXing PDF417: Code reader or video ref not available");
@@ -1080,6 +1160,13 @@ export default function ZXingPDF417() {
       remoteLogger.info("ZXing PDF417: Camera capabilities", {
         focusMode: capabilities.focusMode,
         torch: capabilities.torch
+      });
+      
+      // Track device capabilities in database (non-blocking)
+      trackDeviceCapabilities(videoTrack, selectedDeviceId).catch(err => {
+        remoteLogger.warn("Failed to track device capabilities", {
+          error: err instanceof Error ? err.message : String(err)
+        });
       });
 
       // Apply autofocus based on platform
