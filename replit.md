@@ -34,6 +34,12 @@ Preferred communication style: Simple, everyday language.
 - **Device Data Tab**: Preview of all telemetry data being saved (device info, scan metadata, camera settings, orientation, GPS, network info, image metrics)
 Users must explicitly choose "Save & Continue" to persist to database or "Discard" to reject the scan.
 
+**Camera Configuration System**: Database-driven approach where optimal camera constraints are discovered on first use, stored in PostgreSQL, and automatically reused on subsequent sessions. Scanner fetches device config from `/api/devices/:userAgent` and uses stored constraints for the selected use case (PDF417, OCR-ID, or OCR-Card), including resolution, aspect ratio, and advanced settings (focusMode, exposureMode). Falls back to platform-based defaults for new devices. Admin interface allows viewing and editing device-specific configurations.
+
+**iOS Optimizations**:
+- **Landscape Mode Prompting**: Detects iOS devices in portrait orientation during PDF417 scanning and displays a prominent overlay prompting users to rotate to landscape mode for optimal barcode scanning. Uses screen.orientation API with window dimension fallback, plus loadedmetadata event listener for video dimension confirmation. Automatically hides when rotated to landscape.
+- **Vision API Fallback**: After 5 failed PDF417 barcode decode attempts on iOS, automatically switches to OpenAI GPT-4o Vision API with a specialized barcode extraction prompt. Provides seamless fallback for challenging iOS scanning scenarios. Logs cost tracking (~$0.01 per fallback).
+
 ### Backend Architecture
 
 **Framework**: Express.js with TypeScript on Node.js.
