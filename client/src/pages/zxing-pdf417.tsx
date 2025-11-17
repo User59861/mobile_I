@@ -1040,8 +1040,9 @@ export default function ZXingPDF417() {
         torch: capabilities.torch
       });
 
-      // Apply continuous autofocus if supported
+      // Apply autofocus based on platform
       if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+        // Android: Use continuous autofocus
         try {
           await videoTrack.applyConstraints({
             advanced: [{ focusMode: 'continuous' } as any]
@@ -1057,8 +1058,41 @@ export default function ZXingPDF417() {
             error: e instanceof Error ? e.message : String(e)
           });
         }
+      } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
+        // iOS: Use single-shot autofocus (will trigger before each capture)
+        try {
+          await videoTrack.applyConstraints({
+            advanced: [{ focusMode: 'single-shot' } as any]
+          });
+          remoteLogger.info("ZXing PDF417: Single-shot autofocus enabled (iOS)", {
+            focusMode: 'single-shot'
+          });
+        } catch (e) {
+          remoteLogger.warn("ZXing PDF417: Could not enable single-shot focus", {
+            error: e instanceof Error ? e.message : String(e)
+          });
+        }
+      } else if (capabilities.focusDistance) {
+        // iOS fallback: Manual focus distance (set to optimal scanning distance ~0.3m)
+        try {
+          const optimalDistance = 0.3; // 30cm / 12 inches
+          const clampedDistance = Math.max(
+            capabilities.focusDistance.min || 0,
+            Math.min(capabilities.focusDistance.max || 1, optimalDistance)
+          );
+          await videoTrack.applyConstraints({
+            advanced: [{ focusDistance: clampedDistance } as any]
+          });
+          remoteLogger.info("ZXing PDF417: Manual focus distance set (iOS)", {
+            focusDistance: clampedDistance
+          });
+        } catch (e) {
+          remoteLogger.warn("ZXing PDF417: Could not set focus distance", {
+            error: e instanceof Error ? e.message : String(e)
+          });
+        }
       } else {
-        remoteLogger.warn("ZXing PDF417: Camera does not support continuous focus", {
+        remoteLogger.warn("ZXing PDF417: No autofocus available - images may be blurry", {
           supportedModes: capabilities.focusMode
         });
       }
