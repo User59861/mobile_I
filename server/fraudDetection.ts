@@ -7,12 +7,22 @@ export interface FraudFlag {
   details?: Record<string, any>;
 }
 
+export interface DeviceInfo {
+  manufacturer: string;
+  model: string;
+  osVersion: string;
+  browserName: string;
+  browserVersion: string;
+  formFactor: 'mobile' | 'tablet' | 'desktop' | 'unknown';
+}
+
 export interface FraudAnalysis {
   scanId: string;
   riskScore: number;
   flags: FraudFlag[];
   deviceFingerprint: string;
   isHighRisk: boolean;
+  deviceInfo: DeviceInfo;
 }
 
 function haversineDistance(
@@ -28,6 +38,249 @@ function haversineDistance(
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+function parseDeviceInfo(userAgent: string | null): DeviceInfo {
+  if (!userAgent) {
+    return {
+      manufacturer: 'Unknown',
+      model: 'Unknown',
+      osVersion: 'Unknown',
+      browserName: 'Unknown',
+      browserVersion: 'Unknown',
+      formFactor: 'unknown',
+    };
+  }
+
+  const ua = userAgent;
+  let manufacturer = 'Unknown';
+  let model = 'Unknown';
+  let osVersion = 'Unknown';
+  let browserName = 'Unknown';
+  let browserVersion = 'Unknown';
+  let formFactor: 'mobile' | 'tablet' | 'desktop' | 'unknown' = 'unknown';
+
+  // Detect iOS devices
+  if (/iPhone/.test(ua)) {
+    manufacturer = 'Apple';
+    formFactor = 'mobile';
+    
+    // Extract iPhone model
+    const iPhoneMatch = ua.match(/iPhone(\d+,\d+)/);
+    if (iPhoneMatch) {
+      const modelCode = iPhoneMatch[1];
+      // Map iPhone model codes to names
+      const iPhoneModels: Record<string, string> = {
+        '15,2': 'iPhone 14 Pro',
+        '15,3': 'iPhone 14 Pro Max',
+        '15,4': 'iPhone 15',
+        '15,5': 'iPhone 15 Plus',
+        '16,1': 'iPhone 15 Pro',
+        '16,2': 'iPhone 15 Pro Max',
+        '14,7': 'iPhone 14',
+        '14,8': 'iPhone 14 Plus',
+        '14,2': 'iPhone 13 Pro',
+        '14,3': 'iPhone 13 Pro Max',
+        '14,4': 'iPhone 13 mini',
+        '14,5': 'iPhone 13',
+        '13,1': 'iPhone 12 mini',
+        '13,2': 'iPhone 12',
+        '13,3': 'iPhone 12 Pro',
+        '13,4': 'iPhone 12 Pro Max',
+        '12,1': 'iPhone 11',
+        '12,3': 'iPhone 11 Pro',
+        '12,5': 'iPhone 11 Pro Max',
+      };
+      model = iPhoneModels[modelCode] || `iPhone (${modelCode})`;
+    } else {
+      model = 'iPhone';
+    }
+    
+    // Extract iOS version
+    const iosVersionMatch = ua.match(/OS ([\d_]+)/);
+    if (iosVersionMatch) {
+      osVersion = 'iOS ' + iosVersionMatch[1].replace(/_/g, '.');
+    }
+    
+    // Browser detection for iOS
+    if (/CriOS/.test(ua)) {
+      browserName = 'Chrome';
+      const chromeVersion = ua.match(/CriOS\/([\d.]+)/);
+      browserVersion = chromeVersion ? chromeVersion[1] : 'Unknown';
+    } else if (/FxiOS/.test(ua)) {
+      browserName = 'Firefox';
+      const firefoxVersion = ua.match(/FxiOS\/([\d.]+)/);
+      browserVersion = firefoxVersion ? firefoxVersion[1] : 'Unknown';
+    } else {
+      browserName = 'Safari';
+      const safariVersion = ua.match(/Version\/([\d.]+)/);
+      browserVersion = safariVersion ? safariVersion[1] : 'Unknown';
+    }
+  }
+  
+  // Detect iPad
+  else if (/iPad/.test(ua)) {
+    manufacturer = 'Apple';
+    model = 'iPad';
+    formFactor = 'tablet';
+    
+    const iosVersionMatch = ua.match(/OS ([\d_]+)/);
+    if (iosVersionMatch) {
+      osVersion = 'iPadOS ' + iosVersionMatch[1].replace(/_/g, '.');
+    }
+    
+    browserName = 'Safari';
+    const safariVersion = ua.match(/Version\/([\d.]+)/);
+    browserVersion = safariVersion ? safariVersion[1] : 'Unknown';
+  }
+  
+  // Detect Android devices
+  else if (/Android/.test(ua)) {
+    formFactor = /Mobile/.test(ua) ? 'mobile' : 'tablet';
+    
+    // Extract Android version
+    const androidVersionMatch = ua.match(/Android ([\d.]+)/);
+    if (androidVersionMatch) {
+      osVersion = 'Android ' + androidVersionMatch[1];
+    }
+    
+    // Detect manufacturer and model
+    if (/Samsung/.test(ua) || /SM-/.test(ua)) {
+      manufacturer = 'Samsung';
+      const samsungModel = ua.match(/SM-([A-Z0-9]+)/);
+      if (samsungModel) {
+        const modelCode = samsungModel[1];
+        // Map common Samsung model codes
+        const samsungModels: Record<string, string> = {
+          'S918': 'Galaxy S23 Ultra',
+          'S916': 'Galaxy S23+',
+          'S911': 'Galaxy S23',
+          'S908': 'Galaxy S22 Ultra',
+          'S906': 'Galaxy S22+',
+          'S901': 'Galaxy S22',
+          'G998': 'Galaxy S21 Ultra',
+          'G996': 'Galaxy S21+',
+          'G991': 'Galaxy S21',
+          'N986': 'Galaxy Note 20 Ultra',
+          'N981': 'Galaxy Note 20',
+          'A546': 'Galaxy A54',
+          'A536': 'Galaxy A53',
+        };
+        const prefix = modelCode.substring(0, 4);
+        model = samsungModels[prefix] || `Galaxy ${modelCode}`;
+      } else {
+        model = 'Galaxy Device';
+      }
+    } else if (/Pixel/.test(ua)) {
+      manufacturer = 'Google';
+      const pixelModel = ua.match(/Pixel( \d+)?( Pro)?( XL)?/);
+      model = pixelModel ? pixelModel[0] : 'Pixel';
+    } else if (/OnePlus/.test(ua)) {
+      manufacturer = 'OnePlus';
+      const onePlusModel = ua.match(/OnePlus([A-Z0-9]+)/);
+      model = onePlusModel ? onePlusModel[0] : 'OnePlus Device';
+    } else if (/Xiaomi/.test(ua) || /Mi/.test(ua) || /Redmi/.test(ua)) {
+      manufacturer = 'Xiaomi';
+      const xiaomiModel = ua.match(/(Mi|Redmi)[\s]?([A-Z0-9\s]+)/);
+      model = xiaomiModel ? xiaomiModel[0] : 'Xiaomi Device';
+    } else if (/HUAWEI/.test(ua) || /HW-/.test(ua)) {
+      manufacturer = 'Huawei';
+      const huaweiModel = ua.match(/([A-Z]{3}-[A-Z0-9]+)/);
+      model = huaweiModel ? huaweiModel[0] : 'Huawei Device';
+    } else {
+      manufacturer = 'Android Device';
+      model = 'Unknown Model';
+    }
+    
+    // Browser detection for Android
+    if (/Chrome/.test(ua) && !/Edge/.test(ua)) {
+      browserName = 'Chrome';
+      const chromeVersion = ua.match(/Chrome\/([\d.]+)/);
+      browserVersion = chromeVersion ? chromeVersion[1] : 'Unknown';
+    } else if (/Firefox/.test(ua)) {
+      browserName = 'Firefox';
+      const firefoxVersion = ua.match(/Firefox\/([\d.]+)/);
+      browserVersion = firefoxVersion ? firefoxVersion[1] : 'Unknown';
+    } else if (/Edge/.test(ua)) {
+      browserName = 'Edge';
+      const edgeVersion = ua.match(/Edge\/([\d.]+)/);
+      browserVersion = edgeVersion ? edgeVersion[1] : 'Unknown';
+    }
+  }
+  
+  // Detect Windows
+  else if (/Windows/.test(ua)) {
+    manufacturer = 'Microsoft';
+    formFactor = 'desktop';
+    
+    if (/Windows NT 10/.test(ua)) {
+      osVersion = 'Windows 10/11';
+    } else if (/Windows NT 6.3/.test(ua)) {
+      osVersion = 'Windows 8.1';
+    } else if (/Windows NT 6.2/.test(ua)) {
+      osVersion = 'Windows 8';
+    } else if (/Windows NT 6.1/.test(ua)) {
+      osVersion = 'Windows 7';
+    } else {
+      osVersion = 'Windows';
+    }
+    
+    model = 'PC';
+    
+    // Browser detection
+    if (/Edge/.test(ua) || /Edg/.test(ua)) {
+      browserName = 'Edge';
+      const edgeVersion = ua.match(/Edg\/([\d.]+)/);
+      browserVersion = edgeVersion ? edgeVersion[1] : 'Unknown';
+    } else if (/Chrome/.test(ua)) {
+      browserName = 'Chrome';
+      const chromeVersion = ua.match(/Chrome\/([\d.]+)/);
+      browserVersion = chromeVersion ? chromeVersion[1] : 'Unknown';
+    } else if (/Firefox/.test(ua)) {
+      browserName = 'Firefox';
+      const firefoxVersion = ua.match(/Firefox\/([\d.]+)/);
+      browserVersion = firefoxVersion ? firefoxVersion[1] : 'Unknown';
+    }
+  }
+  
+  // Detect macOS
+  else if (/Macintosh/.test(ua) || /Mac OS X/.test(ua)) {
+    manufacturer = 'Apple';
+    formFactor = 'desktop';
+    
+    const macVersionMatch = ua.match(/Mac OS X ([\d_]+)/);
+    if (macVersionMatch) {
+      osVersion = 'macOS ' + macVersionMatch[1].replace(/_/g, '.');
+    } else {
+      osVersion = 'macOS';
+    }
+    
+    model = 'Mac';
+    
+    // Browser detection
+    if (/Chrome/.test(ua) && !/Edge/.test(ua)) {
+      browserName = 'Chrome';
+      const chromeVersion = ua.match(/Chrome\/([\d.]+)/);
+      browserVersion = chromeVersion ? chromeVersion[1] : 'Unknown';
+    } else if (/Firefox/.test(ua)) {
+      browserName = 'Firefox';
+      const firefoxVersion = ua.match(/Firefox\/([\d.]+)/);
+      browserVersion = firefoxVersion ? firefoxVersion[1] : 'Unknown';
+    } else if (/Safari/.test(ua)) {
+      browserName = 'Safari';
+      const safariVersion = ua.match(/Version\/([\d.]+)/);
+      browserVersion = safariVersion ? safariVersion[1] : 'Unknown';
+    }
+  }
+
+  return {
+    manufacturer,
+    model,
+    osVersion,
+    browserName,
+    browserVersion,
+    formFactor,
+  };
 }
 
 function generateDeviceFingerprint(scan: Scan): string {
@@ -53,6 +306,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
   let hardwareScore = 0;
 
   const deviceFingerprint = generateDeviceFingerprint(scan);
+  const deviceInfo = parseDeviceInfo(scan.userAgent);
 
   if (scan.batteryLevel !== null && scan.batteryChargingTime !== null && scan.batteryDischargingTime !== null) {
     const batteryLevel = parseFloat(scan.batteryLevel);
@@ -188,6 +442,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
     flags,
     deviceFingerprint,
     isHighRisk: riskScore >= 50,
+    deviceInfo,
   };
 }
 

@@ -1044,11 +1044,11 @@ export default function Admin() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Scan ID</TableHead>
+                      <TableHead>Device</TableHead>
                       <TableHead>Risk Score</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Flags</TableHead>
-                      <TableHead>Device Fingerprint</TableHead>
+                      <TableHead>Scan ID</TableHead>
                       <TableHead>Details</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1062,7 +1062,17 @@ export default function Admin() {
                           className={analysis.isHighRisk ? 'bg-destructive/5' : ''}
                         >
                           <TableCell>
-                            <code className="text-xs font-mono">{analysis.scanId.substring(0, 20)}...</code>
+                            <div className="space-y-1">
+                              <div className="font-medium text-sm">
+                                {analysis.deviceInfo.manufacturer} {analysis.deviceInfo.model}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {analysis.deviceInfo.osVersion} • {analysis.deviceInfo.browserName} {analysis.deviceInfo.browserVersion}
+                              </div>
+                              <Badge variant="outline" className="text-xs">
+                                {analysis.deviceInfo.formFactor}
+                              </Badge>
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
@@ -1113,9 +1123,7 @@ export default function Admin() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <code className="text-xs text-muted-foreground">
-                              {analysis.deviceFingerprint.substring(0, 30)}...
-                            </code>
+                            <code className="text-xs font-mono text-muted-foreground">{analysis.scanId.substring(0, 20)}...</code>
                           </TableCell>
                           <TableCell>
                             <Dialog>
@@ -1132,6 +1140,34 @@ export default function Admin() {
                                   </DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4">
+                                  <div>
+                                    <h4 className="font-semibold mb-2">Device Information</h4>
+                                    <div className="bg-muted p-3 rounded-md space-y-2">
+                                      <div className="grid grid-cols-2 gap-2 text-sm">
+                                        <div>
+                                          <span className="text-muted-foreground">Manufacturer:</span>
+                                          <span className="ml-2 font-medium">{analysis.deviceInfo.manufacturer}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-muted-foreground">Model:</span>
+                                          <span className="ml-2 font-medium">{analysis.deviceInfo.model}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-muted-foreground">OS:</span>
+                                          <span className="ml-2 font-medium">{analysis.deviceInfo.osVersion}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-muted-foreground">Browser:</span>
+                                          <span className="ml-2 font-medium">{analysis.deviceInfo.browserName} {analysis.deviceInfo.browserVersion}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-muted-foreground">Form Factor:</span>
+                                          <span className="ml-2 font-medium capitalize">{analysis.deviceInfo.formFactor}</span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
                                   <div>
                                     <h4 className="font-semibold mb-2">Risk Score: {analysis.riskScore}/100</h4>
                                     <p className="text-sm text-muted-foreground">
