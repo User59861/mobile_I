@@ -145,21 +145,33 @@ export default function ZXingPDF417() {
       try {
         const userAgent = navigator.userAgent;
         
-        // Check/create device type in database
+        // Get camera count for device type fingerprinting
+        let cameraCount = 0;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          cameraCount = devices.filter(d => d.kind === 'videoinput').length;
+        } catch (err) {
+          console.warn("Could not enumerate cameras:", err);
+        }
+        
+        // Check/create device type in database with hardware fingerprint data
         const response = await fetch('/api/devices', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             userAgent,
             deviceType: /iPhone|iPad|iPod/.test(userAgent) ? 'iOS' : 'Unknown',
-            platform: 'Unknown'
+            platform: 'Unknown',
+            cameraCount,
+            hardwareConcurrency: navigator.hardwareConcurrency || 0,
+            maxTouchPoints: navigator.maxTouchPoints || 0,
           })
         });
         
         if (response.ok) {
           const data = await response.json();
           setDeviceTypeId(data.id);
-          console.log("Device Type ID detected:", data.id);
+          console.log("Device Type ID detected:", data.id, "Cameras:", cameraCount);
         }
       } catch (error) {
         console.error("Error getting device type ID:", error);

@@ -249,7 +249,7 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   
   // Device type fingerprint hash - unique identifier for this device type configuration
   // Generated from userAgent + cameraCount + hardwareConcurrency + maxTouchPoints
-  // TODO: Add .unique() after backfilling existing rows
+  // Unique constraint enforced at database level (partial index WHERE NOT NULL)
   deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }), // SHA-256 hash
   
   // Device type fingerprint - hardware/software configuration expected for this device type

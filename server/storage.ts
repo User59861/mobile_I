@@ -16,6 +16,24 @@ import {
 } from "@shared/schema";
 import { desc, eq, sql } from "drizzle-orm";
 
+/**
+ * Startup migration: Ensure partial unique index exists for device type fingerprint
+ * This runs on every server start to ensure fresh deployments have the required index
+ */
+export async function ensureDeviceTypeFingerprintIndex(): Promise<void> {
+  try {
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS tracked_device_types_fingerprint_hash_unique 
+      ON tracked_device_types(device_type_fingerprint_hash) 
+      WHERE device_type_fingerprint_hash IS NOT NULL
+    `);
+    console.log("✓ Device type fingerprint index verified");
+  } catch (error) {
+    console.error("✗ Failed to create device type fingerprint index:", error);
+    throw error;
+  }
+}
+
 // modify the interface with any CRUD methods
 // you might need
 
@@ -191,36 +209,45 @@ export class DbStorage implements IStorage {
     if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
     if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
     
-    // Try to insert with fingerprint hash as conflict target (for new fingerprint-based matching)
-    // Fall back to userAgent for backward compatibility with existing rows
-    let result;
+    // CRITICAL FIX: Handle existing rows with NULL fingerprints
+    // Since PostgreSQL unique constraints ignore NULLs, we must backfill existing rows
+    // Use atomic UPDATE to avoid race conditions when multiple requests arrive simultaneously
     
     if (device.deviceTypeFingerprintHash) {
-      // New fingerprint-based approach: match on deviceTypeFingerprintHash
-      try {
-        [result] = await db
-          .insert(trackedDeviceTypes)
-          .values(device)
-          .onConflictDoUpdate({
-            target: trackedDeviceTypes.deviceTypeFingerprintHash,
-            set: setClause,
-          })
-          .returning();
-      } catch (error) {
-        // If conflict on deviceTypeFingerprintHash fails, try userAgent fallback
-        // This handles case where old row exists without hash
-        [result] = await db
-          .insert(trackedDeviceTypes)
-          .values(device)
-          .onConflictDoUpdate({
-            target: trackedDeviceTypes.userAgent,
-            set: setClause,
-          })
-          .returning();
+      // Atomic backfill: Try to UPDATE any existing row with matching userAgent and NULL fingerprint
+      // This is race-safe because UPDATE with WHERE will only affect one row at a time
+      const backfilled = await db
+        .update(trackedDeviceTypes)
+        .set({
+          ...setClause,
+          deviceTypeFingerprintHash: device.deviceTypeFingerprintHash,
+        })
+        .where(
+          sql`${trackedDeviceTypes.userAgent} = ${device.userAgent} 
+              AND ${trackedDeviceTypes.deviceTypeFingerprintHash} IS NULL`
+        )
+        .returning();
+      
+      // If backfill succeeded, return the updated row
+      if (backfilled.length > 0) {
+        console.log(`Backfilled fingerprint for existing device type (ID: ${backfilled[0].id})`);
+        return backfilled[0];
       }
+      
+      // No legacy row found - proceed with fingerprint-based upsert
+      // Now that we've handled backfilling, we can use the fingerprint hash as conflict target
+      const [result] = await db
+        .insert(trackedDeviceTypes)
+        .values(device)
+        .onConflictDoUpdate({
+          target: trackedDeviceTypes.deviceTypeFingerprintHash,
+          set: setClause,
+        })
+        .returning();
+      return result;
     } else {
-      // Legacy approach: match on userAgent (for backward compatibility)
-      [result] = await db
+      // Legacy approach: match on userAgent only (for backward compatibility when no fingerprint)
+      const [result] = await db
         .insert(trackedDeviceTypes)
         .values(device)
         .onConflictDoUpdate({
@@ -228,9 +255,8 @@ export class DbStorage implements IStorage {
           set: setClause,
         })
         .returning();
+      return result;
     }
-    
-    return result;
   }
   
   async getDeviceType(userAgent: string): Promise<TrackedDeviceType | undefined> {

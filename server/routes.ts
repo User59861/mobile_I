@@ -415,6 +415,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(trackedDevice);
     } catch (error) {
       console.error("Error tracking device:", error);
+      
+      // Handle unique constraint violations gracefully (race condition during backfill)
+      if (error instanceof Error && error.message.includes('unique constraint')) {
+        return res.status(409).json({ 
+          error: "Device type conflict - retry",
+          details: "Concurrent device registration detected. Please retry the request.",
+          retryable: true
+        });
+      }
+      
       res.status(400).json({ 
         error: "Invalid device data",
         details: error instanceof Error ? error.message : String(error)
