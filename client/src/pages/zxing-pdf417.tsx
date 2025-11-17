@@ -1500,13 +1500,13 @@ export default function ZXingPDF417() {
         
         // Draw scan region border
         ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 12;
         ctx.strokeRect(region.x, region.y, region.width, region.height);
         
         // Draw corner brackets
         const cornerLength = 30;
         ctx.strokeStyle = '#00ff00';
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 16;
         
         // Top-left corner
         ctx.beginPath();
