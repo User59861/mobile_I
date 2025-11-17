@@ -1422,12 +1422,19 @@ export default function ZXingPDF417() {
         ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
         ctx.stroke();
         
-        // Add text hint
+        // Add text hint - iOS-specific instruction for PDF417
         ctx.font = '16px sans-serif';
         ctx.fillStyle = '#00ff00';
         ctx.textAlign = 'center';
         const currentUseCase = USE_CASES.find(uc => uc.id === selectedUseCase);
-        ctx.fillText(currentUseCase?.overlayText || 'Position item here', canvas.width / 2, region.y - 20);
+        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        
+        let instructionText = currentUseCase?.overlayText || 'Position item here';
+        if (isIOS && selectedUseCase === 'pdf417') {
+          instructionText = 'Hold barcode close to frame and slowly move backwards';
+        }
+        
+        ctx.fillText(instructionText, canvas.width / 2, region.y - 20);
         
         // Continue animation loop - with safety check
         // Check both isScanning flag and that video stream is still active
