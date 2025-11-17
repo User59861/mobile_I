@@ -502,7 +502,8 @@ export default function ZXingPDF417() {
         
         setLiveData(text);
         
-        const parsedFields = format === "PDF_417" ? parsePDF417Data(text) : undefined;
+        // ZXing returns format code "10" for PDF417 barcodes
+        const parsedFields = (format === "PDF_417" || format === "10") ? parsePDF417Data(text) : undefined;
         
         // Collect telemetry IMMEDIATELY while telemetryCollector is still available
         let telemetryData = {};
