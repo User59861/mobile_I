@@ -257,6 +257,7 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   // }
   
   // Camera capabilities discovered from device type (no deviceId/groupId)
+  cameraCount: integer("camera_count"), // Number of cameras detected on device
   cameraCapabilities: jsonb("camera_capabilities"), // MediaTrackCapabilities without unique identifiers
   optimalConstraints: jsonb("optimal_constraints"), // Optimal camera constraints for this device type
   

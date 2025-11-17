@@ -1467,11 +1467,23 @@ export default function ZXingPDF417() {
         hasOcrCard: !!optimalConstraints.ocrCard
       });
       
+      // Enumerate all cameras to get camera count
+      let cameraCount = 1; // Default to 1 (the one we just accessed)
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter(device => device.kind === 'videoinput');
+        cameraCount = cameras.length;
+        remoteLogger.info("trackDeviceCapabilities: Enumerated cameras", { cameraCount });
+      } catch (enumError) {
+        remoteLogger.warn("Failed to enumerate cameras for count", { error: String(enumError) });
+      }
+      
       // Send to backend
       const deviceData = {
         userAgent: navigator.userAgent,
         deviceType,
         platform: navigator.platform,
+        cameraCount,
         cameraCapabilities,
         optimalConstraints,
       };

@@ -1403,6 +1403,7 @@ export default function Admin() {
                       <TableHead>Device Type</TableHead>
                       <TableHead>Platform</TableHead>
                       <TableHead>OS Version</TableHead>
+                      <TableHead>Cameras</TableHead>
                       <TableHead>Access Count</TableHead>
                       <TableHead>First Seen</TableHead>
                       <TableHead>Last Seen</TableHead>
@@ -1435,6 +1436,15 @@ export default function Admin() {
                           <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
                             {extractOsVersion(device.userAgent)}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          {device.cameraCount !== null && device.cameraCount !== undefined ? (
+                            <Badge variant="outline" data-testid={`badge-camera-count-${device.id}`}>
+                              {device.cameraCount} {device.cameraCount === 1 ? 'camera' : 'cameras'}
+                            </Badge>
+                          ) : (
+                            <span className="text-sm text-muted-foreground italic">Unknown</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge variant="secondary" data-testid={`badge-count-${device.id}`}>

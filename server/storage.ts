@@ -186,6 +186,7 @@ export class DbStorage implements IStorage {
     if (device.osVersion !== undefined) setClause.osVersion = device.osVersion;
     if (device.instructionText !== undefined) setClause.instructionText = device.instructionText;
     if (device.deviceTypeFingerprint !== undefined) setClause.deviceTypeFingerprint = device.deviceTypeFingerprint;
+    if (device.cameraCount !== undefined) setClause.cameraCount = device.cameraCount;
     if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
     if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
     
