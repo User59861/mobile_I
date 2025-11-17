@@ -1524,6 +1524,7 @@ export default function ZXingPDF417() {
 
   /**
    * Track device camera capabilities in database
+   * Collects ALL camera fingerprints (not just active camera) for complete device profiling
    */
   const trackDeviceCapabilities = async (videoTrack: MediaStreamTrack, deviceId?: string) => {
     try {
@@ -1537,8 +1538,8 @@ export default function ZXingPDF417() {
         hasTorch: !!capabilities.torch
       });
       
-      // Convert capabilities to CameraCapabilities format
-      const cameraCapabilities: CameraCapabilities = {
+      // Convert capabilities to CameraCapabilities format (for active camera)
+      const activeCameraCapabilities: CameraCapabilities = {
         deviceId: deviceId,
         label: videoTrack.label,
         width: capabilities.width,
@@ -1573,22 +1574,41 @@ export default function ZXingPDF417() {
       remoteLogger.info("trackDeviceCapabilities: Device type detected", { deviceType });
       
       // Generate optimal constraints for this device
-      const optimalConstraints = generateOptimalConstraints(cameraCapabilities, deviceType);
+      const optimalConstraints = generateOptimalConstraints(activeCameraCapabilities, deviceType);
       remoteLogger.info("trackDeviceCapabilities: Generated optimal constraints", {
         hasPdf417: !!optimalConstraints.pdf417,
         hasOcrId: !!optimalConstraints.ocrId,
         hasOcrCard: !!optimalConstraints.ocrCard
       });
       
-      // Enumerate all cameras to get camera count
-      let cameraCount = 1; // Default to 1 (the one we just accessed)
+      // Collect ALL camera fingerprints (like we do in scans) for comprehensive device type profiling
+      let cameraCount = 1;
+      let allCameraCapabilities: any[] = [];
+      
       try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cameras = devices.filter(device => device.kind === 'videoinput');
-        cameraCount = cameras.length;
-        remoteLogger.info("trackDeviceCapabilities: Enumerated cameras", { cameraCount });
+        const allDevices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = allDevices.filter(d => d.kind === 'videoinput');
+        cameraCount = videoInputs.length;
+        
+        remoteLogger.info("trackDeviceCapabilities: Enumerating all cameras", { totalCameras: cameraCount });
+        
+        // For each camera, collect full fingerprint data (deviceId, groupId, label, kind)
+        // Note: We can't get capabilities without opening streams, so we'll collect what's available from enumeration
+        allCameraCapabilities = videoInputs.map(device => ({
+          deviceId: device.deviceId,
+          groupId: device.groupId,
+          label: device.label,
+          kind: device.kind,
+          // Mark which camera is currently active
+          isActive: device.deviceId === deviceId
+        }));
+        
+        remoteLogger.info("trackDeviceCapabilities: Collected camera list", { 
+          cameraCount,
+          activeCameraId: deviceId 
+        });
       } catch (enumError) {
-        remoteLogger.warn("Failed to enumerate cameras for count", { error: String(enumError) });
+        remoteLogger.warn("Failed to enumerate all cameras", { error: String(enumError) });
       }
       
       // Generate device type fingerprint hash (same logic as server)
@@ -1610,7 +1630,7 @@ export default function ZXingPDF417() {
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       const deviceTypeFingerprintHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
       
-      // Send to backend
+      // Send to backend with ALL camera info
       const deviceData = {
         userAgent: navigator.userAgent,
         deviceType,
@@ -1619,7 +1639,7 @@ export default function ZXingPDF417() {
         hardwareConcurrency,
         maxTouchPoints,
         deviceTypeFingerprintHash,
-        cameraCapabilities,
+        cameraCapabilities: allCameraCapabilities, // Send array of all cameras
         optimalConstraints,
       };
       
