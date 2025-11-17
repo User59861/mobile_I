@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity, CheckCircle } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity, CheckCircle, XCircle } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { remoteLogger } from "@/lib/remoteLogger";
@@ -87,6 +87,12 @@ export default function ZXingPDF417() {
   const [iosAutoSaveSuccess, setIosAutoSaveSuccess] = useState<{
     imageDataUrl: string;
     parsedFields?: Record<string, string>;
+  } | null>(null);
+  
+  // iOS auto-save failure overlay (shows red X when scan fails)
+  const [iosAutoSaveFailure, setIosAutoSaveFailure] = useState<{
+    imageDataUrl: string;
+    errorMessage: string;
   } | null>(null);
   
   const { toast } = useToast();
@@ -1651,19 +1657,27 @@ export default function ZXingPDF417() {
                   }
                   
                   // Save failed scan to database
-                  const errorMsg = "Could not decode PDF417 barcode after 5 attempts";
+                  const errorMsg = "Could not decode PDF417 barcode after 5 attempts" + (isIOS ? " (Vision API fallback also failed)" : "");
                   await saveFailedScan('pdf417', errorMsg);
                   
-                  // Show error to user
-                  toast({
-                    title: "❌ Decode Failed",
-                    description: isIOS 
-                      ? "Could not extract data. Please try scanning the front of the ID card instead."
-                      : "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
-                    variant: "destructive",
-                  });
-                  setRetryAttempt(0);
-                  stopCamera();
+                  // iOS: Show red X overlay with saved image
+                  if (isIOS) {
+                    setIosAutoSaveFailure({
+                      imageDataUrl: imageDataUrl,
+                      errorMessage: errorMsg
+                    });
+                    setRetryAttempt(0);
+                    stopCamera();
+                  } else {
+                    // Non-iOS: Show error toast
+                    toast({
+                      title: "❌ Decode Failed",
+                      description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
+                      variant: "destructive",
+                    });
+                    setRetryAttempt(0);
+                    stopCamera();
+                  }
                 }
                 break;
               case "ocr-id":
@@ -2289,6 +2303,57 @@ export default function ZXingPDF417() {
                 data-testid="button-ios-ok"
               >
                 OK
+              </Button>
+            </div>
+          )}
+
+          {/* iOS Auto-Save Failure Overlay - Shows after failed iOS barcode scan */}
+          {iosAutoSaveFailure && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 z-50 bg-black pointer-events-auto">
+              {/* Captured Image with Red X Overlay */}
+              <div className="relative w-full max-w-lg mb-8">
+                <img 
+                  src={iosAutoSaveFailure.imageDataUrl} 
+                  alt="Failed barcode capture" 
+                  className="w-full h-auto rounded-sm opacity-80"
+                />
+                {/* Red X Overlay */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="bg-red-500/95 rounded-full p-8 shadow-2xl backdrop-blur-sm">
+                    <XCircle className="h-32 w-32 text-white" strokeWidth={3} />
+                  </div>
+                </div>
+              </div>
+              
+              {/* Failure Message */}
+              <div className="text-center mb-8">
+                <h2 className="text-4xl font-bold text-red-400 mb-3">
+                  Scan Failed
+                </h2>
+                <p className="text-xl text-white/80 mb-2">
+                  Could not decode barcode
+                </p>
+                <p className="text-sm text-white/60 max-w-md">
+                  The scan was saved for review. You can try again with better lighting or a clearer view of the barcode.
+                </p>
+              </div>
+              
+              {/* Try Again Button */}
+              <Button
+                onClick={() => {
+                  setIosAutoSaveFailure(null);
+                  setLiveData("");
+                  setCapturedImage(null);
+                  toast({
+                    title: "Ready to Scan",
+                    description: "Camera ready for next scan",
+                  });
+                }}
+                size="lg"
+                className="bg-red-500 hover:bg-red-600 text-white min-w-[240px] h-14 text-lg font-semibold rounded-full"
+                data-testid="button-ios-try-again"
+              >
+                Try Again
               </Button>
             </div>
           )}
