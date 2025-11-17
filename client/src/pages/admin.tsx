@@ -771,12 +771,14 @@ export default function Admin() {
                               </span>
                             </TableCell>
                             <TableCell>
-                              {scan.parsedFields ? (
-                                <Badge variant="default">PDF417 License</Badge>
-                              ) : scan.ocrText ? (
-                                <Badge variant="secondary">ID Card OCR</Badge>
-                              ) : scan.cardData ? (
-                                <Badge>Payment Card</Badge>
+                              {scan.useCase === 'pdf417' ? (
+                                <Badge variant="default">PDF417 Barcode</Badge>
+                              ) : scan.useCase === 'pdf417-2' ? (
+                                <Badge variant="default">PDF417-2 (Instant)</Badge>
+                              ) : scan.useCase === 'ocr-id' ? (
+                                <Badge variant="secondary">OCR ID Card</Badge>
+                              ) : scan.useCase === 'ocr-card' ? (
+                                <Badge>OCR Payment Card</Badge>
                               ) : (
                                 <Badge variant="outline">Unknown</Badge>
                               )}
