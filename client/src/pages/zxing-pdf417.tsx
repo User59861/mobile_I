@@ -1239,15 +1239,46 @@ export default function ZXingPDF417() {
           }
           
           const offscreenCanvas = offscreenCanvasRef.current;
-          offscreenCanvas.width = region.width;
-          offscreenCanvas.height = region.height;
+          
+          // CRITICAL FIX: Capture at FULL camera resolution, not CSS-scaled size
+          // Get actual track settings for true camera resolution
+          const stream = streamRef.current;
+          let captureWidth = region.width;
+          let captureHeight = region.height;
+          let scaleX = 1;
+          let scaleY = 1;
+          
+          if (stream) {
+            const videoTrack = stream.getVideoTracks()[0];
+            const settings = videoTrack.getSettings();
+            
+            // Calculate scale factor between video element and actual camera resolution
+            scaleX = (settings.width || video.videoWidth) / video.videoWidth;
+            scaleY = (settings.height || video.videoHeight) / video.videoHeight;
+            
+            // Scale the ROI to match full camera resolution
+            captureWidth = Math.floor(region.width * scaleX);
+            captureHeight = Math.floor(region.height * scaleY);
+            
+            remoteLogger.info("ZXing PDF417: Capture resolution scaling", {
+              videoElementSize: `${video.videoWidth}x${video.videoHeight}`,
+              cameraResolution: `${settings.width}x${settings.height}`,
+              roiSize: `${region.width}x${region.height}`,
+              scaledROI: `${captureWidth}x${captureHeight}`,
+              scaleFactors: `${scaleX.toFixed(2)}x, ${scaleY.toFixed(2)}y`
+            });
+          }
+          
+          offscreenCanvas.width = captureWidth;
+          offscreenCanvas.height = captureHeight;
           
           const offscreenCtx = offscreenCanvas.getContext('2d');
           if (offscreenCtx) {
+            // Draw the ROI region at FULL camera resolution
             offscreenCtx.drawImage(
               video,
               region.x, region.y, region.width, region.height,
-              0, 0, region.width, region.height
+              0, 0, captureWidth, captureHeight
             );
             
             const imageDataUrl = offscreenCanvas.toDataURL('image/png');
