@@ -904,6 +904,7 @@ export default function ZXingPDF417() {
       // Auto-save to database
       const scanData = {
         useCase: 'pdf417-2' as UseCase,
+        status: 'completed',
         rawText: text,
         parsedFields: parsedFields || null,
         ocrText: null,
@@ -1089,6 +1090,7 @@ export default function ZXingPDF417() {
         const scanData = {
           scanId,
           useCase: 'ocr-id' as UseCase,
+          status: 'completed',
           rawText: null,
           parsedFields: null,
           ocrText: extractedText,
