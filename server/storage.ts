@@ -300,6 +300,7 @@ export class DbStorage implements IStorage {
     if (device.riskScore !== undefined) setClause.riskScore = device.riskScore;
     if (device.isFlagged !== undefined) setClause.isFlagged = device.isFlagged;
     if (device.flagReason !== undefined) setClause.flagReason = device.flagReason;
+    if (device.currentIpAddress !== undefined) setClause.currentIpAddress = device.currentIpAddress;
     
     // Handle array fields - append new values to existing arrays
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
@@ -339,6 +340,7 @@ export class DbStorage implements IStorage {
         individualFingerprint: individualDevices.individualFingerprint,
         cameraDeviceIds: individualDevices.cameraDeviceIds,
         cameraGroupIds: individualDevices.cameraGroupIds,
+        currentIpAddress: individualDevices.currentIpAddress,
         ipAddressesSeen: individualDevices.ipAddressesSeen,
         riskScore: individualDevices.riskScore,
         isFlagged: individualDevices.isFlagged,

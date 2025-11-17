@@ -2122,6 +2122,10 @@ export default function Admin() {
                       <span className="text-muted-foreground">Camera Count:</span>
                       <Badge variant="secondary">{selectedIndividualDevice.cameraCount || 0} cameras</Badge>
                     </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Presenting IP:</span>
+                      <Badge variant="default">{selectedIndividualDevice.currentIpAddress || 'Unknown'}</Badge>
+                    </div>
                   </div>
                 </div>
 

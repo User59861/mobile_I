@@ -313,6 +313,7 @@ export const individualDevices = pgTable("individual_devices", {
   cameraGroupIds: text("camera_group_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera groupId values
   
   // IP addresses seen from this device
+  currentIpAddress: varchar("current_ip_address"), // Most recent/presenting IP address
   ipAddressesSeen: text("ip_addresses_seen").array().default(sql`ARRAY[]::text[]`), // Array of IPs this device has used
   
   // Fraud risk assessment
@@ -336,6 +337,7 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
   cameraGroupIds: z.array(z.string()).optional().default([]),
+  currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
   riskScore: z.number().optional().default(0),
   isFlagged: z.boolean().optional().default(false),

@@ -265,6 +265,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // Upsert individual device record
+        const currentIp = scan.ipAddress || scan.serverIp || undefined;
         const individualDevice = await storage.upsertIndividualDevice({
           deviceFingerprintHash: fingerprintHash,
           deviceTypeId: scan.platform ? undefined : undefined,
@@ -279,7 +280,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
           cameraDeviceIds,
           cameraGroupIds,
-          ipAddressesSeen: [],
+          currentIpAddress: currentIp,
+          ipAddressesSeen: currentIp ? [currentIp] : [],
           riskScore: 0,
           isFlagged: false,
         });
@@ -625,6 +627,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const isNewDevice = !existingDevice;
           
           // Upsert individual device
+          const currentIp = scan.ipAddress || scan.serverIp || undefined;
           const individualDevice = await storage.upsertIndividualDevice({
             deviceFingerprintHash: fingerprintHash,
             individualFingerprint: {
@@ -638,7 +641,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             },
             cameraDeviceIds,
             cameraGroupIds,
-            ipAddressesSeen: [],
+            currentIpAddress: currentIp,
+            ipAddressesSeen: currentIp ? [currentIp] : [],
             riskScore: 0,
             isFlagged: false,
           });
