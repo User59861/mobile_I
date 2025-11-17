@@ -11,6 +11,7 @@ import { remoteLogger } from "@/lib/remoteLogger";
 import { TelemetryCollector } from "@/lib/telemetry";
 import { discoverCameraCapabilities, generateOptimalConstraints, getCapabilitiesSummary, type CameraCapabilities, type OptimalConstraints } from "@/lib/cameraConfig";
 import { uploadScanImage } from "@/lib/imageUpload";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, getCurrentDeviceId } from "@/lib/deviceFingerprint";
 import exampleTexasDL from "@assets/BackTexasDL_1763353203258.jpg";
 
 type UseCase = "pdf417" | "pdf417-2" | "ocr-id" | "ocr-card";
@@ -113,6 +114,9 @@ export default function ZXingPDF417() {
   // Example mode - show sample image before starting scan
   const [showExampleMode, setShowExampleMode] = useState(false);
   
+  // Device ID for transparent canvas strategy (iOS ID #273)
+  const [individualDeviceId, setIndividualDeviceId] = useState<number | null>(null);
+  
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -134,6 +138,26 @@ export default function ZXingPDF417() {
     attempt: number;
     errorMessage: string;
   } | null>(null);
+
+  // Check device ID on mount to determine canvas strategy
+  useEffect(() => {
+    const checkDeviceId = async () => {
+      try {
+        const components = await collectFingerprintComponents();
+        const hash = await generateDeviceFingerprintHash(components);
+        
+        if (hash) {
+          const deviceId = await getCurrentDeviceId(hash);
+          setIndividualDeviceId(deviceId);
+          console.log("Device ID detected:", deviceId);
+        }
+      } catch (error) {
+        console.error("Error checking device ID:", error);
+      }
+    };
+    
+    checkDeviceId();
+  }, []);
 
   useEffect(() => {
     // Create reader configured for PDF417
@@ -2478,7 +2502,7 @@ export default function ZXingPDF417() {
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className="absolute inset-0 bg-black"
+          className={`absolute inset-0 ${individualDeviceId === 273 ? 'bg-transparent' : 'bg-black'}`}
           data-testid="video-container"
         >
           <video

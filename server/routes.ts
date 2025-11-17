@@ -755,6 +755,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current device's individualDeviceId by fingerprint
+  app.post("/api/current-device", async (req, res) => {
+    try {
+      const fingerprintHash = req.body.fingerprintHash;
+      
+      if (!fingerprintHash) {
+        return res.status(400).json({ error: "Fingerprint hash required" });
+      }
+      
+      const device = await storage.getIndividualDevice(fingerprintHash);
+      
+      if (!device) {
+        return res.json({ individualDeviceId: null });
+      }
+      
+      res.json({ individualDeviceId: device.id });
+    } catch (error) {
+      console.error("Error getting current device:", error);
+      res.status(500).json({ 
+        error: "Failed to get device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
