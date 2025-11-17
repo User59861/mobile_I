@@ -1,4 +1,5 @@
 import type { Scan } from "@shared/schema";
+import { createHash } from "crypto";
 
 export interface FraudFlag {
   type: 'emulator' | 'gps_mismatch' | 'ip_mismatch' | 'hardware_inconsistent' | 'motion_anomaly' | 'user_agent_spoof' | 'camera_mismatch';
@@ -309,6 +310,60 @@ function generateDeviceFingerprint(scan: Scan): string {
   }
   
   return parts.filter(p => p).join('|');
+}
+
+export function generateIndividualDeviceFingerprintHash(scan: Scan): string | null {
+  const components: string[] = [];
+  
+  if (scan.userAgent) {
+    components.push(`ua:${scan.userAgent}`);
+  }
+  
+  if (scan.webglRenderer) {
+    components.push(`gpu:${scan.webglRenderer}`);
+  }
+  
+  if (scan.webglVendor) {
+    components.push(`vendor:${scan.webglVendor}`);
+  }
+  
+  if (scan.hardwareConcurrency !== null && scan.hardwareConcurrency !== undefined) {
+    components.push(`cores:${scan.hardwareConcurrency}`);
+  }
+  
+  if (scan.maxTouchPoints !== null && scan.maxTouchPoints !== undefined) {
+    components.push(`touch:${scan.maxTouchPoints}`);
+  }
+  
+  if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+    const cameraIds = scan.cameraFingerprints
+      .map((cam: any) => cam.deviceId)
+      .filter(Boolean)
+      .sort();
+    
+    const groupIds = scan.cameraFingerprints
+      .map((cam: any) => cam.groupId)
+      .filter(Boolean)
+      .sort();
+    
+    if (cameraIds.length > 0) {
+      components.push(`cameraIds:${cameraIds.join(',')}`);
+    }
+    
+    if (groupIds.length > 0) {
+      components.push(`groupIds:${groupIds.join(',')}`);
+    }
+  }
+  
+  if (components.length < 3) {
+    return null;
+  }
+  
+  const fingerprintString = components.sort().join('|');
+  
+  const hash = createHash('sha256');
+  hash.update(fingerprintString);
+  return hash.digest('hex');
 }
 
 export function analyzeScan(scan: Scan): FraudAnalysis {
