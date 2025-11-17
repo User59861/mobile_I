@@ -11,6 +11,7 @@ export const scans = pgTable("scans", {
   // Scan metadata
   useCase: varchar("use_case").notNull(), // 'pdf417', 'ocr-id', 'ocr-card'
   timestamp: timestamp("timestamp").notNull().defaultNow(),
+  individualDeviceId: integer("individual_device_id"), // FK to individual_devices table
   
   // Raw scan data
   rawText: text("raw_text"), // Raw barcode text or OCR result
