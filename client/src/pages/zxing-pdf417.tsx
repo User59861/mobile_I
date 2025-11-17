@@ -2543,11 +2543,15 @@ export default function ZXingPDF417() {
                 height: '40%',
               }}
             >
-              {/* Example Image */}
+              {/* Example Image - 90% size of container */}
               <img 
                 src={exampleTexasDL}
                 alt="Example Texas Driver License"
-                className="w-full h-full object-contain"
+                className="object-contain"
+                style={{
+                  width: '90%',
+                  height: '90%',
+                }}
               />
               
               {/* OK Button Overlay */}
