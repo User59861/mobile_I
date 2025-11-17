@@ -1766,12 +1766,6 @@ export default function ZXingPDF417() {
       }, 100);
       
       remoteLogger.info("ZXing PDF417: Camera started with region-restricted scanning");
-      
-      // Camera started notification
-      toast({
-        title: "Camera Started",
-        description: "Position ID or card in the highlighted region",
-      });
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Failed to start camera";
       console.error("Failed to start camera:", error);
@@ -1887,11 +1881,6 @@ export default function ZXingPDF417() {
         console.error("Error cleaning up telemetry:", e);
       }
     }
-    
-    toast({
-      title: "Camera Stopped",
-      description: "Scanner has been stopped",
-    });
   };
 
   const handleSaveAndContinue = async () => {
