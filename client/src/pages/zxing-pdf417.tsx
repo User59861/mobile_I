@@ -95,6 +95,11 @@ export default function ZXingPDF417() {
     errorMessage: string;
   } | null>(null);
   
+  // OCR-ID processing overlay (shows green check while processing in background)
+  const [ocrIdProcessing, setOcrIdProcessing] = useState<{
+    imageDataUrl: string;
+  } | null>(null);
+  
   const { toast } = useToast();
 
   const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null);
@@ -673,7 +678,7 @@ export default function ZXingPDF417() {
     return false;
   };
 
-  const processOCRID = async (imageDataUrl: string, isBarcodeFallback = false): Promise<boolean> => {
+  const processOCRID = async (imageDataUrl: string, isBarcodeFallback = false, autoSave = false): Promise<boolean> => {
     setIsProcessing(true);
     const mode = isBarcodeFallback ? "PDF417 Barcode Vision Fallback" : "OCR ID Card text extraction";
     remoteLogger.info(`Processing: ${mode}`);
@@ -744,29 +749,71 @@ export default function ZXingPDF417() {
       );
       const imageMetrics = await telemetryCollectorRef.current.collectImageMetrics(imageDataUrl);
       
-      // Set pending scan for user confirmation
-      setPendingScan({
-        imageDataUrl,
-        text: extractedText,
-        format: "OCR_ID",
-        ocrText: extractedText,
-        apiResponse: data,
-        apiProvider: 'openai',
-        useCase: 'ocr-id',
-        attempt: 0,
-        telemetryData: {
+      // If autoSave is enabled, save directly to database
+      if (autoSave) {
+        // Save to database
+        const scanData = {
+          useCase: 'ocr-id' as UseCase,
+          rawText: null,
+          parsedFields: null,
+          ocrText: extractedText,
+          cardData: null,
+          imageDataUrl: imageDataUrl,
+          format: "OCR_ID",
+          apiResponse: data,
+          apiProvider: 'openai',
           ...telemetry,
           ...cameraMetadata,
           ...imageMetrics,
+          retryAttempts: 0,
+        };
+        
+        const saveResponse = await fetch("/api/scans", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(scanData),
+        });
+
+        if (!saveResponse.ok) {
+          throw new Error("Failed to save scan to database");
         }
-      });
-      
-      playBeep();
-      
-      toast({
-        title: "✅ ID Text Extracted!",
-        description: "Review and save the extracted information",
-      });
+
+        remoteLogger.info("OCR ID scan saved to database");
+        
+        // Clear the processing overlay and show success
+        setOcrIdProcessing(null);
+        playBeep();
+        toast({
+          title: "✅ ID Scan Complete!",
+          description: "Text extracted and saved",
+        });
+      } else {
+        // Set pending scan for user confirmation (old behavior)
+        setPendingScan({
+          imageDataUrl,
+          text: extractedText,
+          format: "OCR_ID",
+          ocrText: extractedText,
+          apiResponse: data,
+          apiProvider: 'openai',
+          useCase: 'ocr-id',
+          attempt: 0,
+          telemetryData: {
+            ...telemetry,
+            ...cameraMetadata,
+            ...imageMetrics,
+          }
+        });
+        
+        playBeep();
+        
+        toast({
+          title: "✅ ID Text Extracted!",
+          description: "Review and save the extracted information",
+        });
+      }
       
       return true; // Success
     } catch (error) {
@@ -811,6 +858,11 @@ export default function ZXingPDF417() {
         } catch (e) {
           console.error("Error saving failed OCR scan:", e);
         }
+      }
+      
+      // Clear processing overlay if auto-save was enabled
+      if (autoSave) {
+        setOcrIdProcessing(null);
       }
       
       toast({
@@ -1681,8 +1733,15 @@ export default function ZXingPDF417() {
                 }
                 break;
               case "ocr-id":
-                await processOCRID(imageDataUrl);
-                stopCamera(); // Only stop for OCR scans
+                // Show green check immediately
+                setOcrIdProcessing({ imageDataUrl });
+                stopCamera(); // Stop camera immediately
+                
+                // Process OCR in background
+                processOCRID(imageDataUrl, false, true).catch((error) => {
+                  console.error("Background OCR processing error:", error);
+                  setOcrIdProcessing(null);
+                });
                 break;
               case "ocr-card":
                 await processOCRCard(imageDataUrl);
@@ -2355,6 +2414,39 @@ export default function ZXingPDF417() {
               >
                 Try Again
               </Button>
+            </div>
+          )}
+
+          {/* OCR-ID Processing Overlay - Shows image with green check while processing */}
+          {ocrIdProcessing && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 z-50 bg-black pointer-events-auto">
+              {/* Captured Image with Green Checkmark Overlay */}
+              <div className="relative w-full max-w-lg mb-8">
+                <img 
+                  src={ocrIdProcessing.imageDataUrl} 
+                  alt="Captured ID card" 
+                  className="w-full h-auto rounded-sm"
+                />
+                {/* Green Checkmark Overlay */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="bg-green-500/95 rounded-full p-8 shadow-2xl backdrop-blur-sm">
+                    <CheckCircle className="h-32 w-32 text-white" strokeWidth={3} />
+                  </div>
+                </div>
+              </div>
+              
+              {/* Processing Message */}
+              <div className="text-center mb-8">
+                <h2 className="text-4xl font-bold text-green-400 mb-3">
+                  Processing...
+                </h2>
+                <p className="text-xl text-white/80">
+                  Extracting text from ID card
+                </p>
+                <div className="mt-4">
+                  <Loader2 className="h-8 w-8 animate-spin mx-auto text-green-400" />
+                </div>
+              </div>
             </div>
           )}
 
