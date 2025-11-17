@@ -977,7 +977,7 @@ export default function ZXingPDF417() {
               hasTorch: !!caps.torch
             });
             
-            // Main camera has both continuous focus AND torch
+            // Main camera has both continuous focus AND torch (Android preference)
             if (caps.focusMode?.includes('continuous') && caps.torch) {
               selectedDeviceId = device.deviceId;
               remoteLogger.info("ZXing PDF417: Main camera found!", {
@@ -985,6 +985,15 @@ export default function ZXingPDF417() {
                 deviceId: device.deviceId
               });
               break;
+            }
+            // iOS fallback: Accept camera with torch (even without continuous focus)
+            else if (caps.torch && !selectedDeviceId) {
+              selectedDeviceId = device.deviceId;
+              remoteLogger.info("ZXing PDF417: iOS-compatible camera selected (torch, no continuous focus)", {
+                label: device.label,
+                deviceId: device.deviceId,
+                focusModes: caps.focusMode
+              });
             }
           } catch (e) {
             // Skip cameras we can't access
