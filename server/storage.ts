@@ -1,5 +1,19 @@
 import { db } from "./db";
-import { scans, deviceInfo, type Scan, type InsertScan, type DeviceInfo, type InsertDeviceInfo } from "@shared/schema";
+import { 
+  scans, 
+  trackedDeviceTypes,
+  individualDevices,
+  type Scan, 
+  type InsertScan, 
+  type TrackedDeviceType, 
+  type InsertTrackedDeviceType,
+  type IndividualDevice,
+  type InsertIndividualDevice,
+  // Legacy aliases
+  deviceInfo,
+  type DeviceInfo, 
+  type InsertDeviceInfo 
+} from "@shared/schema";
 import { desc, eq, sql } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
@@ -13,7 +27,18 @@ export interface IStorage {
   getAllScans(limit?: number, offset?: number): Promise<Scan[]>;
   getRecentScans(limit: number, offset?: number): Promise<Scan[]>;
   
-  // Device operations
+  // Device Type operations (tracks device types by user agent)
+  upsertDeviceType(device: InsertTrackedDeviceType): Promise<TrackedDeviceType>;
+  getDeviceType(userAgent: string): Promise<TrackedDeviceType | undefined>;
+  getAllDeviceTypes(limit?: number): Promise<TrackedDeviceType[]>;
+  updateDeviceTypeInstructions(userAgent: string, instructionText: string): Promise<TrackedDeviceType | undefined>;
+  
+  // Individual Device operations (tracks unique physical devices)
+  upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice>;
+  getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined>;
+  getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
+  
+  // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
   getDeviceInfo(userAgent: string): Promise<DeviceInfo | undefined>;
   getAllDevices(limit?: number): Promise<DeviceInfo[]>;
@@ -148,6 +173,98 @@ export class DbStorage implements IStorage {
       .where(eq(deviceInfo.userAgent, userAgent))
       .returning();
     return device;
+  }
+  
+  // Device Type operations (new methods using tracked_device_types table)
+  async upsertDeviceType(device: InsertTrackedDeviceType): Promise<TrackedDeviceType> {
+    const setClause: any = {
+      lastSeen: sql`NOW()`,
+      accessCount: sql`${trackedDeviceTypes.accessCount} + 1`,
+    };
+    
+    if (device.platform !== undefined) setClause.platform = device.platform;
+    if (device.osVersion !== undefined) setClause.osVersion = device.osVersion;
+    if (device.instructionText !== undefined) setClause.instructionText = device.instructionText;
+    if (device.deviceTypeFingerprint !== undefined) setClause.deviceTypeFingerprint = device.deviceTypeFingerprint;
+    if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
+    if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
+    
+    const [result] = await db
+      .insert(trackedDeviceTypes)
+      .values(device)
+      .onConflictDoUpdate({
+        target: trackedDeviceTypes.userAgent,
+        set: setClause,
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceType(userAgent: string): Promise<TrackedDeviceType | undefined> {
+    const [device] = await db.select().from(trackedDeviceTypes).where(eq(trackedDeviceTypes.userAgent, userAgent));
+    return device;
+  }
+  
+  async getAllDeviceTypes(limit: number = 100): Promise<TrackedDeviceType[]> {
+    return db.select().from(trackedDeviceTypes)
+      .orderBy(desc(trackedDeviceTypes.lastSeen))
+      .limit(limit);
+  }
+  
+  async updateDeviceTypeInstructions(userAgent: string, instructionText: string): Promise<TrackedDeviceType | undefined> {
+    const [device] = await db
+      .update(trackedDeviceTypes)
+      .set({ instructionText })
+      .where(eq(trackedDeviceTypes.userAgent, userAgent))
+      .returning();
+    return device;
+  }
+  
+  // Individual Device operations
+  async upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice> {
+    const setClause: any = {
+      lastSeen: sql`NOW()`,
+      scanCount: sql`${individualDevices.scanCount} + 1`,
+    };
+    
+    if (device.deviceTypeId !== undefined) setClause.deviceTypeId = device.deviceTypeId;
+    if (device.individualFingerprint !== undefined) setClause.individualFingerprint = device.individualFingerprint;
+    if (device.riskScore !== undefined) setClause.riskScore = device.riskScore;
+    if (device.isFlagged !== undefined) setClause.isFlagged = device.isFlagged;
+    if (device.flagReason !== undefined) setClause.flagReason = device.flagReason;
+    
+    // Handle array fields - append new values to existing arrays
+    if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
+      setClause.cameraDeviceIds = sql`array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ${device.cameraDeviceIds}::text[])`;
+    }
+    if (device.cameraGroupIds && device.cameraGroupIds.length > 0) {
+      setClause.cameraGroupIds = sql`array_cat(COALESCE(${individualDevices.cameraGroupIds}, ARRAY[]::text[]), ${device.cameraGroupIds}::text[])`;
+    }
+    if (device.ipAddressesSeen && device.ipAddressesSeen.length > 0) {
+      setClause.ipAddressesSeen = sql`array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ${device.ipAddressesSeen}::text[])`;
+    }
+    
+    const [result] = await db
+      .insert(individualDevices)
+      .values(device)
+      .onConflictDoUpdate({
+        target: individualDevices.deviceFingerprintHash,
+        set: setClause,
+      })
+      .returning();
+    return result;
+  }
+  
+  async getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined> {
+    const [device] = await db.select().from(individualDevices)
+      .where(eq(individualDevices.deviceFingerprintHash, fingerprintHash));
+    return device;
+  }
+  
+  async getAllIndividualDevices(limit: number = 100): Promise<IndividualDevice[]> {
+    return db.select().from(individualDevices)
+      .orderBy(desc(individualDevices.lastSeen))
+      .limit(limit);
   }
 }
 
