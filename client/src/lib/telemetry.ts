@@ -49,6 +49,13 @@ export interface DeviceTelemetry {
   cameraFacing?: 'user' | 'environment';
   autofocusDuration?: number;
   captureTimestamp?: string;
+  cameraCount?: number;
+  availableCameras?: Array<{
+    deviceId: string;
+    label: string;
+    kind: string;
+    facingMode?: string;
+  }>;
   
   // Motion & orientation - Initial (when camera starts)
   initialDeviceOrientation?: { alpha: number; beta: number; gamma: number };
@@ -553,6 +560,46 @@ export class TelemetryCollector {
   }
   
   /**
+   * Enumerate all available cameras on the device
+   */
+  async enumerateCameras(): Promise<Partial<DeviceTelemetry>> {
+    try {
+      // Check if getUserMedia is supported
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        return {
+          cameraCount: 0,
+          availableCameras: [],
+        };
+      }
+      
+      // Get all media devices
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      
+      // Filter for video input devices (cameras)
+      const cameras = devices.filter(device => device.kind === 'videoinput');
+      
+      // Map to our camera info structure
+      const availableCameras = cameras.map(camera => ({
+        deviceId: camera.deviceId,
+        label: camera.label || 'Unknown Camera',
+        kind: camera.kind,
+        facingMode: undefined, // facingMode not available from enumerateDevices
+      }));
+      
+      return {
+        cameraCount: cameras.length,
+        availableCameras,
+      };
+    } catch (error) {
+      console.error('Failed to enumerate cameras:', error);
+      return {
+        cameraCount: 0,
+        availableCameras: [],
+      };
+    }
+  }
+  
+  /**
    * Collect all telemetry data (enhanced)
    */
   async collectAllTelemetry(retryAttempts: number = 0): Promise<DeviceTelemetry> {
@@ -570,6 +617,7 @@ export class TelemetryCollector {
     const storageInfo = this.collectStorageInfo();
     const location = await this.requestLocation();
     const networkInfo = this.getNetworkInfo();
+    const cameraInfo = await this.enumerateCameras();
     const avgMotion = this.getAverageMotion();
     
     return {
@@ -581,6 +629,7 @@ export class TelemetryCollector {
       ...storageInfo,
       ...location,
       ...networkInfo,
+      ...cameraInfo,
       
       // Initial motion & orientation (when camera started)
       initialDeviceOrientation: this.initialOrientationData || undefined,
