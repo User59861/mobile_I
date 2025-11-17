@@ -329,8 +329,8 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
             <div>
               <h4 className="font-semibold mb-2">Device Info</h4>
               <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                <div><strong>User Agent:</strong> {scan.userAgent}</div>
-                <div><strong>Screen:</strong> {scan.screenWidth}x{scan.screenHeight}</div>
+                <div><strong>User Agent:</strong> {scan.userAgent || 'N/A'}</div>
+                <div><strong>Screen:</strong> {scan.screenWidth && scan.screenHeight ? `${scan.screenWidth}x${scan.screenHeight}` : 'N/A'}</div>
                 <div><strong>Platform:</strong> {scan.platform || 'Unknown'}</div>
                 <div><strong>Pixel Ratio:</strong> {scan.pixelRatio || 'N/A'}</div>
                 <div><strong>Language:</strong> {scan.language || 'N/A'}</div>
@@ -338,86 +338,56 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               </div>
             </div>
             
-            {(scan.hardwareConcurrency || scan.deviceMemory || scan.maxTouchPoints !== null) && (
-              <div>
-                <h4 className="font-semibold mb-2">Hardware Fingerprinting</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.hardwareConcurrency && <div><strong>CPU Cores:</strong> {scan.hardwareConcurrency}</div>}
-                  {scan.deviceMemory && <div><strong>RAM:</strong> {scan.deviceMemory} GB</div>}
-                  {scan.maxTouchPoints !== null && <div><strong>Max Touch Points:</strong> {scan.maxTouchPoints} {scan.maxTouchPoints === 0 ? '(Desktop)' : '(Mobile/Tablet)'}</div>}
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">Hardware Fingerprinting</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>CPU Cores:</strong> {scan.hardwareConcurrency || 'N/A'}</div>
+                <div><strong>RAM:</strong> {scan.deviceMemory ? `${scan.deviceMemory} GB` : 'N/A'}</div>
+                <div><strong>Max Touch Points:</strong> {scan.maxTouchPoints !== null ? `${scan.maxTouchPoints} ${scan.maxTouchPoints === 0 ? '(Desktop)' : '(Mobile/Tablet)'}` : 'N/A'}</div>
               </div>
-            )}
+            </div>
             
-            {(scan.screenAvailWidth || scan.colorDepth || scan.viewportInnerWidth) && (
-              <div>
-                <h4 className="font-semibold mb-2">Screen Details</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.screenAvailWidth && scan.screenAvailHeight && (
-                    <div><strong>Available Screen:</strong> {scan.screenAvailWidth}x{scan.screenAvailHeight}</div>
-                  )}
-                  {scan.colorDepth && <div><strong>Color Depth:</strong> {scan.colorDepth}-bit</div>}
-                  {scan.pixelDepth && <div><strong>Pixel Depth:</strong> {scan.pixelDepth}-bit</div>}
-                  {scan.viewportInnerWidth && scan.viewportInnerHeight && (
-                    <div><strong>Viewport (Inner):</strong> {scan.viewportInnerWidth}x{scan.viewportInnerHeight}</div>
-                  )}
-                  {scan.viewportOuterWidth && scan.viewportOuterHeight && (
-                    <div><strong>Viewport (Outer):</strong> {scan.viewportOuterWidth}x{scan.viewportOuterHeight}</div>
-                  )}
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">Screen Details</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>Available Screen:</strong> {scan.screenAvailWidth && scan.screenAvailHeight ? `${scan.screenAvailWidth}x${scan.screenAvailHeight}` : 'N/A'}</div>
+                <div><strong>Color Depth:</strong> {scan.colorDepth ? `${scan.colorDepth}-bit` : 'N/A'}</div>
+                <div><strong>Pixel Depth:</strong> {scan.pixelDepth ? `${scan.pixelDepth}-bit` : 'N/A'}</div>
+                <div><strong>Viewport (Inner):</strong> {scan.viewportInnerWidth && scan.viewportInnerHeight ? `${scan.viewportInnerWidth}x${scan.viewportInnerHeight}` : 'N/A'}</div>
+                <div><strong>Viewport (Outer):</strong> {scan.viewportOuterWidth && scan.viewportOuterHeight ? `${scan.viewportOuterWidth}x${scan.viewportOuterHeight}` : 'N/A'}</div>
               </div>
-            )}
+            </div>
             
-            {(scan.webglRenderer || scan.webglVendor) && (
-              <div>
-                <h4 className="font-semibold mb-2">🔥 WebGL Fingerprinting (Strongest Device ID)</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.webglRenderer && <div><strong>GPU Renderer:</strong> {scan.webglRenderer}</div>}
-                  {scan.webglVendor && <div><strong>GPU Vendor:</strong> {scan.webglVendor}</div>}
-                  {scan.webglVersion && <div><strong>WebGL Version:</strong> {scan.webglVersion}</div>}
-                  {scan.webglMaxTextureSize && <div><strong>Max Texture Size:</strong> {scan.webglMaxTextureSize}px</div>}
-                  <div className="text-muted-foreground italic mt-1">GPU fingerprint is unique per device hardware</div>
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">🔥 WebGL Fingerprinting (Strongest Device ID)</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>GPU Renderer:</strong> {scan.webglRenderer || 'N/A'}</div>
+                <div><strong>GPU Vendor:</strong> {scan.webglVendor || 'N/A'}</div>
+                <div><strong>WebGL Version:</strong> {scan.webglVersion || 'N/A'}</div>
+                <div><strong>Max Texture Size:</strong> {scan.webglMaxTextureSize ? `${scan.webglMaxTextureSize}px` : 'N/A'}</div>
+                <div className="text-muted-foreground italic mt-1">GPU fingerprint is unique per device hardware</div>
               </div>
-            )}
+            </div>
             
-            {(scan.batteryCharging !== null || scan.batteryLevel) && (
-              <div>
-                <h4 className="font-semibold mb-2">⚡ Battery Status (Emulator Detection)</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.batteryCharging !== null && (
-                    <div><strong>Charging:</strong> {scan.batteryCharging ? 'Yes' : 'No'}</div>
-                  )}
-                  {scan.batteryLevel && (
-                    <div><strong>Battery Level:</strong> {(parseFloat(scan.batteryLevel) * 100).toFixed(0)}%</div>
-                  )}
-                  {scan.batteryChargingTime !== null && scan.batteryChargingTime !== undefined && (
-                    <div><strong>Time to Full:</strong> {scan.batteryChargingTime === Infinity ? '∞' : `${Math.floor(scan.batteryChargingTime / 60)} min`}</div>
-                  )}
-                  {scan.batteryDischargingTime !== null && scan.batteryDischargingTime !== undefined && (
-                    <div><strong>Time Remaining:</strong> {scan.batteryDischargingTime === Infinity ? '∞' : `${Math.floor(scan.batteryDischargingTime / 60)} min`}</div>
-                  )}
-                  <div className="text-muted-foreground italic mt-1">Emulators often show unrealistic battery patterns</div>
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">⚡ Battery Status (Emulator Detection)</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>Charging:</strong> {scan.batteryCharging !== null ? (scan.batteryCharging ? 'Yes' : 'No') : 'N/A'}</div>
+                <div><strong>Battery Level:</strong> {scan.batteryLevel ? `${(parseFloat(scan.batteryLevel) * 100).toFixed(0)}%` : 'N/A'}</div>
+                <div><strong>Time to Full:</strong> {scan.batteryChargingTime !== null && scan.batteryChargingTime !== undefined ? (scan.batteryChargingTime === Infinity ? '∞' : `${Math.floor(scan.batteryChargingTime / 60)} min`) : 'N/A'}</div>
+                <div><strong>Time Remaining:</strong> {scan.batteryDischargingTime !== null && scan.batteryDischargingTime !== undefined ? (scan.batteryDischargingTime === Infinity ? '∞' : `${Math.floor(scan.batteryDischargingTime / 60)} min`) : 'N/A'}</div>
+                <div className="text-muted-foreground italic mt-1">Emulators often show unrealistic battery patterns</div>
               </div>
-            )}
+            </div>
             
-            {(scan.hasLocalStorage !== null || scan.hasSessionStorage !== null || scan.hasIndexedDB !== null) && (
-              <div>
-                <h4 className="font-semibold mb-2">Storage Capabilities</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.hasLocalStorage !== null && (
-                    <div><strong>localStorage:</strong> {scan.hasLocalStorage ? '✓ Available' : '✗ Blocked'}</div>
-                  )}
-                  {scan.hasSessionStorage !== null && (
-                    <div><strong>sessionStorage:</strong> {scan.hasSessionStorage ? '✓ Available' : '✗ Blocked'}</div>
-                  )}
-                  {scan.hasIndexedDB !== null && (
-                    <div><strong>IndexedDB:</strong> {scan.hasIndexedDB ? '✓ Available' : '✗ Blocked'}</div>
-                  )}
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">Storage Capabilities</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>localStorage:</strong> {scan.hasLocalStorage !== null ? (scan.hasLocalStorage ? '✓ Available' : '✗ Blocked') : 'N/A'}</div>
+                <div><strong>sessionStorage:</strong> {scan.hasSessionStorage !== null ? (scan.hasSessionStorage ? '✓ Available' : '✗ Blocked') : 'N/A'}</div>
+                <div><strong>IndexedDB:</strong> {scan.hasIndexedDB !== null ? (scan.hasIndexedDB ? '✓ Available' : '✗ Blocked') : 'N/A'}</div>
               </div>
-            )}
+            </div>
             
             {scan.cameraResolution && (
               <div>
@@ -605,21 +575,21 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               );
             })()}
             
-            {(scan.gpsLatitude && scan.gpsLongitude) && (
-              <div>
-                <h4 className="font-semibold mb-2">GPS Location (Device Sensor)</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.gpsCity && <div><strong>City:</strong> {scan.gpsCity}</div>}
-                  {scan.gpsState && <div><strong>State:</strong> {scan.gpsState}</div>}
-                  {scan.gpsPostalCode && <div><strong>Zip Code:</strong> {scan.gpsPostalCode}</div>}
-                  {scan.gpsCountry && <div><strong>Country:</strong> {scan.gpsCountry}</div>}
-                  <div><strong>Latitude:</strong> {scan.gpsLatitude}</div>
-                  <div><strong>Longitude:</strong> {scan.gpsLongitude}</div>
-                  {scan.gpsAccuracy && <div><strong>Accuracy:</strong> ±{scan.gpsAccuracy} meters</div>}
-                  {scan.gpsAltitude && <div><strong>Altitude:</strong> {scan.gpsAltitude} meters</div>}
-                  {scan.gpsAltitudeAccuracy && <div><strong>Altitude Accuracy:</strong> ±{scan.gpsAltitudeAccuracy} meters</div>}
-                  {scan.gpsHeading && <div><strong>Heading (direction):</strong> {scan.gpsHeading}° (0=N, 90=E, 180=S, 270=W)</div>}
-                  {scan.gpsSpeed && <div><strong>Speed:</strong> {parseFloat(scan.gpsSpeed).toFixed(2)} m/s ({(parseFloat(scan.gpsSpeed) * 3.6).toFixed(1)} km/h)</div>}
+            <div>
+              <h4 className="font-semibold mb-2">GPS Location (Device Sensor)</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>City:</strong> {scan.gpsCity || 'N/A'}</div>
+                <div><strong>State:</strong> {scan.gpsState || 'N/A'}</div>
+                <div><strong>Zip Code:</strong> {scan.gpsPostalCode || 'N/A'}</div>
+                <div><strong>Country:</strong> {scan.gpsCountry || 'N/A'}</div>
+                <div><strong>Latitude:</strong> {scan.gpsLatitude || 'N/A'}</div>
+                <div><strong>Longitude:</strong> {scan.gpsLongitude || 'N/A'}</div>
+                <div><strong>Accuracy:</strong> {scan.gpsAccuracy ? `±${scan.gpsAccuracy} meters` : 'N/A'}</div>
+                <div><strong>Altitude:</strong> {scan.gpsAltitude ? `${scan.gpsAltitude} meters` : 'N/A'}</div>
+                <div><strong>Altitude Accuracy:</strong> {scan.gpsAltitudeAccuracy ? `±${scan.gpsAltitudeAccuracy} meters` : 'N/A'}</div>
+                <div><strong>Heading (direction):</strong> {scan.gpsHeading ? `${scan.gpsHeading}° (0=N, 90=E, 180=S, 270=W)` : 'N/A'}</div>
+                <div><strong>Speed:</strong> {scan.gpsSpeed ? `${parseFloat(scan.gpsSpeed).toFixed(2)} m/s (${(parseFloat(scan.gpsSpeed) * 3.6).toFixed(1)} km/h)` : 'N/A'}</div>
+                {(scan.gpsLatitude && scan.gpsLongitude) && (
                   <div className="mt-2">
                     <a
                       href={`https://www.google.com/maps?q=${scan.gpsLatitude},${scan.gpsLongitude}`}
@@ -639,43 +609,33 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                       📍 View on Google Maps
                     </a>
                   </div>
-                  <div className="text-muted-foreground italic mt-1">Precise location and movement data from GPS sensor</div>
-                </div>
+                )}
+                <div className="text-muted-foreground italic mt-1">{(scan.gpsLatitude && scan.gpsLongitude) ? 'Precise location and movement data from GPS sensor' : 'Location permission denied or unavailable'}</div>
               </div>
-            )}
+            </div>
             
-            {scan.ipAddress && (
-              <div>
-                <h4 className="font-semibold mb-2">IP Geolocation (Network-based)</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  <div><strong>IP Address:</strong> {scan.ipAddress}</div>
-                  {scan.ipCity && <div><strong>City:</strong> {scan.ipCity}</div>}
-                  {scan.ipRegion && <div><strong>Region:</strong> {scan.ipRegion}</div>}
-                  {scan.ipCountry && <div><strong>Country:</strong> {scan.ipCountry}</div>}
-                  {(scan.ipLatitude && scan.ipLongitude) && (
-                    <div><strong>Coordinates:</strong> {scan.ipLatitude}, {scan.ipLongitude}</div>
-                  )}
-                  {scan.isp && <div><strong>ISP:</strong> {scan.isp}</div>}
-                  <div className="text-muted-foreground italic mt-1">Approximate location from IP address</div>
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">IP Geolocation (Network-based)</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>IP Address:</strong> {scan.ipAddress || 'N/A'}</div>
+                <div><strong>City:</strong> {scan.ipCity || 'N/A'}</div>
+                <div><strong>Region:</strong> {scan.ipRegion || 'N/A'}</div>
+                <div><strong>Country:</strong> {scan.ipCountry || 'N/A'}</div>
+                <div><strong>Coordinates:</strong> {(scan.ipLatitude && scan.ipLongitude) ? `${scan.ipLatitude}, ${scan.ipLongitude}` : 'N/A'}</div>
+                <div><strong>ISP:</strong> {scan.isp || 'N/A'}</div>
+                <div className="text-muted-foreground italic mt-1">Approximate location from IP address</div>
               </div>
-            )}
+            </div>
             
-            {(scan.connectionType || scan.connectionDownlink || scan.connectionRtt !== null || scan.connectionSaveData !== null) && (
-              <div>
-                <h4 className="font-semibold mb-2">Network Info</h4>
-                <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {scan.connectionType && <div><strong>Connection Type:</strong> {scan.connectionType}</div>}
-                  {scan.connectionDownlink && <div><strong>Download Speed:</strong> {scan.connectionDownlink} Mbps</div>}
-                  {scan.connectionRtt !== null && scan.connectionRtt !== undefined && (
-                    <div><strong>Round-Trip Time (latency):</strong> {scan.connectionRtt}ms</div>
-                  )}
-                  {scan.connectionSaveData !== null && (
-                    <div><strong>Data Saver Mode:</strong> {scan.connectionSaveData ? 'Enabled' : 'Disabled'}</div>
-                  )}
-                </div>
+            <div>
+              <h4 className="font-semibold mb-2">Network Info</h4>
+              <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                <div><strong>Connection Type:</strong> {scan.connectionType || 'N/A'}</div>
+                <div><strong>Download Speed:</strong> {scan.connectionDownlink ? `${scan.connectionDownlink} Mbps` : 'N/A'}</div>
+                <div><strong>Round-Trip Time (latency):</strong> {scan.connectionRtt !== null && scan.connectionRtt !== undefined ? `${scan.connectionRtt}ms` : 'N/A'}</div>
+                <div><strong>Data Saver Mode:</strong> {scan.connectionSaveData !== null ? (scan.connectionSaveData ? 'Enabled' : 'Disabled') : 'N/A'}</div>
               </div>
-            )}
+            </div>
             
             {(scan.imageWidth || scan.retryAttempts !== null || scan.totalScanDuration) && (
               <div>
