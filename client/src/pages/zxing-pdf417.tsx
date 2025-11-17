@@ -289,7 +289,7 @@ export default function ZXingPDF417() {
       x: canvas.width * 0.05,
       y: canvas.height * 0.30,
       width: canvas.width * 0.90,
-      height: canvas.height * 0.40
+      height: canvas.height * 0.40 - 10
     };
     
     // Draw semi-transparent overlay outside scan region
@@ -1488,7 +1488,7 @@ export default function ZXingPDF417() {
           x: canvas.width * 0.05,
           y: canvas.height * 0.30,
           width: canvas.width * 0.90,
-          height: canvas.height * 0.40
+          height: canvas.height * 0.40 - 10
         };
         
         // Draw semi-transparent overlay outside scan region
@@ -1611,7 +1611,7 @@ export default function ZXingPDF417() {
             x: canvas.width * 0.05,
             y: canvas.height * 0.30,
             width: canvas.width * 0.90,
-            height: canvas.height * 0.40
+            height: canvas.height * 0.40 - 10
           };
           
           if (!offscreenCanvasRef.current) {
