@@ -114,8 +114,8 @@ export default function ZXingPDF417() {
   // Example mode - show sample image before starting scan
   const [showExampleMode, setShowExampleMode] = useState(false);
   
-  // Device ID for transparent canvas strategy (iOS ID #273)
-  const [individualDeviceId, setIndividualDeviceId] = useState<number | null>(null);
+  // Device TYPE ID for transparent canvas strategy (iOS ID #273)
+  const [deviceTypeId, setDeviceTypeId] = useState<number | null>(null);
   
   const { toast } = useToast();
 
@@ -139,24 +139,34 @@ export default function ZXingPDF417() {
     errorMessage: string;
   } | null>(null);
 
-  // Check device ID on mount to determine canvas strategy
+  // Get device type ID on mount to determine canvas strategy
   useEffect(() => {
-    const checkDeviceId = async () => {
+    const getDeviceTypeId = async () => {
       try {
-        const components = await collectFingerprintComponents();
-        const hash = await generateDeviceFingerprintHash(components);
+        const userAgent = navigator.userAgent;
         
-        if (hash) {
-          const deviceId = await getCurrentDeviceId(hash);
-          setIndividualDeviceId(deviceId);
-          console.log("Device ID detected:", deviceId);
+        // Check/create device type in database
+        const response = await fetch('/api/devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userAgent,
+            deviceType: /iPhone|iPad|iPod/.test(userAgent) ? 'iOS' : 'Unknown',
+            platform: 'Unknown'
+          })
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          setDeviceTypeId(data.id);
+          console.log("Device Type ID detected:", data.id);
         }
       } catch (error) {
-        console.error("Error checking device ID:", error);
+        console.error("Error getting device type ID:", error);
       }
     };
     
-    checkDeviceId();
+    getDeviceTypeId();
   }, []);
 
   useEffect(() => {
@@ -2497,12 +2507,12 @@ export default function ZXingPDF417() {
   };
 
   return (
-    <div className={`fixed inset-0 flex flex-col ${individualDeviceId === 273 ? 'bg-transparent' : 'bg-black'}`}>
+    <div className={`fixed inset-0 flex flex-col ${deviceTypeId === 273 ? 'bg-transparent' : 'bg-black'}`}>
       {/* Fullscreen Camera View */}
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className={`absolute inset-0 ${individualDeviceId === 273 ? 'bg-transparent' : 'bg-black'}`}
+          className={`absolute inset-0 ${deviceTypeId === 273 ? 'bg-transparent' : 'bg-black'}`}
           data-testid="video-container"
         >
           <video
