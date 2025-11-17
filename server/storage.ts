@@ -315,13 +315,13 @@ export class DbStorage implements IStorage {
     
     // Handle array fields - append new values to existing arrays
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
-      setClause.cameraDeviceIds = sql`array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ${device.cameraDeviceIds}::text[])`;
+      setClause.cameraDeviceIds = sql`array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraDeviceIds.map(id => sql`${id}`), sql`, `)}]::text[])`;
     }
     if (device.cameraGroupIds && device.cameraGroupIds.length > 0) {
-      setClause.cameraGroupIds = sql`array_cat(COALESCE(${individualDevices.cameraGroupIds}, ARRAY[]::text[]), ${device.cameraGroupIds}::text[])`;
+      setClause.cameraGroupIds = sql`array_cat(COALESCE(${individualDevices.cameraGroupIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraGroupIds.map(id => sql`${id}`), sql`, `)}]::text[])`;
     }
     if (device.ipAddressesSeen && device.ipAddressesSeen.length > 0) {
-      setClause.ipAddressesSeen = sql`array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ${device.ipAddressesSeen}::text[])`;
+      setClause.ipAddressesSeen = sql`array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ARRAY[${sql.join(device.ipAddressesSeen.map(id => sql`${id}`), sql`, `)}]::text[])`;
     }
     
     const [result] = await db
