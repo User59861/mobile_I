@@ -2718,7 +2718,7 @@ export default function ZXingPDF417() {
                 className="absolute z-50 pointer-events-none"
                 style={{
                   left: '5%',
-                  top: 'calc(30% - 155px)', // Position above the green box and instruction text
+                  top: 'calc(30% - 180px)', // Position above the green box and instruction text
                   width: '90%',
                 }}
               >
