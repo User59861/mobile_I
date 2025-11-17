@@ -67,6 +67,7 @@ export default function ZXingPDF417() {
   const [selectedUseCase, setSelectedUseCase] = useState<UseCase>("pdf417");
   const [isProcessing, setIsProcessing] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
+  const [showCaptureFlash, setShowCaptureFlash] = useState(false);
   const [pendingScan, setPendingScan] = useState<{
     imageDataUrl: string;
     text: string;
@@ -538,6 +539,7 @@ export default function ZXingPDF417() {
           text,
           format,
           parsedFields,
+          useCase: 'pdf417',
           attempt: attempt - 1,
           telemetryData
         });
@@ -553,6 +555,10 @@ export default function ZXingPDF417() {
         
         setRetryAttempt(0);
         setIsProcessing(false);
+        
+        // SUCCESS - stop camera and show confirmation screen
+        stopCamera();
+        
         return true;
       }
     } catch (error) {
@@ -1055,10 +1061,15 @@ export default function ZXingPDF417() {
             );
             
             const imageDataUrl = offscreenCanvas.toDataURL('image/png');
-            setCapturedImage(imageDataUrl);
-            setCaptureCount(attemptNumber);
             
-            remoteLogger.info("ZXing PDF417: Single image captured!", {
+            // Show yellow flash overlay for 150ms to indicate capture
+            setShowCaptureFlash(true);
+            setTimeout(() => setShowCaptureFlash(false), 150);
+            
+            // DO NOT show captured image - keep viewfinder running
+            // Process in background silently
+            
+            remoteLogger.info("ZXing PDF417: Processing capture in background", {
               imageSize: `${offscreenCanvas.width}x${offscreenCanvas.height}`,
               dataUrlLength: imageDataUrl.length,
               attempt: attemptNumber
@@ -1071,38 +1082,41 @@ export default function ZXingPDF417() {
               case "pdf417":
                 success = await processPDF417(imageDataUrl, attemptNumber);
                 
-                // If PDF417 failed and we have attempts left, retry
+                // If PDF417 failed and we have attempts left, retry SILENTLY
                 if (!success && attemptNumber < 5) {
                   setRetryAttempt(attemptNumber);
-                  toast({
-                    title: `Attempt ${attemptNumber}/5 Failed`,
-                    description: `Retrying... Please hold barcode steady`,
-                  });
+                  
+                  // NO toast notification - silent retry
+                  remoteLogger.info(`PDF417 decode failed - silent retry ${attemptNumber}/5`);
                   
                   // Wait 3 seconds for autofocus, then try again
                   setTimeout(() => {
                     captureAndProcess(attemptNumber + 1);
                   }, 3000);
-                  return; // Don't stop camera yet
+                  return; // Don't stop camera - keep viewfinder running
                 } else if (!success && attemptNumber >= 5) {
-                  // All attempts exhausted
+                  // All attempts exhausted - only NOW show error
                   toast({
                     title: "❌ Decode Failed",
                     description: "Could not decode barcode after 5 attempts. Please ensure barcode is clear and well-lit.",
                     variant: "destructive",
                   });
                   setRetryAttempt(0);
+                  stopCamera();
                 }
                 break;
               case "ocr-id":
                 await processOCRID(imageDataUrl);
+                stopCamera(); // Only stop for OCR scans
                 break;
               case "ocr-card":
                 await processOCRCard(imageDataUrl);
+                stopCamera(); // Only stop for OCR scans
                 break;
             }
             
-            stopCamera();
+            // For PDF417, camera is stopped in success/failure handlers
+            // For OCR, camera is stopped after processing
           }
         }
       };
@@ -1439,32 +1453,11 @@ export default function ZXingPDF417() {
             </div>
           )}
 
-          {/* Captured Image Display */}
-          {capturedImage && (
-            <div className="absolute inset-0 flex items-center justify-center p-4 z-50 bg-black/90 pointer-events-none">
-              <div className="max-w-full max-h-full flex flex-col items-center gap-4">
-                <div className="text-white text-lg font-bold">
-                  Captured Frame #{captureCount}
-                </div>
-                <img 
-                  src={capturedImage} 
-                  alt="Captured region" 
-                  className="max-w-full max-h-[80vh] object-contain border-4 border-green-500"
-                />
-                <div className="text-white text-sm flex items-center gap-2">
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {selectedUseCase === "pdf417" && retryAttempt > 0 
-                        ? `Processing... (Attempt ${retryAttempt + 1}/5)` 
-                        : "Processing..."}
-                    </>
-                  ) : (
-                    "Captured image"
-                  )}
-                </div>
-              </div>
-            </div>
+          {/* Yellow Flash Overlay - Brief visual feedback when capturing image */}
+          {showCaptureFlash && (
+            <div 
+              className="absolute inset-0 z-40 pointer-events-none bg-yellow-400/40"
+            />
           )}
 
           {/* Live Data Overlay */}
