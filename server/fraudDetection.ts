@@ -426,6 +426,46 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
     });
     hardwareScore += 5;
   }
+
+  if (scan.cameraCount === 0 && (scan.platform === 'iOS' || scan.platform === 'Android')) {
+    flags.push({
+      type: 'camera_mismatch',
+      severity: 'critical',
+      description: 'Mobile device with no cameras detected - likely desktop spoofing mobile',
+      details: {
+        platform: scan.platform,
+        cameraCount: scan.cameraCount,
+        availableCameras: scan.availableCameras,
+      },
+    });
+    hardwareScore += 25;
+  }
+
+  if (scan.cameraCount && scan.cameraCount > 5) {
+    flags.push({
+      type: 'camera_mismatch',
+      severity: 'medium',
+      description: `Unusual camera count: ${scan.cameraCount} cameras detected`,
+      details: {
+        cameraCount: scan.cameraCount,
+        availableCameras: scan.availableCameras,
+      },
+    });
+    hardwareScore += 10;
+  }
+
+  if (scan.cameraFacing === 'user' && (scan.platform === 'iOS' || scan.platform === 'Android')) {
+    flags.push({
+      type: 'camera_mismatch',
+      severity: 'low',
+      description: 'Using front-facing camera for ID scanning - unusual behavior',
+      details: {
+        cameraFacing: scan.cameraFacing,
+        platform: scan.platform,
+      },
+    });
+    hardwareScore += 5;
+  }
   
   emulatorScore = Math.min(50, emulatorScore);
   locationScore = Math.min(30, locationScore);
