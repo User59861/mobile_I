@@ -2702,14 +2702,14 @@ export default function ZXingPDF417() {
                 height: '40%',
               }}
             >
-              {/* Example Image - 90% size of container */}
+              {/* Example Image - 95% size of container */}
               <img 
                 src={exampleTexasDL}
                 alt="Example Texas Driver License"
                 className="object-contain"
                 style={{
-                  width: '90%',
-                  height: '90%',
+                  width: '95%',
+                  height: '95%',
                 }}
               />
               
