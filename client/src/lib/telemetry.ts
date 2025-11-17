@@ -594,6 +594,12 @@ export class TelemetryCollector {
         console.warn('Camera permission denied, limited fingerprint data available:', permErr);
       }
       
+      // iOS Safari needs a moment to enumerate all cameras after permission
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      if (isIOS) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      
       // Get all media devices
       const devices = await navigator.mediaDevices.enumerateDevices();
       

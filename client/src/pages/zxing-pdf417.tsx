@@ -1586,11 +1586,21 @@ export default function ZXingPDF417() {
       let allCameraCapabilities: any[] = [];
       
       try {
+        // iOS Safari needs a moment after camera permission to enumerate all cameras
+        // Without this delay, it often returns only 1 camera instead of the full list
+        if (deviceType === 'iOS') {
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        
         const allDevices = await navigator.mediaDevices.enumerateDevices();
         const videoInputs = allDevices.filter(d => d.kind === 'videoinput');
         cameraCount = videoInputs.length;
         
-        remoteLogger.info("trackDeviceCapabilities: Enumerating all cameras", { totalCameras: cameraCount });
+        remoteLogger.info("trackDeviceCapabilities: Enumerating all cameras", { 
+          totalCameras: cameraCount,
+          isIOS: deviceType === 'iOS',
+          usedDelay: deviceType === 'iOS'
+        });
         
         // For each camera, collect full fingerprint data (deviceId, groupId, label, kind)
         // Note: We can't get capabilities without opening streams, so we'll collect what's available from enumeration
