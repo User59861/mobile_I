@@ -481,10 +481,10 @@ export default function ZXingPDF417() {
         useCase,
         rawText: rawText || null,
         imageUrl: imageUrl || null, // Store GCS URL instead of base64
-        parsedFields: parsedFields ? JSON.stringify(parsedFields) : null,
+        parsedFields: parsedFields || null, // JSONB expects object, not string
         ocrText: ocrText || null,
-        cardData: cardData ? JSON.stringify(cardData) : null,
-        apiResponse: apiResponse ? JSON.stringify(apiResponse) : null,
+        cardData: cardData || null, // JSONB expects object, not string
+        apiResponse: apiResponse || null, // JSONB expects object, not string
         apiProvider,
         isSuccessful,
         
