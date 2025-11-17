@@ -772,6 +772,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete individual device
+  app.delete("/api/individual-devices/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid device ID" });
+      }
+      
+      const success = await storage.deleteIndividualDevice(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Individual device not found" });
+      }
+      
+      res.json({ success: true, message: "Individual device deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting individual device:", error);
+      res.status(500).json({ 
+        error: "Failed to delete individual device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Fraud detection endpoints
   
   // Get fraud analysis for all scans

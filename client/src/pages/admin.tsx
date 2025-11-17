@@ -1477,6 +1477,26 @@ export default function Admin() {
   const [activeTab, setActiveTab] = useState("scans");
   const { toast } = useToast();
 
+  const deleteIndividualDeviceMutation = useMutation({
+    mutationFn: async (deviceId: number) => {
+      return await apiRequest('DELETE', `/api/individual-devices/${deviceId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+      toast({
+        title: "Device deleted",
+        description: "The individual device has been removed successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const { data: deviceData, isLoading: devicesLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
     queryKey: ['/api/devices'],
   });
@@ -1912,18 +1932,49 @@ export default function Admin() {
                               </span>
                             </TableCell>
                             <TableCell>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedIndividualDevice(device);
-                                  setIndividualDeviceDetailOpen(true);
-                                }}
-                                data-testid={`button-view-individual-device-${device.id}`}
-                              >
-                                <Eye className="w-4 h-4 mr-2" />
-                                View Details
-                              </Button>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedIndividualDevice(device);
+                                    setIndividualDeviceDetailOpen(true);
+                                  }}
+                                  data-testid={`button-view-individual-device-${device.id}`}
+                                >
+                                  <Eye className="w-4 h-4 mr-2" />
+                                  View Details
+                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      data-testid={`button-delete-individual-device-${device.id}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Delete Individual Device</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Are you sure you want to delete this individual device (ID: {device.id})?
+                                        This action cannot be undone and will permanently remove the device record.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => deleteIndividualDeviceMutation.mutate(device.id)}
+                                        data-testid="button-confirm-delete"
+                                      >
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}

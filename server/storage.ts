@@ -56,6 +56,7 @@ export interface IStorage {
   upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice>;
   getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined>;
   getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
+  deleteIndividualDevice(id: number): Promise<boolean>;
   
   // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
@@ -374,6 +375,11 @@ export class DbStorage implements IStorage {
       .limit(limit);
     
     return results;
+  }
+  
+  async deleteIndividualDevice(id: number): Promise<boolean> {
+    const result = await db.delete(individualDevices).where(eq(individualDevices.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 }
 
