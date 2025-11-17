@@ -58,6 +58,7 @@ export class DbStorage implements IStorage {
         userAgent: scans.userAgent,
         platform: scans.platform,
         retryAttempts: scans.retryAttempts,
+        totalScanDuration: scans.totalScanDuration,
         isSuccessful: scans.isSuccessful,
         errorMessage: scans.errorMessage,
       })
