@@ -125,20 +125,13 @@ export default function Dynamsoft30() {
       // Create CameraView with transparent styling (iOS ID #273)
       if (!cameraViewRef.current && containerRef.current) {
         cameraViewRef.current = await CameraView.createInstance(containerRef.current);
-        await new Promise(resolve => setTimeout(resolve, 500));
         
-        // Apply transparent canvas strategy
-        const uiElement = cameraViewRef.current.getUIElement();
-        if (uiElement) {
-          uiElement.style.backgroundColor = 'transparent';
-          // Find and make video/canvas elements transparent
-          const videoElements = uiElement.querySelectorAll('video, canvas');
-          videoElements.forEach((el: any) => {
-            if (el.tagName === 'CANVAS') {
-              el.style.backgroundColor = 'transparent';
-            }
-          });
-        }
+        // CRITICAL: Disable scan region mask to achieve transparency (iOS ID #273)
+        // The Dynamsoft SDK continuously repaints a black mask via dce.ui.xml template
+        // Setting this to false prevents the black background from being drawn
+        cameraViewRef.current.setScanRegionMaskVisible(false);
+        
+        await new Promise(resolve => setTimeout(resolve, 500));
       }
 
       if (!cameraEnhancerRef.current && cameraViewRef.current) {
