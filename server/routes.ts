@@ -363,6 +363,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get fraud analysis for a specific scan
+  app.get("/api/fraud-analysis/:scanId", async (req, res) => {
+    try {
+      const { scanId } = req.params;
+      const scan = await storage.getScan(scanId);
+      
+      if (!scan) {
+        return res.status(404).json({ error: "Scan not found" });
+      }
+      
+      const analyses = analyzeScans([scan]);
+      const analysis = analyses[0];
+      
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error analyzing scan for fraud:", error);
+      res.status(500).json({ 
+        error: "Failed to analyze scan",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Get device fingerprint grouping
   app.get("/api/fraud-analysis/fingerprints", async (req, res) => {
     try {

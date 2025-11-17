@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan } from "@shared/schema";
@@ -284,6 +284,7 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
             <TabsTrigger value="raw">Raw Data</TabsTrigger>
             <TabsTrigger value="image">Image</TabsTrigger>
             <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
+            <TabsTrigger value="fraud">Fraud Detection</TabsTrigger>
           </TabsList>
           
           <TabsContent value="fields" className="space-y-3">
@@ -666,6 +667,152 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               </div>
             )}
           </TabsContent>
+          
+          <TabsContent value="fraud" className="space-y-4">
+            {(() => {
+              const { data: fraudAnalysis, isLoading: fraudLoading } = useQuery<FraudAnalysis>({
+                queryKey: ['/api/fraud-analysis', displayScan.scanId],
+                enabled: open,
+              });
+
+              if (fraudLoading) {
+                return (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Analyzing scan for fraud patterns...
+                  </div>
+                );
+              }
+
+              if (!fraudAnalysis) {
+                return (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No fraud analysis available
+                  </div>
+                );
+              }
+
+              return (
+                <>
+                  <div>
+                    <h4 className="font-semibold mb-2">Device Information</h4>
+                    <div className="bg-muted p-3 rounded-md space-y-2">
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Manufacturer:</span>
+                          <span className="ml-2 font-medium">{fraudAnalysis.deviceInfo.manufacturer}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Model:</span>
+                          <span className="ml-2 font-medium">{fraudAnalysis.deviceInfo.model}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">OS:</span>
+                          <span className="ml-2 font-medium">{fraudAnalysis.deviceInfo.osVersion}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Browser:</span>
+                          <span className="ml-2 font-medium">{fraudAnalysis.deviceInfo.browserName} {fraudAnalysis.deviceInfo.browserVersion}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Form Factor:</span>
+                          <span className="ml-2 font-medium capitalize">{fraudAnalysis.deviceInfo.formFactor}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-2">Risk Assessment</h4>
+                    <div className="bg-muted p-4 rounded-md">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-lg font-semibold">Risk Score:</span>
+                        <div className="flex items-center gap-3">
+                          <Badge 
+                            variant={
+                              fraudAnalysis.riskScore >= 75 ? 'destructive' : 
+                              fraudAnalysis.riskScore >= 50 ? 'default' : 
+                              fraudAnalysis.riskScore >= 25 ? 'secondary' : 
+                              'outline'
+                            }
+                            className="text-lg px-4 py-1"
+                          >
+                            {fraudAnalysis.riskScore}/100
+                          </Badge>
+                          {fraudAnalysis.isHighRisk && (
+                            <Badge variant="destructive" className="gap-1">
+                              <AlertTriangle className="w-3 h-3" />
+                              High Risk
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {fraudAnalysis.isHighRisk 
+                          ? 'This scan has been flagged as high risk and requires review.' 
+                          : 'This scan appears to be within normal parameters.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {fraudAnalysis.flags.length > 0 ? (
+                    <div>
+                      <h4 className="font-semibold mb-2">Anomaly Flags ({fraudAnalysis.flags.length})</h4>
+                      <div className="space-y-3">
+                        {fraudAnalysis.flags.map((flag, idx) => (
+                          <div key={idx} className="p-3 border rounded-md">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Badge variant={
+                                flag.severity === 'critical' ? 'destructive' :
+                                flag.severity === 'high' ? 'default' :
+                                flag.severity === 'medium' ? 'secondary' :
+                                'outline'
+                              }>
+                                {flag.severity.toUpperCase()}
+                              </Badge>
+                              <span className="font-medium">{flag.type.replace(/_/g, ' ').toUpperCase()}</span>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-2">{flag.description}</p>
+                            {flag.details && (
+                              <details className="mt-2">
+                                <summary className="text-xs text-muted-foreground cursor-pointer hover:underline">
+                                  View technical details
+                                </summary>
+                                <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto">
+                                  {JSON.stringify(flag.details, null, 2)}
+                                </pre>
+                              </details>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900 rounded-md p-4">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                        <span className="font-medium text-green-900 dark:text-green-100">
+                          No anomalies detected
+                        </span>
+                      </div>
+                      <p className="text-sm text-green-700 dark:text-green-300 mt-1">
+                        This scan passed all fraud detection checks.
+                      </p>
+                    </div>
+                  )}
+
+                  <div>
+                    <h4 className="font-semibold mb-2">Device Fingerprint</h4>
+                    <code className="text-xs bg-muted p-3 rounded block overflow-x-auto">
+                      {fraudAnalysis.deviceFingerprint}
+                    </code>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Unique identifier based on hardware and software characteristics
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
+          </TabsContent>
         </Tabs>
       </DialogContent>
     </Dialog>
@@ -679,12 +826,22 @@ interface FraudFlag {
   details?: Record<string, any>;
 }
 
+interface FraudDeviceInfo {
+  manufacturer: string;
+  model: string;
+  osVersion: string;
+  browserName: string;
+  browserVersion: string;
+  formFactor: 'mobile' | 'tablet' | 'desktop' | 'unknown';
+}
+
 interface FraudAnalysis {
   scanId: string;
   riskScore: number;
   flags: FraudFlag[];
   deviceFingerprint: string;
   isHighRisk: boolean;
+  deviceInfo: FraudDeviceInfo;
 }
 
 interface FraudAnalysisResponse {
