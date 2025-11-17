@@ -702,7 +702,8 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
             <div>
               <h4 className="font-semibold mb-2">IP Geolocation (Network-based)</h4>
               <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                <div><strong>IP Address:</strong> {displayScan.ipAddress || 'N/A'}</div>
+                <div><strong>Client IP:</strong> {displayScan.ipAddress || 'N/A'}</div>
+                <div><strong>Server IP:</strong> {displayScan.serverIp || 'N/A'} {displayScan.serverIp && displayScan.ipAddress && displayScan.serverIp !== displayScan.ipAddress ? <span className="text-yellow-600 dark:text-yellow-400">(differs from client)</span> : ''}</div>
                 <div><strong>City:</strong> {displayScan.ipCity || 'N/A'}</div>
                 <div><strong>Region:</strong> {displayScan.ipRegion || 'N/A'}</div>
                 <div><strong>Country:</strong> {displayScan.ipCountry || 'N/A'}</div>
