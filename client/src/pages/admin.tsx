@@ -1516,6 +1516,7 @@ export default function Admin() {
                           <TableHead>Type</TableHead>
                           <TableHead>Device</TableHead>
                           <TableHead>Device Type</TableHead>
+                          <TableHead>Individual Device</TableHead>
                           <TableHead>Attempts</TableHead>
                           <TableHead>Duration</TableHead>
                           <TableHead>Actions</TableHead>
@@ -1573,6 +1574,15 @@ export default function Admin() {
                                   </span>
                                 )}
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              {scan.individualDeviceId ? (
+                                <Badge variant="secondary" data-testid={`badge-individual-device-id-${scan.id}`}>
+                                  ID #{scan.individualDeviceId}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
                             </TableCell>
                             <TableCell>
                               {scan.retryAttempts !== null ? (
