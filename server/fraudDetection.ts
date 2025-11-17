@@ -294,6 +294,20 @@ function generateDeviceFingerprint(scan: Scan): string {
     scan.screenHeight?.toString() || '',
     scan.platform || '',
   ];
+  
+  // Add camera deviceIds to fingerprint (strongest identifier)
+  if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+    const cameraIds = scan.cameraFingerprints
+      .map((cam: any) => cam.deviceId)
+      .filter(Boolean)
+      .sort()
+      .join(',');
+    
+    if (cameraIds) {
+      parts.push(cameraIds);
+    }
+  }
+  
   return parts.filter(p => p).join('|');
 }
 
@@ -482,7 +496,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
       details: {
         platform: scan.platform,
         cameraCount: scan.cameraCount,
-        availableCameras: scan.availableCameras,
+        cameraFingerprints: scan.cameraFingerprints,
       },
     });
     hardwareScore += 25;
@@ -495,7 +509,7 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
       description: `Unusual camera count: ${scan.cameraCount} cameras detected`,
       details: {
         cameraCount: scan.cameraCount,
-        availableCameras: scan.availableCameras,
+        cameraFingerprints: scan.cameraFingerprints,
       },
     });
     hardwareScore += 10;
@@ -512,6 +526,70 @@ export function analyzeScan(scan: Scan): FraudAnalysis {
       },
     });
     hardwareScore += 5;
+  }
+  
+  // Enhanced camera fingerprint analysis
+  if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
+    const fingerprints = scan.cameraFingerprints as any[];
+    
+    // Check for duplicate deviceIds (fraud attempt)
+    // This works across all platforms and is a strong fraud indicator
+    const deviceIds = fingerprints.map(cam => cam.deviceId).filter(Boolean);
+    const uniqueDeviceIds = new Set(deviceIds);
+    
+    if (deviceIds.length > 0 && uniqueDeviceIds.size < deviceIds.length) {
+      flags.push({
+        type: 'camera_mismatch',
+        severity: 'critical',
+        description: 'Duplicate camera deviceIds detected - fraud attempt',
+        details: {
+          totalCameras: deviceIds.length,
+          uniqueCameras: uniqueDeviceIds.size,
+        },
+      });
+      hardwareScore += 25;
+    }
+    
+    // INCONSISTENCY checks (only flag when SOME cameras have data but others don't)
+    // This avoids false positives on iOS Safari which consistently lacks capabilities/groupId
+    if (fingerprints.length > 1) {
+      const camerasWithCapabilities = fingerprints.filter(cam => cam.capabilities && Object.keys(cam.capabilities).length > 0);
+      const camerasWithoutCapabilities = fingerprints.filter(cam => !cam.capabilities || Object.keys(cam.capabilities).length === 0);
+      
+      // Only flag if there's INCONSISTENCY (some have capabilities, some don't)
+      if (camerasWithCapabilities.length > 0 && camerasWithoutCapabilities.length > 0) {
+        flags.push({
+          type: 'camera_mismatch',
+          severity: 'high',
+          description: 'Inconsistent camera capabilities - some cameras report data while others do not',
+          details: {
+            platform: scan.platform,
+            totalCameras: fingerprints.length,
+            camerasWithCapabilities: camerasWithCapabilities.length,
+            camerasWithoutCapabilities: camerasWithoutCapabilities.length,
+          },
+        });
+        hardwareScore += 20;
+      }
+      
+      // Similarly for groupId - only flag inconsistency
+      const camerasWithGroupId = fingerprints.filter(cam => cam.groupId && cam.groupId !== '');
+      const camerasWithoutGroupId = fingerprints.filter(cam => !cam.groupId || cam.groupId === '');
+      
+      if (camerasWithGroupId.length > 0 && camerasWithoutGroupId.length > 0) {
+        flags.push({
+          type: 'camera_mismatch',
+          severity: 'medium',
+          description: 'Inconsistent groupId metadata - some cameras have groupId while others do not',
+          details: {
+            totalCameras: fingerprints.length,
+            camerasWithGroupId: camerasWithGroupId.length,
+            camerasWithoutGroupId: camerasWithoutGroupId.length,
+          },
+        });
+        hardwareScore += 10;
+      }
+    }
   }
   
   emulatorScore = Math.min(50, emulatorScore);
@@ -575,6 +653,34 @@ export function groupByDeviceFingerprint(scans: Scan[]): DeviceFingerprintGroup[
     const uniqueGPUs = new Set(groupScans.map((s: Scan) => s.webglRenderer).filter(Boolean));
     if (uniqueGPUs.size > 1) {
       inconsistencies.push(`GPU changed: ${Array.from(uniqueGPUs).join(', ')}`);
+    }
+    
+    // Check for camera fingerprint inconsistencies
+    const cameraCounts = groupScans
+      .map((s: Scan) => s.cameraCount)
+      .filter((count): count is number => typeof count === 'number');
+    
+    const uniqueCameraCounts = new Set(cameraCounts);
+    if (uniqueCameraCounts.size > 1) {
+      inconsistencies.push(`Camera count changed: ${Array.from(uniqueCameraCounts).join(', ')}`);
+    }
+    
+    // Check for different camera deviceIds within same device fingerprint
+    const cameraFingerprintSets = groupScans
+      .filter((s: Scan) => s.cameraFingerprints && Array.isArray(s.cameraFingerprints))
+      .map((s: Scan) => {
+        const fingerprints = s.cameraFingerprints as any[];
+        return fingerprints
+          .map(cam => cam.deviceId)
+          .filter(Boolean)
+          .sort()
+          .join(',');
+      })
+      .filter(Boolean);
+    
+    const uniqueCameraIdSets = new Set(cameraFingerprintSets);
+    if (cameraFingerprintSets.length > 0 && uniqueCameraIdSets.size > 1) {
+      inconsistencies.push(`Camera deviceIds changed: ${uniqueCameraIdSets.size} different camera configurations`);
     }
 
     const analyses = groupScans.map(analyzeScan);
