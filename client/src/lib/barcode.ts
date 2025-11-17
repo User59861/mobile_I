@@ -26,9 +26,8 @@ if (typeof window !== 'undefined') {
   }, 1000);
 }
 
-// Initialize the license (using public trial license for demo)
-// Users can replace with their own license key
-export const LICENSE_KEY = "DLS2eyJoYW5kc2hha2VDb2RlIjoiMjAwMDAxLTE2NDk4Mjk3OTI2MzUiLCJvcmdhbml6YXRpb25JRCI6IjIwMDAwMSIsInNlc3Npb25QYXNzd29yZCI6IndTcGR6Vm05WDJrcEQ5YUoifQ==";
+// Initialize the license (production license)
+export const LICENSE_KEY = "DLS2eyJoYW5kc2hha2VDb2RlIjoiMTA0ODE3NjEwLU1UQTBPREUzTmpFd0xYZGxZaTFVY21saGJGQnliMm8iLCJtYWluU2VydmVyVVJMIjoiaHR0cHM6Ly9tZGxzLmR5bmFtc29mdG9ubGluZS5jb20iLCJvcmdhbml6YXRpb25JRCI6IjEwNDgxNzYxMCIsInN0YW5kYnlTZXJ2ZXJVUkwiOiJodHRwczovL3NkbHMuZHluYW1zb2Z0b25saW5lLmNvbSIsImNoZWNrQ29kZSI6LTEwNDM2Mjc3Njd9";
 
 let licenseInitialized = false;
 
