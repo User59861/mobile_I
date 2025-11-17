@@ -264,9 +264,21 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
               </div>
             )}
             
+            {(scan.gpsLatitude && scan.gpsLongitude) && (
+              <div>
+                <h4 className="font-semibold mb-2">GPS Location (Device Sensor)</h4>
+                <div className="bg-muted p-3 rounded space-y-1 text-xs">
+                  <div><strong>Latitude:</strong> {scan.gpsLatitude}</div>
+                  <div><strong>Longitude:</strong> {scan.gpsLongitude}</div>
+                  {scan.gpsAccuracy && <div><strong>Accuracy:</strong> ±{scan.gpsAccuracy} meters</div>}
+                  <div className="text-muted-foreground italic mt-1">Precise location from device GPS sensor</div>
+                </div>
+              </div>
+            )}
+            
             {scan.ipAddress && (
               <div>
-                <h4 className="font-semibold mb-2">IP Geolocation</h4>
+                <h4 className="font-semibold mb-2">IP Geolocation (Network-based)</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
                   <div><strong>IP Address:</strong> {scan.ipAddress}</div>
                   {scan.ipCity && <div><strong>City:</strong> {scan.ipCity}</div>}
@@ -276,18 +288,16 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                     <div><strong>Coordinates:</strong> {scan.ipLatitude}, {scan.ipLongitude}</div>
                   )}
                   {scan.isp && <div><strong>ISP:</strong> {scan.isp}</div>}
+                  <div className="text-muted-foreground italic mt-1">Approximate location from IP address</div>
                 </div>
               </div>
             )}
             
-            {(scan.gpsLatitude || scan.connectionType) && (
+            {scan.connectionType && (
               <div>
-                <h4 className="font-semibold mb-2">Location & Network</h4>
+                <h4 className="font-semibold mb-2">Network Info</h4>
                 <div className="bg-muted p-3 rounded space-y-1 text-xs">
-                  {(scan.gpsLatitude && scan.gpsLongitude) && (
-                    <div><strong>GPS:</strong> {scan.gpsLatitude}, {scan.gpsLongitude} (±{scan.gpsAccuracy}m)</div>
-                  )}
-                  {scan.connectionType && <div><strong>Connection:</strong> {scan.connectionType}</div>}
+                  <div><strong>Connection Type:</strong> {scan.connectionType}</div>
                 </div>
               </div>
             )}
