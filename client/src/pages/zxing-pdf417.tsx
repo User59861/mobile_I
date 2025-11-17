@@ -1348,15 +1348,48 @@ export default function ZXingPDF417() {
         console.log("[ZXing PDF417] Video element size:", videoRef.current.videoWidth, "x", videoRef.current.videoHeight);
         
         // iOS PDF417 optimization: Prompt for landscape if in portrait mode
+        // Use screen/window orientation as initial check (video dimensions may be 0)
         if (isIOS && selectedUseCase === "pdf417") {
-          const isPortrait = videoRef.current.videoHeight > videoRef.current.videoWidth;
-          setShowLandscapePrompt(isPortrait);
+          // Check screen orientation first (more reliable than video dimensions during init)
+          const checkInitialOrientation = () => {
+            // Try screen.orientation API first (most accurate)
+            if (window.screen?.orientation?.type) {
+              const isPortrait = window.screen.orientation.type.includes('portrait');
+              setShowLandscapePrompt(isPortrait);
+              
+              remoteLogger.info("iOS orientation detected", {
+                type: window.screen.orientation.type,
+                isPortrait,
+                showingPrompt: isPortrait
+              });
+            }
+            // Fallback to window dimensions
+            else {
+              const isPortrait = window.innerHeight > window.innerWidth;
+              setShowLandscapePrompt(isPortrait);
+              
+              remoteLogger.info("iOS orientation detected (window fallback)", {
+                windowSize: `${window.innerWidth}x${window.innerHeight}`,
+                isPortrait,
+                showingPrompt: isPortrait
+              });
+            }
+          };
           
-          if (isPortrait) {
-            remoteLogger.info("iOS detected in portrait mode - prompting for landscape", {
-              videoSize: `${videoRef.current.videoWidth}x${videoRef.current.videoHeight}`
-            });
-          }
+          checkInitialOrientation();
+          
+          // Also check when video metadata loads (dimensions become available)
+          videoRef.current.addEventListener('loadedmetadata', () => {
+            if (videoRef.current && videoRef.current.videoWidth && videoRef.current.videoHeight) {
+              const isPortrait = videoRef.current.videoHeight > videoRef.current.videoWidth;
+              setShowLandscapePrompt(isPortrait);
+              
+              remoteLogger.info("iOS orientation updated from video dimensions", {
+                videoSize: `${videoRef.current.videoWidth}x${videoRef.current.videoHeight}`,
+                isPortrait
+              });
+            }
+          }, { once: true });
         }
       }
 
