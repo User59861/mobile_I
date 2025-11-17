@@ -2713,16 +2713,22 @@ export default function ZXingPDF417() {
                 }}
               />
               
-              {/* OK Button Overlay */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="pointer-events-auto">
+              {/* OK Button Overlay - Positioned at top */}
+              <div className="absolute inset-x-0 top-0 flex flex-col items-center pt-8 pointer-events-none">
+                <div className="pointer-events-auto text-center">
+                  <p className="text-white text-lg mb-2 font-medium">
+                    Place the back of your ID in the box like the example
+                  </p>
+                  <p className="text-white text-base mb-4">
+                    Press OK to Begin
+                  </p>
                   <Button
                     onClick={startNormalScanning}
                     size="lg"
                     className="bg-green-500 hover:bg-green-600 text-white min-w-[240px] h-16 text-xl font-semibold rounded-full shadow-2xl"
                     data-testid="button-start-scanning"
                   >
-                    OK - Start Scanning
+                    OK
                   </Button>
                 </div>
               </div>
