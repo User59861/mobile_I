@@ -495,10 +495,19 @@ export class TelemetryCollector {
    */
   async fetchIPGeolocation(): Promise<void> {
     try {
+      console.log('[Telemetry] Fetching IP geolocation from ipapi.co...');
       const response = await fetch('https://ipapi.co/json/');
+      
+      if (!response.ok) {
+        console.error(`[Telemetry] IP API returned status ${response.status}:`, await response.text());
+        this.ipData = null;
+        return;
+      }
+      
       this.ipData = await response.json();
+      console.log('[Telemetry] IP geolocation fetched successfully:', this.ipData?.ip);
     } catch (error) {
-      console.error('Failed to fetch IP geolocation:', error);
+      console.error('[Telemetry] Failed to fetch IP geolocation:', error);
       this.ipData = null;
     }
   }
