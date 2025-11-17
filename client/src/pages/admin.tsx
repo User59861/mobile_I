@@ -1663,7 +1663,6 @@ export default function Admin() {
                       <TableHead>Access Count</TableHead>
                       <TableHead>First Seen</TableHead>
                       <TableHead>Last Seen</TableHead>
-                      <TableHead>Instructions</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1716,15 +1715,6 @@ export default function Admin() {
                           <span className="text-sm">
                             {new Date(device.lastSeen).toLocaleDateString()}
                           </span>
-                        </TableCell>
-                        <TableCell>
-                          {device.instructionText ? (
-                            <div className="max-w-xs truncate text-sm" title={device.instructionText}>
-                              {device.instructionText}
-                            </div>
-                          ) : (
-                            <span className="text-sm text-muted-foreground italic">None</span>
-                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
