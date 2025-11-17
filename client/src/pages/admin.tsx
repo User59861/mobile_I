@@ -1412,6 +1412,8 @@ interface FraudAnalysisResponse {
 
 export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedIndividualDevice, setSelectedIndividualDevice] = useState<any | null>(null);
+  const [individualDeviceDetailOpen, setIndividualDeviceDetailOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: deviceData, isLoading: devicesLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
@@ -1763,6 +1765,7 @@ export default function Admin() {
                           <TableHead>Risk Score</TableHead>
                           <TableHead>First Seen</TableHead>
                           <TableHead>Last Seen</TableHead>
+                          <TableHead>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -1809,6 +1812,20 @@ export default function Admin() {
                               <span className="text-sm">
                                 {new Date(device.lastSeen).toLocaleDateString()}
                               </span>
+                            </TableCell>
+                            <TableCell>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedIndividualDevice(device);
+                                  setIndividualDeviceDetailOpen(true);
+                                }}
+                                data-testid={`button-view-individual-device-${device.id}`}
+                              >
+                                <Eye className="w-4 h-4 mr-2" />
+                                View Details
+                              </Button>
                             </TableCell>
                           </TableRow>
                         ))}
@@ -2061,6 +2078,123 @@ export default function Admin() {
       </TabsContent>
 
         </Tabs>
+        
+        {/* Individual Device Detail Dialog */}
+        {selectedIndividualDevice && (
+          <Dialog open={individualDeviceDetailOpen} onOpenChange={setIndividualDeviceDetailOpen}>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Fingerprint className="w-5 h-5" />
+                  Individual Device Details
+                </DialogTitle>
+                <DialogDescription>
+                  Complete information about this unique physical device
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-6">
+                {/* Device Fingerprint & Basic Info */}
+                <div>
+                  <h3 className="font-semibold mb-3">Device Fingerprint</h3>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Fingerprint Hash:</span>
+                      <code className="text-xs font-mono bg-muted px-2 py-1 rounded">
+                        {selectedIndividualDevice.deviceFingerprintHash}
+                      </code>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Device Type ID:</span>
+                      <Badge variant="outline">{selectedIndividualDevice.deviceTypeId || 'Unknown'}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Risk Score:</span>
+                      <Badge variant={selectedIndividualDevice.riskScore > 50 ? 'destructive' : selectedIndividualDevice.riskScore > 25 ? 'secondary' : 'default'}>
+                        {selectedIndividualDevice.riskScore || 0}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Scan Count:</span>
+                      <Badge>{selectedIndividualDevice.scanCount}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">First Seen:</span>
+                      <span className="text-sm">{new Date(selectedIndividualDevice.firstSeen).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Last Seen:</span>
+                      <span className="text-sm">{new Date(selectedIndividualDevice.lastSeen).toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Camera Configurations */}
+                {selectedIndividualDevice.cameraDeviceIds && selectedIndividualDevice.cameraDeviceIds.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold mb-3">Camera Configurations ({selectedIndividualDevice.cameraDeviceIds.length})</h3>
+                    <div className="space-y-3">
+                      {selectedIndividualDevice.cameraDeviceIds.map((deviceId: string, idx: number) => (
+                        <Card key={idx}>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm">Camera {idx + 1}</CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-2 text-sm">
+                            <div className="flex items-center justify-between py-1">
+                              <span className="text-muted-foreground">Device ID:</span>
+                              <code className="text-xs bg-muted px-2 py-1 rounded">{deviceId}</code>
+                            </div>
+                            {selectedIndividualDevice.cameraGroupIds?.[idx] && (
+                              <div className="flex items-center justify-between py-1">
+                                <span className="text-muted-foreground">Group ID:</span>
+                                <code className="text-xs bg-muted px-2 py-1 rounded">{selectedIndividualDevice.cameraGroupIds[idx]}</code>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* IP Addresses */}
+                {selectedIndividualDevice.ipAddressesSeen && selectedIndividualDevice.ipAddressesSeen.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold mb-3">IP Addresses ({selectedIndividualDevice.ipAddressesSeen.length})</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedIndividualDevice.ipAddressesSeen.map((ip: string, idx: number) => (
+                        <Badge key={idx} variant="secondary">
+                          {ip}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Related Scans */}
+                <div>
+                  <h3 className="font-semibold mb-3">Related Scans</h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Scans associated with this device will appear here. Currently showing {selectedIndividualDevice.scanCount} total scans.
+                  </p>
+                  <div className="text-sm text-muted-foreground italic">
+                    Detailed scan list coming soon - use Scan History tab to view scans for this device.
+                  </div>
+                </div>
+              </div>
+              
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setIndividualDeviceDetailOpen(false)}
+                  data-testid="button-close-device-detail"
+                >
+                  Close
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </div>
   );
