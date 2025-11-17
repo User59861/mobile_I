@@ -1,4 +1,5 @@
 import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -235,25 +236,37 @@ export const insertScanSchema = createInsertSchema(scans).omit({
 export type InsertScan = z.infer<typeof insertScanSchema>;
 export type Scan = typeof scans.$inferSelect;
 
-// Device Info table - tracks unique devices and their characteristics
-export const deviceInfo = pgTable("device_info", {
+// Tracked Device Types table - tracks device TYPES and their expected hardware configuration
+// Example: "iPhone 13 Pro on iOS 17.2.1" - all devices of this type share these characteristics
+export const trackedDeviceTypes = pgTable("tracked_device_types", {
   id: serial("id").primaryKey(),
-  userAgent: text("user_agent").notNull().unique(), // Unique browser user agent
+  userAgent: text("user_agent").notNull().unique(), // User agent string identifying this device type
   deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   platform: varchar("platform"), // More detailed platform info
-  instructionText: text("instruction_text"), // Device-specific instructions (human-readable)
+  osVersion: varchar("os_version"), // Extracted OS version (e.g., "17.2.1", "Android 13")
+  instructionText: text("instruction_text"), // Device-specific scanning instructions
   
-  // Camera capabilities discovered from device
-  cameraCapabilities: jsonb("camera_capabilities"), // Full MediaTrackCapabilities object
-  optimalConstraints: jsonb("optimal_constraints"), // Optimal constraints for this device
+  // Device type fingerprint - hardware/software configuration expected for this device type
+  deviceTypeFingerprint: jsonb("device_type_fingerprint"), // {
+    // cpuCores: 8,
+    // ramGB: 6,
+    // maxTouchPoints: 5,
+    // screenResolution: "1170x2532",
+    // webglRenderer: "Apple GPU",
+    // cameraCapabilities: { /* resolution ranges, focus modes, etc */ }
+  // }
+  
+  // Camera capabilities discovered from device type (no deviceId/groupId)
+  cameraCapabilities: jsonb("camera_capabilities"), // MediaTrackCapabilities without unique identifiers
+  optimalConstraints: jsonb("optimal_constraints"), // Optimal camera constraints for this device type
   
   firstSeen: timestamp("first_seen").notNull().defaultNow(),
   lastSeen: timestamp("last_seen").notNull().defaultNow(),
   accessCount: integer("access_count").notNull().default(1),
 });
 
-// Insert schema for device info
-export const insertDeviceInfoSchema = createInsertSchema(deviceInfo).omit({
+// Insert schema for tracked device types
+export const insertTrackedDeviceTypeSchema = createInsertSchema(trackedDeviceTypes).omit({
   id: true,
   firstSeen: true,
   lastSeen: true,
@@ -261,12 +274,74 @@ export const insertDeviceInfoSchema = createInsertSchema(deviceInfo).omit({
 }).extend({
   instructionText: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
+  osVersion: z.string().optional().nullable(),
+  deviceTypeFingerprint: z.any().optional().nullable(),
   cameraCapabilities: z.any().optional().nullable(),
   optimalConstraints: z.any().optional().nullable(),
 });
 
-export type InsertDeviceInfo = z.infer<typeof insertDeviceInfoSchema>;
-export type DeviceInfo = typeof deviceInfo.$inferSelect;
+export type InsertTrackedDeviceType = z.infer<typeof insertTrackedDeviceTypeSchema>;
+export type TrackedDeviceType = typeof trackedDeviceTypes.$inferSelect;
+
+// Individual Devices table - tracks UNIQUE PHYSICAL DEVICES
+// Example: One specific iPhone 13 Pro distinguished by its unique camera deviceId/groupId
+export const individualDevices = pgTable("individual_devices", {
+  id: serial("id").primaryKey(),
+  deviceFingerprintHash: varchar("device_fingerprint_hash", { length: 64 }).notNull().unique(), // SHA-256 hash of unique identifiers
+  
+  // Link to device type (foreign key for referential integrity)
+  deviceTypeId: integer("device_type_id").references(() => trackedDeviceTypes.id),
+  
+  // Individual device fingerprint - unique identifiers that distinguish this physical device
+  individualFingerprint: jsonb("individual_fingerprint"), // {
+    // cameraDeviceIds: ["abc123", "def456"],
+    // cameraGroupIds: ["group1", "group2"],
+    // webglUnmaskedRenderer: "Apple A15 GPU",
+    // batteryPattern: "unique charging behavior"
+  // }
+  
+  // Camera unique identifiers (extracted for easy querying)
+  cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera deviceId values
+  cameraGroupIds: text("camera_group_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera groupId values
+  
+  // IP addresses seen from this device
+  ipAddressesSeen: text("ip_addresses_seen").array().default(sql`ARRAY[]::text[]`), // Array of IPs this device has used
+  
+  // Fraud risk assessment
+  riskScore: integer("risk_score").default(0), // 0-100 risk score
+  isFlagged: boolean("is_flagged").default(false), // Flagged for manual review
+  flagReason: text("flag_reason"), // Why this device was flagged
+  
+  firstSeen: timestamp("first_seen").notNull().defaultNow(),
+  lastSeen: timestamp("last_seen").notNull().defaultNow(),
+  scanCount: integer("scan_count").notNull().default(1), // Number of scans from this device
+});
+
+// Insert schema for individual devices
+export const insertIndividualDeviceSchema = createInsertSchema(individualDevices).omit({
+  id: true,
+  firstSeen: true,
+  lastSeen: true,
+  scanCount: true,
+}).extend({
+  deviceTypeId: z.number().optional().nullable(),
+  individualFingerprint: z.any().optional().nullable(),
+  cameraDeviceIds: z.array(z.string()).optional().default([]),
+  cameraGroupIds: z.array(z.string()).optional().default([]),
+  ipAddressesSeen: z.array(z.string()).optional().default([]),
+  riskScore: z.number().optional().default(0),
+  isFlagged: z.boolean().optional().default(false),
+  flagReason: z.string().optional().nullable(),
+});
+
+export type InsertIndividualDevice = z.infer<typeof insertIndividualDeviceSchema>;
+export type IndividualDevice = typeof individualDevices.$inferSelect;
+
+// Legacy export for backward compatibility (maps to tracked device types)
+export const deviceInfo = trackedDeviceTypes;
+export const insertDeviceInfoSchema = insertTrackedDeviceTypeSchema;
+export type InsertDeviceInfo = InsertTrackedDeviceType;
+export type DeviceInfo = TrackedDeviceType;
 
 // Barcode result schema (keeping for compatibility)
 export const barcodeResultSchema = z.object({
