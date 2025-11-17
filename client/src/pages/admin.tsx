@@ -401,8 +401,8 @@ function ViewScanDialog({ scan }: { scan: Scan }) {
                 </div>
                 <div className="border rounded-lg p-3">
                   <div className="text-xs text-muted-foreground mb-1">Success</div>
-                  <Badge variant={displayScan.isSuccessful ? 'default' : 'destructive'} className="text-sm">
-                    {displayScan.isSuccessful ? '✓ Successful' : '✗ Unsuccessful'}
+                  <Badge variant={(displayScan.status === 'completed' && displayScan.isSuccessful) ? 'default' : 'destructive'} className="text-sm">
+                    {(displayScan.status === 'completed' && displayScan.isSuccessful) ? '✓ Successful' : '✗ Unsuccessful'}
                   </Badge>
                 </div>
               </div>
