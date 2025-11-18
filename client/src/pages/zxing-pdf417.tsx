@@ -2492,12 +2492,12 @@ export default function ZXingPDF417() {
   };
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-black">
+    <div className={`fixed inset-0 flex flex-col ${isScanning ? 'bg-black' : 'bg-background'}`}>
       {/* Fullscreen Camera View */}
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className="absolute inset-0 bg-black"
+          className={`absolute inset-0 ${isScanning ? 'bg-black' : 'bg-muted/20'}`}
           data-testid="video-container"
         >
           <video
@@ -2519,17 +2519,17 @@ export default function ZXingPDF417() {
           />
           
           {/* Top Controls Overlay */}
-          <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+          <div className={`absolute top-0 left-0 right-0 z-40 p-4 ${isScanning ? 'bg-gradient-to-b from-black/60 to-transparent' : 'bg-card/90 backdrop-blur-sm'}`}>
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Link href="/">
-                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" data-testid="button-back">
+                  <Button variant="ghost" size="icon" className={isScanning ? "text-white hover:bg-white/20" : ""} data-testid="button-back">
                     <ArrowLeft className="h-5 w-5" />
                   </Button>
                 </Link>
-                <div className="text-white">
+                <div className={isScanning ? "text-white" : "text-foreground"}>
                   <h1 className="text-lg font-bold">Scan ID or Card</h1>
-                  <p className="text-xs text-white/80">Auto-capture when focused</p>
+                  <p className={`text-xs ${isScanning ? 'text-white/80' : 'text-muted-foreground'}`}>Auto-capture when focused</p>
                 </div>
               </div>
               
@@ -2537,7 +2537,7 @@ export default function ZXingPDF417() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-white hover:bg-white/20"
+                  className={isScanning ? "text-white hover:bg-white/20" : ""}
                   onClick={() => setSoundEnabled(!soundEnabled)}
                   data-testid="button-sound-toggle"
                 >
