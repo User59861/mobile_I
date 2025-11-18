@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScanBarcode, Scan, Settings, TestTube } from "lucide-react";
+import { MobileQR } from "@/components/mobile-qr";
 
 export default function Menu() {
   return (
@@ -114,6 +115,13 @@ export default function Menu() {
               </CardContent>
             </Card>
           </Link>
+        </div>
+
+        {/* QR Code for Scan ID II - Hidden on mobile */}
+        <div className="hidden md:flex justify-center mt-12">
+          <div className="max-w-sm">
+            <MobileQR path="/scan-id-ii" />
+          </div>
         </div>
       </main>
     </div>
