@@ -140,67 +140,6 @@ export default function ZXingPDF417() {
     errorMessage: string;
   } | null>(null);
 
-  // Get device type ID on mount to determine canvas strategy
-  useEffect(() => {
-    const getDeviceTypeId = async () => {
-      try {
-        const userAgent = navigator.userAgent;
-        
-        // Get camera count for device type fingerprinting
-        let cameraCount = 0;
-        try {
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          cameraCount = devices.filter(d => d.kind === 'videoinput').length;
-        } catch (err) {
-          console.warn("Could not enumerate cameras:", err);
-        }
-        
-        // Generate device type fingerprint hash
-        const hardwareConcurrency = navigator.hardwareConcurrency || 0;
-        const maxTouchPoints = navigator.maxTouchPoints || 0;
-        
-        const fingerprintComponents = [
-          userAgent,
-          String(cameraCount),
-          String(hardwareConcurrency),
-          String(maxTouchPoints),
-        ];
-        const fingerprintString = fingerprintComponents.join('|');
-        
-        const encoder = new TextEncoder();
-        const data = encoder.encode(fingerprintString);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        const deviceTypeFingerprintHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-        
-        // Check/create device type in database with hardware fingerprint data
-        const response = await fetch('/api/devices', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userAgent,
-            deviceType: /iPhone|iPad|iPod/.test(userAgent) ? 'iOS' : 'Unknown',
-            platform: 'Unknown',
-            cameraCount,
-            hardwareConcurrency,
-            maxTouchPoints,
-            deviceTypeFingerprintHash,
-          })
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          setDeviceTypeId(data.id);
-          console.log("Device Type ID detected:", data.id, "Cameras:", cameraCount);
-        }
-      } catch (error) {
-        console.error("Error getting device type ID:", error);
-      }
-    };
-    
-    getDeviceTypeId();
-  }, []);
-
   useEffect(() => {
     // Create reader configured for PDF417
     const hints = new Map();
@@ -1696,7 +1635,10 @@ export default function ZXingPDF417() {
     }
 
     setIsInitializing(true);
-    remoteLogger.info("ZXing PDF417: Starting camera initialization");
+    remoteLogger.info("ZXing PDF417: Starting camera initialization", {
+      deviceTypeId: deviceTypeId,
+      willUseProcessingVideo: deviceTypeId === 422
+    });
     
     // Initialize telemetry collector BEFORE camera init (so we can collect data even if camera fails)
     telemetryCollectorRef.current = new TelemetryCollector();
@@ -1790,7 +1732,10 @@ export default function ZXingPDF417() {
       
       // Device 422 Fix: Clone track for processing to avoid black screen bug
       // When canvas reads from video element, Safari detaches it from compositor
+      // Only apply this fix for deviceTypeId 422 (specific iOS device with known bug)
+      // All other devices (including other iOS devices) use normal video element
       if (deviceTypeId === 422) {
+        remoteLogger.info("Device 422 detected: Applying processing video clone fix");
         const clonedTrack = videoTrack.clone();
         const processingStream = new MediaStream([clonedTrack]);
         
@@ -1820,10 +1765,15 @@ export default function ZXingPDF417() {
         // Extra delay to ensure processing video is fully initialized
         await new Promise(resolve => setTimeout(resolve, 200));
         
-        remoteLogger.info("iOS: Created separate processing video", {
+        remoteLogger.info("Device 422: Processing video clone created successfully", {
           processingWidth: processingVideoRef.current.videoWidth,
           processingHeight: processingVideoRef.current.videoHeight,
           readyState: processingVideoRef.current.readyState
+        });
+      } else {
+        remoteLogger.info("Not device 422: Using normal video element", {
+          deviceTypeId: deviceTypeId,
+          reason: deviceTypeId === null ? "Device type not yet determined" : "Different device type"
         });
       }
       
