@@ -1806,15 +1806,6 @@ export default function ZXingPDF417() {
       
       // Draw scan region box on canvas
       const drawScanRegion = () => {
-        // Device 422: Skip canvas drawing to avoid compositor issues
-        if (deviceTypeId === 422) {
-          // Still continue animation loop for safety
-          if (isScanning && streamRef.current && videoRef.current?.srcObject) {
-            animationFrameRef.current = requestAnimationFrame(drawScanRegion);
-          }
-          return;
-        }
-        
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
