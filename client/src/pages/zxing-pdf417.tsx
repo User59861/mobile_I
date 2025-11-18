@@ -1782,8 +1782,12 @@ export default function ZXingPDF417() {
       }
       
       // Show UI immediately - camera is ready!
-      setIsScanning(true);
       setIsInitializing(false);
+      
+      // IMPORTANT: Set isScanning AFTER a delay to ensure video renders first on iOS
+      setTimeout(() => {
+        setIsScanning(true);
+      }, 500);
       
       // Track device capabilities in background (non-blocking)
       trackDeviceCapabilities(videoTrack, undefined).catch(err => {
