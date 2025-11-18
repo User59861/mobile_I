@@ -318,6 +318,10 @@ export const individualDevices = pgTable("individual_devices", {
   // Camera unique identifiers (extracted for easy querying - stable deviceId only)
   cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera deviceId values
   
+  // Authentication token (AES-256-CBC encrypted)
+  currentToken: text("current_token"), // Encrypted authentication token for this device
+  tokenCreatedAt: timestamp("token_created_at"), // When the current token was generated
+  
   // IP addresses seen from this device
   currentIpAddress: varchar("current_ip_address"), // Most recent/presenting IP address
   ipAddressesSeen: text("ip_addresses_seen").array().default(sql`ARRAY[]::text[]`), // Array of IPs this device has used

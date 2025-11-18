@@ -314,6 +314,8 @@ export class DbStorage implements IStorage {
     if (device.isFlagged !== undefined) setClause.isFlagged = device.isFlagged;
     if (device.flagReason !== undefined) setClause.flagReason = device.flagReason;
     if (device.currentIpAddress !== undefined) setClause.currentIpAddress = device.currentIpAddress;
+    if (device.currentToken !== undefined) setClause.currentToken = device.currentToken;
+    if (device.tokenCreatedAt !== undefined) setClause.tokenCreatedAt = device.tokenCreatedAt;
     
     // Handle array fields - append new values to existing arrays with deduplication
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {

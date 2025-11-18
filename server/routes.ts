@@ -1087,27 +1087,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isNewDevice = true;
       }
       
-      // Create or update device
-      const device = await storage.upsertIndividualDevice({
-        deviceFingerprintHash,
-        deviceTypeId,
-        individualFingerprint,
-        cameraDeviceIds: cameraDeviceIds || [],
-        currentIpAddress: currentIp,
-        ipAddressesSeen: currentIp ? [currentIp] : [],
-        riskScore: 0,
-        isFlagged: false,
-      });
-      
-      // Generate encrypted token
+      // Generate encrypted token BEFORE upserting device
       const encryptionKey = process.env.SESSION_SECRET || 'default-secret-key-change-me';
       const key = createHash('sha256').update(encryptionKey).digest();
       const iv = randomBytes(16);
       
+      // Use a temporary ID for token generation (will be replaced after device creation)
+      const tokenTimestamp = Date.now();
       const tokenData = JSON.stringify({
-        deviceId: device.id,
+        deviceId: existingDevice?.id || 0, // Placeholder for new devices
         fingerprintHash: deviceFingerprintHash,
-        timestamp: Date.now(),
+        timestamp: tokenTimestamp,
       });
       
       const cipher = createCipheriv('aes-256-cbc', key, iv);
@@ -1115,6 +1105,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       encrypted += cipher.final('hex');
       
       const token = `${iv.toString('hex')}:${encrypted}`;
+      
+      // Create or update device with token
+      const device = await storage.upsertIndividualDevice({
+        deviceFingerprintHash,
+        deviceTypeId,
+        individualFingerprint,
+        cameraDeviceIds: cameraDeviceIds || [],
+        currentIpAddress: currentIp,
+        ipAddressesSeen: currentIp ? [currentIp] : [],
+        currentToken: token,
+        tokenCreatedAt: new Date(tokenTimestamp),
+        riskScore: 0,
+        isFlagged: false,
+      });
       
       res.json({
         success: true,
