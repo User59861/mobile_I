@@ -108,23 +108,32 @@ export default function ScanIdII() {
     }
   };
 
-  const handleConfigDialogOpen = (open: boolean) => {
-    setShowDeviceConfig(open);
-    if (open) {
-      // Reset state when opening
-      setAuthSuccess(false);
-      setAuthError("");
-      setDeviceInfo(null);
-      setPermissionInfoAcknowledged(false);
-      // Auto-start authentication
+  const handleConfigButtonClick = () => {
+    // Reset state
+    setAuthSuccess(false);
+    setAuthError("");
+    setDeviceInfo(null);
+    setPermissionInfoAcknowledged(false);
+    
+    // iOS: Show info dialog first, don't open main dialog yet
+    if (isIOS) {
+      setShowIosPermissionInfo(true);
+    } else {
+      // Non-iOS: Open main dialog and start authentication
+      setShowDeviceConfig(true);
       setTimeout(() => handleDeviceConfig(), 100);
     }
+  };
+
+  const handleConfigDialogOpen = (open: boolean) => {
+    setShowDeviceConfig(open);
   };
 
   const handleIosPermissionAcknowledged = () => {
     setShowIosPermissionInfo(false);
     setPermissionInfoAcknowledged(true);
-    // Continue with authentication after acknowledgment
+    // Now open the main dialog and start authentication
+    setShowDeviceConfig(true);
     setTimeout(() => handleDeviceConfig(), 100);
   };
 
@@ -204,7 +213,7 @@ export default function ScanIdII() {
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer h-full" 
             data-testid="card-device-config"
-            onClick={() => handleConfigDialogOpen(true)}
+            onClick={handleConfigButtonClick}
           >
             <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
               <div className="rounded-full bg-green-500/10 p-6">
