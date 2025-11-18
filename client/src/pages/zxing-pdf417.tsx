@@ -1742,6 +1742,14 @@ export default function ZXingPDF417() {
         
         await videoRef.current.play();
         
+        // iOS Safari fix: Force video dimensions after metadata loads
+        if (videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+          videoRef.current.style.width = '100%';
+          videoRef.current.style.height = '100%';
+          videoRef.current.setAttribute('width', String(videoRef.current.videoWidth));
+          videoRef.current.setAttribute('height', String(videoRef.current.videoHeight));
+        }
+        
         // Force a small delay to ensure rendering
         await new Promise(resolve => setTimeout(resolve, 100));
         
