@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
-import { MobileQR } from "@/components/mobile-qr";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -583,11 +582,6 @@ export default function ScanIdII() {
                   className="hidden"
                   data-testid="input-file"
                 />
-              </div>
-
-              {/* QR Code - Hidden on mobile devices */}
-              <div className="pointer-events-auto hidden md:block">
-                <MobileQR path="/dynamsoft-ii" />
               </div>
             </div>
           </div>
