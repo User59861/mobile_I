@@ -18,10 +18,11 @@ Preferred communication style: Simple, everyday language.
 **UI/UX**: Mobile-first responsive design, custom color system with light/dark themes, Inter font for UI, Roboto Mono for barcode values, and an elevation system.
 **Barcode Scanning**: Utilizes ZXing JavaScript library for multi-format detection and Dynamsoft SDK for proprietary scanning. Optimized for sub-2-second camera initialization.
 **Key Pages**:
-- **Menu**: Landing page for scanner selection.
+- **Menu** (`/`): Landing page for scanner selection with QR code for mobile access.
 - **DynamsoftII** (`/dynamsoft-ii`): Proprietary PDF417 driver's license scanner with automatic field parsing.
 - **Dynamsoft 30** (`/dynamsoft-30`): Advanced multi-format barcode scanner with continuous scanning, deduplication, and database persistence.
 - **ZXingPDF417** (`/zxing-pdf417` - "Scan ID or Card"): Multi-use-case scanner supporting PDF417 barcode parsing (with AAMVA fields), ID card text extraction via OpenAI GPT-4o Vision API, and payment card data extraction via Gemini Vision API. Includes a two-step example workflow for driver's licenses and comprehensive telemetry collection.
+- **Scan ID II** (`/scan-id-ii`): Menu page with options for camera scanning, image upload, device configuration, and help. Scanner accessible at `/scan-id-ii/scan` with Dynamsoft II architecture and Device Config dialog (Settings button in top-right corner).
 - **Admin Panel** (`/admin`): Provides interfaces for Scan History (with fraud detection details), Device Tracking, Individual Device details (including hardware capabilities and camera configurations), and Fraud Detection analysis.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, captured image, and telemetry preview, requiring explicit "Save & Continue" or "Discard" actions.
 **Camera Configuration System**: Database-driven, stores and reuses optimal camera constraints per device and use case.
