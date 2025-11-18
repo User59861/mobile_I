@@ -24,13 +24,6 @@ export default function ScanIdII() {
       setAuthError("");
       setAuthSuccess(false);
       
-      // iOS: Show informational dialog before requesting camera permission
-      if (isIOS && !permissionInfoAcknowledged) {
-        setIsAuthenticating(false);
-        setShowIosPermissionInfo(true);
-        return;
-      }
-      
       // iOS FIX: Request camera permission FIRST before enumerating devices
       // On iOS, enumerateDevices() returns generic IDs until getUserMedia() is called at least once
       let stream: MediaStream | null = null;
