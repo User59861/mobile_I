@@ -65,6 +65,7 @@ interface ScanResult {
 
 export default function ZXingPDF417() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const processingVideoRef = useRef<HTMLVideoElement | null>(null); // iOS: separate video for processing
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1781,6 +1782,30 @@ export default function ZXingPDF417() {
         }).catch(e => console.warn("Could not enable single-shot focus:", e));
       }
       
+      // iOS WebKit Fix: Clone track for processing to avoid black screen bug
+      // When canvas reads from video element, Safari detaches it from compositor
+      if (isIOS) {
+        const clonedTrack = videoTrack.clone();
+        const processingStream = new MediaStream([clonedTrack]);
+        
+        // Create hidden video for processing
+        if (!processingVideoRef.current) {
+          processingVideoRef.current = document.createElement('video');
+          processingVideoRef.current.playsInline = true;
+          processingVideoRef.current.muted = true;
+          processingVideoRef.current.style.display = 'none';
+          document.body.appendChild(processingVideoRef.current);
+        }
+        
+        processingVideoRef.current.srcObject = processingStream;
+        await processingVideoRef.current.play();
+        
+        remoteLogger.info("iOS: Created separate processing video", {
+          processingWidth: processingVideoRef.current.videoWidth,
+          processingHeight: processingVideoRef.current.videoHeight
+        });
+      }
+      
       // Show UI immediately - camera is ready!
       setIsInitializing(false);
       
@@ -1913,7 +1938,8 @@ export default function ZXingPDF417() {
         remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
         const canvas = canvasRef.current;
-        const video = videoRef.current;
+        // iOS: Use processing video to avoid black screen bug
+        const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
         
         if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
           const region = {
@@ -2210,7 +2236,9 @@ export default function ZXingPDF417() {
     const captureAndProcess = async (attemptNumber: number) => {
       remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
-      const video = videoRef.current;
+      // iOS: Use processing video to avoid black screen bug
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
       const canvas = canvasRef.current;
 
       if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
