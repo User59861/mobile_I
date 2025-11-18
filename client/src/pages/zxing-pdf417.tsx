@@ -1821,6 +1821,15 @@ export default function ZXingPDF417() {
         // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         
+        // Device 422: Use transparent canvas (no overlay drawing to avoid compositor issues)
+        if (deviceTypeId === 422) {
+          // Continue animation loop but don't draw anything
+          if (isScanning && streamRef.current && videoRef.current?.srcObject) {
+            animationFrameRef.current = requestAnimationFrame(drawScanRegion);
+          }
+          return;
+        }
+        
         // Define scan region (matching Dynamsoft's zonal scan)
         const region = {
           x: canvas.width * 0.05,
