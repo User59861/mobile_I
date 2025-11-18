@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine } from "lucide-react";
+import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, Settings } from "lucide-react";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -450,6 +450,14 @@ export default function ScanIdII() {
                   ) : (
                     <VolumeX className="h-5 w-5" />
                   )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-white hover:bg-white/20"
+                  data-testid="button-device-config"
+                >
+                  <Settings className="h-5 w-5" />
                 </Button>
               </div>
             </div>
