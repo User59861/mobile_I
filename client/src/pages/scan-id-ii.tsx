@@ -95,10 +95,11 @@ export default function ScanIdII() {
       document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict`;
       
       // Combine deviceId with deviceInfo
-      setDeviceInfo({
+      const combinedDeviceInfo = {
         ...data.deviceInfo,
         deviceId: data.deviceId,
-      });
+      };
+      setDeviceInfo(combinedDeviceInfo);
       setAuthSuccess(true);
     } catch (error) {
       console.error("Device authentication error:", error);
@@ -174,7 +175,11 @@ export default function ScanIdII() {
         
         if (data.isAuthenticated) {
           setIsRegistered(true);
-          setDeviceInfo(data.deviceInfo);
+          // Combine deviceId with deviceInfo for display
+          setDeviceInfo({
+            ...data.deviceInfo,
+            deviceId: data.deviceId,
+          });
           setIsCheckingAuth(false);
           setAuthCheckComplete(true);
         } else {
@@ -331,6 +336,39 @@ export default function ScanIdII() {
             <p>• <strong>iOS Safari (Device 422):</strong> Uses Dynamsoft II architecture for optimal compatibility</p>
           </CardContent>
         </Card>
+
+        {isRegistered && deviceInfo && (
+          <Card className="bg-primary/5 border-primary/20 mt-4">
+            <CardHeader className="py-3">
+              <CardTitle className="flex items-center gap-2 text-sm text-primary">
+                <CheckCircle className="h-4 w-4" />
+                Registered Device
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pb-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground font-semibold mb-1">Device Type</p>
+                  <p className="font-mono text-xs" data-testid="text-device-type" title={deviceInfo.deviceTypeName || 'Unknown'}>
+                    {deviceInfo.deviceTypeId ? `Type ${deviceInfo.deviceTypeId}` : 'Unknown'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground font-semibold mb-1">Software</p>
+                  <p className="font-mono text-xs truncate" data-testid="text-device-software" title={`${deviceInfo.platform || 'Unknown'} - ${deviceInfo.osVersion || 'Unknown'}`}>
+                    {deviceInfo.platform || 'Unknown'} - {deviceInfo.osVersion || 'Unknown'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground font-semibold mb-1">Device ID</p>
+                  <p className="font-mono text-xs" data-testid="text-device-id">
+                    {deviceInfo.deviceId || 'Unknown'}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
 
       {/* iOS Permission Info Dialog */}

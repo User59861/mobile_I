@@ -1133,6 +1133,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isFlagged: false,
       });
       
+      // Get device type information for enriched response
+      let deviceTypeName = 'Unknown';
+      let platform = 'Unknown';
+      let osVersion = 'Unknown';
+      
+      if (deviceTypeId) {
+        const deviceType = await storage.getDeviceTypeById(deviceTypeId);
+        if (deviceType) {
+          deviceTypeName = deviceType.userAgent || 'Unknown';
+          platform = deviceType.platform || 'Unknown';
+          osVersion = deviceType.osVersion || 'Unknown';
+        }
+      }
+      
       res.json({
         success: true,
         isNewDevice,
@@ -1142,7 +1156,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         token,
         deviceInfo: {
           fingerprintHash: deviceFingerprintHash,
-          deviceTypeId,
+          deviceTypeId: deviceTypeId || null,
+          deviceTypeName,
+          platform,
+          osVersion,
           cameraCount: cameraCount || 0,
           ipAddress: currentIp,
           firstSeen: device.firstSeen,
@@ -1286,12 +1303,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
         
+        // Get device type information
+        let deviceTypeName = 'Unknown';
+        let platform = 'Unknown';
+        let osVersion = 'Unknown';
+        
+        if (device.deviceTypeId) {
+          const deviceType = await storage.getDeviceTypeById(device.deviceTypeId);
+          if (deviceType) {
+            deviceTypeName = deviceType.userAgent || 'Unknown';
+            platform = deviceType.platform || 'Unknown';
+            osVersion = deviceType.osVersion || 'Unknown';
+          }
+        }
+        
         res.json({
           isAuthenticated: true,
           deviceId: device.id,
           deviceInfo: {
             fingerprintHash,
-            deviceTypeId: device.deviceTypeId,
+            deviceTypeId: device.deviceTypeId || null,
+            deviceTypeName,
+            platform,
+            osVersion,
             cameraCount: device.cameraDeviceIds?.length || 0,
             scanCount: device.scanCount,
             firstSeen: device.firstSeen,
