@@ -12,12 +12,24 @@ export default function ScanIdII() {
   const [authSuccess, setAuthSuccess] = useState(false);
   const [authError, setAuthError] = useState<string>("");
   const [deviceInfo, setDeviceInfo] = useState<any>(null);
+  const [showIosPermissionInfo, setShowIosPermissionInfo] = useState(false);
+  const [permissionInfoAcknowledged, setPermissionInfoAcknowledged] = useState(false);
+
+  // Detect iOS
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   const handleDeviceConfig = async () => {
     try {
       setIsAuthenticating(true);
       setAuthError("");
       setAuthSuccess(false);
+      
+      // iOS: Show informational dialog before requesting camera permission
+      if (isIOS && !permissionInfoAcknowledged) {
+        setIsAuthenticating(false);
+        setShowIosPermissionInfo(true);
+        return;
+      }
       
       // iOS FIX: Request camera permission FIRST before enumerating devices
       // On iOS, enumerateDevices() returns generic IDs until getUserMedia() is called at least once
@@ -103,9 +115,17 @@ export default function ScanIdII() {
       setAuthSuccess(false);
       setAuthError("");
       setDeviceInfo(null);
+      setPermissionInfoAcknowledged(false);
       // Auto-start authentication
       setTimeout(() => handleDeviceConfig(), 100);
     }
+  };
+
+  const handleIosPermissionAcknowledged = () => {
+    setShowIosPermissionInfo(false);
+    setPermissionInfoAcknowledged(true);
+    // Continue with authentication after acknowledgment
+    setTimeout(() => handleDeviceConfig(), 100);
   };
 
   const handleCloseSuccess = () => {
@@ -232,6 +252,29 @@ export default function ScanIdII() {
           </CardContent>
         </Card>
       </main>
+
+      {/* iOS Permission Info Dialog */}
+      <Dialog open={showIosPermissionInfo} onOpenChange={(open) => !open && setShowIosPermissionInfo(false)}>
+        <DialogContent className="bg-card border max-w-md" data-testid="dialog-ios-permission-info">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold">Camera Configuration</DialogTitle>
+            <DialogDescription className="text-base pt-4 space-y-3">
+              <p>We need to scan your device to better understand its camera configuration.</p>
+              <p className="text-sm text-muted-foreground">This helps us provide the best scanning experience tailored to your device's capabilities.</p>
+              <p className="text-sm text-muted-foreground">Your browser will ask for camera permission in the next step.</p>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-6">
+            <Button 
+              onClick={handleIosPermissionAcknowledged}
+              className="w-full"
+              data-testid="button-ios-permission-ok"
+            >
+              OK
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Device Config Full Screen Dialog */}
       <Dialog open={showDeviceConfig} onOpenChange={handleConfigDialogOpen}>
