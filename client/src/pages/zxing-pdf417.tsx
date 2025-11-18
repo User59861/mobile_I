@@ -1990,9 +1990,69 @@ export default function ZXingPDF417() {
       const captureAndProcess = async (attemptNumber: number) => {
         remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
+        // Device 422: Use DynamSoft CameraEnhancer to capture frames
+        if (deviceTypeId === 422 && cameraEnhancerRef.current) {
+          remoteLogger.info("Device 422: Fetching frame from CameraEnhancer");
+          try {
+            const frame = cameraEnhancerRef.current.fetchImage();
+            const imageDataUrl = frame.toCanvas().toDataURL('image/png');
+            
+            // Show yellow flash overlay for 150ms to indicate capture
+            setShowCaptureFlash(true);
+            setTimeout(() => setShowCaptureFlash(false), 150);
+            
+            remoteLogger.info("Device 422: Processing capture in background", {
+              dataUrlLength: imageDataUrl.length,
+              attempt: attemptNumber
+            });
+            
+            // Route to the appropriate processing handler based on selected use case
+            let success = false;
+            
+            switch (selectedUseCase as UseCase) {
+              case "pdf417":
+                success = await processPDF417(imageDataUrl, attemptNumber);
+                
+                // If PDF417 failed and we have attempts left, retry SILENTLY
+                if (!success && attemptNumber < 5) {
+                  setRetryAttempt(attemptNumber);
+                  
+                  // NO toast notification - silent retry
+                  remoteLogger.info(`PDF417 decode failed - silent retry ${attemptNumber}/5`);
+                  
+                  // Wait 3 seconds for autofocus, then try again
+                  setTimeout(() => {
+                    captureAndProcess(attemptNumber + 1);
+                  }, 3000);
+                  return; // Don't stop camera - keep viewfinder running
+                }
+                break;
+                
+              case "pdf417-2":
+                success = await processPDF417InstantCapture(imageDataUrl, attemptNumber);
+                break;
+                
+              case "ocr-id":
+                success = await processOCRID(imageDataUrl, attemptNumber);
+                break;
+                
+              case "ocr-card":
+                success = await processOCRCard(imageDataUrl, attemptNumber);
+                break;
+            }
+            
+            return;
+          } catch (error) {
+            remoteLogger.error("Device 422: Failed to capture frame from CameraEnhancer", {
+              error: error instanceof Error ? error.message : String(error)
+            });
+            return;
+          }
+        }
+
+        // All other devices: Standard video capture approach
         const canvas = canvasRef.current;
-        // Device 422: Use processing video to avoid black screen bug
-        const video = (deviceTypeId === 422 && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
+        const video = videoRef.current;
         
         if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
           const region = {
@@ -2424,7 +2484,34 @@ export default function ZXingPDF417() {
       videoRef.current.srcObject = null;
     }
 
-    // iOS: Clean up processing video
+    // Device 422: Cleanup DynamSoft CameraEnhancer
+    if (deviceTypeId === 422 && cameraEnhancerRef.current) {
+      try {
+        cameraEnhancerRef.current.close();
+        cameraEnhancerRef.current.dispose();
+        cameraEnhancerRef.current = null;
+        remoteLogger.info("Device 422: Closed and disposed CameraEnhancer");
+      } catch (error) {
+        remoteLogger.error("Device 422: Error disposing CameraEnhancer", {
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+    }
+    
+    // Device 422: Cleanup CameraView
+    if (deviceTypeId === 422 && cameraViewRef.current) {
+      try {
+        cameraViewRef.current.dispose();
+        cameraViewRef.current = null;
+        remoteLogger.info("Device 422: Disposed CameraView");
+      } catch (error) {
+        remoteLogger.error("Device 422: Error disposing CameraView", {
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+    }
+
+    // iOS: Clean up processing video (legacy approach for other devices)
     if (processingVideoRef.current) {
       const stream = processingVideoRef.current.srcObject as MediaStream;
       if (stream) {
