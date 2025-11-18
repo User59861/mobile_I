@@ -550,10 +550,7 @@ export default function ZXingPDF417() {
         },
         body: JSON.stringify({
           useCase,
-          userAgent: basicTelemetry.userAgent,
-          platform: basicTelemetry.platform,
-          screenWidth: basicTelemetry.screenWidth,
-          screenHeight: basicTelemetry.screenHeight,
+          ...basicTelemetry, // Send ALL telemetry data for fingerprinting
         }),
       });
 
