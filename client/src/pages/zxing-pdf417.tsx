@@ -65,7 +65,7 @@ interface ScanResult {
 
 export default function ZXingPDF417() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const processingVideoRef = useRef<HTMLVideoElement | null>(null); // iOS: separate video for processing
+  const processingVideoRef = useRef<HTMLVideoElement | null>(null); // Device 422: separate video for processing
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -360,6 +360,9 @@ export default function ZXingPDF417() {
         if (response.ok) {
           const device = await response.json();
           console.log('Device tracked:', device);
+          // Store device type ID for device-specific camera handling
+          setDeviceTypeId(device.id);
+          remoteLogger.info("Device Type ID stored", { deviceTypeId: device.id });
         }
       } catch (error) {
         console.error('Failed to track device:', error);
@@ -464,9 +467,8 @@ export default function ZXingPDF417() {
       
       const offscreenCtx = offscreenCanvas.getContext('2d');
       if (offscreenCtx) {
-        // iOS: Use processing video to avoid black screen
-        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        const sourceVideo = (isIOS && processingVideoRef.current) ? processingVideoRef.current : video;
+        // Device 422: Use processing video to avoid black screen
+        const sourceVideo = (deviceTypeId === 422 && processingVideoRef.current) ? processingVideoRef.current : video;
         
         // Draw only the ROI from video to offscreen canvas
         offscreenCtx.drawImage(
@@ -1786,9 +1788,9 @@ export default function ZXingPDF417() {
         }).catch(e => console.warn("Could not enable single-shot focus:", e));
       }
       
-      // iOS WebKit Fix: Clone track for processing to avoid black screen bug
+      // Device 422 Fix: Clone track for processing to avoid black screen bug
       // When canvas reads from video element, Safari detaches it from compositor
-      if (isIOS) {
+      if (deviceTypeId === 422) {
         const clonedTrack = videoTrack.clone();
         const processingStream = new MediaStream([clonedTrack]);
         
@@ -1854,9 +1856,8 @@ export default function ZXingPDF417() {
       
       // Draw scan region box on canvas
       const drawScanRegion = () => {
-        // iOS: Skip canvas drawing to avoid compositor issues
-        const isIOSDevice = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        if (isIOSDevice) {
+        // Device 422: Skip canvas drawing to avoid compositor issues
+        if (deviceTypeId === 422) {
           // Still continue animation loop for safety
           if (isScanning && streamRef.current && videoRef.current?.srcObject) {
             animationFrameRef.current = requestAnimationFrame(drawScanRegion);
@@ -1967,8 +1968,8 @@ export default function ZXingPDF417() {
         remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
         const canvas = canvasRef.current;
-        // iOS: Use processing video to avoid black screen bug
-        const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
+        // Device 422: Use processing video to avoid black screen bug
+        const video = (deviceTypeId === 422 && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
         
         if (canvas && video && video.readyState === video.HAVE_ENOUGH_DATA) {
           const region = {
@@ -2265,9 +2266,8 @@ export default function ZXingPDF417() {
     const captureAndProcess = async (attemptNumber: number) => {
       remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
-      // iOS: Use processing video to avoid black screen bug
-      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-      const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
+      // Device 422: Use processing video to avoid black screen bug
+      const video = (deviceTypeId === 422 && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
       const canvas = canvasRef.current;
 
       if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
