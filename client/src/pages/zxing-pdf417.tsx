@@ -2716,37 +2716,33 @@ export default function ZXingPDF417() {
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className={`absolute inset-0 ${isScanning ? 'bg-black' : 'bg-muted/20'}`}
+          className="absolute inset-0 bg-black"
           data-testid="video-container"
         >
-          {/* DynamSoft CameraView container for device 422 - ALWAYS rendered, display controlled by deviceTypeId */}
-          <div 
-            ref={containerRef}
-            className="dce-video-container"
-            style={{
-              display: deviceTypeId === 422 ? 'block' : 'none'
-            }}
-          />
-          
-          {/* Standard video element for non-422 devices */}
-          <video
-            ref={videoRef}
-            playsInline
-            autoPlay
-            muted
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              backgroundColor: 'black',
-              zIndex: 0,
-              display: deviceTypeId === 422 ? 'none' : 'block'
-            }}
-            data-testid="video-element"
-          />
+          {/* DynamSoft CameraView container - ALWAYS rendered for device 422 */}
+          {deviceTypeId === 422 ? (
+            <div ref={containerRef} className="dce-video-container"></div>
+          ) : (
+            /* Standard video element for non-422 devices */
+            <video
+              ref={videoRef}
+              playsInline
+              autoPlay
+              muted
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                backgroundColor: 'black',
+                zIndex: 0,
+                display: 'block'
+              }}
+              data-testid="video-element"
+            />
+          )}
           
           {/* Canvas overlay for scan region box - Hidden for device 422 to avoid compositor bug */}
           <canvas
