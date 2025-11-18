@@ -311,14 +311,12 @@ export const individualDevices = pgTable("individual_devices", {
   // Individual device fingerprint - unique identifiers that distinguish this physical device
   individualFingerprint: jsonb("individual_fingerprint"), // {
     // cameraDeviceIds: ["abc123", "def456"],
-    // cameraGroupIds: ["group1", "group2"],
     // webglUnmaskedRenderer: "Apple A15 GPU",
     // batteryPattern: "unique charging behavior"
   // }
   
-  // Camera unique identifiers (extracted for easy querying)
+  // Camera unique identifiers (extracted for easy querying - stable deviceId only)
   cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera deviceId values
-  cameraGroupIds: text("camera_group_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera groupId values
   
   // IP addresses seen from this device
   currentIpAddress: varchar("current_ip_address"), // Most recent/presenting IP address
@@ -344,7 +342,6 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   deviceTypeId: z.number().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
-  cameraGroupIds: z.array(z.string()).optional().default([]),
   currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
   riskScore: z.number().optional().default(0),

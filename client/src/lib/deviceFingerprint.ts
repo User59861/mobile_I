@@ -10,7 +10,6 @@ export interface FingerprintComponents {
   hardwareConcurrency?: number;
   maxTouchPoints?: number;
   cameraDeviceIds?: string[];
-  cameraGroupIds?: string[];
 }
 
 export interface DeviceTypeComponents {
@@ -49,9 +48,6 @@ export async function generateDeviceFingerprintHash(components: FingerprintCompo
       parts.push(`cameraIds:${sortedIds.join(',')}`);
     }
   }
-  
-  // NOTE: groupId intentionally excluded from fingerprint (unstable, changes between sessions)
-  // We only use stable deviceId for reliable device tracking
   
   // Require minimum 3 components for reliable fingerprinting
   if (parts.length < 3) {
@@ -113,12 +109,11 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
     console.warn("Could not get WebGL info:", e);
   }
   
-  // Get camera device IDs
+  // Get camera device IDs (stable identifiers only)
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const cameras = devices.filter(d => d.kind === 'videoinput');
     components.cameraDeviceIds = cameras.map(c => c.deviceId).filter(Boolean);
-    components.cameraGroupIds = cameras.map(c => c.groupId).filter(Boolean);
   } catch (e) {
     console.warn("Could not enumerate cameras:", e);
   }

@@ -268,12 +268,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Extract camera identifiers for storage
         const cameraDeviceIds: string[] = [];
-        const cameraGroupIds: string[] = [];
         
         if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
           for (const cam of scan.cameraFingerprints as any[]) {
             if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
-            if (cam.groupId) cameraGroupIds.push(cam.groupId);
           }
         }
         
@@ -302,7 +300,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             maxTouchPoints: scan.maxTouchPoints,
           },
           cameraDeviceIds,
-          cameraGroupIds,
           currentIpAddress: currentIp,
           ipAddressesSeen: currentIp ? [currentIp] : [],
           riskScore: 0,
@@ -379,12 +376,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Extract camera identifiers for storage
         const cameraDeviceIds: string[] = [];
-        const cameraGroupIds: string[] = [];
         
         if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
           for (const cam of scan.cameraFingerprints as any[]) {
             if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
-            if (cam.groupId) cameraGroupIds.push(cam.groupId);
           }
         }
         
@@ -413,7 +408,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             maxTouchPoints: scan.maxTouchPoints,
           },
           cameraDeviceIds,
-          cameraGroupIds,
           currentIpAddress: currentIp,
           ipAddressesSeen: currentIp ? [currentIp] : [],
           riskScore: 0,
@@ -698,12 +692,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           // Extract camera identifiers
           const cameraDeviceIds: string[] = [];
-          const cameraGroupIds: string[] = [];
           
           if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
             for (const cam of scan.cameraFingerprints as any[]) {
               if (cam.deviceId) cameraDeviceIds.push(cam.deviceId);
-              if (cam.groupId) cameraGroupIds.push(cam.groupId);
             }
           }
           
@@ -722,10 +714,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               hardwareConcurrency: scan.hardwareConcurrency,
               maxTouchPoints: scan.maxTouchPoints,
               cameraDeviceIds,
-              cameraGroupIds,
             },
             cameraDeviceIds,
-            cameraGroupIds,
             currentIpAddress: currentIp,
             ipAddressesSeen: currentIp ? [currentIp] : [],
             riskScore: 0,
@@ -1038,7 +1028,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeId,
         individualFingerprint,
         cameraDeviceIds: cameraDeviceIds || [],
-        cameraGroupIds: cameraGroupIds || [],
         currentIpAddress: currentIp,
         ipAddressesSeen: currentIp ? [currentIp] : [],
         riskScore: 0,

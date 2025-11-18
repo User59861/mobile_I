@@ -54,7 +54,6 @@ export default function ScanIdII() {
           },
           deviceTypeData,
           cameraDeviceIds: fingerprintComponents.cameraDeviceIds || [],
-          cameraGroupIds: fingerprintComponents.cameraGroupIds || [],
           userAgent: navigator.userAgent,
           cameraCount,
           hardwareConcurrency: navigator.hardwareConcurrency,

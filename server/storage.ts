@@ -318,9 +318,6 @@ export class DbStorage implements IStorage {
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
       setClause.cameraDeviceIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraDeviceIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
     }
-    if (device.cameraGroupIds && device.cameraGroupIds.length > 0) {
-      setClause.cameraGroupIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraGroupIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraGroupIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
-    }
     if (device.ipAddressesSeen && device.ipAddressesSeen.length > 0) {
       setClause.ipAddressesSeen = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ARRAY[${sql.join(device.ipAddressesSeen.map(id => sql`${id}`), sql`, `)}]::text[])))`;
     }
@@ -351,7 +348,6 @@ export class DbStorage implements IStorage {
         deviceTypeId: individualDevices.deviceTypeId,
         individualFingerprint: individualDevices.individualFingerprint,
         cameraDeviceIds: individualDevices.cameraDeviceIds,
-        cameraGroupIds: individualDevices.cameraGroupIds,
         currentIpAddress: individualDevices.currentIpAddress,
         ipAddressesSeen: individualDevices.ipAddressesSeen,
         riskScore: individualDevices.riskScore,

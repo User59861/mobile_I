@@ -2351,8 +2351,7 @@ export default function Admin() {
                       <Badge variant="outline" className="ml-2">{selectedIndividualDevice.cameraDeviceIds.length} physical {selectedIndividualDevice.cameraDeviceIds.length === 1 ? 'camera' : 'cameras'}</Badge>
                     </h3>
                     <p className="text-xs text-muted-foreground mb-3">
-                      Device IDs are stable identifiers that uniquely identify this device's physical cameras.
-                      Group IDs may change between sessions and {selectedIndividualDevice.cameraGroupIds.length} have been observed.
+                      Stable device IDs that uniquely identify this device's physical cameras
                     </p>
                     <div className="space-y-3">
                       {selectedIndividualDevice.cameraDeviceIds.map((deviceId: string, idx: number) => (
@@ -2360,7 +2359,7 @@ export default function Admin() {
                           <CardHeader className="pb-3">
                             <CardTitle className="text-sm flex items-center gap-2">
                               <Camera className="w-4 h-4" />
-                              Camera {idx + 1} (Device ID - Stable)
+                              Camera {idx + 1}
                             </CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-2 text-sm">
@@ -2374,26 +2373,6 @@ export default function Admin() {
                         </Card>
                       ))}
                     </div>
-                    
-                    {/* All Group IDs observed (unstable) */}
-                    {selectedIndividualDevice.cameraGroupIds && selectedIndividualDevice.cameraGroupIds.length > 0 && (
-                      <div className="mt-4">
-                        <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
-                          <span className="text-muted-foreground">Group IDs Observed</span>
-                          <Badge variant="secondary" className="text-xs">{selectedIndividualDevice.cameraGroupIds.length} total (unstable)</Badge>
-                        </h4>
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Group IDs change between sessions and are not reliable for device identification
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedIndividualDevice.cameraGroupIds.map((groupId: string, idx: number) => (
-                            <code key={idx} className="text-xs bg-muted px-2 py-1 rounded">
-                              {groupId.substring(0, 12)}...
-                            </code>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <div>
