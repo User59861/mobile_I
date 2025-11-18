@@ -534,8 +534,8 @@ useEffect(() => {
                   </Button>
                 </Link>
                 <div className="text-white">
-                  <h1 className="text-lg font-bold">Dynamsoft II</h1>
-                  <p className="text-xs text-white/80">Driver's License Scanner</p>
+                  <h1 className="text-lg font-bold">Scan ID II</h1>
+                  <p className="text-xs text-white/80">Enhanced License Scanner</p>
                 </div>
               </div>
               
