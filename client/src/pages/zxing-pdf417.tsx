@@ -1858,17 +1858,46 @@ export default function ZXingPDF417() {
       console.log("[ZXing PDF417] Camera capabilities:", capabilities);
       console.log("[ZXing PDF417] Initial settings:", settings);
       
-      // Apply basic autofocus immediately (platform default)
+      // Apply optimal constraints for barcode scanning
+      const advancedConstraints: any[] = [];
+      
+      // Continuous autofocus is critical for barcode scanning
       if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
-        // Android: Use continuous autofocus
-        videoTrack.applyConstraints({
-          advanced: [{ focusMode: 'continuous' } as any]
-        }).catch(e => console.warn("Could not enable continuous focus:", e));
+        advancedConstraints.push({ focusMode: 'continuous' });
+        remoteLogger.info("ZXing PDF417: Enabling continuous autofocus for Android");
       } else if (capabilities.focusMode && capabilities.focusMode.includes('single-shot')) {
-        // iOS: Use single-shot autofocus
-        videoTrack.applyConstraints({
-          advanced: [{ focusMode: 'single-shot' } as any]
-        }).catch(e => console.warn("Could not enable single-shot focus:", e));
+        advancedConstraints.push({ focusMode: 'single-shot' });
+        remoteLogger.info("ZXing PDF417: Enabling single-shot autofocus for iOS");
+      }
+      
+      // Enable torch (flashlight) support for low-light scanning (off by default)
+      if (capabilities.torch) {
+        advancedConstraints.push({ torch: false });
+        remoteLogger.info("ZXing PDF417: Torch capability available");
+      }
+      
+      // Apply all constraints at once
+      if (advancedConstraints.length > 0) {
+        try {
+          await videoTrack.applyConstraints({ advanced: advancedConstraints });
+          const newSettings = videoTrack.getSettings();
+          remoteLogger.info("ZXing PDF417: Camera constraints applied successfully", {
+            focusMode: newSettings.focusMode,
+            torch: newSettings.torch,
+            zoom: newSettings.zoom
+          });
+          console.log("[ZXing PDF417] Camera settings after constraints:", newSettings);
+        } catch (error) {
+          remoteLogger.error("ZXing PDF417: Failed to apply camera constraints", {
+            error: error instanceof Error ? error.message : String(error),
+            requestedConstraints: advancedConstraints
+          });
+          console.error("[ZXing PDF417] Failed to apply constraints:", error);
+        }
+      } else {
+        remoteLogger.warn("ZXing PDF417: No autofocus modes available", {
+          supportedModes: capabilities.focusMode
+        });
       }
       
       // Device 422 Fix: Clone track for processing to avoid black screen bug
