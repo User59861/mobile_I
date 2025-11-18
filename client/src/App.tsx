@@ -10,6 +10,7 @@ import Dynamsoft30 from "@/pages/dynamsoft-30";
 import DemoHelloWorld from "@/pages/demo-hello-world";
 import ZXingPDF417 from "@/pages/zxing-pdf417";
 import ScanIdII from "@/pages/scan-id-ii";
+import ScanIdIIScan from "@/pages/scan-id-ii-scan";
 import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/demo-hello-world" component={DemoHelloWorld} />
       <Route path="/zxing-pdf417" component={ZXingPDF417} />
       <Route path="/scan-id-ii" component={ScanIdII} />
+      <Route path="/scan-id-ii/scan" component={ScanIdIIScan} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>
