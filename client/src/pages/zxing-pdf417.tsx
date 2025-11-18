@@ -2548,11 +2548,15 @@ export default function ZXingPDF417() {
             data-testid="video-element"
           />
           
-          {/* Canvas overlay for scan region box */}
+          {/* Canvas overlay for scan region box - Hidden for device 422 to avoid compositor bug */}
           <canvas
             ref={canvasRef}
             className="absolute inset-0 w-full h-full pointer-events-none z-10"
-            style={{ objectFit: 'cover', background: 'transparent' }}
+            style={{ 
+              objectFit: 'cover', 
+              background: 'transparent',
+              display: deviceTypeId === 422 ? 'none' : 'block'
+            }}
             data-testid="scan-region-canvas"
           />
           
