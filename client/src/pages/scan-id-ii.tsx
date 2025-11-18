@@ -133,10 +133,10 @@ export default function ScanIdII() {
   const handleIosPermissionAcknowledged = () => {
     setShowIosPermissionInfo(false);
     setPermissionInfoAcknowledged(true);
-    // Now open the main dialog and start authentication immediately
+    // Now open the main dialog and start authentication after a brief delay
     setShowDeviceConfig(true);
     setIsAuthenticating(true); // Set this immediately so the dialog shows loading state
-    setTimeout(() => handleDeviceConfig(), 100);
+    setTimeout(() => handleDeviceConfig(), 500); // Increased delay to let black dialog render
   };
 
   const handleCloseSuccess = () => {
