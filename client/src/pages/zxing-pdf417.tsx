@@ -7,7 +7,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity, CheckCircle, XCircle } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
-import { CameraEnhancer, CameraView } from "dynamsoft-barcode-reader-bundle";
+import { 
+  CaptureVisionRouter,
+  CameraEnhancer,
+  CameraView,
+  type CapturedResultReceiver
+} from "dynamsoft-barcode-reader-bundle";
 import { initLicense } from "@/lib/barcode";
 import { remoteLogger } from "@/lib/remoteLogger";
 import { TelemetryCollector } from "@/lib/telemetry";
@@ -74,6 +79,7 @@ export default function ZXingPDF417() {
   const containerRef = useRef<HTMLDivElement>(null); // For DynamSoft CameraView
   const cameraViewRef = useRef<CameraView | null>(null); // Device 422: DynamSoft camera view
   const cameraEnhancerRef = useRef<CameraEnhancer | null>(null); // Device 422: DynamSoft camera enhancer
+  const routerRef = useRef<CaptureVisionRouter | null>(null); // Device 422: DynamSoft router
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -1661,9 +1667,9 @@ export default function ZXingPDF417() {
     telemetryCollectorRef.current.fetchIPGeolocation();
     
     try {
-      // Device 422: Use DynamSoft CameraEnhancer to avoid iOS black screen bug
+      // Device 422: Use DynamSoft (Dynamsoft II approach) to avoid iOS black screen bug
       if (deviceTypeId === 422) {
-        remoteLogger.info("Device 422: Using DynamSoft CameraEnhancer");
+        remoteLogger.info("Device 422: Using Dynamsoft II approach with CaptureVisionRouter");
         
         // Initialize DynamSoft license
         await initLicense();
@@ -1687,20 +1693,87 @@ export default function ZXingPDF417() {
             remoteLogger.warn("Device 422: Resolution setting not supported");
           }
           
-          // Open camera
-          await cameraEnhancerRef.current.open();
-          remoteLogger.info("Device 422: Camera opened via CameraEnhancer");
+          // Configure scan region for PDF417 (middle-left area where driver's license barcodes appear)
+          cameraEnhancerRef.current.setScanRegion({
+            x: 5,
+            y: 30,
+            width: 90,
+            height: 40,
+            isMeasuredInPercentage: true
+          });
+          remoteLogger.info("Device 422: Scan region configured");
+        }
+        
+        // Create CaptureVisionRouter (the actual barcode decoder)
+        if (!routerRef.current) {
+          routerRef.current = await CaptureVisionRouter.createInstance();
           
-          // Note: DynamSoft manages its own video element internally
-          // We'll decode directly from the enhancer in the capture function
-          remoteLogger.info("Device 422: CameraEnhancer ready for decoding");
+          if (cameraEnhancerRef.current) {
+            routerRef.current.setInput(cameraEnhancerRef.current);
+            remoteLogger.info("Device 422: Router input set to CameraEnhancer");
+          }
+
+          // Set up result receiver to handle decoded barcodes
+          const resultReceiver: CapturedResultReceiver = {
+            onDecodedBarcodesReceived: (result) => {
+              const items = (result as any).barcodeResultItems;
+              if (!items || items.length === 0) {
+                setLiveData("");
+                return;
+              }
+
+              // Process the first PDF417 barcode found
+              const pdf417 = items.find((item: any) => item.formatString === "PDF417");
+              if (pdf417 && pdf417.text) {
+                remoteLogger.info("Device 422: PDF417 detected by Dynamsoft router", {
+                  textLength: pdf417.text.length
+                });
+                
+                // Stop capturing to prevent multiple detections
+                if (routerRef.current) {
+                  routerRef.current.stopCapturing();
+                }
+                
+                // Process the barcode result through our existing PDF417 handler
+                const imageDataUrl = ""; // Dynamsoft doesn't provide image, we'll capture it separately if needed
+                processPDF417(imageDataUrl, 1).catch(error => {
+                  remoteLogger.error("Device 422: Error processing PDF417", { error });
+                });
+              }
+            }
+          };
+
+          routerRef.current.addResultReceiver(resultReceiver);
+          remoteLogger.info("Device 422: Result receiver configured");
+        }
+        
+        // Open camera
+        if (cameraEnhancerRef.current) {
+          try {
+            await cameraEnhancerRef.current.open();
+            remoteLogger.info("Device 422: Camera opened");
+          } catch (openError) {
+            remoteLogger.warn("Device 422: Camera open error, retrying", { error: openError });
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            try {
+              await cameraEnhancerRef.current.open();
+              remoteLogger.info("Device 422: Camera opened on retry");
+            } catch (retryError) {
+              remoteLogger.error("Device 422: Camera open retry failed", { error: retryError });
+              throw new Error("Failed to open camera after retry. Please check permissions and try again.");
+            }
+          }
+        }
+        
+        // Start capturing barcodes
+        if (routerRef.current) {
+          await routerRef.current.startCapturing("ReadBarcodes_Balance");
+          remoteLogger.info("Device 422: Started capturing with Dynamsoft router");
         }
         
         setIsInitializing(false);
         setIsScanning(true);
-        
-        // Skip the normal canvas overlay and processing video logic for device 422
-        // DynamSoft handles everything, ZXing just decodes from the video
         
         // Track transaction
         initiateTransaction(selectedUseCase).then(transactionId => {
@@ -1711,11 +1784,6 @@ export default function ZXingPDF417() {
         }).catch(error => {
           remoteLogger.error("Failed to initiate transaction", { error });
         });
-        
-        // Start the timed capture for Device 422
-        setTimeout(() => {
-          captureAndProcess(1);
-        }, 3000);
         
         return; // Exit early for device 422
       }
@@ -1990,64 +2058,10 @@ export default function ZXingPDF417() {
       const captureAndProcess = async (attemptNumber: number) => {
         remoteLogger.info(`ZXing PDF417: Taking snapshot (Attempt ${attemptNumber}/5, after 3s focus delay)`);
 
-        // Device 422: Use DynamSoft CameraEnhancer to capture frames
-        if (deviceTypeId === 422 && cameraEnhancerRef.current) {
-          remoteLogger.info("Device 422: Fetching frame from CameraEnhancer");
-          try {
-            const frame = cameraEnhancerRef.current.fetchImage();
-            const imageDataUrl = frame.toCanvas().toDataURL('image/png');
-            
-            // Show yellow flash overlay for 150ms to indicate capture
-            setShowCaptureFlash(true);
-            setTimeout(() => setShowCaptureFlash(false), 150);
-            
-            remoteLogger.info("Device 422: Processing capture in background", {
-              dataUrlLength: imageDataUrl.length,
-              attempt: attemptNumber
-            });
-            
-            // Route to the appropriate processing handler based on selected use case
-            let success = false;
-            
-            switch (selectedUseCase as UseCase) {
-              case "pdf417":
-                success = await processPDF417(imageDataUrl, attemptNumber);
-                
-                // If PDF417 failed and we have attempts left, retry SILENTLY
-                if (!success && attemptNumber < 5) {
-                  setRetryAttempt(attemptNumber);
-                  
-                  // NO toast notification - silent retry
-                  remoteLogger.info(`PDF417 decode failed - silent retry ${attemptNumber}/5`);
-                  
-                  // Wait 3 seconds for autofocus, then try again
-                  setTimeout(() => {
-                    captureAndProcess(attemptNumber + 1);
-                  }, 3000);
-                  return; // Don't stop camera - keep viewfinder running
-                }
-                break;
-                
-              case "pdf417-2":
-                success = await processPDF417InstantCapture(imageDataUrl, attemptNumber);
-                break;
-                
-              case "ocr-id":
-                success = await processOCRID(imageDataUrl, attemptNumber);
-                break;
-                
-              case "ocr-card":
-                success = await processOCRCard(imageDataUrl, attemptNumber);
-                break;
-            }
-            
-            return;
-          } catch (error) {
-            remoteLogger.error("Device 422: Failed to capture frame from CameraEnhancer", {
-              error: error instanceof Error ? error.message : String(error)
-            });
-            return;
-          }
+        // Device 422: Skip manual capture - CaptureVisionRouter handles everything automatically
+        if (deviceTypeId === 422) {
+          remoteLogger.info("Device 422: Using Dynamsoft CaptureVisionRouter - no manual capture needed");
+          return;
         }
 
         // All other devices: Standard video capture approach
@@ -2484,26 +2498,42 @@ export default function ZXingPDF417() {
       videoRef.current.srcObject = null;
     }
 
-    // Device 422: Cleanup DynamSoft CameraEnhancer
-    if (deviceTypeId === 422 && cameraEnhancerRef.current) {
+    // Device 422: Cleanup Dynamsoft (matching Dynamsoft II cleanup pattern)
+    if (deviceTypeId === 422) {
       try {
-        cameraEnhancerRef.current.close();
-        cameraEnhancerRef.current.dispose();
-        cameraEnhancerRef.current = null;
-        remoteLogger.info("Device 422: Closed and disposed CameraEnhancer");
+        // Stop router first
+        if (routerRef.current) {
+          routerRef.current.stopCapturing();
+          routerRef.current.dispose();
+          routerRef.current = null;
+          remoteLogger.info("Device 422: Router stopped and disposed");
+        }
       } catch (error) {
-        remoteLogger.error("Device 422: Error disposing CameraEnhancer", {
+        remoteLogger.error("Device 422: Error stopping router", {
           error: error instanceof Error ? error.message : String(error)
         });
       }
-    }
-    
-    // Device 422: Cleanup CameraView
-    if (deviceTypeId === 422 && cameraViewRef.current) {
+      
       try {
-        cameraViewRef.current.dispose();
-        cameraViewRef.current = null;
-        remoteLogger.info("Device 422: Disposed CameraView");
+        // Close camera enhancer
+        if (cameraEnhancerRef.current) {
+          cameraEnhancerRef.current.close();
+          cameraEnhancerRef.current = null;
+          remoteLogger.info("Device 422: CameraEnhancer closed");
+        }
+      } catch (error) {
+        remoteLogger.error("Device 422: Error closing CameraEnhancer", {
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+      
+      try {
+        // Dispose camera view
+        if (cameraViewRef.current) {
+          cameraViewRef.current.dispose();
+          cameraViewRef.current = null;
+          remoteLogger.info("Device 422: CameraView disposed");
+        }
       } catch (error) {
         remoteLogger.error("Device 422: Error disposing CameraView", {
           error: error instanceof Error ? error.message : String(error)

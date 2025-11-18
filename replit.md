@@ -26,7 +26,7 @@ Preferred communication style: Simple, everyday language.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, captured image, and telemetry preview, requiring explicit "Save & Continue" or "Discard" actions.
 **Camera Configuration System**: Database-driven, stores and reuses optimal camera constraints per device and use case.
 **iOS Optimizations**: Includes iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows for success/failure with visual overlays, and Vision API fallback for failed PDF417 scans. 
-**Device-Specific Camera Handling**: Device Type 422 uses DynamSoft CameraEnhancer SDK (borrowed from DynamsoftII implementation) to work around iOS WebKit compositor black screen bug. All other devices use standard getUserMedia flow with canvas overlays. The system conditionally renders appropriate UI elements (CameraView container for 422, video element for others) and handles frame capture, cleanup, and resource disposal accordingly.
+**Device-Specific Camera Handling**: Device Type 422 uses DynamSoft Barcode Reader SDK (complete Dynamsoft II architecture: CaptureVisionRouter + CameraEnhancer + CameraView) to work around iOS WebKit compositor black screen bug. The router automatically decodes barcodes via continuous scanning with result callbacks. All other devices use standard getUserMedia flow with canvas overlays and ZXing library. The system conditionally renders appropriate UI elements (CameraView container for 422, video element for others) and handles initialization, barcode detection, cleanup, and resource disposal per device type.
 
 ### Backend Architecture
 
