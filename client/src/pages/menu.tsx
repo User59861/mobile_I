@@ -95,6 +95,25 @@ export default function Menu() {
               </CardContent>
             </Card>
           </Link>
+
+          <Link href="/scan-id-ii">
+            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-scan-id-ii">
+              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
+                <div className="rounded-full bg-purple-500/10 p-6">
+                  <ScanBarcode className="h-12 w-12 text-purple-600" />
+                </div>
+                <CardTitle className="text-2xl">Scan ID II</CardTitle>
+              </CardHeader>
+              <CardContent className="text-center pb-8">
+                <CardDescription className="text-base">
+                  Enhanced driver's license scanner with improved autofocus
+                </CardDescription>
+                <Button className="mt-6" size="lg" data-testid="button-scan-id-ii">
+                  Scan License
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
       </main>
     </div>
