@@ -86,21 +86,17 @@ export default function ScanIdII() {
       }
       
       const data = await response.json();
-      console.log("Authentication response:", data);
       
       // Save token as cookie (7 days expiration)
       const maxAge = 60 * 60 * 24 * 7; // 7 days in seconds
       document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict`;
       
       // Combine deviceId with deviceInfo
-      const combinedInfo = {
+      setDeviceInfo({
         ...data.deviceInfo,
         deviceId: data.deviceId,
-      };
-      console.log("Setting deviceInfo:", combinedInfo);
-      setDeviceInfo(combinedInfo);
+      });
       setAuthSuccess(true);
-      console.log("Auth success set to true");
     } catch (error) {
       console.error("Device authentication error:", error);
       setAuthError(error instanceof Error ? error.message : "Authentication failed");
