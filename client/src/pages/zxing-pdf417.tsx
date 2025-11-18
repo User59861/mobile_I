@@ -1892,12 +1892,9 @@ export default function ZXingPDF417() {
         drawScanRegion();
       }, 100);
       
-      // Enable example mode for PDF417 - show example, don't start scanning yet
-      if (selectedUseCase === 'pdf417' || selectedUseCase === 'pdf417-2') {
-        setShowExampleMode(true);
-        remoteLogger.info("ZXing PDF417: Example mode enabled - waiting for user to click OK");
-        return; // Don't start capture process yet
-      }
+      // Disable example mode - it blocks the video on iOS
+      // Start scanning immediately for all use cases
+      remoteLogger.info("ZXing PDF417: Starting normal scanning process");
       
       // Capture and process function with retry support
       const captureAndProcess = async (attemptNumber: number) => {

@@ -198,17 +198,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Generate unique scan ID
       const scanId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
       
-      // Create minimal initial transaction record
+      // Create initial transaction record with ALL telemetry data
       const initialData = {
         scanId,
         useCase: req.body.useCase,
         status: 'initiated' as const,
         serverIp,
-        // Optional initial telemetry if available
+        // Save all telemetry fields for fingerprinting
         userAgent: req.body.userAgent || null,
         platform: req.body.platform || null,
         screenWidth: req.body.screenWidth || null,
         screenHeight: req.body.screenHeight || null,
+        hardwareConcurrency: req.body.hardwareConcurrency || null,
+        maxTouchPoints: req.body.maxTouchPoints || null,
+        webglRenderer: req.body.webglRenderer || null,
+        webglVendor: req.body.webglVendor || null,
+        webglVersion: req.body.webglVersion || null,
+        webglMaxTextureSize: req.body.webglMaxTextureSize || null,
+        cameraFingerprints: req.body.cameraFingerprints || null,
+        cameraCount: req.body.cameraCount || null,
+        deviceMemory: req.body.deviceMemory || null,
+        pixelRatio: req.body.pixelRatio || null,
+        language: req.body.language || null,
+        timezone: req.body.timezone || null,
       };
       
       const scan = await storage.createScan(initialData);
