@@ -2474,12 +2474,12 @@ export default function ZXingPDF417() {
   };
 
   return (
-    <div className={`fixed inset-0 flex flex-col ${deviceTypeId === 273 ? 'bg-transparent' : 'bg-black'}`}>
+    <div className="fixed inset-0 flex flex-col bg-black">
       {/* Fullscreen Camera View */}
       <div className="relative flex-1 flex flex-col overflow-hidden">
         {/* Camera Container - Takes full remaining height */}
         <div 
-          className={`absolute inset-0 ${deviceTypeId === 273 ? 'bg-transparent' : 'bg-black'}`}
+          className="absolute inset-0 bg-black"
           data-testid="video-container"
         >
           <video
