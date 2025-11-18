@@ -7,6 +7,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Upload, ArrowLeft, Loader2, Volume2, VolumeX, ScanLine, CreditCard, IdCard, QrCode, ImageIcon, FileText, Activity, CheckCircle, XCircle } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
+import { CameraEnhancer, CameraView } from "dynamsoft-barcode-reader-bundle";
+import { initLicense } from "@/lib/barcode";
 import { remoteLogger } from "@/lib/remoteLogger";
 import { TelemetryCollector } from "@/lib/telemetry";
 import { discoverCameraCapabilities, generateOptimalConstraints, getCapabilitiesSummary, type CameraCapabilities, type OptimalConstraints } from "@/lib/cameraConfig";
@@ -69,6 +71,9 @@ export default function ZXingPDF417() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null); // For DynamSoft CameraView
+  const cameraViewRef = useRef<CameraView | null>(null); // Device 422: DynamSoft camera view
+  const cameraEnhancerRef = useRef<CameraEnhancer | null>(null); // Device 422: DynamSoft camera enhancer
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -1634,15 +1639,15 @@ export default function ZXingPDF417() {
   };
 
   const startCamera = async () => {
-    if (!codeReaderRef.current || !videoRef.current) {
-      remoteLogger.error("ZXing PDF417: Code reader or video ref not available");
+    if (!codeReaderRef.current) {
+      remoteLogger.error("ZXing PDF417: Code reader not available");
       return;
     }
 
     setIsInitializing(true);
     remoteLogger.info("ZXing PDF417: Starting camera initialization", {
       deviceTypeId: deviceTypeId,
-      willUseProcessingVideo: deviceTypeId === 422
+      useDynamSoft: deviceTypeId === 422
     });
     
     // Initialize telemetry collector BEFORE camera init (so we can collect data even if camera fails)
@@ -1656,8 +1661,71 @@ export default function ZXingPDF417() {
     telemetryCollectorRef.current.fetchIPGeolocation();
     
     try {
-      // FAST INIT: Just use environment-facing camera (OS will pick the best rear camera)
-      // Start camera immediately with default constraints, fetch config in parallel
+      // Device 422: Use DynamSoft CameraEnhancer to avoid iOS black screen bug
+      if (deviceTypeId === 422) {
+        remoteLogger.info("Device 422: Using DynamSoft CameraEnhancer");
+        
+        // Initialize DynamSoft license
+        await initLicense();
+        
+        // Create CameraView
+        if (!cameraViewRef.current && containerRef.current) {
+          cameraViewRef.current = await CameraView.createInstance(containerRef.current);
+          await new Promise(resolve => setTimeout(resolve, 500));
+          remoteLogger.info("Device 422: CameraView created");
+        }
+        
+        // Create CameraEnhancer
+        if (!cameraEnhancerRef.current && cameraViewRef.current) {
+          cameraEnhancerRef.current = await CameraEnhancer.createInstance(cameraViewRef.current);
+          
+          // Set resolution
+          try {
+            await cameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+            remoteLogger.info("Device 422: Resolution set to 1920x1080");
+          } catch (e) {
+            remoteLogger.warn("Device 422: Resolution setting not supported");
+          }
+          
+          // Open camera
+          await cameraEnhancerRef.current.open();
+          remoteLogger.info("Device 422: Camera opened via CameraEnhancer");
+          
+          // Note: DynamSoft manages its own video element internally
+          // We'll decode directly from the enhancer in the capture function
+          remoteLogger.info("Device 422: CameraEnhancer ready for decoding");
+        }
+        
+        setIsInitializing(false);
+        setIsScanning(true);
+        
+        // Skip the normal canvas overlay and processing video logic for device 422
+        // DynamSoft handles everything, ZXing just decodes from the video
+        
+        // Track transaction
+        initiateTransaction(selectedUseCase).then(transactionId => {
+          if (transactionId) {
+            setCurrentTransactionId(transactionId);
+            remoteLogger.info("Transaction initiated for scan", { transactionId, useCase: selectedUseCase });
+          }
+        }).catch(error => {
+          remoteLogger.error("Failed to initiate transaction", { error });
+        });
+        
+        // Start the timed capture for Device 422
+        setTimeout(() => {
+          captureAndProcess(1);
+        }, 3000);
+        
+        return; // Exit early for device 422
+      }
+      
+      // All other devices: Use standard getUserMedia approach
+      if (!videoRef.current) {
+        remoteLogger.error("ZXing PDF417: Video ref not available");
+        return;
+      }
+      
       const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
       
       // Default constraints (good enough for most devices)
@@ -2534,24 +2602,42 @@ export default function ZXingPDF417() {
           className={`absolute inset-0 ${isScanning ? 'bg-black' : 'bg-muted/20'}`}
           data-testid="video-container"
         >
-          <video
-            ref={videoRef}
-            playsInline
-            autoPlay
-            muted
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              backgroundColor: 'black',
-              zIndex: 0,
-              display: 'block'
-            }}
-            data-testid="video-element"
-          />
+          {/* DynamSoft CameraView container for device 422 */}
+          {deviceTypeId === 422 && (
+            <div 
+              ref={containerRef}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                zIndex: 0
+              }}
+            />
+          )}
+          
+          {/* Standard video element for non-422 devices */}
+          {deviceTypeId !== 422 && (
+            <video
+              ref={videoRef}
+              playsInline
+              autoPlay
+              muted
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                backgroundColor: 'black',
+                zIndex: 0,
+                display: 'block'
+              }}
+              data-testid="video-element"
+            />
+          )}
           
           {/* Canvas overlay for scan region box - Hidden for device 422 to avoid compositor bug */}
           <canvas
