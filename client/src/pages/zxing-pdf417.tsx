@@ -2723,14 +2723,7 @@ export default function ZXingPDF417() {
           {deviceTypeId === 422 && (
             <div 
               ref={containerRef}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                zIndex: 0
-              }}
+              className="dce-video-container"
             />
           )}
           
