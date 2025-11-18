@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,9 @@ export default function ScanIdII() {
   const [deviceInfo, setDeviceInfo] = useState<any>(null);
   const [showIosPermissionInfo, setShowIosPermissionInfo] = useState(false);
   const [permissionInfoAcknowledged, setPermissionInfoAcknowledged] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [isRegistered, setIsRegistered] = useState(false);
+  const [authCheckComplete, setAuthCheckComplete] = useState(false);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -106,6 +109,11 @@ export default function ScanIdII() {
   };
 
   const handleConfigButtonClick = () => {
+    // Prevent concurrent auth attempts
+    if (isAuthenticating || showDeviceConfig) {
+      return;
+    }
+    
     // Reset state
     setAuthSuccess(false);
     setAuthError("");
@@ -139,7 +147,92 @@ export default function ScanIdII() {
   const handleCloseSuccess = () => {
     setShowDeviceConfig(false);
     setAuthSuccess(false);
+    setIsRegistered(true); // Mark as registered after successful config
   };
+
+  // Check device authentication on mount
+  useEffect(() => {
+    let isMounted = true;
+    let configTimeout: NodeJS.Timeout | null = null;
+    
+    const checkDeviceAuth = async () => {
+      try {
+        const response = await fetch('/api/device/verify');
+        
+        // Handle HTTP error status
+        if (!response.ok) {
+          // 401 = not authenticated, 500 = server error
+          if (!isMounted) return;
+          setIsRegistered(false);
+          setIsCheckingAuth(false);
+          setAuthCheckComplete(true);
+          // Automatically start device configuration after a delay
+          configTimeout = setTimeout(() => {
+            if (isMounted && !showDeviceConfig) {
+              handleConfigButtonClick();
+            }
+          }, 500);
+          return;
+        }
+        
+        const data = await response.json();
+        
+        if (!isMounted) return;
+        
+        if (data.isAuthenticated) {
+          setIsRegistered(true);
+          setDeviceInfo(data.deviceInfo);
+          setIsCheckingAuth(false);
+          setAuthCheckComplete(true);
+        } else {
+          // Not authenticated - automatically trigger device config
+          console.log("Device not registered:", data.reason);
+          setIsRegistered(false);
+          setIsCheckingAuth(false);
+          setAuthCheckComplete(true);
+          // Automatically start device configuration
+          configTimeout = setTimeout(() => {
+            if (isMounted && !showDeviceConfig) {
+              handleConfigButtonClick();
+            }
+          }, 500);
+        }
+      } catch (error) {
+        console.error("Error checking device authentication:", error);
+        if (!isMounted) return;
+        // On error, assume not registered and trigger config
+        setIsRegistered(false);
+        setIsCheckingAuth(false);
+        setAuthCheckComplete(true);
+        configTimeout = setTimeout(() => {
+          if (isMounted && !showDeviceConfig) {
+            handleConfigButtonClick();
+          }
+        }, 500);
+      }
+    };
+
+    checkDeviceAuth();
+    
+    return () => {
+      isMounted = false;
+      if (configTimeout) {
+        clearTimeout(configTimeout);
+      }
+    };
+  }, []); // Run once on mount
+
+  // Show loading state while checking authentication
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          <p className="text-muted-foreground">Checking device registration...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">

@@ -6,7 +6,7 @@ import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
-import { createCipheriv, createDecipheriv, randomBytes, createHash } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "crypto";
 
 interface RemoteLog {
   timestamp: string;
@@ -1087,12 +1087,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isNewDevice = true;
       }
       
-      // Generate encrypted token BEFORE upserting device
-      const encryptionKey = process.env.SESSION_SECRET || 'default-secret-key-change-me';
+      // Ensure SESSION_SECRET is set (security requirement)
+      const encryptionKey = process.env.SESSION_SECRET;
+      if (!encryptionKey || encryptionKey === 'default-secret-key-change-me') {
+        console.error("CRITICAL: SESSION_SECRET not set or using default value");
+        return res.status(500).json({ error: "Server configuration error - contact administrator" });
+      }
+      
+      // Generate encrypted token with HMAC signature
       const key = createHash('sha256').update(encryptionKey).digest();
       const iv = randomBytes(16);
       
-      // Use a temporary ID for token generation (will be replaced after device creation)
       const tokenTimestamp = Date.now();
       const tokenData = JSON.stringify({
         deviceId: existingDevice?.id || 0, // Placeholder for new devices
@@ -1104,7 +1109,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let encrypted = cipher.update(tokenData, 'utf8', 'hex');
       encrypted += cipher.final('hex');
       
-      const token = `${iv.toString('hex')}:${encrypted}`;
+      // Create HMAC signature of encrypted data
+      const hmac = createHmac('sha256', encryptionKey);
+      const payload = `${iv.toString('base64')}:${Buffer.from(encrypted, 'hex').toString('base64')}`;
+      hmac.update(payload);
+      const signature = hmac.digest('base64');
+      
+      // Token format (URL-safe base64): iv:encrypted:signature
+      // Use base64 to avoid delimiter issues with cookie parsing
+      const token = `${payload}:${signature}`;
       
       // Create or update device with token
       const device = await storage.upsertIndividualDevice({
@@ -1141,6 +1154,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Device authentication error:", error);
       res.status(500).json({ 
         error: "Failed to authenticate device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Verify device token from cookie
+  app.get("/api/device/verify", async (req, res) => {
+    const clearCookie = () => {
+      res.setHeader('Set-Cookie', 'device_token=; path=/; max-age=0; SameSite=Strict');
+    };
+
+    try {
+      // Get token from cookie (safe parsing - only split on first =)
+      let token: string | undefined;
+      if (req.headers.cookie) {
+        const cookies = req.headers.cookie.split(';');
+        for (const cookie of cookies) {
+          const trimmed = cookie.trim();
+          if (trimmed.startsWith('device_token=')) {
+            token = trimmed.substring('device_token='.length);
+            break;
+          }
+        }
+      }
+      
+      if (!token) {
+        clearCookie();
+        return res.status(401).json({ 
+          isAuthenticated: false,
+          reason: "No token found"
+        });
+      }
+      
+      // Verify SESSION_SECRET is set
+      const encryptionKey = process.env.SESSION_SECRET;
+      if (!encryptionKey || encryptionKey === 'default-secret-key-change-me') {
+        console.error("CRITICAL: SESSION_SECRET not set or using default value");
+        clearCookie();
+        return res.status(500).json({ 
+          isAuthenticated: false,
+          reason: "Server configuration error"
+        });
+      }
+      
+      // Decrypt and verify token
+      try {
+        // Parse token format: ivBase64:encryptedBase64:signatureBase64
+        const parts = token.split(':');
+        if (parts.length !== 3) {
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Invalid token format"
+          });
+        }
+        
+        const [ivBase64, encryptedBase64, signature] = parts;
+        const payload = `${ivBase64}:${encryptedBase64}`;
+        
+        // Verify HMAC signature first (constant-time comparison)
+        const hmac = createHmac('sha256', encryptionKey);
+        hmac.update(payload);
+        const expectedSignature = hmac.digest('base64');
+        
+        // Validate signature length before comparison
+        if (!signature || signature.length !== expectedSignature.length) {
+          console.warn("Token signature length mismatch");
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Invalid token signature format"
+          });
+        }
+        
+        // Constant-time comparison to prevent timing attacks
+        try {
+          if (!timingSafeEqual(Buffer.from(signature, 'base64'), Buffer.from(expectedSignature, 'base64'))) {
+            console.warn("Token HMAC verification failed - possible forgery attempt");
+            clearCookie();
+            return res.status(401).json({ 
+              isAuthenticated: false,
+              reason: "Invalid token signature"
+            });
+          }
+        } catch (comparisonError) {
+          console.warn("Token signature comparison error:", comparisonError);
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Token signature validation failed"
+          });
+        }
+        
+        // Decrypt token data
+        const key = createHash('sha256').update(encryptionKey).digest();
+        const iv = Buffer.from(ivBase64, 'base64');
+        const encryptedBuffer = Buffer.from(encryptedBase64, 'base64');
+        const decipher = createDecipheriv('aes-256-cbc', key, iv);
+        let decrypted = decipher.update(encryptedBuffer);
+        decrypted = Buffer.concat([decrypted, decipher.final()]);
+        
+        const tokenData = JSON.parse(decrypted.toString('utf8'));
+        const { deviceId, fingerprintHash } = tokenData;
+        
+        // Verify device exists in database
+        const device = await storage.getIndividualDevice(fingerprintHash);
+        
+        if (!device) {
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Device not found"
+          });
+        }
+        
+        if (device.id !== deviceId) {
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Device ID mismatch"
+          });
+        }
+        
+        // Verify token matches the one stored in database
+        if (device.currentToken !== token) {
+          clearCookie();
+          return res.status(401).json({ 
+            isAuthenticated: false,
+            reason: "Token mismatch - device may have been re-authenticated"
+          });
+        }
+        
+        res.json({
+          isAuthenticated: true,
+          deviceId: device.id,
+          deviceInfo: {
+            fingerprintHash,
+            deviceTypeId: device.deviceTypeId,
+            cameraCount: device.cameraDeviceIds?.length || 0,
+            scanCount: device.scanCount,
+            firstSeen: device.firstSeen,
+            lastSeen: device.lastSeen,
+          }
+        });
+      } catch (decryptError) {
+        console.error("Token decryption error:", decryptError);
+        clearCookie();
+        return res.status(401).json({ 
+          isAuthenticated: false,
+          reason: "Invalid or corrupted token"
+        });
+      }
+    } catch (error) {
+      console.error("Token verification error:", error);
+      res.status(500).json({ 
+        error: "Failed to verify device token",
         details: error instanceof Error ? error.message : String(error)
       });
     }
