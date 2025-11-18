@@ -22,10 +22,15 @@ Preferred communication style: Simple, everyday language.
 - **DynamsoftII** (`/dynamsoft-ii`): Proprietary PDF417 driver's license scanner with automatic field parsing.
 - **Dynamsoft 30** (`/dynamsoft-30`): Advanced multi-format barcode scanner with continuous scanning, deduplication, and database persistence.
 - **ZXingPDF417** (`/zxing-pdf417` - "Scan ID or Card"): Multi-use-case scanner supporting PDF417 barcode parsing (with AAMVA fields), ID card text extraction via OpenAI GPT-4o Vision API, and payment card data extraction via Gemini Vision API. Includes a two-step example workflow for driver's licenses and comprehensive telemetry collection.
-- **Scan ID II** (`/scan-id-ii`): Menu page with options for camera scanning, image upload, device configuration, and help. Scanner accessible at `/scan-id-ii/scan` with Dynamsoft II architecture and Device Config dialog (Settings button in top-right corner).
+- **Scan ID II** (`/scan-id-ii`): Menu page with options for camera scanning, image upload, device authentication, and help. Features include:
+  - Camera scanner at `/scan-id-ii/scan` with Dynamsoft II architecture
+  - Device Configuration system with encrypted token-based authentication
+  - Secure cookie storage for device identification (7-day expiration)
+  - Automatic device fingerprint collection and verification
 - **Admin Panel** (`/admin`): Provides interfaces for Scan History (with fraud detection details), Device Tracking, Individual Device details (including hardware capabilities and camera configurations), and Fraud Detection analysis.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, captured image, and telemetry preview, requiring explicit "Save & Continue" or "Discard" actions.
 **Camera Configuration System**: Database-driven, stores and reuses optimal camera constraints per device and use case.
+**Device Authentication System**: Implements encrypted token-based device identification using AES-256-CBC encryption with SESSION_SECRET. Collects comprehensive device fingerprints (WebGL info, camera IDs, hardware specs), stores device data in PostgreSQL, generates secure tokens saved as HTTP-only cookies with 7-day expiration, and verifies device data on subsequent authentications to detect hardware changes.
 **iOS Optimizations**: Includes iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows for success/failure with visual overlays, and Vision API fallback for failed PDF417 scans. 
 **Device-Specific Camera Handling**: Device Type 422 uses DynamSoft Barcode Reader SDK (complete Dynamsoft II architecture: CaptureVisionRouter + CameraEnhancer + CameraView) to work around iOS WebKit compositor black screen bug. The router automatically decodes barcodes via continuous scanning with result callbacks. All other devices use standard getUserMedia flow with canvas overlays and ZXing library. The system conditionally renders appropriate UI elements (CameraView container for 422, video element for others) and handles initialization, barcode detection, cleanup, and resource disposal per device type.
 

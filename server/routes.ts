@@ -6,6 +6,7 @@ import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
+import { createCipheriv, createDecipheriv, randomBytes, createHash } from "crypto";
 
 interface RemoteLog {
   timestamp: string;
@@ -960,6 +961,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error getting current device:", error);
       res.status(500).json({ 
         error: "Failed to get device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Device authentication endpoint - creates/verifies device and returns encrypted token
+  app.post("/api/device/authenticate", async (req, res) => {
+    try {
+      const { 
+        deviceFingerprintHash,
+        deviceTypeFingerprint,
+        individualFingerprint,
+        deviceTypeData,
+        cameraDeviceIds,
+        cameraGroupIds,
+        userAgent,
+        cameraCount,
+        hardwareConcurrency,
+        maxTouchPoints
+      } = req.body;
+      
+      if (!deviceFingerprintHash) {
+        return res.status(400).json({ error: "Device fingerprint hash required" });
+      }
+      
+      // Get client IP address
+      const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
+      const currentIp = Array.isArray(ipAddress) ? ipAddress[0] : ipAddress.split(',')[0].trim();
+      
+      // Check if device type exists, create/update if not
+      let deviceTypeId: number | undefined;
+      if (deviceTypeFingerprint && userAgent) {
+        const deviceType = await storage.upsertDeviceType({
+          userAgent,
+          deviceType: deviceTypeData?.platform || 'Unknown',
+          platform: deviceTypeData?.platform,
+          osVersion: deviceTypeData?.osVersion,
+          deviceTypeFingerprintHash: deviceTypeFingerprint,
+          deviceTypeFingerprint: deviceTypeData,
+          cameraCount: cameraCount || 0,
+        });
+        deviceTypeId = deviceType.id;
+      }
+      
+      // Check if individual device exists
+      let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+      
+      let isNewDevice = false;
+      let dataVerified = true;
+      let changedFields: string[] = [];
+      
+      if (existingDevice) {
+        // Verify existing device data matches current data
+        if (existingDevice.deviceTypeId !== deviceTypeId) {
+          changedFields.push('deviceType');
+          dataVerified = false;
+        }
+        
+        // Check camera IDs
+        const existingCameraIds = new Set(existingDevice.cameraDeviceIds);
+        const newCameraIds = new Set(cameraDeviceIds || []);
+        const existingArray = Array.from(existingCameraIds);
+        if (existingCameraIds.size !== newCameraIds.size || 
+            !existingArray.every(id => newCameraIds.has(id))) {
+          changedFields.push('cameraDeviceIds');
+          dataVerified = false;
+        }
+      } else {
+        isNewDevice = true;
+      }
+      
+      // Create or update device
+      const device = await storage.upsertIndividualDevice({
+        deviceFingerprintHash,
+        deviceTypeId,
+        individualFingerprint,
+        cameraDeviceIds: cameraDeviceIds || [],
+        cameraGroupIds: cameraGroupIds || [],
+        currentIpAddress: currentIp,
+        ipAddressesSeen: currentIp ? [currentIp] : [],
+        riskScore: 0,
+        isFlagged: false,
+      });
+      
+      // Generate encrypted token
+      const encryptionKey = process.env.SESSION_SECRET || 'default-secret-key-change-me';
+      const key = createHash('sha256').update(encryptionKey).digest();
+      const iv = randomBytes(16);
+      
+      const tokenData = JSON.stringify({
+        deviceId: device.id,
+        fingerprintHash: deviceFingerprintHash,
+        timestamp: Date.now(),
+      });
+      
+      const cipher = createCipheriv('aes-256-cbc', key, iv);
+      let encrypted = cipher.update(tokenData, 'utf8', 'hex');
+      encrypted += cipher.final('hex');
+      
+      const token = `${iv.toString('hex')}:${encrypted}`;
+      
+      res.json({
+        success: true,
+        isNewDevice,
+        dataVerified,
+        changedFields: changedFields.length > 0 ? changedFields : undefined,
+        deviceId: device.id,
+        token,
+        deviceInfo: {
+          fingerprintHash: deviceFingerprintHash,
+          deviceTypeId,
+          cameraCount: cameraCount || 0,
+          ipAddress: currentIp,
+          firstSeen: device.firstSeen,
+          lastSeen: device.lastSeen,
+          scanCount: device.scanCount,
+        }
+      });
+    } catch (error) {
+      console.error("Device authentication error:", error);
+      res.status(500).json({ 
+        error: "Failed to authenticate device",
         details: error instanceof Error ? error.message : String(error)
       });
     }

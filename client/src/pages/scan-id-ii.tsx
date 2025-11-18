@@ -1,118 +1,104 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode } from "lucide-react";
-import { 
-  CaptureVisionRouter,
-  CameraEnhancer,
-  CameraView,
-  MultiFrameResultCrossFilter
-} from "dynamsoft-barcode-reader-bundle";
-import { initLicense } from "@/lib/barcode";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle } from "lucide-react";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
 
 export default function ScanIdII() {
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
-  
-  // Device Config demo scanner refs
-  const demoContainerRef = useRef<HTMLDivElement>(null);
-  const demoCameraEnhancerRef = useRef<CameraEnhancer | null>(null);
-  const demoRouterRef = useRef<CaptureVisionRouter | null>(null);
-  const demoCameraViewRef = useRef<CameraView | null>(null);
-  const [demoResults, setDemoResults] = useState<string>("");
-  const [demoError, setDemoError] = useState<string>("");
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [authSuccess, setAuthSuccess] = useState(false);
+  const [authError, setAuthError] = useState<string>("");
+  const [deviceInfo, setDeviceInfo] = useState<any>(null);
 
-  // Device Config demo scanner initialization
-  useEffect(() => {
-    if (!showDeviceConfig) return;
-    
-    let isDestroyed = false;
-
-    const initDemo = async () => {
-      try {
-        setDemoError("");
-        setDemoResults("");
-        
-        await initLicense();
-
-        const cameraView = await CameraView.createInstance();
-        if (isDestroyed) return;
-        demoCameraViewRef.current = cameraView;
-
-        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
-        if (isDestroyed) return;
-        demoCameraEnhancerRef.current = cameraEnhancer;
-
-        if (demoContainerRef.current) {
-          demoContainerRef.current.appendChild(cameraView.getUIElement());
-        }
-
-        const cvRouter = await CaptureVisionRouter.createInstance();
-        if (isDestroyed) return;
-        demoRouterRef.current = cvRouter;
-        
-        cvRouter.setInput(cameraEnhancer);
-
-        cvRouter.addResultReceiver({
-          onDecodedBarcodesReceived: (result: any) => {
-            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
-
-            let resultText = "";
-            for (let item of result.barcodeResultItems) {
-              resultText += `${item.formatString}: ${item.text}\n\n`;
-            }
-            setDemoResults(resultText);
-          }
-        });
-
-        const filter = new MultiFrameResultCrossFilter();
-        filter.enableResultCrossVerification("barcode", true);
-        filter.enableResultDeduplication("barcode", true);
-        await cvRouter.addResultFilter(filter);
-        if (isDestroyed) return;
-
-        await cameraEnhancer.open();
-        cameraView.setScanLaserVisible(true);
-        if (isDestroyed) return;
-        
-        await cvRouter.startCapturing("ReadDenseBarcodes");
-      } catch (ex: any) {
-        if (!isDestroyed) {
-          const errMsg = ex.message || String(ex);
-          console.error(ex);
-          setDemoError(errMsg);
-        }
-      }
-    };
-
-    initDemo();
-
-    return () => {
-      isDestroyed = true;
+  const handleDeviceConfig = async () => {
+    try {
+      setIsAuthenticating(true);
+      setAuthError("");
+      setAuthSuccess(false);
       
-      try {
-        demoRouterRef.current?.dispose();
-        demoRouterRef.current = null;
-      } catch (e) {
-        console.error("Error disposing demo router:", e);
+      // Collect device fingerprint components
+      const fingerprintComponents = await collectFingerprintComponents();
+      const deviceFingerprintHash = await generateDeviceFingerprintHash(fingerprintComponents);
+      
+      if (!deviceFingerprintHash) {
+        throw new Error("Unable to generate device fingerprint - insufficient device data");
       }
+      
+      // Collect device type fingerprint
+      const cameraCount = fingerprintComponents.cameraDeviceIds?.length || 0;
+      const deviceTypeComponents = await collectDeviceTypeComponents(cameraCount);
+      const deviceTypeFingerprint = await generateDeviceTypeFingerprint(deviceTypeComponents);
+      
+      // Prepare device data
+      const deviceTypeData = {
+        platform: navigator.platform,
+        osVersion: navigator.userAgent,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        maxTouchPoints: navigator.maxTouchPoints,
+      };
+      
+      // Call authentication API
+      const response = await fetch('/api/device/authenticate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceFingerprintHash,
+          deviceTypeFingerprint,
+          individualFingerprint: {
+            webglRenderer: fingerprintComponents.webglRenderer,
+            webglVendor: fingerprintComponents.webglVendor,
+            cameraDeviceIds: fingerprintComponents.cameraDeviceIds,
+          },
+          deviceTypeData,
+          cameraDeviceIds: fingerprintComponents.cameraDeviceIds || [],
+          cameraGroupIds: fingerprintComponents.cameraGroupIds || [],
+          userAgent: navigator.userAgent,
+          cameraCount,
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          maxTouchPoints: navigator.maxTouchPoints,
+        }),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Authentication failed");
+      }
+      
+      const data = await response.json();
+      
+      // Save token as cookie (7 days expiration)
+      const maxAge = 60 * 60 * 24 * 7; // 7 days in seconds
+      document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict`;
+      
+      setDeviceInfo(data.deviceInfo);
+      setAuthSuccess(true);
+    } catch (error) {
+      console.error("Device authentication error:", error);
+      setAuthError(error instanceof Error ? error.message : "Authentication failed");
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
 
-      try {
-        demoCameraEnhancerRef.current?.dispose();
-        demoCameraEnhancerRef.current = null;
-      } catch (e) {
-        console.error("Error disposing demo camera enhancer:", e);
-      }
+  const handleConfigDialogOpen = (open: boolean) => {
+    setShowDeviceConfig(open);
+    if (open) {
+      // Reset state when opening
+      setAuthSuccess(false);
+      setAuthError("");
+      setDeviceInfo(null);
+      // Auto-start authentication
+      setTimeout(() => handleDeviceConfig(), 100);
+    }
+  };
 
-      try {
-        demoCameraViewRef.current?.dispose();
-        demoCameraViewRef.current = null;
-      } catch (e) {
-        console.error("Error disposing demo camera view:", e);
-      }
-    };
-  }, [showDeviceConfig]);
+  const handleCloseSuccess = () => {
+    setShowDeviceConfig(false);
+    setAuthSuccess(false);
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -185,7 +171,7 @@ export default function ScanIdII() {
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer h-full" 
             data-testid="card-device-config"
-            onClick={() => setShowDeviceConfig(true)}
+            onClick={() => handleConfigDialogOpen(true)}
           >
             <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
               <div className="rounded-full bg-green-500/10 p-6">
@@ -235,38 +221,75 @@ export default function ScanIdII() {
       </main>
 
       {/* Device Config Dialog */}
-      <Dialog open={showDeviceConfig} onOpenChange={setShowDeviceConfig}>
-        <DialogContent className="max-w-4xl h-[80vh] flex flex-col p-0">
-          <DialogHeader className="p-6 pb-4">
-            <DialogTitle>Device Config</DialogTitle>
+      <Dialog open={showDeviceConfig} onOpenChange={handleConfigDialogOpen}>
+        <DialogContent className="max-w-md" data-testid="dialog-device-config">
+          <DialogHeader>
+            <DialogTitle>Device Configuration</DialogTitle>
             <DialogDescription>
-              Barcode scanner testing and configuration
+              {authSuccess 
+                ? "Device authenticated successfully" 
+                : "Authenticating your device and establishing secure identification"
+              }
             </DialogDescription>
           </DialogHeader>
           
-          {/* Camera Container */}
-          <div 
-            ref={demoContainerRef}
-            className="flex-1 relative bg-black"
-            data-testid="demo-camera-container"
-          />
-
-          {/* Results Section */}
-          <div className="p-6 pt-4 border-t bg-card">
-            <div className="text-sm font-medium mb-2">Results:</div>
-            {demoError ? (
-              <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
-                {demoError}
+          <div className="py-6">
+            {isAuthenticating && (
+              <div className="flex flex-col items-center justify-center gap-4">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">
+                  Collecting device data and authenticating...
+                </p>
               </div>
-            ) : (
-              <div 
-                className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
-                data-testid="demo-results"
-              >
-                {demoResults || "No barcodes detected yet..."}
+            )}
+            
+            {authSuccess && deviceInfo && (
+              <div className="flex flex-col items-center justify-center gap-4">
+                <div className="rounded-full bg-green-500/10 p-4">
+                  <CheckCircle className="h-12 w-12 text-green-600" />
+                </div>
+                <div className="text-center space-y-2">
+                  <p className="font-semibold text-lg">Authentication Complete</p>
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    <p>Device ID: <span className="font-mono">{deviceInfo.deviceId}</span></p>
+                    <p>Cameras Detected: {deviceInfo.cameraCount}</p>
+                    <p>Scan Count: {deviceInfo.scanCount}</p>
+                    <p className="text-xs mt-2">Secure token saved to browser</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {authError && (
+              <div className="flex flex-col items-center justify-center gap-4">
+                <div className="rounded-full bg-destructive/10 p-4">
+                  <HelpCircle className="h-12 w-12 text-destructive" />
+                </div>
+                <div className="text-center space-y-2">
+                  <p className="font-semibold text-lg text-destructive">Authentication Failed</p>
+                  <p className="text-sm text-muted-foreground">{authError}</p>
+                </div>
               </div>
             )}
           </div>
+
+          <DialogFooter>
+            {authSuccess && (
+              <Button onClick={handleCloseSuccess} data-testid="button-close-success">
+                OK
+              </Button>
+            )}
+            {authError && (
+              <div className="flex gap-2 w-full">
+                <Button variant="outline" onClick={() => handleConfigDialogOpen(false)} className="flex-1">
+                  Cancel
+                </Button>
+                <Button onClick={handleDeviceConfig} className="flex-1" data-testid="button-retry">
+                  Retry
+                </Button>
+              </div>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
