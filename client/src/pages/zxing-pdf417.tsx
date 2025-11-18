@@ -316,6 +316,11 @@ export default function ZXingPDF417() {
 
   // Draw scan region box on canvas and process ROI
   const drawScanRegionAndDecode = () => {
+    // Device 422: This function shouldn't run at all - skip entirely
+    if (deviceTypeId === 422) {
+      return;
+    }
+    
     const canvas = canvasRef.current;
     const video = videoRef.current;
     const codeReader = codeReaderRef.current;
