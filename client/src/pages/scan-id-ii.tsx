@@ -86,7 +86,11 @@ export default function ScanIdII() {
       const maxAge = 60 * 60 * 24 * 7; // 7 days in seconds
       document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict`;
       
-      setDeviceInfo(data.deviceInfo);
+      // Combine deviceId with deviceInfo
+      setDeviceInfo({
+        ...data.deviceInfo,
+        deviceId: data.deviceId,
+      });
       setAuthSuccess(true);
     } catch (error) {
       console.error("Device authentication error:", error);
