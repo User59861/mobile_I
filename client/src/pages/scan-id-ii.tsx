@@ -223,24 +223,36 @@ export default function ScanIdII() {
       {/* Device Config Full Screen Dialog */}
       <Dialog open={showDeviceConfig} onOpenChange={handleConfigDialogOpen}>
         <DialogContent className="max-w-full w-screen h-screen p-0 m-0 border-0" data-testid="dialog-device-config">
-          <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-br from-background via-background to-muted">
+          <div className="relative w-full h-full flex items-center justify-center bg-black">
             {isAuthenticating && (
               <div className="flex flex-col items-center justify-center gap-8">
                 <div className="relative">
-                  {/* Rotating circle */}
-                  <div className="w-32 h-32 rounded-full border-8 border-muted animate-spin" 
-                       style={{ 
-                         borderTopColor: 'hsl(var(--primary))',
-                         animationDuration: '1s'
-                       }}
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Settings className="h-12 w-12 text-primary" />
-                  </div>
+                  {/* Dynamsoft-style loading animation */}
+                  <svg className="animate-spin" width="120" height="120" viewBox="0 0 120 120">
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      stroke="#333"
+                      strokeWidth="8"
+                      fill="none"
+                    />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      stroke="#fe8e14"
+                      strokeWidth="8"
+                      fill="none"
+                      strokeDasharray="314"
+                      strokeDashoffset="235"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </div>
                 <div className="text-center space-y-2">
-                  <h2 className="text-2xl font-bold">Device Configuration</h2>
-                  <p className="text-muted-foreground">
+                  <h2 className="text-2xl font-bold text-white">Device Configuration</h2>
+                  <p className="text-gray-400">
                     Collecting device data and authenticating...
                   </p>
                 </div>
@@ -250,17 +262,17 @@ export default function ScanIdII() {
             {authSuccess && deviceInfo && (
               <div className="flex flex-col items-center justify-center gap-8 px-4">
                 <div className="rounded-full bg-green-500/10 p-8">
-                  <CheckCircle className="h-24 w-24 text-green-600" />
+                  <CheckCircle className="h-24 w-24 text-green-500" />
                 </div>
                 <div className="text-center space-y-4 max-w-md">
-                  <h2 className="text-3xl font-bold">Authentication Complete</h2>
-                  <div className="space-y-2 text-lg text-muted-foreground">
-                    <p>Device ID: <span className="font-mono font-semibold text-foreground">{deviceInfo.deviceId}</span></p>
-                    <p>Cameras Detected: <span className="font-semibold text-foreground">{deviceInfo.cameraCount}</span></p>
-                    <p>Scan Count: <span className="font-semibold text-foreground">{deviceInfo.scanCount}</span></p>
+                  <h2 className="text-3xl font-bold text-white">Authentication Complete</h2>
+                  <div className="space-y-2 text-lg text-gray-400">
+                    <p>Device ID: <span className="font-mono font-semibold text-white">{deviceInfo.deviceId}</span></p>
+                    <p>Cameras Detected: <span className="font-semibold text-white">{deviceInfo.cameraCount}</span></p>
+                    <p>Scan Count: <span className="font-semibold text-white">{deviceInfo.scanCount}</span></p>
                     <p className="text-sm mt-4">Secure token saved to browser</p>
                   </div>
-                  <Button size="lg" onClick={handleCloseSuccess} className="mt-6" data-testid="button-close-success">
+                  <Button size="lg" onClick={handleCloseSuccess} className="mt-6 bg-[#fe8e14] hover:bg-[#ff9d2e] text-white" data-testid="button-close-success">
                     OK
                   </Button>
                 </div>
@@ -269,17 +281,17 @@ export default function ScanIdII() {
             
             {authError && (
               <div className="flex flex-col items-center justify-center gap-8 px-4">
-                <div className="rounded-full bg-destructive/10 p-8">
-                  <HelpCircle className="h-24 w-24 text-destructive" />
+                <div className="rounded-full bg-red-500/10 p-8">
+                  <HelpCircle className="h-24 w-24 text-red-500" />
                 </div>
                 <div className="text-center space-y-4 max-w-md">
-                  <h2 className="text-3xl font-bold text-destructive">Authentication Failed</h2>
-                  <p className="text-lg text-muted-foreground">{authError}</p>
+                  <h2 className="text-3xl font-bold text-red-500">Authentication Failed</h2>
+                  <p className="text-lg text-gray-400">{authError}</p>
                   <div className="flex gap-4 mt-6">
-                    <Button variant="outline" size="lg" onClick={() => handleConfigDialogOpen(false)}>
+                    <Button variant="outline" size="lg" onClick={() => handleConfigDialogOpen(false)} className="border-gray-600 text-white hover:bg-gray-800">
                       Cancel
                     </Button>
-                    <Button size="lg" onClick={handleDeviceConfig} data-testid="button-retry">
+                    <Button size="lg" onClick={handleDeviceConfig} className="bg-[#fe8e14] hover:bg-[#ff9d2e] text-white" data-testid="button-retry">
                       Retry
                     </Button>
                   </div>
