@@ -2502,17 +2502,18 @@ export default function ZXingPDF417() {
         >
           <video
             ref={videoRef}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover z-0"
             playsInline
             autoPlay
             muted
+            style={{ backgroundColor: 'black' }}
             data-testid="video-element"
           />
           
           {/* Canvas overlay for scan region box */}
           <canvas
             ref={canvasRef}
-            className="absolute inset-0 w-full h-full pointer-events-none"
+            className="absolute inset-0 w-full h-full pointer-events-none z-10"
             style={{ objectFit: 'cover', background: 'transparent' }}
             data-testid="scan-region-canvas"
           />
