@@ -1744,9 +1744,15 @@ export default function ZXingPDF417() {
         });
         
         await videoRef.current.play();
+        
+        // Force a small delay to ensure rendering
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
         remoteLogger.info("ZXing PDF417: Video element playing", {
           videoWidth: videoRef.current.videoWidth,
-          videoHeight: videoRef.current.videoHeight
+          videoHeight: videoRef.current.videoHeight,
+          readyState: videoRef.current.readyState,
+          paused: videoRef.current.paused
         });
       }
 
