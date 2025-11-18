@@ -220,76 +220,73 @@ export default function ScanIdII() {
         </Card>
       </main>
 
-      {/* Device Config Dialog */}
+      {/* Device Config Full Screen Dialog */}
       <Dialog open={showDeviceConfig} onOpenChange={handleConfigDialogOpen}>
-        <DialogContent className="max-w-md" data-testid="dialog-device-config">
-          <DialogHeader>
-            <DialogTitle>Device Configuration</DialogTitle>
-            <DialogDescription>
-              {authSuccess 
-                ? "Device authenticated successfully" 
-                : "Authenticating your device and establishing secure identification"
-              }
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-6">
+        <DialogContent className="max-w-full w-screen h-screen p-0 m-0 border-0" data-testid="dialog-device-config">
+          <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-br from-background via-background to-muted">
             {isAuthenticating && (
-              <div className="flex flex-col items-center justify-center gap-4">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                <p className="text-sm text-muted-foreground">
-                  Collecting device data and authenticating...
-                </p>
+              <div className="flex flex-col items-center justify-center gap-8">
+                <div className="relative">
+                  {/* Rotating circle */}
+                  <div className="w-32 h-32 rounded-full border-8 border-muted animate-spin" 
+                       style={{ 
+                         borderTopColor: 'hsl(var(--primary))',
+                         animationDuration: '1s'
+                       }}
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Settings className="h-12 w-12 text-primary" />
+                  </div>
+                </div>
+                <div className="text-center space-y-2">
+                  <h2 className="text-2xl font-bold">Device Configuration</h2>
+                  <p className="text-muted-foreground">
+                    Collecting device data and authenticating...
+                  </p>
+                </div>
               </div>
             )}
             
             {authSuccess && deviceInfo && (
-              <div className="flex flex-col items-center justify-center gap-4">
-                <div className="rounded-full bg-green-500/10 p-4">
-                  <CheckCircle className="h-12 w-12 text-green-600" />
+              <div className="flex flex-col items-center justify-center gap-8 px-4">
+                <div className="rounded-full bg-green-500/10 p-8">
+                  <CheckCircle className="h-24 w-24 text-green-600" />
                 </div>
-                <div className="text-center space-y-2">
-                  <p className="font-semibold text-lg">Authentication Complete</p>
-                  <div className="text-sm text-muted-foreground space-y-1">
-                    <p>Device ID: <span className="font-mono">{deviceInfo.deviceId}</span></p>
-                    <p>Cameras Detected: {deviceInfo.cameraCount}</p>
-                    <p>Scan Count: {deviceInfo.scanCount}</p>
-                    <p className="text-xs mt-2">Secure token saved to browser</p>
+                <div className="text-center space-y-4 max-w-md">
+                  <h2 className="text-3xl font-bold">Authentication Complete</h2>
+                  <div className="space-y-2 text-lg text-muted-foreground">
+                    <p>Device ID: <span className="font-mono font-semibold text-foreground">{deviceInfo.deviceId}</span></p>
+                    <p>Cameras Detected: <span className="font-semibold text-foreground">{deviceInfo.cameraCount}</span></p>
+                    <p>Scan Count: <span className="font-semibold text-foreground">{deviceInfo.scanCount}</span></p>
+                    <p className="text-sm mt-4">Secure token saved to browser</p>
                   </div>
+                  <Button size="lg" onClick={handleCloseSuccess} className="mt-6" data-testid="button-close-success">
+                    OK
+                  </Button>
                 </div>
               </div>
             )}
             
             {authError && (
-              <div className="flex flex-col items-center justify-center gap-4">
-                <div className="rounded-full bg-destructive/10 p-4">
-                  <HelpCircle className="h-12 w-12 text-destructive" />
+              <div className="flex flex-col items-center justify-center gap-8 px-4">
+                <div className="rounded-full bg-destructive/10 p-8">
+                  <HelpCircle className="h-24 w-24 text-destructive" />
                 </div>
-                <div className="text-center space-y-2">
-                  <p className="font-semibold text-lg text-destructive">Authentication Failed</p>
-                  <p className="text-sm text-muted-foreground">{authError}</p>
+                <div className="text-center space-y-4 max-w-md">
+                  <h2 className="text-3xl font-bold text-destructive">Authentication Failed</h2>
+                  <p className="text-lg text-muted-foreground">{authError}</p>
+                  <div className="flex gap-4 mt-6">
+                    <Button variant="outline" size="lg" onClick={() => handleConfigDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button size="lg" onClick={handleDeviceConfig} data-testid="button-retry">
+                      Retry
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
           </div>
-
-          <DialogFooter>
-            {authSuccess && (
-              <Button onClick={handleCloseSuccess} data-testid="button-close-success">
-                OK
-              </Button>
-            )}
-            {authError && (
-              <div className="flex gap-2 w-full">
-                <Button variant="outline" onClick={() => handleConfigDialogOpen(false)} className="flex-1">
-                  Cancel
-                </Button>
-                <Button onClick={handleDeviceConfig} className="flex-1" data-testid="button-retry">
-                  Retry
-                </Button>
-              </div>
-            )}
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
