@@ -1855,7 +1855,8 @@ export default function ZXingPDF417() {
       // Draw scan region box on canvas
       const drawScanRegion = () => {
         // iOS: Skip canvas drawing to avoid compositor issues
-        if (isIOS) {
+        const isIOSDevice = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        if (isIOSDevice) {
           // Still continue animation loop for safety
           if (isScanning && streamRef.current && videoRef.current?.srcObject) {
             animationFrameRef.current = requestAnimationFrame(drawScanRegion);
