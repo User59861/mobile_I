@@ -19,7 +19,21 @@ export default function ScanIdII() {
       setAuthError("");
       setAuthSuccess(false);
       
-      // Collect device fingerprint components
+      // iOS FIX: Request camera permission FIRST before enumerating devices
+      // On iOS, enumerateDevices() returns generic IDs until getUserMedia() is called at least once
+      let stream: MediaStream | null = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: 'environment' } 
+        });
+        // Stop the stream immediately - we just needed permission
+        stream.getTracks().forEach(track => track.stop());
+      } catch (permError) {
+        console.warn("Camera permission denied or unavailable:", permError);
+        // Continue anyway - some devices may not have cameras
+      }
+      
+      // Collect device fingerprint components (now with actual camera IDs on iOS)
       const fingerprintComponents = await collectFingerprintComponents();
       const deviceFingerprintHash = await generateDeviceFingerprintHash(fingerprintComponents);
       
