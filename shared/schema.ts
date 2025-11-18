@@ -200,7 +200,15 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   // Enhanced motion
   finalAcceleration: z.any().optional().nullable(),
   finalRotationRate: z.any().optional().nullable(),
-  motionInterval: z.number().optional().nullable(),
+  motionInterval: z.number().optional().nullable().transform(val => {
+    // Convert from seconds to milliseconds if value exists
+    // DeviceMotionEvent.interval is in seconds (e.g., 0.0167 = 1/60)
+    // Database expects milliseconds
+    if (val !== null && val !== undefined) {
+      return Math.round(val * 1000);
+    }
+    return val;
+  }),
   // Enhanced GPS
   gpsLatitude: z.string().optional().nullable(),
   gpsLongitude: z.string().optional().nullable(),
