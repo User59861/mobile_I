@@ -375,14 +375,17 @@ export default function ZXingPDF417() {
   // Draw scan region box on canvas and process ROI
   const drawScanRegionAndDecode = () => {
     const canvas = canvasRef.current;
-    const video = videoRef.current;
+    // iOS: Use processing video to avoid black screen bug
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
+    const displayVideo = videoRef.current; // Use for size reference only
     const codeReader = codeReaderRef.current;
     
-    if (!canvas || !video || !codeReader) return;
+    if (!canvas || !video || !displayVideo || !codeReader) return;
     
-    // Set canvas size to match video
-    canvas.width = video.videoWidth || video.clientWidth;
-    canvas.height = video.videoHeight || video.clientHeight;
+    // Set canvas size to match display video
+    canvas.width = displayVideo.videoWidth || displayVideo.clientWidth;
+    canvas.height = displayVideo.videoHeight || displayVideo.clientHeight;
     
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -2370,6 +2373,19 @@ export default function ZXingPDF417() {
     // Clear video element
     if (videoRef.current) {
       videoRef.current.srcObject = null;
+    }
+
+    // iOS: Clean up processing video
+    if (processingVideoRef.current) {
+      const stream = processingVideoRef.current.srcObject as MediaStream;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      processingVideoRef.current.srcObject = null;
+      if (processingVideoRef.current.parentNode) {
+        processingVideoRef.current.parentNode.removeChild(processingVideoRef.current);
+      }
+      processingVideoRef.current = null;
     }
 
     // Clear canvases
