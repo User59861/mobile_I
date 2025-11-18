@@ -1731,8 +1731,23 @@ export default function ZXingPDF417() {
       if (videoRef.current) {
         remoteLogger.info("ZXing PDF417: Setting stream to video element");
         videoRef.current.srcObject = stream;
+        
+        // iOS Safari requires waiting for metadata before playing
+        await new Promise<void>((resolve) => {
+          const video = videoRef.current!;
+          if (video.readyState >= 2) {
+            // Metadata already loaded
+            resolve();
+          } else {
+            video.addEventListener('loadedmetadata', () => resolve(), { once: true });
+          }
+        });
+        
         await videoRef.current.play();
-        remoteLogger.info("ZXing PDF417: Video element playing");
+        remoteLogger.info("ZXing PDF417: Video element playing", {
+          videoWidth: videoRef.current.videoWidth,
+          videoHeight: videoRef.current.videoHeight
+        });
       }
 
       // Get camera capabilities for autofocus setup
