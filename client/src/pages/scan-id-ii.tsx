@@ -121,6 +121,7 @@ export default function ScanIdII() {
     } else {
       // Non-iOS: Open main dialog and start authentication
       setShowDeviceConfig(true);
+      setIsAuthenticating(true); // Set this immediately so the dialog shows loading state
       setTimeout(() => handleDeviceConfig(), 100);
     }
   };
@@ -132,8 +133,9 @@ export default function ScanIdII() {
   const handleIosPermissionAcknowledged = () => {
     setShowIosPermissionInfo(false);
     setPermissionInfoAcknowledged(true);
-    // Now open the main dialog and start authentication
+    // Now open the main dialog and start authentication immediately
     setShowDeviceConfig(true);
+    setIsAuthenticating(true); // Set this immediately so the dialog shows loading state
     setTimeout(() => handleDeviceConfig(), 100);
   };
 
