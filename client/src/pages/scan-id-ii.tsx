@@ -153,7 +153,6 @@ export default function ScanIdII() {
   // Check device authentication on mount
   useEffect(() => {
     let isMounted = true;
-    let configTimeout: NodeJS.Timeout | null = null;
     
     const checkDeviceAuth = async () => {
       try {
@@ -166,12 +165,6 @@ export default function ScanIdII() {
           setIsRegistered(false);
           setIsCheckingAuth(false);
           setAuthCheckComplete(true);
-          // Automatically start device configuration after a delay
-          configTimeout = setTimeout(() => {
-            if (isMounted && !showDeviceConfig) {
-              handleConfigButtonClick();
-            }
-          }, 500);
           return;
         }
         
@@ -185,30 +178,19 @@ export default function ScanIdII() {
           setIsCheckingAuth(false);
           setAuthCheckComplete(true);
         } else {
-          // Not authenticated - automatically trigger device config
+          // Not authenticated - just show menu
           console.log("Device not registered:", data.reason);
           setIsRegistered(false);
           setIsCheckingAuth(false);
           setAuthCheckComplete(true);
-          // Automatically start device configuration
-          configTimeout = setTimeout(() => {
-            if (isMounted && !showDeviceConfig) {
-              handleConfigButtonClick();
-            }
-          }, 500);
         }
       } catch (error) {
         console.error("Error checking device authentication:", error);
         if (!isMounted) return;
-        // On error, assume not registered and trigger config
+        // On error, assume not registered and show menu
         setIsRegistered(false);
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
-        configTimeout = setTimeout(() => {
-          if (isMounted && !showDeviceConfig) {
-            handleConfigButtonClick();
-          }
-        }, 500);
       }
     };
 
@@ -216,9 +198,6 @@ export default function ScanIdII() {
     
     return () => {
       isMounted = false;
-      if (configTimeout) {
-        clearTimeout(configTimeout);
-      }
     };
   }, []); // Run once on mount
 
