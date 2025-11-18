@@ -24,9 +24,10 @@ Preferred communication style: Simple, everyday language.
 - **ZXingPDF417** (`/zxing-pdf417` - "Scan ID or Card"): Multi-use-case scanner supporting PDF417 barcode parsing (with AAMVA fields), ID card text extraction via OpenAI GPT-4o Vision API, and payment card data extraction via Gemini Vision API. Includes a two-step example workflow for driver's licenses and comprehensive telemetry collection.
 - **Scan ID II** (`/scan-id-ii`): Menu page with options for camera scanning, image upload, device authentication, and help. Features include:
   - Camera scanner at `/scan-id-ii/scan` with Dynamsoft II architecture
-  - Device Configuration system with encrypted token-based authentication
+  - Device Configuration system with encrypted token-based authentication (AES-256-CBC + HMAC-SHA256)
   - Secure cookie storage for device identification (7-day expiration)
   - Automatic device fingerprint collection and verification
+  - Device information display showing device type, platform/OS version, and device ID for registered devices
 - **Admin Panel** (`/admin`): Provides interfaces for Scan History (with fraud detection details), Device Tracking, Individual Device details (including hardware capabilities and camera configurations), and Fraud Detection analysis.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, captured image, and telemetry preview, requiring explicit "Save & Continue" or "Discard" actions.
 **Camera Configuration System**: Database-driven, stores and reuses optimal camera constraints per device and use case.
