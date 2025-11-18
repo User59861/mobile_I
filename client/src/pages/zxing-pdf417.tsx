@@ -375,17 +375,14 @@ export default function ZXingPDF417() {
   // Draw scan region box on canvas and process ROI
   const drawScanRegionAndDecode = () => {
     const canvas = canvasRef.current;
-    // iOS: Use processing video to avoid black screen bug
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const video = (isIOS && processingVideoRef.current) ? processingVideoRef.current : videoRef.current;
-    const displayVideo = videoRef.current; // Use for size reference only
+    const video = videoRef.current;
     const codeReader = codeReaderRef.current;
     
-    if (!canvas || !video || !displayVideo || !codeReader) return;
+    if (!canvas || !video || !codeReader) return;
     
-    // Set canvas size to match display video
-    canvas.width = displayVideo.videoWidth || displayVideo.clientWidth;
-    canvas.height = displayVideo.videoHeight || displayVideo.clientHeight;
+    // Set canvas size to match video
+    canvas.width = video.videoWidth || video.clientWidth;
+    canvas.height = video.videoHeight || video.clientHeight;
     
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -467,9 +464,13 @@ export default function ZXingPDF417() {
       
       const offscreenCtx = offscreenCanvas.getContext('2d');
       if (offscreenCtx) {
+        // iOS: Use processing video to avoid black screen
+        const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        const sourceVideo = (isIOS && processingVideoRef.current) ? processingVideoRef.current : video;
+        
         // Draw only the ROI from video to offscreen canvas
         offscreenCtx.drawImage(
-          video,
+          sourceVideo,
           region.x, region.y, region.width, region.height,  // Source region from video
           0, 0, region.width, region.height                  // Destination (full offscreen canvas)
         );
