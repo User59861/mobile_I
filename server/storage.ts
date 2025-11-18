@@ -203,67 +203,68 @@ export class DbStorage implements IStorage {
   
   // Device Type operations (new methods using tracked_device_types table)
   async upsertDeviceType(device: InsertTrackedDeviceType): Promise<TrackedDeviceType> {
-    const setClause: any = {
+    // Build update fields (excluding userAgent and deviceType which are required for insert)
+    const updateFields: any = {
       lastSeen: sql`NOW()`,
       accessCount: sql`${trackedDeviceTypes.accessCount} + 1`,
     };
     
-    if (device.platform !== undefined) setClause.platform = device.platform;
-    if (device.osVersion !== undefined) setClause.osVersion = device.osVersion;
-    if (device.instructionText !== undefined) setClause.instructionText = device.instructionText;
-    if (device.deviceTypeFingerprintHash !== undefined) setClause.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
-    if (device.deviceTypeFingerprint !== undefined) setClause.deviceTypeFingerprint = device.deviceTypeFingerprint;
-    if (device.cameraCount !== undefined) setClause.cameraCount = device.cameraCount;
-    if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
-    if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
+    if (device.platform !== undefined) updateFields.platform = device.platform;
+    if (device.osVersion !== undefined) updateFields.osVersion = device.osVersion;
+    if (device.instructionText !== undefined) updateFields.instructionText = device.instructionText;
+    if (device.deviceTypeFingerprintHash !== undefined) updateFields.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
+    if (device.deviceTypeFingerprint !== undefined) updateFields.deviceTypeFingerprint = device.deviceTypeFingerprint;
+    if (device.cameraCount !== undefined) updateFields.cameraCount = device.cameraCount;
+    if (device.cameraCapabilities !== undefined) updateFields.cameraCapabilities = device.cameraCapabilities;
+    if (device.optimalConstraints !== undefined) updateFields.optimalConstraints = device.optimalConstraints;
     
-    // CRITICAL FIX: Handle existing rows with NULL fingerprints
-    // Since PostgreSQL partial indexes cannot be used as ON CONFLICT targets,
-    // we must use userAgent (which has a full unique constraint) for conflict resolution
+    // Strategy: Since userAgent doesn't have a unique constraint, we use SELECT + INSERT or UPDATE pattern
     
     if (device.deviceTypeFingerprintHash) {
-      // Atomic backfill: Try to UPDATE any existing row with matching userAgent and NULL fingerprint
-      // This is race-safe because UPDATE with WHERE will only affect one row at a time
-      const backfilled = await db
-        .update(trackedDeviceTypes)
-        .set({
-          ...setClause,
-          deviceTypeFingerprintHash: device.deviceTypeFingerprintHash,
-        })
-        .where(
-          sql`${trackedDeviceTypes.userAgent} = ${device.userAgent} 
-              AND ${trackedDeviceTypes.deviceTypeFingerprintHash} IS NULL`
-        )
-        .returning();
+      // Try to find existing device by fingerprint hash
+      const existing = await this.getDeviceTypeByFingerprint(device.deviceTypeFingerprintHash);
       
-      // If backfill succeeded, return the updated row
-      if (backfilled.length > 0) {
-        console.log(`Backfilled fingerprint for existing device type (ID: ${backfilled[0].id})`);
-        return backfilled[0];
+      if (existing) {
+        // Update existing device
+        const [updated] = await db
+          .update(trackedDeviceTypes)
+          .set(updateFields)
+          .where(eq(trackedDeviceTypes.id, existing.id))
+          .returning();
+        return updated;
+      } else {
+        // Insert new device (fingerprint hash has unique constraint, so this will either succeed or fail)
+        try {
+          const [inserted] = await db
+            .insert(trackedDeviceTypes)
+            .values(device)
+            .returning();
+          return inserted;
+        } catch (error: any) {
+          // Race condition: another request inserted between our SELECT and INSERT
+          // Retry by fetching the newly inserted record
+          if (error.code === '23505') { // unique_violation
+            const retry = await this.getDeviceTypeByFingerprint(device.deviceTypeFingerprintHash);
+            if (retry) {
+              const [updated] = await db
+                .update(trackedDeviceTypes)
+                .set(updateFields)
+                .where(eq(trackedDeviceTypes.id, retry.id))
+                .returning();
+              return updated;
+            }
+          }
+          throw error;
+        }
       }
-      
-      // No legacy row found - proceed with upsert using userAgent as conflict target
-      // Note: We must use userAgent because partial indexes cannot be conflict targets
-      const [result] = await db
-        .insert(trackedDeviceTypes)
-        .values(device)
-        .onConflictDoUpdate({
-          target: trackedDeviceTypes.userAgent,
-          set: setClause,
-        })
-        .returning();
-      return result;
     } else {
-      // Legacy approach: match on userAgent only (for backward compatibility when no fingerprint)
-      const [result] = await db
+      // No fingerprint hash - just insert without conflict handling
+      // This is for backward compatibility or initial device detection
+      const [inserted] = await db
         .insert(trackedDeviceTypes)
         .values(device)
-        .onConflictDoUpdate({
-          target: trackedDeviceTypes.userAgent,
-          set: setClause,
-        })
         .returning();
-      return result;
+      return inserted;
     }
   }
   
