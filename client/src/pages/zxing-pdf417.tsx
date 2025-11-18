@@ -1801,11 +1801,26 @@ export default function ZXingPDF417() {
         }
         
         processingVideoRef.current.srcObject = processingStream;
+        
+        // Wait for metadata before playing
+        await new Promise<void>((resolve) => {
+          const pVideo = processingVideoRef.current!;
+          if (pVideo.readyState >= 2) {
+            resolve();
+          } else {
+            pVideo.addEventListener('loadedmetadata', () => resolve(), { once: true });
+          }
+        });
+        
         await processingVideoRef.current.play();
+        
+        // Extra delay to ensure processing video is fully initialized
+        await new Promise(resolve => setTimeout(resolve, 200));
         
         remoteLogger.info("iOS: Created separate processing video", {
           processingWidth: processingVideoRef.current.videoWidth,
-          processingHeight: processingVideoRef.current.videoHeight
+          processingHeight: processingVideoRef.current.videoHeight,
+          readyState: processingVideoRef.current.readyState
         });
       }
       
@@ -1838,6 +1853,15 @@ export default function ZXingPDF417() {
       
       // Draw scan region box on canvas
       const drawScanRegion = () => {
+        // iOS: Skip canvas drawing to avoid compositor issues
+        if (isIOS) {
+          // Still continue animation loop for safety
+          if (isScanning && streamRef.current && videoRef.current?.srcObject) {
+            animationFrameRef.current = requestAnimationFrame(drawScanRegion);
+          }
+          return;
+        }
+        
         const canvas = canvasRef.current;
         const video = videoRef.current;
         
