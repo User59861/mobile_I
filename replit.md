@@ -25,7 +25,8 @@ Preferred communication style: Simple, everyday language.
 - **Admin Panel** (`/admin`): Provides interfaces for Scan History (with fraud detection details), Device Tracking, Individual Device details (including hardware capabilities and camera configurations), and Fraud Detection analysis.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, captured image, and telemetry preview, requiring explicit "Save & Continue" or "Discard" actions.
 **Camera Configuration System**: Database-driven, stores and reuses optimal camera constraints per device and use case.
-**iOS Optimizations**: Includes iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows for success/failure with visual overlays, and Vision API fallback for failed PDF417 scans. Implements device-specific transparent canvas for specific devices.
+**iOS Optimizations**: Includes iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows for success/failure with visual overlays, and Vision API fallback for failed PDF417 scans. 
+**Device-Specific Camera Handling**: Device Type 422 uses DynamSoft CameraEnhancer SDK (borrowed from DynamsoftII implementation) to work around iOS WebKit compositor black screen bug. All other devices use standard getUserMedia flow with canvas overlays. The system conditionally renders appropriate UI elements (CameraView container for 422, video element for others) and handles frame capture, cleanup, and resource disposal accordingly.
 
 ### Backend Architecture
 
