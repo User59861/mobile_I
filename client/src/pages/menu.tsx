@@ -120,7 +120,7 @@ export default function Menu() {
         {/* QR Code for Scan ID II - Hidden on mobile */}
         <div className="hidden md:flex justify-center mt-12">
           <div className="max-w-sm">
-            <MobileQR path="/scan-id-ii/scan" />
+            <MobileQR path="/scan-id-ii" />
           </div>
         </div>
       </main>
