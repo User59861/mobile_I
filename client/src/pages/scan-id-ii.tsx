@@ -127,8 +127,10 @@ export default function ScanIdII() {
   const [demo13ShowResults, setDemo13ShowResults] = useState(false);
   const demo13VideoRef = useRef<HTMLVideoElement>(null);
   const demo13CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo13OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const demo13StreamRef = useRef<MediaStream | null>(null);
   const demo13ScanningRef = useRef<boolean>(false);
+  const demo13AnimationFrameRef = useRef<number | null>(null);
 
   const [showDemo14, setShowDemo14] = useState(false);
   const [demo14Error, setDemo14Error] = useState<string>("");
@@ -1464,8 +1466,113 @@ export default function ScanIdII() {
       }
       
       setDemo13ScanStatus("Initializing camera...");
+      
+      // Clean up animation frame
+      if (demo13AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo13AnimationFrameRef.current);
+        demo13AnimationFrameRef.current = null;
+      }
     };
   }, [showDemo13, toast]);
+
+  // Demo 13 - Draw Orange Guide Lines Overlay
+  useEffect(() => {
+    if (!showDemo13 || demo13ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo13OverlayCanvasRef.current;
+      const video = demo13VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      // Set canvas size to match video display size
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Define scan region (horizontal rectangle for PDF417)
+      const region = {
+        x: canvas.width * 0.05,
+        y: canvas.height * 0.35,
+        width: canvas.width * 0.90,
+        height: canvas.height * 0.30
+      };
+      
+      // Draw semi-transparent overlay outside scan region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y); // Top
+      ctx.fillRect(0, region.y, region.x, region.height); // Left
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Draw scan region border (orange)
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      // Draw corner brackets (orange)
+      const cornerLength = 25;
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 5;
+      
+      // Top-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + cornerLength);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x + cornerLength, region.y);
+      ctx.stroke();
+      
+      // Top-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Bottom-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      // Bottom-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Add text hint (orange)
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = '#ff6600';
+      ctx.textAlign = 'center';
+      ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 15);
+      
+      // Continue animation loop
+      if (showDemo13 && !demo13ShowResults) {
+        demo13AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    // Start drawing after a small delay to ensure video is ready
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo13AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo13AnimationFrameRef.current);
+        demo13AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo13, demo13ShowResults]);
 
   // Handle Hello World Demo 14 - ZXing PDF417 Continuous Scanning (iOS 16 Optimized)
   useEffect(() => {
@@ -2922,6 +3029,13 @@ export default function ScanIdII() {
               muted
               className="absolute inset-0 w-full h-full object-cover"
               data-testid="demo13-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo13OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo13-overlay-canvas"
             />
             
             {/* Hidden Canvas for Frame Capture */}
