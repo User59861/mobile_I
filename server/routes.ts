@@ -562,14 +562,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       // Upsert into tracked_device_types table with fingerprint
-      // Camera capabilities are already sanitized on frontend (no deviceId/label)
+      // Camera capabilities are already sanitized on frontend (deviceId removed, label retained)
       const trackedDevice = await storage.upsertDeviceType({
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
         platform: deviceData.platform,
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
-        cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (no deviceId/label)
+        cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (deviceId removed)
         optimalConstraints: req.body.optimalConstraints,
       });
       

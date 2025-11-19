@@ -296,7 +296,8 @@ export default function ScanIdII() {
         return;
       }
       
-      // Sanitize capabilities by removing deviceId and label (unique identifiers)
+      // Sanitize capabilities by removing deviceId (unique identifier)
+      // Label and all other capability features are retained for device type fingerprinting
       const sanitizedCapabilities = allCameraCapabilities.map(cap => sanitizeCameraCapabilities(cap));
       
       // Use the first camera's capabilities to generate optimal constraints

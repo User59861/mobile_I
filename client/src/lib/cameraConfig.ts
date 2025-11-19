@@ -190,11 +190,11 @@ export function generateOptimalConstraints(
 }
 
 /**
- * Sanitize camera capabilities by removing unique device identifiers
- * (deviceId and label) to create a device-type-specific capability profile
+ * Sanitize camera capabilities by removing only the deviceId (unique device identifier)
+ * Keeps label and all other capability features for device type fingerprinting
  */
-export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId' | 'label'> {
-  const { deviceId, label, ...sanitized } = capabilities;
+export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId'> {
+  const { deviceId, ...sanitized } = capabilities;
   return sanitized;
 }
 
