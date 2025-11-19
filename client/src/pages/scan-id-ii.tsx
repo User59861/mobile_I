@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
@@ -122,6 +122,9 @@ export default function ScanIdII() {
   const [demo13Error, setDemo13Error] = useState<string>("");
   const [isSavingDemo13, setIsSavingDemo13] = useState(false);
   const [demo13ScanStatus, setDemo13ScanStatus] = useState<string>("Initializing camera...");
+  const [demo13DecodedText, setDemo13DecodedText] = useState<string>("");
+  const [demo13CapturedImage, setDemo13CapturedImage] = useState<string>("");
+  const [demo13ShowResults, setDemo13ShowResults] = useState(false);
   const demo13VideoRef = useRef<HTMLVideoElement>(null);
   const demo13CanvasRef = useRef<HTMLCanvasElement>(null);
   const demo13StreamRef = useRef<MediaStream | null>(null);
@@ -1391,51 +1394,18 @@ export default function ScanIdII() {
                   
                   stopped = true;
                   demo13ScanningRef.current = false;
-                  setDemo13ScanStatus("Barcode found! Saving...");
+                  setDemo13ScanStatus("Barcode found!");
                   
                   // Stop camera stream
                   if (demo13StreamRef.current) {
                     demo13StreamRef.current.getTracks().forEach(t => t.stop());
                   }
 
-                  // Save image and barcode result
-                  try {
-                    setIsSavingDemo13(true);
-                    const imageDataUrl = canvas.toDataURL('image/jpeg');
-                    const imagePath = await uploadScanImage(imageDataUrl);
-                    
-                    const response = await fetch('/api/scans', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        scanId: `demo13-${Date.now()}`,
-                        useCase: 'hello-world-demo-13-zxing',
-                        imageUrl: imagePath,
-                        rawText: barcodeText,
-                        timestamp: new Date().toISOString(),
-                      }),
-                    });
-
-                    if (response.ok) {
-                      toast({ 
-                        title: "PDF417 Barcode Scanned!", 
-                        description: `Found ${barcodeText.length} characters` 
-                      });
-                      queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-                      setShowDemo13(false);
-                    } else {
-                      throw new Error('Failed to save scan');
-                    }
-                  } catch (saveError) {
-                    console.error('[Demo13] Error saving:', saveError);
-                    toast({ 
-                      title: "Error", 
-                      description: "Failed to save scan result", 
-                      variant: "destructive" 
-                    });
-                  } finally {
-                    setIsSavingDemo13(false);
-                  }
+                  // Capture image and show results dialog
+                  const imageDataUrl = canvas.toDataURL('image/jpeg');
+                  setDemo13CapturedImage(imageDataUrl);
+                  setDemo13DecodedText(barcodeText);
+                  setDemo13ShowResults(true);
                   
                   return;
                 }
@@ -1817,6 +1787,55 @@ export default function ScanIdII() {
   const toggleDemo13 = () => { 
     setShowDemo13(!showDemo13); 
     setDemo13Error(""); 
+  };
+
+  // Save Demo 13 results
+  const handleDemo13Save = async () => {
+    try {
+      setIsSavingDemo13(true);
+      const imagePath = await uploadScanImage(demo13CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo13-${Date.now()}`,
+          useCase: 'hello-world-demo-13-zxing',
+          imageUrl: imagePath,
+          rawText: demo13DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "PDF417 Barcode Scanned!", 
+          description: `Saved ${demo13DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo13ShowResults(false);
+        setShowDemo13(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo13] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo13(false);
+    }
+  };
+
+  // Discard Demo 13 results and restart scanning
+  const handleDemo13Discard = () => {
+    setDemo13ShowResults(false);
+    setDemo13DecodedText("");
+    setDemo13CapturedImage("");
+    setShowDemo13(false);
   };
 
   // ZXing PDF417 Decode Function
@@ -2754,6 +2773,75 @@ export default function ScanIdII() {
                   <Button onClick={toggleDemo13} variant="destructive">
                     Close
                   </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo13ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      PDF417 Decoded Successfully!
+                    </h2>
+                    
+                    {/* Captured Image Preview */}
+                    {demo13CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                        <img 
+                          src={demo13CapturedImage} 
+                          alt="Captured barcode" 
+                          className="w-full rounded-lg border"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo13DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo13DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo13Save}
+                        disabled={isSavingDemo13}
+                        className="flex-1"
+                        data-testid="button-demo13-save"
+                      >
+                        {isSavingDemo13 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo13Discard}
+                        variant="outline"
+                        disabled={isSavingDemo13}
+                        data-testid="button-demo13-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
