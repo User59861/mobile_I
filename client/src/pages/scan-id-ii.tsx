@@ -946,10 +946,16 @@ export default function ScanIdII() {
           demo11CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo11CameraViewRef.current);
           
           try {
-            await demo11CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
-            console.log("[Demo11] Dynamsoft resolution set to 1920x1080");
+            await demo11CameraEnhancerRef.current.setResolution({ width: 3840, height: 2160 });
+            console.log("[Demo11] Dynamsoft resolution set to 4K (3840x2160)");
           } catch (e) {
-            console.log("[Demo11] Resolution setting not supported, using default");
+            console.log("[Demo11] 4K resolution not supported, trying Full HD...");
+            try {
+              await demo11CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+              console.log("[Demo11] Dynamsoft resolution set to Full HD (1920x1080)");
+            } catch (e2) {
+              console.log("[Demo11] Resolution setting not supported, using camera default");
+            }
           }
 
           demo11CameraEnhancerRef.current.setScanRegion({
