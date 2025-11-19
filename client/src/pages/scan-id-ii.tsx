@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine } from "lucide-react";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
 import { 
   CaptureVisionRouter,
@@ -12,11 +12,12 @@ import {
   CameraView,
   MultiFrameResultCrossFilter
 } from "dynamsoft-barcode-reader-bundle";
-import { initLicense } from "@/lib/barcode";
+import { initLicense, formatBarcodeType } from "@/lib/barcode";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { uploadScanImage } from "@/lib/imageUpload";
+import type { CapturedResultReceiver } from "dynamsoft-barcode-reader-bundle";
 
 export default function ScanIdII() {
   const { toast } = useToast();
@@ -78,6 +79,21 @@ export default function ScanIdII() {
   const [isSavingDemo6, setIsSavingDemo6] = useState(false);
   const demo6VideoRef = useRef<HTMLVideoElement>(null);
   const demo6StreamRef = useRef<MediaStream | null>(null);
+
+  // Hello World Demo 10 state - Full Dynamsoft II with capture
+  const [showDemo10, setShowDemo10] = useState(false);
+  const [demo10Error, setDemo10Error] = useState<string>("");
+  const [isDemo10Scanning, setIsDemo10Scanning] = useState(false);
+  const [isDemo10Initializing, setIsDemo10Initializing] = useState(false);
+  const [demo10SoundEnabled, setDemo10SoundEnabled] = useState(true);
+  const [demo10ScanMode, setDemo10ScanMode] = useState<"zonal" | "full">("zonal");
+  const [demo10Results, setDemo10Results] = useState<any[]>([]);
+  const [demo10LiveData, setDemo10LiveData] = useState<string>("");
+  const demo10ContainerRef = useRef<HTMLDivElement>(null);
+  const demo10CameraViewRef = useRef<CameraView | null>(null);
+  const demo10CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const demo10RouterRef = useRef<CaptureVisionRouter | null>(null);
+  const demo10FileInputRef = useRef<HTMLInputElement>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -822,6 +838,355 @@ export default function ScanIdII() {
 
   const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6Error(""); };
 
+  // Handle Hello World Demo 10 cleanup
+  useEffect(() => {
+    return () => {
+      try {
+        if (demo10RouterRef.current) {
+          demo10RouterRef.current.stopCapturing();
+          demo10RouterRef.current.dispose();
+          demo10RouterRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error stopping Demo10 router:", e);
+      }
+
+      try {
+        if (demo10CameraEnhancerRef.current) {
+          demo10CameraEnhancerRef.current.close();
+          demo10CameraEnhancerRef.current.dispose();
+          demo10CameraEnhancerRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error closing Demo10 camera enhancer:", e);
+      }
+
+      try {
+        if (demo10CameraViewRef.current) {
+          demo10CameraViewRef.current.dispose();
+          demo10CameraViewRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error disposing Demo10 camera view:", e);
+      }
+    };
+  }, []);
+
+  // Toggle Demo 10
+  const toggleDemo10 = () => { 
+    setShowDemo10(!showDemo10); 
+    setDemo10Error("");
+    setDemo10LiveData("");
+    setDemo10Results([]);
+  };
+
+  // Demo 10 Helper Functions
+  const playDemo10Beep = () => {
+    if (!demo10SoundEnabled) return;
+    
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 520;
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.1);
+  };
+
+  const parseDemo10PDF417Data = (text: string): Record<string, string> | undefined => {
+    const lines = text.split('\n');
+    if (lines.length < 5) return undefined;
+
+    const fields: Record<string, string> = {};
+    
+    const fieldPatterns = [
+      { key: 'Last Name', regex: /^DCS(.+)/ },
+      { key: 'First Name', regex: /^DAC(.+)/ },
+      { key: 'Middle Name', regex: /^DAD(.+)/ },
+      { key: 'License Number', regex: /^DAQ(.+)/ },
+      { key: 'DOB', regex: /^DBB(.+)/ },
+      { key: 'Sex', regex: /^DBC(.+)/ },
+      { key: 'Eye Color', regex: /^DAY(.+)/ },
+      { key: 'Height', regex: /^DAU(.+)/ },
+      { key: 'Address', regex: /^DAG(.+)/ },
+      { key: 'City', regex: /^DAI(.+)/ },
+      { key: 'State', regex: /^DAJ(.+)/ },
+      { key: 'ZIP', regex: /^DAK(.+)/ },
+      { key: 'Issue Date', regex: /^DBD(.+)/ },
+      { key: 'Expiration Date', regex: /^DBA(.+)/ },
+    ];
+
+    for (const line of lines) {
+      for (const { key, regex } of fieldPatterns) {
+        const match = line.match(regex);
+        if (match) {
+          fields[key] = match[1].trim();
+        }
+      }
+    }
+
+    return Object.keys(fields).length > 0 ? fields : undefined;
+  };
+
+  const startDemo10Camera = async () => {
+    setIsDemo10Initializing(true);
+    
+    try {
+      await initLicense();
+
+      if (!demo10CameraViewRef.current && demo10ContainerRef.current) {
+        demo10CameraViewRef.current = await CameraView.createInstance(demo10ContainerRef.current);
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+
+      if (!demo10CameraEnhancerRef.current && demo10CameraViewRef.current) {
+        demo10CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo10CameraViewRef.current);
+        
+        try {
+          await demo10CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+          console.log("[Demo10] Dynamsoft resolution set to 1920x1080");
+        } catch (e) {
+          console.log("[Demo10] Resolution setting not supported, using default");
+        }
+        
+        if (demo10ScanMode === "zonal") {
+          demo10CameraEnhancerRef.current.setScanRegion({
+            x: 5,
+            y: 30,
+            width: 90,
+            height: 40,
+            isMeasuredInPercentage: true
+          });
+        } else {
+          demo10CameraEnhancerRef.current.setScanRegion({
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            isMeasuredInPercentage: true
+          });
+        }
+      }
+
+      if (!demo10RouterRef.current) {
+        demo10RouterRef.current = await CaptureVisionRouter.createInstance();
+        
+        if (demo10CameraEnhancerRef.current) {
+          demo10RouterRef.current.setInput(demo10CameraEnhancerRef.current);
+        }
+
+        const resultReceiver: CapturedResultReceiver = {
+          onDecodedBarcodesReceived: (result) => {
+            const items = (result as any).barcodeResultItems;
+            if (!items || items.length === 0) {
+              setDemo10LiveData("");
+              return;
+            }
+
+            for (const item of items) {
+              const text = item.text;
+              const format = formatBarcodeType(item.formatString);
+              
+              setDemo10LiveData(text);
+              
+              setDemo10Results(prev => {
+                const isDuplicate = prev.some(r => 
+                  r.text === text && 
+                  Date.now() - r.timestamp < 2000
+                );
+                
+                if (isDuplicate) return prev;
+
+                playDemo10Beep();
+
+                const scanResult = {
+                  text,
+                  format,
+                  timestamp: Date.now(),
+                  fields: format === "PDF417" ? parseDemo10PDF417Data(text) : undefined
+                };
+
+                toast({
+                  title: `${format} Detected`,
+                  description: scanResult.fields 
+                    ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+                    : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+                });
+
+                return [scanResult, ...prev].slice(0, 50);
+              });
+            }
+          }
+        };
+
+        demo10RouterRef.current.addResultReceiver(resultReceiver);
+      }
+
+      if (demo10CameraEnhancerRef.current) {
+        try {
+          await demo10CameraEnhancerRef.current.open();
+        } catch (openError) {
+          console.warn("Camera open error, retrying:", openError);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
+          try {
+            await demo10CameraEnhancerRef.current.open();
+          } catch (retryError) {
+            console.error("Camera open retry failed:", retryError);
+            throw new Error("Failed to open camera after retry. Please check permissions and try again.");
+          }
+        }
+      }
+
+      if (demo10RouterRef.current) {
+        await demo10RouterRef.current.startCapturing("ReadBarcodes_Balance");
+      }
+
+      setIsDemo10Scanning(true);
+      
+      toast({
+        title: "Camera Started",
+        description: "Position a barcode in view",
+      });
+    } catch (error) {
+      console.error("Failed to start Demo10 camera:", error);
+      
+      setIsDemo10Initializing(false);
+      setIsDemo10Scanning(false);
+      
+      if (demo10RouterRef.current) {
+        try {
+          demo10RouterRef.current.dispose();
+          demo10RouterRef.current = null;
+        } catch (e) {
+          console.warn("Router cleanup error:", e);
+        }
+      }
+      
+      if (demo10CameraEnhancerRef.current) {
+        try {
+          demo10CameraEnhancerRef.current.dispose();
+          demo10CameraEnhancerRef.current = null;
+        } catch (e) {
+          console.warn("Camera enhancer cleanup error:", e);
+        }
+      }
+      
+      if (demo10CameraViewRef.current) {
+        try {
+          demo10CameraViewRef.current.dispose();
+          demo10CameraViewRef.current = null;
+        } catch (e) {
+          console.warn("Camera view cleanup error:", e);
+        }
+      }
+      
+      toast({
+        title: "Camera Error",
+        description: error instanceof Error ? error.message : "Failed to start camera",
+        variant: "destructive",
+      });
+      return;
+    } finally {
+      setIsDemo10Initializing(false);
+    }
+  };
+
+  const stopDemo10Camera = async () => {
+    try {
+      if (demo10RouterRef.current) {
+        demo10RouterRef.current.stopCapturing();
+      }
+      
+      if (demo10CameraEnhancerRef.current) {
+        await demo10CameraEnhancerRef.current.close();
+      }
+
+      if (demo10CameraViewRef.current) {
+        demo10CameraViewRef.current.dispose();
+        demo10CameraViewRef.current = null;
+      }
+
+      setIsDemo10Scanning(false);
+      setDemo10LiveData("");
+      toast({
+        title: "Camera Stopped",
+        description: "Scanner has been stopped",
+      });
+    } catch (error) {
+      console.error("Failed to stop Demo10 camera:", error);
+    }
+  };
+
+  const handleDemo10FileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsDemo10Initializing(true);
+
+      await initLicense();
+
+      if (!demo10RouterRef.current) {
+        demo10RouterRef.current = await CaptureVisionRouter.createInstance();
+      }
+
+      const result = await demo10RouterRef.current.capture(file, "ReadBarcodes_Balance");
+      const items = (result as any).barcodeResultItems;
+
+      if (items && items.length > 0) {
+        for (const item of items) {
+          const text = item.text;
+          const format = formatBarcodeType(item.formatString);
+          
+          playDemo10Beep();
+
+          const scanResult = {
+            text,
+            format,
+            timestamp: Date.now(),
+            fields: format === "PDF417" ? parseDemo10PDF417Data(text) : undefined
+          };
+
+          setDemo10Results(prev => [scanResult, ...prev].slice(0, 50));
+
+          toast({
+            title: `${format} Detected`,
+            description: scanResult.fields 
+              ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
+              : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+          });
+        }
+      } else {
+        toast({
+          title: "No Barcode Found",
+          description: "No barcode detected in image",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to process image:", error);
+      toast({
+        title: "Processing Error",
+        description: error instanceof Error ? error.message : "Failed to process image",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDemo10Initializing(false);
+      if (demo10FileInputRef.current) {
+        demo10FileInputRef.current.value = "";
+      }
+    }
+  };
+
   // Show loading state while checking authentication
   if (isCheckingAuth) {
     return (
@@ -1322,6 +1687,222 @@ export default function ScanIdII() {
             </CardContent>
           )}
         </Card>
+
+        {/* Hello World Demo 10 Section - Full Dynamsoft II */}
+        {!showDemo10 ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Hello World Demo 10</CardTitle>
+                <Button 
+                  onClick={toggleDemo10} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo10"
+                >
+                  <ScanBarcode className="h-4 w-4 mr-1" />
+                  Start Scanner
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                Full Dynamsoft II barcode scanner with camera controls, scan modes, and live detection
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+          <div className="fixed inset-0 z-50">
+            <div 
+              className="absolute inset-0 bg-black"
+              data-testid="demo10-dynamsoft-container"
+            >
+              {/* Dynamsoft Camera Container */}
+              <div
+                ref={demo10ContainerRef}
+                className="dce-video-container"
+                data-testid="demo10-camera-view"
+              ></div>
+              
+              {/* Top Controls Overlay */}
+              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="text-white hover:bg-white/20" 
+                      data-testid="button-demo10-back"
+                      onClick={toggleDemo10}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <div className="text-white">
+                      <h1 className="text-lg font-bold">Hello World Demo 10</h1>
+                      <p className="text-xs text-white/80">Dynamsoft II Barcode Scanner</p>
+                    </div>
+                  </div>
+                  
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:bg-white/20"
+                    onClick={() => setDemo10SoundEnabled(!demo10SoundEnabled)}
+                    data-testid="button-demo10-sound-toggle"
+                  >
+                    {demo10SoundEnabled ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="22" y1="9" x2="16" y2="15"></line><line x1="16" y1="9" x2="22" y2="15"></line></svg>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Center Status Overlay */}
+              {!isDemo10Scanning && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                  <ScanLine className="h-20 w-20 text-white/60" />
+                  <div className="text-center px-4">
+                    <p className="text-xl font-semibold mb-2 text-white">Ready to Scan</p>
+                    <p className="text-sm text-white/80">
+                      Click Camera to start scanning barcodes
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Live Data Overlay */}
+              {demo10LiveData && (
+                <div className="absolute inset-0 flex items-end justify-center p-4 z-30 pointer-events-none">
+                  <div className="bg-black/80 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
+                    <div className="text-xs font-mono whitespace-pre-wrap break-all">
+                      {demo10LiveData}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Bottom Controls Overlay */}
+              <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+                <div className="flex flex-col items-center gap-4">
+                  {/* Mode Toggle */}
+                  <div className="flex items-center gap-2">
+                    <Badge variant={demo10ScanMode === "zonal" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
+                      <button
+                        onClick={() => {
+                          setDemo10ScanMode("zonal");
+                          if (demo10CameraEnhancerRef.current) {
+                            demo10CameraEnhancerRef.current.setScanRegion({
+                              x: 5,
+                              y: 30,
+                              width: 90,
+                              height: 40,
+                              isMeasuredInPercentage: true
+                            });
+                          }
+                        }}
+                        className="px-3 py-1"
+                        data-testid="button-demo10-zonal-mode"
+                        disabled={isDemo10Initializing}
+                      >
+                        Zonal Scan
+                      </button>
+                    </Badge>
+                    <Badge variant={demo10ScanMode === "full" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
+                      <button
+                        onClick={() => {
+                          setDemo10ScanMode("full");
+                          if (demo10CameraEnhancerRef.current) {
+                            demo10CameraEnhancerRef.current.setScanRegion({
+                              x: 0,
+                              y: 0,
+                              width: 100,
+                              height: 100,
+                              isMeasuredInPercentage: true
+                            });
+                          }
+                        }}
+                        className="px-3 py-1"
+                        data-testid="button-demo10-full-mode"
+                        disabled={isDemo10Initializing}
+                      >
+                        Full Image
+                      </button>
+                    </Badge>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap gap-3 justify-center pointer-events-auto">
+                    {!isDemo10Scanning ? (
+                      <Button
+                        onClick={startDemo10Camera}
+                        disabled={isDemo10Initializing}
+                        size="lg"
+                        className="bg-primary hover:bg-primary/90"
+                        data-testid="button-demo10-start-camera"
+                      >
+                        {isDemo10Initializing ? (
+                          <>
+                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                            Starting Camera...
+                          </>
+                        ) : (
+                          <>
+                            <Camera className="mr-2 h-5 w-5" />
+                            Camera
+                          </>
+                        )}
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={stopDemo10Camera}
+                        variant="destructive"
+                        size="lg"
+                        data-testid="button-demo10-stop-camera"
+                      >
+                        <CameraOff className="mr-2 h-5 w-5" />
+                        Stop Camera
+                      </Button>
+                    )}
+
+                    <Button
+                      onClick={() => demo10FileInputRef.current?.click()}
+                      variant="outline"
+                      size="lg"
+                      className="bg-white/10 border-white/40 text-white hover:bg-white/20"
+                      disabled={isDemo10Initializing}
+                      data-testid="button-demo10-upload"
+                    >
+                      <Upload className="mr-2 h-5 w-5" />
+                      Upload Image
+                    </Button>
+
+                    <input
+                      ref={demo10FileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleDemo10FileUpload}
+                      className="hidden"
+                      data-testid="input-demo10-file"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Error Overlay */}
+              {demo10Error && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                    <h3 className="text-lg font-semibold mb-2">Error</h3>
+                    <p className="text-sm mb-4">{demo10Error}</p>
+                    <Button onClick={toggleDemo10} variant="destructive">
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
 
