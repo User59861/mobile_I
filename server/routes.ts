@@ -44,6 +44,70 @@ const isGeminiConfigured = () => {
   return !!(process.env.AI_INTEGRATIONS_GEMINI_BASE_URL && process.env.AI_INTEGRATIONS_GEMINI_API_KEY);
 };
 
+// Encrypt data using AES-256-CBC + HMAC-SHA256
+function encryptData(data: any): string {
+  const encryptionKey = process.env.SESSION_SECRET;
+  if (!encryptionKey || encryptionKey === 'default-secret-key-change-me') {
+    throw new Error("SESSION_SECRET not configured");
+  }
+  
+  const key = createHash('sha256').update(encryptionKey).digest();
+  const iv = randomBytes(16);
+  
+  const jsonData = JSON.stringify(data);
+  const cipher = createCipheriv('aes-256-cbc', key, iv);
+  let encrypted = cipher.update(jsonData, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  
+  // Create HMAC signature
+  const hmac = createHmac('sha256', encryptionKey);
+  const payload = `${iv.toString('base64')}:${Buffer.from(encrypted, 'hex').toString('base64')}`;
+  hmac.update(payload);
+  const signature = hmac.digest('base64');
+  
+  // Return format: iv:encrypted:signature
+  return `${payload}:${signature}`;
+}
+
+// Decrypt data using AES-256-CBC + HMAC-SHA256
+function decryptData(token: string): any {
+  const encryptionKey = process.env.SESSION_SECRET;
+  if (!encryptionKey || encryptionKey === 'default-secret-key-change-me') {
+    throw new Error("SESSION_SECRET not configured");
+  }
+  
+  const parts = token.split(':');
+  if (parts.length !== 3) {
+    throw new Error("Invalid token format");
+  }
+  
+  const [ivBase64, encryptedBase64, signatureBase64] = parts;
+  
+  // Verify HMAC signature
+  const hmac = createHmac('sha256', encryptionKey);
+  const payload = `${ivBase64}:${encryptedBase64}`;
+  hmac.update(payload);
+  const computedSignature = hmac.digest('base64');
+  
+  const expectedSigBuffer = Buffer.from(signatureBase64, 'base64');
+  const computedSigBuffer = Buffer.from(computedSignature, 'base64');
+  
+  if (expectedSigBuffer.length !== computedSigBuffer.length || 
+      !timingSafeEqual(expectedSigBuffer, computedSigBuffer)) {
+    throw new Error("Invalid signature");
+  }
+  
+  // Decrypt
+  const key = createHash('sha256').update(encryptionKey).digest();
+  const iv = Buffer.from(ivBase64, 'base64');
+  const encryptedBuffer = Buffer.from(encryptedBase64, 'base64');
+  const decipher = createDecipheriv('aes-256-cbc', key, iv);
+  let decrypted = decipher.update(encryptedBuffer);
+  decrypted = Buffer.concat([decrypted, decipher.final()]);
+  
+  return JSON.parse(decrypted.toString('utf8'));
+}
+
 // Extract OS version from user agent string
 function extractOsVersion(userAgent: string | null): string | null {
   if (!userAgent) return null;
@@ -1257,6 +1321,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       console.log(`[Individual Device] Updated camera capabilities for device ${updatedDevice.id}`);
+      
+      // Create encrypted cookies for camera capabilities and optimal constraints
+      try {
+        const cookies: string[] = [];
+        
+        // Cookie 1: Camera Capabilities (encrypted)
+        if (cameraCapabilities) {
+          const capabilitiesToken = encryptData(cameraCapabilities);
+          cookies.push(
+            `camera_capabilities=${capabilitiesToken}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Strict; HttpOnly; Secure`
+          );
+        }
+        
+        // Cookie 2: Optimal Constraints (encrypted)
+        if (optimalConstraints) {
+          const constraintsToken = encryptData(optimalConstraints);
+          cookies.push(
+            `optimal_constraints=${constraintsToken}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Strict; HttpOnly; Secure`
+          );
+        }
+        
+        // Set both cookies
+        if (cookies.length > 0) {
+          res.setHeader('Set-Cookie', cookies);
+        }
+      } catch (encryptError) {
+        console.error("Error encrypting camera data for cookies:", encryptError);
+        // Continue without cookies - not critical
+      }
       
       res.json({
         success: true,
