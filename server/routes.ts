@@ -584,9 +584,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         optimalConstraints: sanitizedOptimalConstraints, // Sanitized constraints (deviceId removed)
       });
       
-      // Also update legacy deviceInfo table for backward compatibility
-      const device = await storage.upsertDeviceInfo(deviceData);
-      
       // Return the tracked device type (with ID for transparent canvas check)
       res.json(trackedDevice);
     } catch (error) {
