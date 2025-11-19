@@ -199,6 +199,33 @@ export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Om
 }
 
 /**
+ * Sanitize optimal constraints by removing deviceId references
+ * Used for device type storage to avoid storing device-specific identifiers
+ */
+export function sanitizeOptimalConstraints(constraints: OptimalConstraints): OptimalConstraints {
+  const sanitized: OptimalConstraints = {};
+  
+  // Process each constraint type (pdf417, ocrId, ocrCard)
+  for (const [key, value] of Object.entries(constraints)) {
+    if (value && typeof value === 'object') {
+      const constraintCopy = { ...value };
+      
+      // Remove deviceId from the constraint
+      delete (constraintCopy as any).deviceId;
+      
+      // Clean up empty advanced arrays
+      if (Array.isArray((constraintCopy as any).advanced) && (constraintCopy as any).advanced.length === 0) {
+        delete (constraintCopy as any).advanced;
+      }
+      
+      sanitized[key as keyof OptimalConstraints] = constraintCopy;
+    }
+  }
+  
+  return sanitized;
+}
+
+/**
  * Get human-readable summary of camera capabilities
  */
 export function getCapabilitiesSummary(capabilities: CameraCapabilities): string {

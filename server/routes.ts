@@ -561,8 +561,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         maxTouchPoints: req.body.maxTouchPoints,
       });
       
+      // Defensive sanitization: Remove deviceId from optimal constraints (in case frontend didn't)
+      let sanitizedOptimalConstraints = req.body.optimalConstraints;
+      if (sanitizedOptimalConstraints && typeof sanitizedOptimalConstraints === 'object') {
+        sanitizedOptimalConstraints = JSON.parse(JSON.stringify(sanitizedOptimalConstraints));
+        for (const key of Object.keys(sanitizedOptimalConstraints)) {
+          if (sanitizedOptimalConstraints[key] && typeof sanitizedOptimalConstraints[key] === 'object') {
+            delete sanitizedOptimalConstraints[key].deviceId;
+          }
+        }
+      }
+      
       // Upsert into tracked_device_types table with fingerprint
-      // Camera capabilities are already sanitized on frontend (deviceId removed, label retained)
+      // Camera capabilities and optimal constraints are sanitized (no deviceId)
       const trackedDevice = await storage.upsertDeviceType({
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
@@ -570,7 +581,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
         cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (deviceId removed)
-        optimalConstraints: req.body.optimalConstraints,
+        optimalConstraints: sanitizedOptimalConstraints, // Sanitized constraints (deviceId removed)
       });
       
       // Also update legacy deviceInfo table for backward compatibility

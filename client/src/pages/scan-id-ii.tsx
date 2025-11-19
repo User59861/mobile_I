@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
-import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, type CameraCapabilities } from "@/lib/cameraConfig";
+import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -316,7 +316,10 @@ export default function ScanIdII() {
       console.log(`[DeviceConfig] Old fingerprint: ${deviceTypeFingerprintHash.substring(0, 16)}...`);
       console.log(`[DeviceConfig] New fingerprint: ${updatedDeviceTypeFingerprintHash.substring(0, 16)}...`);
       
-      // Send to backend (with sanitized capabilities AND updated fingerprint)
+      // Sanitize optimal constraints by removing deviceId (for device type storage)
+      const sanitizedOptimalConstraints = sanitizeOptimalConstraints(optimalConstraints);
+      
+      // Send to backend (with sanitized capabilities AND sanitized optimal constraints)
       const updateResponse = await fetch('/api/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -328,8 +331,8 @@ export default function ScanIdII() {
           hardwareConcurrency: navigator.hardwareConcurrency,
           maxTouchPoints: navigator.maxTouchPoints,
           deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Use NEW fingerprint with capabilities
-          cameraCapabilities: sanitizedCapabilities, // Send sanitized capabilities
-          optimalConstraints,
+          cameraCapabilities: sanitizedCapabilities, // Send sanitized capabilities (no deviceId)
+          optimalConstraints: sanitizedOptimalConstraints, // Send sanitized constraints (no deviceId)
         }),
       });
       
