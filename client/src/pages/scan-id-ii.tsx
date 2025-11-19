@@ -75,7 +75,7 @@ export default function ScanIdII() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   // Fetch recent scans
-  const { data: recentScans, isLoading: scansLoading } = useQuery({
+  const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
     queryKey: ['/api/scans'],
     enabled: authCheckComplete,
   });
@@ -713,9 +713,9 @@ export default function ScanIdII() {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : recentScans && Array.isArray(recentScans) && recentScans.length > 0 ? (
+          ) : recentScans?.scans && Array.isArray(recentScans.scans) && recentScans.scans.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {recentScans.slice(0, 6).map((scan: any) => (
+              {recentScans.scans.slice(0, 6).map((scan: any) => (
                 <Card key={scan.id} className="overflow-hidden" data-testid={`card-scan-${scan.id}`}>
                   {(scan.imageDataUrl || scan.imageUrl) && (
                     <div className="aspect-video bg-muted relative">
