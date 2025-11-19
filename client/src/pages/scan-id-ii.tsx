@@ -109,12 +109,13 @@ export default function ScanIdII() {
   const [showDemo12, setShowDemo12] = useState(false);
   const [demo12Error, setDemo12Error] = useState<string>("");
   const [isSavingDemo12, setIsSavingDemo12] = useState(false);
-  const [demo12Countdown, setDemo12Countdown] = useState<number | null>(null);
+  const [demo12Countdown, setDemo12Countdown] = useState<number>(3);
   const demo12ContainerRef = useRef<HTMLDivElement>(null);
   const demo12CameraViewRef = useRef<CameraView | null>(null);
   const demo12CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
   const demo12RouterRef = useRef<CaptureVisionRouter | null>(null);
   const demo12CaptureTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const demo12CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -1133,12 +1134,26 @@ export default function ScanIdII() {
           await demo12CameraEnhancerRef.current.open();
         }
 
-        demo12CaptureTimerRef.current = setTimeout(() => {
-          if (!hasCaptured) {
-            console.log('[Demo12] Fallback timer triggered capture');
-            captureImage();
+        // Start countdown from 3
+        setDemo12Countdown(3);
+        
+        // Update countdown every second
+        let currentCount = 3;
+        demo12CountdownIntervalRef.current = setInterval(() => {
+          currentCount--;
+          setDemo12Countdown(currentCount);
+          
+          if (currentCount <= 0) {
+            if (demo12CountdownIntervalRef.current) {
+              clearInterval(demo12CountdownIntervalRef.current);
+              demo12CountdownIntervalRef.current = null;
+            }
+            if (!hasCaptured) {
+              console.log('[Demo12] Countdown complete, capturing image');
+              captureImage();
+            }
           }
-        }, 3000);
+        }, 1000);
 
       } catch (ex: any) {
         if (!isDestroyed) {
@@ -1157,6 +1172,11 @@ export default function ScanIdII() {
       if (demo12CaptureTimerRef.current) {
         clearTimeout(demo12CaptureTimerRef.current);
         demo12CaptureTimerRef.current = null;
+      }
+
+      if (demo12CountdownIntervalRef.current) {
+        clearInterval(demo12CountdownIntervalRef.current);
+        demo12CountdownIntervalRef.current = null;
       }
 
       try {
@@ -1186,6 +1206,9 @@ export default function ScanIdII() {
       } catch (e) {
         console.error("Error disposing Demo12 camera view:", e);
       }
+      
+      // Reset countdown for next time
+      setDemo12Countdown(3);
     };
   }, [showDemo12, toast]);
 
@@ -1512,7 +1535,11 @@ export default function ScanIdII() {
 
   const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
 
-  const toggleDemo12 = () => { setShowDemo12(!showDemo12); setDemo12Error(""); };
+  const toggleDemo12 = () => { 
+    setShowDemo12(!showDemo12); 
+    setDemo12Error(""); 
+    setDemo12Countdown(3);
+  };
 
   // ZXing PDF417 Decode Function
   const decodeImageWithZXing = async (imageUrl: string) => {
@@ -2267,7 +2294,7 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                Auto-capture image on camera focus (Dynamsoft II with guide lines)
+                3-second countdown with auto-capture (4K resolution with orange guide lines)
               </CardDescription>
             </CardHeader>
           </Card>
@@ -2313,12 +2340,23 @@ export default function ScanIdII() {
                       <p className="text-sm text-white/80">Please wait</p>
                     </div>
                   </>
+                ) : demo12Countdown > 0 ? (
+                  <>
+                    <div className="text-center">
+                      <div 
+                        className="text-9xl font-bold text-white drop-shadow-2xl animate-pulse"
+                        data-testid="demo12-countdown"
+                      >
+                        {demo12Countdown}
+                      </div>
+                      <p className="text-lg text-white/90 mt-4">Get ready...</p>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <Camera className="h-20 w-20 text-white/60" />
                     <div className="text-center px-4">
-                      <p className="text-xl font-semibold mb-2 text-white">Focusing...</p>
-                      <p className="text-sm text-white/80">Image will auto-capture when ready</p>
+                      <p className="text-xl font-semibold mb-2 text-white">Capturing...</p>
                     </div>
                   </>
                 )}
