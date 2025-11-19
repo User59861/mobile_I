@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X } from "lucide-react";
+import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine } from "lucide-react";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
 import { 
   CaptureVisionRouter,
@@ -766,58 +766,119 @@ export default function ScanIdII() {
           )}
         </div>
 
-        {/* Hello World Demo Section */}
-        <Card className="mb-4">
-          <CardHeader className="py-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Hello World Demo 1</CardTitle>
-              <Button 
-                onClick={toggleHelloWorldDemo} 
-                variant={showHelloWorldDemo ? "destructive" : "default"}
-                size="sm"
-                data-testid="button-toggle-demo"
-              >
-                {showHelloWorldDemo ? (
+        {/* Hello World Demo 1 Section */}
+        {!showHelloWorldDemo ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Hello World Demo 1</CardTitle>
+                <Button 
+                  onClick={toggleHelloWorldDemo} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                Simple camera capture demo (auto-captures after 2 seconds)
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+          <div className="fixed inset-0 z-50">
+            <div 
+              className="absolute inset-0 bg-black"
+              data-testid="video-container"
+            >
+              <video
+                ref={demoVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className="absolute inset-0 w-full h-full object-cover"
+                data-testid="demo-video"
+              />
+              
+              {/* Top Controls Overlay */}
+              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="text-white hover:bg-white/20" 
+                      data-testid="button-back"
+                      onClick={toggleHelloWorldDemo}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <div className="text-white">
+                      <h1 className="text-lg font-bold">Hello World Demo 1</h1>
+                      <p className="text-xs text-white/80">Camera Capture Test</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Status Overlay */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                {!isSavingDemo && (
                   <>
-                    <X className="h-4 w-4 mr-1" />
-                    Close Demo
-                  </>
-                ) : (
-                  <>
-                    <Camera className="h-4 w-4 mr-1" />
-                    Start Demo
+                    <ScanLine className="h-20 w-20 text-white/60" />
+                    <div className="text-center px-4">
+                      <p className="text-xl font-semibold mb-2 text-white">Auto-Capture Active</p>
+                      <p className="text-sm text-white/80">
+                        Image will capture in 2 seconds...
+                      </p>
+                    </div>
                   </>
                 )}
-              </Button>
-            </div>
-            <CardDescription className="text-sm">
-              Simple camera capture demo (auto-captures after 2 seconds)
-            </CardDescription>
-          </CardHeader>
-          {showHelloWorldDemo && (
-            <CardContent className="pb-3">
-              {demoError ? (
-                <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
-                  {demoError}
+                {isSavingDemo && (
+                  <>
+                    <Loader2 className="h-20 w-20 text-white animate-spin" />
+                    <div className="text-center px-4">
+                      <p className="text-xl font-semibold mb-2 text-white">Saving Image</p>
+                      <p className="text-sm text-white/80">
+                        Uploading to cloud storage...
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Bottom Controls Overlay */}
+              <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+                <div className="flex flex-col items-center gap-4">
+                  <Button
+                    onClick={toggleHelloWorldDemo}
+                    variant="destructive"
+                    size="lg"
+                    data-testid="button-close-demo"
+                  >
+                    <X className="mr-2 h-5 w-5" />
+                    Close Demo
+                  </Button>
                 </div>
-              ) : (
-                <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
-                  <video
-                    ref={demoVideoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full h-full object-cover"
-                    data-testid="demo-video"
-                  />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
-                    {isSavingDemo ? 'Saving...' : 'Focusing...'}
+              </div>
+
+              {/* Error Overlay */}
+              {demoError && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                    <h3 className="text-lg font-semibold mb-2">Error</h3>
+                    <p className="text-sm mb-4">{demoError}</p>
+                    <Button onClick={toggleHelloWorldDemo} variant="destructive">
+                      Close
+                    </Button>
                   </div>
                 </div>
               )}
-            </CardContent>
-          )}
-        </Card>
+            </div>
+          </div>
+        )}
 
         {/* Hello World Demo 2 Section */}
         <Card className="mb-4">
