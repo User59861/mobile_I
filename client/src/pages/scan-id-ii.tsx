@@ -31,14 +31,16 @@ export default function ScanIdII() {
   const [isRegistered, setIsRegistered] = useState(false);
   const [authCheckComplete, setAuthCheckComplete] = useState(false);
   
-  // Hello World Demo 1 state
+  // Hello World Demo 1 state - Dynamsoft II
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
   const [demoError, setDemoError] = useState<string>("");
   const [isSavingDemo, setIsSavingDemo] = useState(false);
   const [demoCountdown, setDemoCountdown] = useState<number>(3);
   const [showFlash, setShowFlash] = useState(false);
-  const demoVideoRef = useRef<HTMLVideoElement>(null);
-  const demoStreamRef = useRef<MediaStream | null>(null);
+  const demoContainerRef = useRef<HTMLDivElement>(null);
+  const demoCameraViewRef = useRef<CameraView | null>(null);
+  const demoCameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const demoRouterRef = useRef<CaptureVisionRouter | null>(null);
 
   // Hello World Demo 2 state
   const [showDemo2, setShowDemo2] = useState(false);
@@ -269,7 +271,7 @@ export default function ScanIdII() {
     };
   }, []); // Run once on mount
 
-  // Handle Hello World Demo initialization and cleanup
+  // Handle Hello World Demo initialization and cleanup - Dynamsoft II
   useEffect(() => {
     if (!showHelloWorldDemo) return;
 
@@ -278,20 +280,51 @@ export default function ScanIdII() {
 
     const init = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: 'environment', width: 1920, height: 1080 } 
-        });
-        if (isDestroyed) {
-          stream.getTracks().forEach(track => track.stop());
-          return;
+        // Initialize Dynamsoft license
+        await initLicense();
+
+        if (isDestroyed) return;
+
+        // Create CameraView
+        if (!demoCameraViewRef.current && demoContainerRef.current) {
+          demoCameraViewRef.current = await CameraView.createInstance(demoContainerRef.current);
+          await new Promise(resolve => setTimeout(resolve, 500));
         }
-        
-        demoStreamRef.current = stream;
-        
-        if (demoVideoRef.current) {
-          demoVideoRef.current.srcObject = stream;
-          await demoVideoRef.current.play();
+
+        if (isDestroyed) return;
+
+        // Create CameraEnhancer
+        if (!demoCameraEnhancerRef.current && demoCameraViewRef.current) {
+          demoCameraEnhancerRef.current = await CameraEnhancer.createInstance(demoCameraViewRef.current);
+          
+          // Set high resolution for better quality
+          try {
+            await demoCameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+            console.log("[Demo1] Dynamsoft resolution set to 1920x1080");
+          } catch (e) {
+            console.log("[Demo1] Resolution setting not supported, using default");
+          }
         }
+
+        if (isDestroyed) return;
+
+        // Create CaptureVisionRouter
+        if (!demoRouterRef.current) {
+          demoRouterRef.current = await CaptureVisionRouter.createInstance();
+        }
+
+        if (isDestroyed || !demoCameraEnhancerRef.current || !demoRouterRef.current) return;
+
+        // Set camera as input
+        demoRouterRef.current.setInput(demoCameraEnhancerRef.current);
+
+        // Open camera
+        await demoCameraEnhancerRef.current.open();
+        
+        // Start capturing (needed for Dynamsoft camera to work)
+        await demoRouterRef.current.startCapturing("ReadBarcodes_Balance");
+
+        if (isDestroyed) return;
 
         // Reset countdown and start countdown timer
         setDemoCountdown(3);
@@ -311,47 +344,50 @@ export default function ScanIdII() {
             setTimeout(async () => {
               setShowFlash(false);
               
-              if (isDestroyed || !demoVideoRef.current) return;
+              if (isDestroyed || !demoCameraEnhancerRef.current) return;
               
-              const canvas = document.createElement('canvas');
-              canvas.width = demoVideoRef.current.videoWidth;
-              canvas.height = demoVideoRef.current.videoHeight;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.drawImage(demoVideoRef.current, 0, 0);
-                const imageData = canvas.toDataURL('image/jpeg');
+              // Capture current frame from Dynamsoft camera
+              const dceFrame = demoCameraEnhancerRef.current.fetchImage();
+              if (!dceFrame) {
+                console.error("[Demo1] Failed to fetch image from camera");
+                setDemoError("Failed to capture image");
+                return;
+              }
+              
+              // Convert DCEFrame to canvas
+              const canvas = dceFrame.toCanvas();
+              const imageData = canvas.toDataURL('image/jpeg');
+              
+              // Save to database
+              try {
+                setIsSavingDemo(true);
                 
-                // Save to database
-                try {
-                  setIsSavingDemo(true);
-                  
-                  // Upload image to object storage
-                  const imageUrl = await uploadScanImage(imageData);
-                  
-                  const response = await fetch('/api/scans', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      scanId: `demo1-${Date.now()}`,
-                      useCase: 'hello-world-demo-1',
-                      imageUrl: imageUrl,
-                      timestamp: new Date().toISOString(),
-                    }),
-                  });
-                  
-                  if (response.ok) {
-                    toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
-                    queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-                    setShowHelloWorldDemo(false);
-                  } else {
-                    throw new Error('Failed to save scan');
-                  }
-                } catch (error) {
-                  console.error('Error saving scan:', error);
-                  toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
-                } finally {
-                  setIsSavingDemo(false);
+                // Upload image to object storage
+                const imageUrl = await uploadScanImage(imageData);
+                
+                const response = await fetch('/api/scans', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    scanId: `demo1-${Date.now()}`,
+                    useCase: 'hello-world-demo-1',
+                    imageUrl: imageUrl,
+                    timestamp: new Date().toISOString(),
+                  }),
+                });
+                
+                if (response.ok) {
+                  toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                  queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                  setShowHelloWorldDemo(false);
+                } else {
+                  throw new Error('Failed to save scan');
                 }
+              } catch (error) {
+                console.error('Error saving scan:', error);
+                toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+              } finally {
+                setIsSavingDemo(false);
               }
             }, 200); // 200ms flash duration
           }
@@ -370,9 +406,35 @@ export default function ScanIdII() {
     return () => {
       isDestroyed = true;
       if (countdownInterval) clearInterval(countdownInterval);
-      if (demoStreamRef.current) {
-        demoStreamRef.current.getTracks().forEach(track => track.stop());
-        demoStreamRef.current = null;
+      
+      // Clean up Dynamsoft resources
+      try {
+        if (demoRouterRef.current) {
+          demoRouterRef.current.stopCapturing();
+          demoRouterRef.current.dispose();
+          demoRouterRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo1] Error stopping router:", e);
+      }
+
+      try {
+        if (demoCameraEnhancerRef.current) {
+          demoCameraEnhancerRef.current.close();
+          demoCameraEnhancerRef.current.dispose();
+          demoCameraEnhancerRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo1] Error closing camera enhancer:", e);
+      }
+
+      try {
+        if (demoCameraViewRef.current) {
+          demoCameraViewRef.current.dispose();
+          demoCameraViewRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo1] Error disposing camera view:", e);
       }
     };
   }, [showHelloWorldDemo, toast]);
@@ -830,16 +892,14 @@ export default function ScanIdII() {
           <div className="fixed inset-0 z-50">
             <div 
               className="absolute inset-0 bg-black"
-              data-testid="video-container"
+              data-testid="dynamsoft-container"
             >
-              <video
-                ref={demoVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className="absolute inset-0 w-full h-full object-cover"
-                data-testid="demo-video"
-              />
+              {/* Dynamsoft Camera Container */}
+              <div
+                ref={demoContainerRef}
+                className="absolute inset-0 w-full h-full"
+                data-testid="demo-camera-view"
+              ></div>
               
               {/* Top Controls Overlay */}
               <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
