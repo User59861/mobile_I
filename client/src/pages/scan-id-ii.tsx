@@ -25,7 +25,7 @@ export default function ScanIdII() {
   const [isRegistered, setIsRegistered] = useState(false);
   const [authCheckComplete, setAuthCheckComplete] = useState(false);
   
-  // Hello World Demo state
+  // Hello World Demo 1 state
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
   const [demoResults, setDemoResults] = useState<string>("");
   const [demoError, setDemoError] = useState<string>("");
@@ -33,6 +33,51 @@ export default function ScanIdII() {
   const cameraEnhancerRef = useRef<CameraEnhancer | null>(null);
   const routerRef = useRef<CaptureVisionRouter | null>(null);
   const cameraViewRef = useRef<CameraView | null>(null);
+
+  // Hello World Demo 2 state
+  const [showDemo2, setShowDemo2] = useState(false);
+  const [demo2Results, setDemo2Results] = useState<string>("");
+  const [demo2Error, setDemo2Error] = useState<string>("");
+  const demo2ContainerRef = useRef<HTMLDivElement>(null);
+  const camera2EnhancerRef = useRef<CameraEnhancer | null>(null);
+  const router2Ref = useRef<CaptureVisionRouter | null>(null);
+  const camera2ViewRef = useRef<CameraView | null>(null);
+
+  // Hello World Demo 3 state
+  const [showDemo3, setShowDemo3] = useState(false);
+  const [demo3Results, setDemo3Results] = useState<string>("");
+  const [demo3Error, setDemo3Error] = useState<string>("");
+  const demo3ContainerRef = useRef<HTMLDivElement>(null);
+  const camera3EnhancerRef = useRef<CameraEnhancer | null>(null);
+  const router3Ref = useRef<CaptureVisionRouter | null>(null);
+  const camera3ViewRef = useRef<CameraView | null>(null);
+
+  // Hello World Demo 4 state
+  const [showDemo4, setShowDemo4] = useState(false);
+  const [demo4Results, setDemo4Results] = useState<string>("");
+  const [demo4Error, setDemo4Error] = useState<string>("");
+  const demo4ContainerRef = useRef<HTMLDivElement>(null);
+  const camera4EnhancerRef = useRef<CameraEnhancer | null>(null);
+  const router4Ref = useRef<CaptureVisionRouter | null>(null);
+  const camera4ViewRef = useRef<CameraView | null>(null);
+
+  // Hello World Demo 5 state
+  const [showDemo5, setShowDemo5] = useState(false);
+  const [demo5Results, setDemo5Results] = useState<string>("");
+  const [demo5Error, setDemo5Error] = useState<string>("");
+  const demo5ContainerRef = useRef<HTMLDivElement>(null);
+  const camera5EnhancerRef = useRef<CameraEnhancer | null>(null);
+  const router5Ref = useRef<CaptureVisionRouter | null>(null);
+  const camera5ViewRef = useRef<CameraView | null>(null);
+
+  // Hello World Demo 6 state
+  const [showDemo6, setShowDemo6] = useState(false);
+  const [demo6Results, setDemo6Results] = useState<string>("");
+  const [demo6Error, setDemo6Error] = useState<string>("");
+  const demo6ContainerRef = useRef<HTMLDivElement>(null);
+  const camera6EnhancerRef = useRef<CameraEnhancer | null>(null);
+  const router6Ref = useRef<CaptureVisionRouter | null>(null);
+  const camera6ViewRef = useRef<CameraView | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -329,6 +374,291 @@ export default function ScanIdII() {
     setDemoError("");
   };
 
+  // Handle Hello World Demo 2 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo2) return;
+    let isDestroyed = false;
+    const init = async () => {
+      try {
+        await initLicense();
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        camera2ViewRef.current = cameraView;
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        camera2EnhancerRef.current = cameraEnhancer;
+        if (demo2ContainerRef.current) {
+          demo2ContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        router2Ref.current = cvRouter;
+        cvRouter.setInput(cameraEnhancer);
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            let resultText = "";
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemo2Results(resultText);
+          }
+        });
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          setDemo2Error(ex.message || String(ex));
+        }
+      }
+    };
+    init();
+    return () => {
+      isDestroyed = true;
+      try { router2Ref.current?.dispose(); router2Ref.current = null; } catch (e) {}
+      try { camera2EnhancerRef.current?.dispose(); camera2EnhancerRef.current = null; } catch (e) {}
+      try { camera2ViewRef.current?.dispose(); camera2ViewRef.current = null; } catch (e) {}
+      if (demo2ContainerRef.current) demo2ContainerRef.current.innerHTML = '';
+    };
+  }, [showDemo2]);
+
+  const toggleDemo2 = () => { setShowDemo2(!showDemo2); setDemo2Results(""); setDemo2Error(""); };
+
+  // Handle Hello World Demo 3 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo3) return;
+    let isDestroyed = false;
+    const init = async () => {
+      try {
+        await initLicense();
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        camera3ViewRef.current = cameraView;
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        camera3EnhancerRef.current = cameraEnhancer;
+        if (demo3ContainerRef.current) {
+          demo3ContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        router3Ref.current = cvRouter;
+        cvRouter.setInput(cameraEnhancer);
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            let resultText = "";
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemo3Results(resultText);
+          }
+        });
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          setDemo3Error(ex.message || String(ex));
+        }
+      }
+    };
+    init();
+    return () => {
+      isDestroyed = true;
+      try { router3Ref.current?.dispose(); router3Ref.current = null; } catch (e) {}
+      try { camera3EnhancerRef.current?.dispose(); camera3EnhancerRef.current = null; } catch (e) {}
+      try { camera3ViewRef.current?.dispose(); camera3ViewRef.current = null; } catch (e) {}
+      if (demo3ContainerRef.current) demo3ContainerRef.current.innerHTML = '';
+    };
+  }, [showDemo3]);
+
+  const toggleDemo3 = () => { setShowDemo3(!showDemo3); setDemo3Results(""); setDemo3Error(""); };
+
+  // Handle Hello World Demo 4 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo4) return;
+    let isDestroyed = false;
+    const init = async () => {
+      try {
+        await initLicense();
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        camera4ViewRef.current = cameraView;
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        camera4EnhancerRef.current = cameraEnhancer;
+        if (demo4ContainerRef.current) {
+          demo4ContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        router4Ref.current = cvRouter;
+        cvRouter.setInput(cameraEnhancer);
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            let resultText = "";
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemo4Results(resultText);
+          }
+        });
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          setDemo4Error(ex.message || String(ex));
+        }
+      }
+    };
+    init();
+    return () => {
+      isDestroyed = true;
+      try { router4Ref.current?.dispose(); router4Ref.current = null; } catch (e) {}
+      try { camera4EnhancerRef.current?.dispose(); camera4EnhancerRef.current = null; } catch (e) {}
+      try { camera4ViewRef.current?.dispose(); camera4ViewRef.current = null; } catch (e) {}
+      if (demo4ContainerRef.current) demo4ContainerRef.current.innerHTML = '';
+    };
+  }, [showDemo4]);
+
+  const toggleDemo4 = () => { setShowDemo4(!showDemo4); setDemo4Results(""); setDemo4Error(""); };
+
+  // Handle Hello World Demo 5 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo5) return;
+    let isDestroyed = false;
+    const init = async () => {
+      try {
+        await initLicense();
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        camera5ViewRef.current = cameraView;
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        camera5EnhancerRef.current = cameraEnhancer;
+        if (demo5ContainerRef.current) {
+          demo5ContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        router5Ref.current = cvRouter;
+        cvRouter.setInput(cameraEnhancer);
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            let resultText = "";
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemo5Results(resultText);
+          }
+        });
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          setDemo5Error(ex.message || String(ex));
+        }
+      }
+    };
+    init();
+    return () => {
+      isDestroyed = true;
+      try { router5Ref.current?.dispose(); router5Ref.current = null; } catch (e) {}
+      try { camera5EnhancerRef.current?.dispose(); camera5EnhancerRef.current = null; } catch (e) {}
+      try { camera5ViewRef.current?.dispose(); camera5ViewRef.current = null; } catch (e) {}
+      if (demo5ContainerRef.current) demo5ContainerRef.current.innerHTML = '';
+    };
+  }, [showDemo5]);
+
+  const toggleDemo5 = () => { setShowDemo5(!showDemo5); setDemo5Results(""); setDemo5Error(""); };
+
+  // Handle Hello World Demo 6 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo6) return;
+    let isDestroyed = false;
+    const init = async () => {
+      try {
+        await initLicense();
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        camera6ViewRef.current = cameraView;
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        camera6EnhancerRef.current = cameraEnhancer;
+        if (demo6ContainerRef.current) {
+          demo6ContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        router6Ref.current = cvRouter;
+        cvRouter.setInput(cameraEnhancer);
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+            let resultText = "";
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemo6Results(resultText);
+          }
+        });
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          setDemo6Error(ex.message || String(ex));
+        }
+      }
+    };
+    init();
+    return () => {
+      isDestroyed = true;
+      try { router6Ref.current?.dispose(); router6Ref.current = null; } catch (e) {}
+      try { camera6EnhancerRef.current?.dispose(); camera6EnhancerRef.current = null; } catch (e) {}
+      try { camera6ViewRef.current?.dispose(); camera6ViewRef.current = null; } catch (e) {}
+      if (demo6ContainerRef.current) demo6ContainerRef.current.innerHTML = '';
+    };
+  }, [showDemo6]);
+
+  const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6Results(""); setDemo6Error(""); };
+
   // Show loading state while checking authentication
   if (isCheckingAuth) {
     return (
@@ -442,6 +772,281 @@ export default function ScanIdII() {
                     data-testid="demo-results"
                   >
                     {demoResults || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Hello World Demo 2 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 2</CardTitle>
+              <Button 
+                onClick={toggleDemo2} 
+                variant={showDemo2 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo2"
+              >
+                {showDemo2 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showDemo2 && (
+            <CardContent className="pb-3">
+              <div 
+                ref={demo2ContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo2-camera-container"
+              />
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demo2Error ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demo2Error}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo2-results"
+                  >
+                    {demo2Results || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Hello World Demo 3 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 3</CardTitle>
+              <Button 
+                onClick={toggleDemo3} 
+                variant={showDemo3 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo3"
+              >
+                {showDemo3 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showDemo3 && (
+            <CardContent className="pb-3">
+              <div 
+                ref={demo3ContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo3-camera-container"
+              />
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demo3Error ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demo3Error}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo3-results"
+                  >
+                    {demo3Results || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Hello World Demo 4 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 4</CardTitle>
+              <Button 
+                onClick={toggleDemo4} 
+                variant={showDemo4 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo4"
+              >
+                {showDemo4 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showDemo4 && (
+            <CardContent className="pb-3">
+              <div 
+                ref={demo4ContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo4-camera-container"
+              />
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demo4Error ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demo4Error}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo4-results"
+                  >
+                    {demo4Results || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Hello World Demo 5 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 5</CardTitle>
+              <Button 
+                onClick={toggleDemo5} 
+                variant={showDemo5 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo5"
+              >
+                {showDemo5 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showDemo5 && (
+            <CardContent className="pb-3">
+              <div 
+                ref={demo5ContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo5-camera-container"
+              />
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demo5Error ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demo5Error}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo5-results"
+                  >
+                    {demo5Results || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Hello World Demo 6 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 6</CardTitle>
+              <Button 
+                onClick={toggleDemo6} 
+                variant={showDemo6 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo6"
+              >
+                {showDemo6 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showDemo6 && (
+            <CardContent className="pb-3">
+              <div 
+                ref={demo6ContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo6-camera-container"
+              />
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demo6Error ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demo6Error}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo6-results"
+                  >
+                    {demo6Results || "No barcodes detected yet..."}
                   </div>
                 )}
               </div>
