@@ -194,6 +194,15 @@ export default function ScanIdII() {
       const deviceTypeComponents = await collectDeviceTypeComponents(cameraCount);
       const deviceTypeFingerprint = await generateDeviceTypeFingerprint(deviceTypeComponents);
       
+      // Detect device type consistently
+      const userAgent = navigator.userAgent;
+      let deviceType = 'Unknown';
+      if (/iPhone|iPad|iPod/.test(userAgent)) deviceType = 'iOS';
+      else if (/Android/.test(userAgent)) deviceType = 'Android';
+      else if (/Windows/.test(userAgent)) deviceType = 'Windows';
+      else if (/Mac/.test(userAgent)) deviceType = 'macOS';
+      else if (/Linux/.test(userAgent)) deviceType = 'Linux';
+      
       // Prepare device data
       const deviceTypeData = {
         platform: navigator.platform,
@@ -215,6 +224,7 @@ export default function ScanIdII() {
             cameraDeviceIds: fingerprintComponents.cameraDeviceIds,
           },
           deviceTypeData,
+          deviceType, // Send detected device type
           cameraDeviceIds: fingerprintComponents.cameraDeviceIds || [],
           userAgent: navigator.userAgent,
           cameraCount,

@@ -1042,6 +1042,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeFingerprint,
         individualFingerprint,
         deviceTypeData,
+        deviceType,
         cameraDeviceIds,
         cameraGroupIds,
         userAgent,
@@ -1064,16 +1065,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Extract OS version from user agent
         const extractedOsVersion = extractOsVersion(userAgent);
         
-        const deviceType = await storage.upsertDeviceType({
+        const trackedDeviceType = await storage.upsertDeviceType({
           userAgent,
-          deviceType: deviceTypeData?.platform || 'Unknown',
+          deviceType: deviceType || 'Unknown', // Use detected deviceType from frontend
           platform: deviceTypeData?.platform,
           osVersion: extractedOsVersion,
           deviceTypeFingerprintHash: deviceTypeFingerprint,
           deviceTypeFingerprint: deviceTypeData,
           cameraCount: cameraCount || 0,
         });
-        deviceTypeId = deviceType.id;
+        deviceTypeId = trackedDeviceType.id;
       }
       
       // Check if individual device exists
