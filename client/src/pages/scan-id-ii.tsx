@@ -359,6 +359,7 @@ export default function ScanIdII() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             deviceFingerprintHash,
+            deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
             cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
             optimalConstraints,
           }),

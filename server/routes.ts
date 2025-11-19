@@ -1068,17 +1068,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // after camera capabilities are collected, ensuring we only create ONE device type entry
       // with complete data (including camera capabilities and optimal constraints).
       
-      // Generate device type fingerprint hash for linking (even though device type doesn't exist yet)
-      // This allows us to link the individual device to the device type when it's created later
-      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
-        userAgent,
-        cameraCount,
-        hardwareConcurrency,
-        maxTouchPoints,
-      });
-      
       // Check if individual device exists
       let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+      
+      // For EXISTING devices: preserve their deviceTypeFingerprintHash (includes camera caps)
+      // For NEW devices: generate preliminary fingerprint (will be updated when camera config runs)
+      let deviceTypeFingerprintHash: string;
+      if (existingDevice && existingDevice.deviceTypeFingerprintHash) {
+        // Preserve existing hash - it includes camera capabilities
+        deviceTypeFingerprintHash = existingDevice.deviceTypeFingerprintHash;
+        console.log(`[Auth] Preserving existing device type fingerprint for device ${existingDevice.id}`);
+      } else {
+        // Generate preliminary hash for new devices (without camera caps)
+        deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+          userAgent,
+          cameraCount,
+          hardwareConcurrency,
+          maxTouchPoints,
+        });
+        console.log(`[Auth] Generated preliminary device type fingerprint for new device`);
+      }
       
       // Try to find existing device type by looking up the individual device's device type
       let deviceTypeId: number | undefined = existingDevice?.deviceTypeId || undefined;
@@ -1200,7 +1209,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update individual device camera capabilities and optimal constraints
   app.patch("/api/individual-device/update-capabilities", async (req, res) => {
     try {
-      const { deviceFingerprintHash, cameraCapabilities, optimalConstraints } = req.body;
+      const { deviceFingerprintHash, deviceTypeFingerprintHash, cameraCapabilities, optimalConstraints } = req.body;
       
       if (!deviceFingerprintHash) {
         return res.status(400).json({ error: "Device fingerprint hash required" });
@@ -1213,12 +1222,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Device not found" });
       }
       
+      // Use updated device type fingerprint hash if provided (includes camera capabilities)
+      const finalDeviceTypeFingerprintHash = deviceTypeFingerprintHash || existingDevice.deviceTypeFingerprintHash;
+      
       // If device_type_id is missing but we have a device_type_fingerprint_hash, try to link it
       let deviceTypeId = existingDevice.deviceTypeId;
-      if (!deviceTypeId && existingDevice.deviceTypeFingerprintHash) {
+      if (!deviceTypeId && finalDeviceTypeFingerprintHash) {
         // Try to find matching device type using targeted lookup
         const matchingDeviceType = await storage.getDeviceTypeByFingerprint(
-          existingDevice.deviceTypeFingerprintHash
+          finalDeviceTypeFingerprintHash
         );
         if (matchingDeviceType) {
           deviceTypeId = matchingDeviceType.id;
@@ -1226,11 +1238,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Update device with full camera capabilities (including deviceId)
+      // Update device with full camera capabilities (including deviceId) AND updated fingerprint
       const updatedDevice = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
         deviceTypeId,
-        deviceTypeFingerprintHash: existingDevice.deviceTypeFingerprintHash,
+        deviceTypeFingerprintHash: finalDeviceTypeFingerprintHash, // Use UPDATED fingerprint with capabilities
         individualFingerprint: existingDevice.individualFingerprint,
         cameraDeviceIds: existingDevice.cameraDeviceIds || [],
         cameraCapabilities, // FULL capabilities with deviceId
