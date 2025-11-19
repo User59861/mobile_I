@@ -263,6 +263,7 @@ export default function ScanIdII() {
                 <Button size="sm" data-testid="button-start-scan">
                   Open Camera Scanner
                 </Button>
+                <p className="text-xs text-muted-foreground mt-2">Hello World Demo</p>
               </CardContent>
             </Card>
           </Link>
