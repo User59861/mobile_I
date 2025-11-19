@@ -97,17 +97,9 @@ export default function ScanIdII() {
 
   const [showDemo11, setShowDemo11] = useState(false);
   const [demo11Error, setDemo11Error] = useState<string>("");
-  const [isDemo11Scanning, setIsDemo11Scanning] = useState(false);
-  const [isDemo11Initializing, setIsDemo11Initializing] = useState(false);
-  const [demo11SoundEnabled, setDemo11SoundEnabled] = useState(true);
-  const [demo11ScanMode, setDemo11ScanMode] = useState<"zonal" | "full">("zonal");
-  const [demo11Results, setDemo11Results] = useState<any[]>([]);
-  const [demo11LiveData, setDemo11LiveData] = useState<string>("");
-  const demo11ContainerRef = useRef<HTMLDivElement>(null);
-  const demo11CameraViewRef = useRef<CameraView | null>(null);
-  const demo11CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
-  const demo11RouterRef = useRef<CaptureVisionRouter | null>(null);
-  const demo11FileInputRef = useRef<HTMLInputElement>(null);
+  const [isSavingDemo11, setIsSavingDemo11] = useState(false);
+  const demo11VideoRef = useRef<HTMLVideoElement>(null);
+  const demo11StreamRef = useRef<MediaStream | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -886,39 +878,67 @@ export default function ScanIdII() {
     };
   }, []);
 
-  // Handle Hello World Demo 11 cleanup
+  // Handle Hello World Demo 11 initialization and cleanup
   useEffect(() => {
-    return () => {
+    if (!showDemo11) return;
+    let isDestroyed = false;
+    const init = async () => {
       try {
-        if (demo11RouterRef.current) {
-          demo11RouterRef.current.stopCapturing();
-          demo11RouterRef.current.dispose();
-          demo11RouterRef.current = null;
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 1920, height: 1080 } });
+        if (isDestroyed) { stream.getTracks().forEach(track => track.stop()); return; }
+        demo11StreamRef.current = stream;
+        if (demo11VideoRef.current) { demo11VideoRef.current.srcObject = stream; await demo11VideoRef.current.play(); }
+        setTimeout(async () => {
+          if (isDestroyed || !demo11VideoRef.current) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = demo11VideoRef.current.videoWidth;
+          canvas.height = demo11VideoRef.current.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(demo11VideoRef.current, 0, 0);
+            const imageData = canvas.toDataURL('image/jpeg');
+            try {
+              setIsSavingDemo11(true);
+              const imagePath = await uploadScanImage(imageData);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo11-${Date.now()}`,
+                  useCase: 'hello-world-demo-11',
+                  imageUrl: imagePath,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo11(false);
+              } else {
+                throw new Error('Failed to save scan');
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo11(false);
+            }
+          }
+        }, 2000);
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          const errMsg = ex.message || String(ex);
+          console.error(ex);
+          setDemo11Error(errMsg);
         }
-      } catch (e) {
-        console.error("Error stopping Demo11 router:", e);
-      }
-
-      try {
-        if (demo11CameraEnhancerRef.current) {
-          demo11CameraEnhancerRef.current.close();
-          demo11CameraEnhancerRef.current.dispose();
-          demo11CameraEnhancerRef.current = null;
-        }
-      } catch (e) {
-        console.error("Error closing Demo11 camera enhancer:", e);
-      }
-
-      try {
-        if (demo11CameraViewRef.current) {
-          demo11CameraViewRef.current.dispose();
-          demo11CameraViewRef.current = null;
-        }
-      } catch (e) {
-        console.error("Error disposing Demo11 camera view:", e);
       }
     };
-  }, []);
+    init();
+    return () => {
+      isDestroyed = true;
+      if (demo11StreamRef.current) { demo11StreamRef.current.getTracks().forEach(track => track.stop()); demo11StreamRef.current = null; }
+    };
+  }, [showDemo11, toast]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
@@ -1241,326 +1261,7 @@ export default function ScanIdII() {
     }
   };
 
-  // Toggle Demo 11 - Auto-start camera in Zonal Scan mode
-  const toggleDemo11 = async () => { 
-    const newShowDemo11 = !showDemo11;
-    setShowDemo11(newShowDemo11);
-    setDemo11Error("");
-    setDemo11LiveData("");
-    setDemo11Results([]);
-    
-    if (newShowDemo11) {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      startDemo11Camera();
-    }
-  };
-
-  // Demo 11 Helper Functions
-  const playDemo11Beep = () => {
-    if (!demo11SoundEnabled) return;
-    
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
-    oscillator.frequency.value = 520;
-    oscillator.type = 'sine';
-    
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-    
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.1);
-  };
-
-  const parseDemo11PDF417Data = (text: string): Record<string, string> | undefined => {
-    const lines = text.split('\n');
-    if (lines.length < 5) return undefined;
-
-    const fields: Record<string, string> = {};
-    
-    const fieldPatterns = [
-      { key: 'Last Name', regex: /^DCS(.+)/ },
-      { key: 'First Name', regex: /^DAC(.+)/ },
-      { key: 'Middle Name', regex: /^DAD(.+)/ },
-      { key: 'License Number', regex: /^DAQ(.+)/ },
-      { key: 'DOB', regex: /^DBB(.+)/ },
-      { key: 'Sex', regex: /^DBC(.+)/ },
-      { key: 'Eye Color', regex: /^DAY(.+)/ },
-      { key: 'Height', regex: /^DAU(.+)/ },
-      { key: 'Address', regex: /^DAG(.+)/ },
-      { key: 'City', regex: /^DAI(.+)/ },
-      { key: 'State', regex: /^DAJ(.+)/ },
-      { key: 'ZIP', regex: /^DAK(.+)/ },
-      { key: 'Issue Date', regex: /^DBD(.+)/ },
-      { key: 'Expiration Date', regex: /^DBA(.+)/ },
-    ];
-
-    for (const line of lines) {
-      for (const { key, regex } of fieldPatterns) {
-        const match = line.match(regex);
-        if (match) {
-          fields[key] = match[1].trim();
-        }
-      }
-    }
-
-    return Object.keys(fields).length > 0 ? fields : undefined;
-  };
-
-  const startDemo11Camera = async () => {
-    setIsDemo11Initializing(true);
-    
-    try {
-      await initLicense();
-
-      if (!demo11CameraViewRef.current && demo11ContainerRef.current) {
-        demo11CameraViewRef.current = await CameraView.createInstance(demo11ContainerRef.current);
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
-
-      if (!demo11CameraEnhancerRef.current && demo11CameraViewRef.current) {
-        demo11CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo11CameraViewRef.current);
-        
-        try {
-          await demo11CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
-          console.log("[Demo11] Dynamsoft resolution set to 1920x1080");
-        } catch (e) {
-          console.log("[Demo11] Resolution setting not supported, using default");
-        }
-        
-        if (demo11ScanMode === "zonal") {
-          demo11CameraEnhancerRef.current.setScanRegion({
-            x: 5,
-            y: 30,
-            width: 90,
-            height: 40,
-            isMeasuredInPercentage: true
-          });
-        } else {
-          demo11CameraEnhancerRef.current.setScanRegion({
-            x: 0,
-            y: 0,
-            width: 100,
-            height: 100,
-            isMeasuredInPercentage: true
-          });
-        }
-      }
-
-      if (!demo11RouterRef.current) {
-        demo11RouterRef.current = await CaptureVisionRouter.createInstance();
-        
-        if (demo11CameraEnhancerRef.current) {
-          demo11RouterRef.current.setInput(demo11CameraEnhancerRef.current);
-        }
-
-        const resultReceiver: CapturedResultReceiver = {
-          onDecodedBarcodesReceived: (result) => {
-            const items = (result as any).barcodeResultItems;
-            if (!items || items.length === 0) {
-              setDemo11LiveData("");
-              return;
-            }
-
-            for (const item of items) {
-              const text = item.text;
-              const format = formatBarcodeType(item.formatString);
-              
-              setDemo11LiveData(text);
-              
-              setDemo11Results(prev => {
-                const isDuplicate = prev.some(r => 
-                  r.text === text && 
-                  Date.now() - r.timestamp < 2000
-                );
-                
-                if (isDuplicate) return prev;
-
-                playDemo11Beep();
-
-                const scanResult = {
-                  text,
-                  format,
-                  timestamp: Date.now(),
-                  fields: format === "PDF417" ? parseDemo11PDF417Data(text) : undefined
-                };
-
-                toast({
-                  title: `${format} Detected`,
-                  description: scanResult.fields 
-                    ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
-                    : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-                });
-
-                return [scanResult, ...prev].slice(0, 50);
-              });
-            }
-          }
-        };
-
-        demo11RouterRef.current.addResultReceiver(resultReceiver);
-      }
-
-      if (demo11CameraEnhancerRef.current) {
-        try {
-          await demo11CameraEnhancerRef.current.open();
-        } catch (openError) {
-          console.warn("Camera open error, retrying:", openError);
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          
-          try {
-            await demo11CameraEnhancerRef.current.open();
-          } catch (retryError) {
-            console.error("Camera open retry failed:", retryError);
-            throw new Error("Failed to open camera after retry. Please check permissions and try again.");
-          }
-        }
-      }
-
-      if (demo11RouterRef.current) {
-        await demo11RouterRef.current.startCapturing("ReadBarcodes_Balance");
-      }
-
-      setIsDemo11Scanning(true);
-      
-      toast({
-        title: "Camera Started",
-        description: "Position a barcode in view",
-      });
-    } catch (error) {
-      console.error("Failed to start Demo11 camera:", error);
-      
-      setIsDemo11Initializing(false);
-      setIsDemo11Scanning(false);
-      
-      if (demo11RouterRef.current) {
-        try {
-          demo11RouterRef.current.dispose();
-          demo11RouterRef.current = null;
-        } catch (e) {
-          console.warn("Router cleanup error:", e);
-        }
-      }
-      
-      if (demo11CameraEnhancerRef.current) {
-        try {
-          demo11CameraEnhancerRef.current.dispose();
-          demo11CameraEnhancerRef.current = null;
-        } catch (e) {
-          console.warn("Camera enhancer cleanup error:", e);
-        }
-      }
-      
-      if (demo11CameraViewRef.current) {
-        try {
-          demo11CameraViewRef.current.dispose();
-          demo11CameraViewRef.current = null;
-        } catch (e) {
-          console.warn("Camera view cleanup error:", e);
-        }
-      }
-      
-      toast({
-        title: "Camera Error",
-        description: error instanceof Error ? error.message : "Failed to start camera",
-        variant: "destructive",
-      });
-      return;
-    } finally {
-      setIsDemo11Initializing(false);
-    }
-  };
-
-  const stopDemo11Camera = async () => {
-    try {
-      if (demo11RouterRef.current) {
-        demo11RouterRef.current.stopCapturing();
-      }
-      
-      if (demo11CameraEnhancerRef.current) {
-        await demo11CameraEnhancerRef.current.close();
-      }
-
-      if (demo11CameraViewRef.current) {
-        demo11CameraViewRef.current.dispose();
-        demo11CameraViewRef.current = null;
-      }
-
-      setIsDemo11Scanning(false);
-      setDemo11LiveData("");
-      toast({
-        title: "Camera Stopped",
-        description: "Scanner has been stopped",
-      });
-    } catch (error) {
-      console.error("Failed to stop Demo11 camera:", error);
-    }
-  };
-
-  const handleDemo11FileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsDemo11Initializing(true);
-
-      await initLicense();
-
-      if (!demo11RouterRef.current) {
-        demo11RouterRef.current = await CaptureVisionRouter.createInstance();
-      }
-
-      const result = await demo11RouterRef.current.capture(file, "ReadBarcodes_Balance");
-      const items = (result as any).barcodeResultItems;
-
-      if (items && items.length > 0) {
-        for (const item of items) {
-          const text = item.text;
-          const format = formatBarcodeType(item.formatString);
-          
-          playDemo11Beep();
-
-          const scanResult = {
-            text,
-            format,
-            timestamp: Date.now(),
-            fields: format === "PDF417" ? parseDemo11PDF417Data(text) : undefined
-          };
-
-          setDemo11Results(prev => [scanResult, ...prev].slice(0, 50));
-
-          toast({
-            title: `${format} Detected`,
-            description: scanResult.fields 
-              ? `License for ${scanResult.fields['First Name'] || ''} ${scanResult.fields['Last Name'] || ''}`.trim()
-              : text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-          });
-        }
-      } else {
-        toast({
-          title: "No Barcode Found",
-          description: "No barcode detected in image",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      console.error("Failed to process image:", error);
-      toast({
-        title: "Processing Error",
-        description: error instanceof Error ? error.message : "Failed to process image",
-        variant: "destructive",
-      });
-    } finally {
-      setIsDemo11Initializing(false);
-      if (demo11FileInputRef.current) {
-        demo11FileInputRef.current.value = "";
-      }
-    }
-  };
+  const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
 
   // Show loading state while checking authentication
   if (isCheckingAuth) {
@@ -2154,96 +1855,49 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* Hello World Demo 11 Section - Full Dynamsoft II */}
-        {!showDemo11 ? (
-          <Card className="mb-4">
-            <CardHeader className="py-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Hello World Demo 11</CardTitle>
-                <Button 
-                  onClick={toggleDemo11} 
-                  variant="default"
-                  size="sm"
-                  data-testid="button-toggle-demo11"
-                >
-                  <ScanBarcode className="h-4 w-4 mr-1" />
-                  Start Scanner
-                </Button>
-              </div>
-              <CardDescription className="text-sm">
-                Auto-starts camera in Zonal Scan mode for barcode detection
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        ) : (
-          <div className="fixed inset-0 z-50">
-            <div 
-              className="absolute inset-0 bg-black"
-              data-testid="demo11-dynamsoft-container"
-            >
-              {/* Dynamsoft Camera Container */}
-              <div
-                ref={demo11ContainerRef}
-                className="dce-video-container"
-                data-testid="demo11-camera-view"
-              ></div>
-              
-              {/* Top Controls Overlay */}
-              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
-                <div className="flex items-center gap-3">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="text-white hover:bg-white/20" 
-                    data-testid="button-demo11-back"
-                    onClick={toggleDemo11}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <div className="text-white">
-                    <h1 className="text-lg font-bold">Hello World Demo 11</h1>
-                    <p className="text-xs text-white/80">Zonal Barcode Scanner</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Center Status Overlay - Initializing */}
-              {isDemo11Initializing && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
-                  <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
-                  <div className="text-center px-4">
-                    <p className="text-xl font-semibold mb-2 text-white">Starting Camera...</p>
-                    <p className="text-sm text-white/80">Please wait</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Live Data Overlay */}
-              {demo11LiveData && (
-                <div className="absolute inset-0 flex items-end justify-center p-4 z-30 pointer-events-none">
-                  <div className="bg-black/80 backdrop-blur-sm text-white p-4 rounded-lg max-w-full overflow-auto max-h-[60%]">
-                    <div className="text-xs font-mono whitespace-pre-wrap break-all">
-                      {demo11LiveData}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Error Overlay */}
-              {demo11Error && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
-                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
-                    <h3 className="text-lg font-semibold mb-2">Error</h3>
-                    <p className="text-sm mb-4">{demo11Error}</p>
-                    <Button onClick={toggleDemo11} variant="destructive">
-                      Close
-                    </Button>
-                  </div>
-                </div>
-              )}
+        {/* Hello World Demo 11 Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo 11</CardTitle>
+              <Button 
+                onClick={toggleDemo11} 
+                variant={showDemo11 ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo11"
+              >
+                {showDemo11 ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
             </div>
-          </div>
-        )}
+            <CardDescription className="text-sm">
+              Simple camera capture demo (auto-captures after 2 seconds)
+            </CardDescription>
+          </CardHeader>
+          {showDemo11 && (
+            <CardContent className="pb-3">
+              {demo11Error ? (
+                <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo11Error}</div>
+              ) : (
+                <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
+                  <video ref={demo11VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo11-video" />
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo11 ? 'Saving...' : 'Focusing...'}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          )}
+        </Card>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
 
