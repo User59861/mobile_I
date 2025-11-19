@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
+import { discoverCameraCapabilities, generateOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -223,11 +224,91 @@ export default function ScanIdII() {
       };
       setDeviceInfo(combinedDeviceInfo);
       setAuthSuccess(true);
+      
+      // PHASE 2: Collect camera capabilities and optimal constraints (non-blocking)
+      // This runs in background to avoid delaying the authentication success message
+      collectAndSendCameraCapabilities(cameraCount, deviceTypeFingerprint).catch(err => {
+        console.warn("Failed to collect camera capabilities (non-critical):", err);
+      });
     } catch (error) {
       console.error("Device authentication error:", error);
       setAuthError(error instanceof Error ? error.message : "Authentication failed");
     } finally {
       setIsAuthenticating(false);
+    }
+  };
+
+  // Collect full camera capabilities and send to backend
+  const collectAndSendCameraCapabilities = async (cameraCount: number, deviceTypeFingerprintHash: string) => {
+    try {
+      console.log("[DeviceConfig] Starting camera capabilities collection");
+      
+      // Detect device type
+      const userAgent = navigator.userAgent;
+      let deviceType = 'Unknown';
+      if (/iPhone|iPad|iPod/.test(userAgent)) deviceType = 'iOS';
+      else if (/Android/.test(userAgent)) deviceType = 'Android';
+      else if (/Windows/.test(userAgent)) deviceType = 'Windows';
+      else if (/Mac/.test(userAgent)) deviceType = 'macOS';
+      else if (/Linux/.test(userAgent)) deviceType = 'Linux';
+      
+      // Get all available cameras
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter(d => d.kind === 'videoinput');
+      
+      if (videoInputs.length === 0) {
+        console.log("[DeviceConfig] No cameras found, skipping capabilities collection");
+        return;
+      }
+      
+      // Collect capabilities for all cameras
+      const allCameraCapabilities: CameraCapabilities[] = [];
+      
+      for (const camera of videoInputs) {
+        try {
+          const capabilities = await discoverCameraCapabilities(camera.deviceId);
+          allCameraCapabilities.push(capabilities);
+          console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
+        } catch (err) {
+          console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+        }
+      }
+      
+      if (allCameraCapabilities.length === 0) {
+        console.log("[DeviceConfig] No camera capabilities collected");
+        return;
+      }
+      
+      // Use the first camera's capabilities to generate optimal constraints
+      const optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
+      
+      console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
+      
+      // Send to backend
+      const updateResponse = await fetch('/api/devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userAgent,
+          deviceType,
+          platform: navigator.platform,
+          cameraCount,
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          maxTouchPoints: navigator.maxTouchPoints,
+          deviceTypeFingerprintHash,
+          cameraCapabilities: allCameraCapabilities,
+          optimalConstraints,
+        }),
+      });
+      
+      if (updateResponse.ok) {
+        console.log("[DeviceConfig] Camera capabilities successfully sent to backend");
+      } else {
+        console.warn("[DeviceConfig] Failed to send camera capabilities:", await updateResponse.text());
+      }
+    } catch (error) {
+      console.error("[DeviceConfig] Error in camera capabilities collection:", error);
+      throw error;
     }
   };
 
