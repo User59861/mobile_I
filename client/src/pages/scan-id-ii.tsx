@@ -1047,48 +1047,105 @@ export default function ScanIdII() {
         )}
 
         {/* Hello World Demo 2 Section */}
-        <Card className="mb-4">
-          <CardHeader className="py-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Hello World Demo 2</CardTitle>
-              <Button 
-                onClick={toggleDemo2} 
-                variant={showDemo2 ? "destructive" : "default"}
-                size="sm"
-                data-testid="button-toggle-demo2"
-              >
-                {showDemo2 ? (
+        {!showDemo2 ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Hello World Demo 2</CardTitle>
+                <Button 
+                  onClick={toggleDemo2} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo2"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                Fullscreen Dynamsoft II camera (auto-captures after 2 seconds)
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+          <div className="fixed inset-0 z-50">
+            <div 
+              className="absolute inset-0 bg-black"
+              data-testid="demo2-dynamsoft-container"
+            >
+              {/* Dynamsoft Camera Container */}
+              <div
+                ref={demo2ContainerRef}
+                className="dce-video-container"
+                data-testid="demo2-camera-view"
+              ></div>
+              
+              {/* Top Controls Overlay */}
+              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="text-white hover:bg-white/20" 
+                      data-testid="button-demo2-back"
+                      onClick={toggleDemo2}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <div className="text-white">
+                      <h1 className="text-lg font-bold">Hello World Demo 2</h1>
+                      <p className="text-xs text-white/80">Dynamsoft II Camera Test</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Status Overlay */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                {isSavingDemo2 && (
                   <>
-                    <X className="h-4 w-4 mr-1" />
-                    Close Demo
-                  </>
-                ) : (
-                  <>
-                    <Camera className="h-4 w-4 mr-1" />
-                    Start Demo
+                    <Loader2 className="h-20 w-20 text-white animate-spin" />
+                    <div className="text-center px-4">
+                      <p className="text-xl font-semibold mb-2 text-white">Saving Image</p>
+                      <p className="text-sm text-white/80">
+                        Uploading to cloud storage...
+                      </p>
+                    </div>
                   </>
                 )}
-              </Button>
-            </div>
-            <CardDescription className="text-sm">
-              Simple camera capture demo (auto-captures after 2 seconds)
-            </CardDescription>
-          </CardHeader>
-          {showDemo2 && (
-            <CardContent className="pb-3">
-              {demo2Error ? (
-                <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo2Error}</div>
-              ) : (
-                <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
-                  <div ref={demo2ContainerRef} className="dce-video-container" data-testid="demo2-camera-view"></div>
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded z-10">
-                    {isSavingDemo2 ? 'Saving...' : 'Focusing...'}
+              </div>
+
+              {/* Bottom Controls Overlay */}
+              <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
+                <div className="flex flex-col items-center gap-4">
+                  <Button
+                    onClick={toggleDemo2}
+                    variant="destructive"
+                    size="lg"
+                    data-testid="button-close-demo2"
+                  >
+                    <X className="mr-2 h-5 w-5" />
+                    Close Demo
+                  </Button>
+                </div>
+              </div>
+
+              {/* Error Overlay */}
+              {demo2Error && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                    <h3 className="text-lg font-semibold mb-2">Error</h3>
+                    <p className="text-sm mb-4">{demo2Error}</p>
+                    <Button onClick={toggleDemo2} variant="destructive">
+                      Close
+                    </Button>
                   </div>
                 </div>
               )}
-            </CardContent>
-          )}
-        </Card>
+            </div>
+          </div>
+        )}
 
         {/* Hello World Demo 3 Section */}
         <Card className="mb-4">
