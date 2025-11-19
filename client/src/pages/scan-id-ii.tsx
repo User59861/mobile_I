@@ -13,8 +13,11 @@ import {
 } from "dynamsoft-barcode-reader-bundle";
 import { initLicense } from "@/lib/barcode";
 import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ScanIdII() {
+  const { toast } = useToast();
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authSuccess, setAuthSuccess] = useState(false);
@@ -28,43 +31,43 @@ export default function ScanIdII() {
   
   // Hello World Demo 1 state
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
-  const [demoCapturedImage, setDemoCapturedImage] = useState<string>("");
   const [demoError, setDemoError] = useState<string>("");
+  const [isSavingDemo, setIsSavingDemo] = useState(false);
   const demoVideoRef = useRef<HTMLVideoElement>(null);
   const demoStreamRef = useRef<MediaStream | null>(null);
 
   // Hello World Demo 2 state
   const [showDemo2, setShowDemo2] = useState(false);
-  const [demo2CapturedImage, setDemo2CapturedImage] = useState<string>("");
   const [demo2Error, setDemo2Error] = useState<string>("");
+  const [isSavingDemo2, setIsSavingDemo2] = useState(false);
   const demo2VideoRef = useRef<HTMLVideoElement>(null);
   const demo2StreamRef = useRef<MediaStream | null>(null);
 
   // Hello World Demo 3 state
   const [showDemo3, setShowDemo3] = useState(false);
-  const [demo3CapturedImage, setDemo3CapturedImage] = useState<string>("");
   const [demo3Error, setDemo3Error] = useState<string>("");
+  const [isSavingDemo3, setIsSavingDemo3] = useState(false);
   const demo3VideoRef = useRef<HTMLVideoElement>(null);
   const demo3StreamRef = useRef<MediaStream | null>(null);
 
   // Hello World Demo 4 state
   const [showDemo4, setShowDemo4] = useState(false);
-  const [demo4CapturedImage, setDemo4CapturedImage] = useState<string>("");
   const [demo4Error, setDemo4Error] = useState<string>("");
+  const [isSavingDemo4, setIsSavingDemo4] = useState(false);
   const demo4VideoRef = useRef<HTMLVideoElement>(null);
   const demo4StreamRef = useRef<MediaStream | null>(null);
 
   // Hello World Demo 5 state
   const [showDemo5, setShowDemo5] = useState(false);
-  const [demo5CapturedImage, setDemo5CapturedImage] = useState<string>("");
   const [demo5Error, setDemo5Error] = useState<string>("");
+  const [isSavingDemo5, setIsSavingDemo5] = useState(false);
   const demo5VideoRef = useRef<HTMLVideoElement>(null);
   const demo5StreamRef = useRef<MediaStream | null>(null);
 
   // Hello World Demo 6 state
   const [showDemo6, setShowDemo6] = useState(false);
-  const [demo6CapturedImage, setDemo6CapturedImage] = useState<string>("");
   const [demo6Error, setDemo6Error] = useState<string>("");
+  const [isSavingDemo6, setIsSavingDemo6] = useState(false);
   const demo6VideoRef = useRef<HTMLVideoElement>(null);
   const demo6StreamRef = useRef<MediaStream | null>(null);
 
@@ -286,7 +289,7 @@ export default function ScanIdII() {
         }
 
         // Auto-capture after 2 seconds (simulating focus)
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demoVideoRef.current) return;
           
           const canvas = document.createElement('canvas');
@@ -296,7 +299,34 @@ export default function ScanIdII() {
           if (ctx) {
             ctx.drawImage(demoVideoRef.current, 0, 0);
             const imageData = canvas.toDataURL('image/jpeg');
-            setDemoCapturedImage(imageData);
+            
+            // Save to database
+            try {
+              setIsSavingDemo(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo1-${Date.now()}`,
+                  useCase: 'hello-world-demo-1',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowHelloWorldDemo(false);
+              } else {
+                throw new Error('Failed to save scan');
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo(false);
+            }
           }
         }, 2000);
       } catch (ex: any) {
@@ -317,11 +347,10 @@ export default function ScanIdII() {
         demoStreamRef.current = null;
       }
     };
-  }, [showHelloWorldDemo]);
+  }, [showHelloWorldDemo, toast]);
 
   const toggleHelloWorldDemo = () => {
     setShowHelloWorldDemo(!showHelloWorldDemo);
-    setDemoCapturedImage("");
     setDemoError("");
   };
 
@@ -343,7 +372,7 @@ export default function ScanIdII() {
           demo2VideoRef.current.srcObject = stream;
           await demo2VideoRef.current.play();
         }
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demo2VideoRef.current) return;
           const canvas = document.createElement('canvas');
           canvas.width = demo2VideoRef.current.videoWidth;
@@ -352,7 +381,29 @@ export default function ScanIdII() {
           if (ctx) {
             ctx.drawImage(demo2VideoRef.current, 0, 0);
             const imageData = canvas.toDataURL('image/jpeg');
-            setDemo2CapturedImage(imageData);
+            try {
+              setIsSavingDemo2(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo2-${Date.now()}`,
+                  useCase: 'hello-world-demo-2',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo2(false);
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo2(false);
+            }
           }
         }, 2000);
       } catch (ex: any) {
@@ -369,9 +420,9 @@ export default function ScanIdII() {
         demo2StreamRef.current = null;
       }
     };
-  }, [showDemo2]);
+  }, [showDemo2, toast]);
 
-  const toggleDemo2 = () => { setShowDemo2(!showDemo2); setDemo2CapturedImage(""); setDemo2Error(""); };
+  const toggleDemo2 = () => { setShowDemo2(!showDemo2); setDemo2Error(""); };
 
   // Handle Hello World Demo 3 initialization and cleanup
   useEffect(() => {
@@ -391,7 +442,7 @@ export default function ScanIdII() {
           demo3VideoRef.current.srcObject = stream;
           await demo3VideoRef.current.play();
         }
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demo3VideoRef.current) return;
           const canvas = document.createElement('canvas');
           canvas.width = demo3VideoRef.current.videoWidth;
@@ -400,7 +451,29 @@ export default function ScanIdII() {
           if (ctx) {
             ctx.drawImage(demo3VideoRef.current, 0, 0);
             const imageData = canvas.toDataURL('image/jpeg');
-            setDemo3CapturedImage(imageData);
+            try {
+              setIsSavingDemo3(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo3-${Date.now()}`,
+                  useCase: 'hello-world-demo-3',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo3(false);
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo3(false);
+            }
           }
         }, 2000);
       } catch (ex: any) {
@@ -417,9 +490,9 @@ export default function ScanIdII() {
         demo3StreamRef.current = null;
       }
     };
-  }, [showDemo3]);
+  }, [showDemo3, toast]);
 
-  const toggleDemo3 = () => { setShowDemo3(!showDemo3); setDemo3CapturedImage(""); setDemo3Error(""); };
+  const toggleDemo3 = () => { setShowDemo3(!showDemo3); setDemo3Error(""); };
 
   // Handle Hello World Demo 4 initialization and cleanup
   useEffect(() => {
@@ -431,13 +504,39 @@ export default function ScanIdII() {
         if (isDestroyed) { stream.getTracks().forEach(track => track.stop()); return; }
         demo4StreamRef.current = stream;
         if (demo4VideoRef.current) { demo4VideoRef.current.srcObject = stream; await demo4VideoRef.current.play(); }
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demo4VideoRef.current) return;
           const canvas = document.createElement('canvas');
           canvas.width = demo4VideoRef.current.videoWidth;
           canvas.height = demo4VideoRef.current.videoHeight;
           const ctx = canvas.getContext('2d');
-          if (ctx) { ctx.drawImage(demo4VideoRef.current, 0, 0); setDemo4CapturedImage(canvas.toDataURL('image/jpeg')); }
+          if (ctx) {
+            ctx.drawImage(demo4VideoRef.current, 0, 0);
+            const imageData = canvas.toDataURL('image/jpeg');
+            try {
+              setIsSavingDemo4(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo4-${Date.now()}`,
+                  useCase: 'hello-world-demo-4',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo4(false);
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo4(false);
+            }
+          }
         }, 2000);
       } catch (ex: any) {
         if (!isDestroyed) setDemo4Error(ex.message || String(ex));
@@ -448,9 +547,9 @@ export default function ScanIdII() {
       isDestroyed = true;
       if (demo4StreamRef.current) { demo4StreamRef.current.getTracks().forEach(track => track.stop()); demo4StreamRef.current = null; }
     };
-  }, [showDemo4]);
+  }, [showDemo4, toast]);
 
-  const toggleDemo4 = () => { setShowDemo4(!showDemo4); setDemo4CapturedImage(""); setDemo4Error(""); };
+  const toggleDemo4 = () => { setShowDemo4(!showDemo4); setDemo4Error(""); };
 
   // Handle Hello World Demo 5 initialization and cleanup
   useEffect(() => {
@@ -462,13 +561,39 @@ export default function ScanIdII() {
         if (isDestroyed) { stream.getTracks().forEach(track => track.stop()); return; }
         demo5StreamRef.current = stream;
         if (demo5VideoRef.current) { demo5VideoRef.current.srcObject = stream; await demo5VideoRef.current.play(); }
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demo5VideoRef.current) return;
           const canvas = document.createElement('canvas');
           canvas.width = demo5VideoRef.current.videoWidth;
           canvas.height = demo5VideoRef.current.videoHeight;
           const ctx = canvas.getContext('2d');
-          if (ctx) { ctx.drawImage(demo5VideoRef.current, 0, 0); setDemo5CapturedImage(canvas.toDataURL('image/jpeg')); }
+          if (ctx) {
+            ctx.drawImage(demo5VideoRef.current, 0, 0);
+            const imageData = canvas.toDataURL('image/jpeg');
+            try {
+              setIsSavingDemo5(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo5-${Date.now()}`,
+                  useCase: 'hello-world-demo-5',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo5(false);
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo5(false);
+            }
+          }
         }, 2000);
       } catch (ex: any) {
         if (!isDestroyed) setDemo5Error(ex.message || String(ex));
@@ -479,9 +604,9 @@ export default function ScanIdII() {
       isDestroyed = true;
       if (demo5StreamRef.current) { demo5StreamRef.current.getTracks().forEach(track => track.stop()); demo5StreamRef.current = null; }
     };
-  }, [showDemo5]);
+  }, [showDemo5, toast]);
 
-  const toggleDemo5 = () => { setShowDemo5(!showDemo5); setDemo5CapturedImage(""); setDemo5Error(""); };
+  const toggleDemo5 = () => { setShowDemo5(!showDemo5); setDemo5Error(""); };
 
   // Handle Hello World Demo 6 initialization and cleanup
   useEffect(() => {
@@ -493,13 +618,39 @@ export default function ScanIdII() {
         if (isDestroyed) { stream.getTracks().forEach(track => track.stop()); return; }
         demo6StreamRef.current = stream;
         if (demo6VideoRef.current) { demo6VideoRef.current.srcObject = stream; await demo6VideoRef.current.play(); }
-        setTimeout(() => {
+        setTimeout(async () => {
           if (isDestroyed || !demo6VideoRef.current) return;
           const canvas = document.createElement('canvas');
           canvas.width = demo6VideoRef.current.videoWidth;
           canvas.height = demo6VideoRef.current.videoHeight;
           const ctx = canvas.getContext('2d');
-          if (ctx) { ctx.drawImage(demo6VideoRef.current, 0, 0); setDemo6CapturedImage(canvas.toDataURL('image/jpeg')); }
+          if (ctx) {
+            ctx.drawImage(demo6VideoRef.current, 0, 0);
+            const imageData = canvas.toDataURL('image/jpeg');
+            try {
+              setIsSavingDemo6(true);
+              const response = await fetch('/api/scans', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scanId: `demo6-${Date.now()}`,
+                  useCase: 'hello-world-demo-6',
+                  imageDataUrl: imageData,
+                  timestamp: new Date().toISOString(),
+                }),
+              });
+              if (response.ok) {
+                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                setShowDemo6(false);
+              }
+            } catch (error) {
+              console.error('Error saving scan:', error);
+              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+            } finally {
+              setIsSavingDemo6(false);
+            }
+          }
         }, 2000);
       } catch (ex: any) {
         if (!isDestroyed) setDemo6Error(ex.message || String(ex));
@@ -510,9 +661,9 @@ export default function ScanIdII() {
       isDestroyed = true;
       if (demo6StreamRef.current) { demo6StreamRef.current.getTracks().forEach(track => track.stop()); demo6StreamRef.current = null; }
     };
-  }, [showDemo6]);
+  }, [showDemo6, toast]);
 
-  const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6CapturedImage(""); setDemo6Error(""); };
+  const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6Error(""); };
 
   // Show loading state while checking authentication
   if (isCheckingAuth) {
@@ -632,13 +783,6 @@ export default function ScanIdII() {
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
                   {demoError}
                 </div>
-              ) : demoCapturedImage ? (
-                <div>
-                  <img src={demoCapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleHelloWorldDemo} className="w-full" data-testid="button-demo-ok">
-                    OK
-                  </Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video
@@ -650,7 +794,7 @@ export default function ScanIdII() {
                     data-testid="demo-video"
                   />
                   <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
-                    Focusing...
+                    {isSavingDemo ? 'Saving...' : 'Focusing...'}
                   </div>
                 </div>
               )}
@@ -690,15 +834,12 @@ export default function ScanIdII() {
             <CardContent className="pb-3">
               {demo2Error ? (
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo2Error}</div>
-              ) : demo2CapturedImage ? (
-                <div>
-                  <img src={demo2CapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleDemo2} className="w-full" data-testid="button-demo2-ok">OK</Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video ref={demo2VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo2-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">Focusing...</div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo2 ? 'Saving...' : 'Focusing...'}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -737,15 +878,12 @@ export default function ScanIdII() {
             <CardContent className="pb-3">
               {demo3Error ? (
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo3Error}</div>
-              ) : demo3CapturedImage ? (
-                <div>
-                  <img src={demo3CapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleDemo3} className="w-full" data-testid="button-demo3-ok">OK</Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video ref={demo3VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo3-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">Focusing...</div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo3 ? 'Saving...' : 'Focusing...'}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -784,15 +922,12 @@ export default function ScanIdII() {
             <CardContent className="pb-3">
               {demo4Error ? (
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo4Error}</div>
-              ) : demo4CapturedImage ? (
-                <div>
-                  <img src={demo4CapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleDemo4} className="w-full" data-testid="button-demo4-ok">OK</Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video ref={demo4VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo4-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">Focusing...</div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo4 ? 'Saving...' : 'Focusing...'}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -831,15 +966,12 @@ export default function ScanIdII() {
             <CardContent className="pb-3">
               {demo5Error ? (
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo5Error}</div>
-              ) : demo5CapturedImage ? (
-                <div>
-                  <img src={demo5CapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleDemo5} className="w-full" data-testid="button-demo5-ok">OK</Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video ref={demo5VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo5-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">Focusing...</div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo5 ? 'Saving...' : 'Focusing...'}
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -878,15 +1010,12 @@ export default function ScanIdII() {
             <CardContent className="pb-3">
               {demo6Error ? (
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo6Error}</div>
-              ) : demo6CapturedImage ? (
-                <div>
-                  <img src={demo6CapturedImage} alt="Captured" className="w-full rounded-md mb-3" />
-                  <Button onClick={toggleDemo6} className="w-full" data-testid="button-demo6-ok">OK</Button>
-                </div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
                   <video ref={demo6VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo6-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">Focusing...</div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                    {isSavingDemo6 ? 'Saving...' : 'Focusing...'}
+                  </div>
                 </div>
               )}
             </CardContent>
