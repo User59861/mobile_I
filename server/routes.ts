@@ -340,9 +340,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Look up device type by fingerprint
         const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
           userAgent: scan.userAgent || '',
-          cameraCount: scan.cameraCount,
-          hardwareConcurrency: scan.hardwareConcurrency,
-          maxTouchPoints: scan.maxTouchPoints,
+          cameraCount: scan.cameraCount ?? undefined,
+          hardwareConcurrency: scan.hardwareConcurrency ?? undefined,
+          maxTouchPoints: scan.maxTouchPoints ?? undefined,
         });
         
         const deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
@@ -448,9 +448,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Look up device type by fingerprint
         const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
           userAgent: scan.userAgent || '',
-          cameraCount: scan.cameraCount,
-          hardwareConcurrency: scan.hardwareConcurrency,
-          maxTouchPoints: scan.maxTouchPoints,
+          cameraCount: scan.cameraCount ?? undefined,
+          hardwareConcurrency: scan.hardwareConcurrency ?? undefined,
+          maxTouchPoints: scan.maxTouchPoints ?? undefined,
         });
         
         const deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
@@ -877,133 +877,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error deleting individual device:", error);
       res.status(500).json({ 
         error: "Failed to delete individual device",
-        details: error instanceof Error ? error.message : String(error)
-      });
-    }
-  });
-
-  // Fix orphaned individual devices by creating their device types
-  app.post("/api/individual-devices/:id/fix-linkage", async (req, res) => {
-    try {
-      const deviceId = parseInt(req.params.id, 10);
-      
-      if (isNaN(deviceId)) {
-        return res.status(400).json({ error: "Invalid device ID" });
-      }
-      
-      console.log(`[Fix Linkage] Starting linkage fix for individual device ${deviceId}...`);
-      
-      // Get the individual device
-      const device = await storage.getIndividualDeviceById(deviceId);
-      
-      if (!device) {
-        return res.status(404).json({ error: "Individual device not found" });
-      }
-      
-      // Check if already linked
-      if (device.deviceTypeId) {
-        return res.json({ 
-          message: "Device is already linked to a device type",
-          deviceId: device.id,
-          deviceTypeId: device.deviceTypeId,
-          alreadyLinked: true
-        });
-      }
-      
-      // Check if device has the fingerprint hash
-      if (!device.deviceTypeFingerprintHash) {
-        return res.status(400).json({ 
-          error: "Device has no device_type_fingerprint_hash",
-          message: "Cannot link device without fingerprint hash. Device may need to re-authenticate."
-        });
-      }
-      
-      // Check if device has camera capabilities
-      if (!device.cameraCapabilities) {
-        return res.status(400).json({ 
-          error: "Device has no camera capabilities stored",
-          message: "Cannot create device type without camera capabilities. Device should re-authenticate and run camera configuration."
-        });
-      }
-      
-      // Extract data needed for device type creation
-      const cameraCapabilities = device.cameraCapabilities as any;
-      const cameraCount = Array.isArray(cameraCapabilities) ? cameraCapabilities.length : 0;
-      
-      // Get or extract user agent from individual fingerprint
-      const individualFingerprint = device.individualFingerprint as any;
-      const userAgent = individualFingerprint?.userAgent || "Unknown";
-      
-      // Determine device type and platform
-      let deviceType = "Unknown";
-      let platform: string | null = null;
-      
-      if (/iPad|iPhone|iPod/.test(userAgent)) {
-        deviceType = "iOS";
-        platform = userAgent.match(/iPad/) ? "iPad" : "iPhone";
-      } else if (/Android/.test(userAgent)) {
-        deviceType = "Android";
-        platform = "Android";
-      } else if (/Windows/.test(userAgent)) {
-        deviceType = "Windows";
-      } else if (/Mac/.test(userAgent)) {
-        deviceType = "macOS";
-      } else if (/Linux/.test(userAgent)) {
-        deviceType = "Linux";
-      }
-      
-      // Sanitize camera capabilities (remove deviceId)
-      const sanitizedCameraCapabilities = JSON.parse(JSON.stringify(cameraCapabilities));
-      if (Array.isArray(sanitizedCameraCapabilities)) {
-        for (const cam of sanitizedCameraCapabilities) {
-          delete cam.deviceId;
-          delete cam.groupId;
-        }
-      }
-      
-      // Sanitize optimal constraints (remove deviceId)
-      let sanitizedOptimalConstraints = device.optimalConstraints ? JSON.parse(JSON.stringify(device.optimalConstraints)) : null;
-      if (sanitizedOptimalConstraints && typeof sanitizedOptimalConstraints === 'object') {
-        for (const key of Object.keys(sanitizedOptimalConstraints)) {
-          if (sanitizedOptimalConstraints[key] && typeof sanitizedOptimalConstraints[key] === 'object') {
-            delete sanitizedOptimalConstraints[key].deviceId;
-          }
-        }
-      }
-      
-      // Create or find matching device type
-      const trackedDevice = await storage.upsertDeviceType({
-        userAgent,
-        deviceType,
-        platform,
-        deviceTypeFingerprintHash: device.deviceTypeFingerprintHash,
-        cameraCount,
-        cameraCapabilities: sanitizedCameraCapabilities,
-        optimalConstraints: sanitizedOptimalConstraints,
-      });
-      
-      // Link this device and any other matching orphaned devices
-      const linkedCount = await storage.linkIndividualDevicesToDeviceType(
-        device.deviceTypeFingerprintHash,
-        trackedDevice.id
-      );
-      
-      console.log(`[Fix Linkage] Device type ${trackedDevice.id} created/updated, ${linkedCount} individual device(s) linked (fingerprint: ${device.deviceTypeFingerprintHash.substring(0, 8)}...)`);
-      
-      res.json({
-        message: "Device linkage fixed successfully",
-        deviceId: device.id,
-        deviceTypeId: trackedDevice.id,
-        linkedCount,
-        deviceType: trackedDevice.deviceType,
-        platform: trackedDevice.platform,
-        cameraCount: trackedDevice.cameraCount
-      });
-      
-    } catch (error) {
-      console.error("Error fixing device linkage:", error);
-      res.status(500).json({ 
-        error: "Failed to fix device linkage",
         details: error instanceof Error ? error.message : String(error)
       });
     }

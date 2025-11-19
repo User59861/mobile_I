@@ -219,6 +219,7 @@ export default function ScanIdII() {
           deviceFingerprintHash,
           deviceTypeFingerprint,
           individualFingerprint: {
+            userAgent: navigator.userAgent,
             webglRenderer: fingerprintComponents.webglRenderer,
             webglVendor: fingerprintComponents.webglVendor,
             cameraDeviceIds: fingerprintComponents.cameraDeviceIds,
