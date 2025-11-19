@@ -807,7 +807,7 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                Simple camera capture demo (auto-captures after 2 seconds)
+                Fullscreen camera with 3-2-1 countdown, focus flash, and auto-capture
               </CardDescription>
             </CardHeader>
           </Card>
