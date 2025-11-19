@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch } from "lucide-react";
+import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
 import { 
   CaptureVisionRouter,
@@ -107,6 +108,12 @@ export default function ScanIdII() {
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+  // ZXing decode state
+  const [decodeDialogOpen, setDecodeDialogOpen] = useState(false);
+  const [decodingImage, setDecodingImage] = useState(false);
+  const [decodeResult, setDecodeResult] = useState<{ success: boolean; text?: string; error?: string } | null>(null);
+  const [selectedScanImage, setSelectedScanImage] = useState<string>("");
 
   // Fetch recent scans
   const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
@@ -1344,6 +1351,46 @@ export default function ScanIdII() {
 
   const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
 
+  // ZXing PDF417 Decode Function
+  const decodeImageWithZXing = async (imageUrl: string) => {
+    setSelectedScanImage(imageUrl);
+    setDecodeDialogOpen(true);
+    setDecodingImage(true);
+    setDecodeResult(null);
+
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Failed to load image"));
+        img.src = imageUrl;
+      });
+
+      const hints = new Map();
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
+      hints.set(DecodeHintType.TRY_HARDER, true);
+      
+      const codeReader = new BrowserMultiFormatReader(hints);
+      const result = await codeReader.decodeFromImageElement(img);
+      const text = result.getText();
+      
+      setDecodeResult({
+        success: true,
+        text: text
+      });
+    } catch (error: any) {
+      console.error('[ZXing Decode] Error:', error);
+      setDecodeResult({
+        success: false,
+        error: error.message || "Failed to decode PDF417 barcode"
+      });
+    } finally {
+      setDecodingImage(false);
+    }
+  };
+
   // Show loading state while checking authentication
   if (isCheckingAuth) {
     return (
@@ -1437,6 +1484,20 @@ export default function ScanIdII() {
                           {scan.parsedFields.firstName} {scan.parsedFields.lastName}
                         </div>
                       )}
+                    </div>
+                    
+                    {/* ZXing Decode Button */}
+                    <div className="flex-shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => decodeImageWithZXing(scan.imageDataUrl || scan.imageUrl)}
+                        data-testid={`button-decode-${scan.id}`}
+                        className="h-8"
+                      >
+                        <FileSearch className="h-4 w-4 mr-1" />
+                        Decode
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -2121,6 +2182,93 @@ export default function ScanIdII() {
               data-testid="button-ios-permission-ok"
             >
               OK
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ZXing Decode Result Dialog */}
+      <Dialog open={decodeDialogOpen} onOpenChange={setDecodeDialogOpen}>
+        <DialogContent className="max-w-2xl" data-testid="dialog-decode-result">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSearch className="h-5 w-5" />
+              ZXing PDF417 Decode Result
+            </DialogTitle>
+            <DialogDescription>
+              Attempting to decode PDF417 barcode from selected image
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Show image */}
+            {selectedScanImage && (
+              <div className="rounded-lg overflow-hidden border bg-muted">
+                <img 
+                  src={selectedScanImage} 
+                  alt="Scan" 
+                  className="w-full h-auto max-h-64 object-contain"
+                  data-testid="img-decode-preview"
+                />
+              </div>
+            )}
+
+            {/* Loading State */}
+            {decodingImage && (
+              <div className="flex items-center justify-center py-8">
+                <div className="flex flex-col items-center gap-4">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                  <p className="text-sm text-muted-foreground">Decoding barcode...</p>
+                </div>
+              </div>
+            )}
+
+            {/* Success State */}
+            {decodeResult?.success && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-green-600 dark:text-green-500">
+                  <CheckCircle className="h-5 w-5" />
+                  <span className="font-semibold">Successfully Decoded!</span>
+                </div>
+                <div className="rounded-lg bg-muted p-4">
+                  <div className="text-xs text-muted-foreground mb-2">Raw Text ({decodeResult.text?.length || 0} characters):</div>
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-decode-result">
+                    {decodeResult.text}
+                  </pre>
+                </div>
+              </div>
+            )}
+
+            {/* Error State */}
+            {decodeResult?.error && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-destructive">
+                  <X className="h-5 w-5" />
+                  <span className="font-semibold">Decode Failed</span>
+                </div>
+                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                  <p className="text-sm text-destructive" data-testid="text-decode-error">{decodeResult.error}</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  This could mean:
+                </p>
+                <ul className="text-xs text-muted-foreground list-disc list-inside space-y-1">
+                  <li>No PDF417 barcode found in the image</li>
+                  <li>Image quality is too low</li>
+                  <li>Barcode is damaged or partially obscured</li>
+                  <li>Image contains a different barcode format</li>
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setDecodeDialogOpen(false)} 
+              variant="outline"
+              data-testid="button-close-decode-dialog"
+            >
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
