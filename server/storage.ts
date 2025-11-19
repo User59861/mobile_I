@@ -49,6 +49,7 @@ export interface IStorage {
   upsertDeviceType(device: InsertTrackedDeviceType): Promise<TrackedDeviceType>;
   getDeviceType(userAgent: string): Promise<TrackedDeviceType | undefined>;
   getDeviceTypeById(id: number): Promise<TrackedDeviceType | undefined>;
+  getDeviceTypeByFingerprint(fingerprintHash: string): Promise<TrackedDeviceType | undefined>;
   getAllDeviceTypes(limit?: number): Promise<TrackedDeviceType[]>;
   updateDeviceTypeInstructions(userAgent: string, instructionText: string): Promise<TrackedDeviceType | undefined>;
   deleteDeviceType(id: number): Promise<boolean>;
@@ -58,6 +59,7 @@ export interface IStorage {
   getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined>;
   getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
   deleteIndividualDevice(id: number): Promise<boolean>;
+  linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
   
   // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
@@ -315,6 +317,7 @@ export class DbStorage implements IStorage {
     };
     
     if (device.deviceTypeId !== undefined) setClause.deviceTypeId = device.deviceTypeId;
+    if (device.deviceTypeFingerprintHash !== undefined) setClause.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
     if (device.individualFingerprint !== undefined) setClause.individualFingerprint = device.individualFingerprint;
     if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
     if (device.optimalConstraints !== undefined) setClause.optimalConstraints = device.optimalConstraints;
@@ -387,6 +390,14 @@ export class DbStorage implements IStorage {
   async deleteIndividualDevice(id: number): Promise<boolean> {
     const result = await db.delete(individualDevices).where(eq(individualDevices.id, id));
     return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {
+    const result = await db
+      .update(individualDevices)
+      .set({ deviceTypeId })
+      .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash));
+    return result.rowCount || 0;
   }
 }
 

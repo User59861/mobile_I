@@ -584,6 +584,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         optimalConstraints: sanitizedOptimalConstraints, // Sanitized constraints (deviceId removed)
       });
       
+      // CRITICAL: Backfill device_type_id on any individual devices that match this fingerprint
+      // This ensures individual devices created during authentication get linked to their device type
+      const linkedCount = await storage.linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash, trackedDevice.id);
+      
+      // Log structured telemetry for linkage success monitoring
+      console.log(`[Device Type Linking] Device type ${trackedDevice.id} created/updated, ${linkedCount} individual device(s) linked (fingerprint: ${deviceTypeFingerprintHash.substring(0, 8)}...)`);
+      
       // Return the tracked device type (with ID for transparent canvas check)
       res.json(trackedDevice);
     } catch (error) {
@@ -1061,6 +1068,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // after camera capabilities are collected, ensuring we only create ONE device type entry
       // with complete data (including camera capabilities and optimal constraints).
       
+      // Generate device type fingerprint hash for linking (even though device type doesn't exist yet)
+      // This allows us to link the individual device to the device type when it's created later
+      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+        userAgent,
+        cameraCount,
+        hardwareConcurrency,
+        maxTouchPoints,
+      });
+      
       // Check if individual device exists
       let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
       
@@ -1123,10 +1139,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use base64 to avoid delimiter issues with cookie parsing
       const token = `${payload}:${signature}`;
       
-      // Create or update device with token
+      // Create or update device with token and device type fingerprint for linking
       const device = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
         deviceTypeId,
+        deviceTypeFingerprintHash,
         individualFingerprint,
         cameraDeviceIds: cameraDeviceIds || [],
         currentIpAddress: currentIp,
@@ -1196,10 +1213,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Device not found" });
       }
       
+      // If device_type_id is missing but we have a device_type_fingerprint_hash, try to link it
+      let deviceTypeId = existingDevice.deviceTypeId;
+      if (!deviceTypeId && existingDevice.deviceTypeFingerprintHash) {
+        // Try to find matching device type using targeted lookup
+        const matchingDeviceType = await storage.getDeviceTypeByFingerprint(
+          existingDevice.deviceTypeFingerprintHash
+        );
+        if (matchingDeviceType) {
+          deviceTypeId = matchingDeviceType.id;
+          console.log(`[Individual Device] Auto-linked device ${existingDevice.id} to device type ${deviceTypeId}`);
+        }
+      }
+      
       // Update device with full camera capabilities (including deviceId)
       const updatedDevice = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
-        deviceTypeId: existingDevice.deviceTypeId,
+        deviceTypeId,
+        deviceTypeFingerprintHash: existingDevice.deviceTypeFingerprintHash,
         individualFingerprint: existingDevice.individualFingerprint,
         cameraDeviceIds: existingDevice.cameraDeviceIds || [],
         cameraCapabilities, // FULL capabilities with deviceId
