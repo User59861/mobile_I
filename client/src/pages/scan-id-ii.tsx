@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine } from "lucide-react";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
@@ -748,41 +749,55 @@ export default function ScanIdII() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : recentScans?.scans && Array.isArray(recentScans.scans) && recentScans.scans.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {recentScans.scans.slice(0, 6).map((scan: any) => (
-                <Card key={scan.id} className="overflow-hidden" data-testid={`card-scan-${scan.id}`}>
-                  {(scan.imageDataUrl || scan.imageUrl) && (
-                    <div className="aspect-video bg-muted relative">
-                      <img 
-                        src={scan.imageDataUrl || scan.imageUrl} 
-                        alt={`Scan ${scan.scanId}`}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <CardContent className="p-3">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <div className="text-xs text-muted-foreground">
-                        {new Date(scan.timestamp).toLocaleString()}
-                      </div>
-                      {scan.useCase?.startsWith('hello-world-demo-') && (
-                        <div className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded">
-                          Demo {scan.useCase.replace('hello-world-demo-', '')}
+            <Card className="overflow-hidden">
+              <div className="max-h-[420px] overflow-y-auto" data-testid="scans-container">
+                {recentScans.scans.map((scan: any, index: number) => (
+                  <div 
+                    key={scan.id} 
+                    className={`flex gap-3 p-3 hover-elevate ${index !== recentScans.scans.length - 1 ? 'border-b' : ''}`}
+                    data-testid={`scan-item-${scan.id}`}
+                  >
+                    {/* Thumbnail */}
+                    <div className="flex-shrink-0 w-24 h-16 bg-muted rounded-md overflow-hidden">
+                      {(scan.imageDataUrl || scan.imageUrl) ? (
+                        <img 
+                          src={scan.imageDataUrl || scan.imageUrl} 
+                          alt={`Scan ${scan.scanId}`}
+                          className="w-full h-full object-cover"
+                          data-testid={`img-scan-${scan.id}`}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Camera className="h-6 w-6 text-muted-foreground" />
                         </div>
                       )}
                     </div>
-                    <div className="text-sm font-medium capitalize">
-                      {scan.useCase?.replace(/-/g, ' ')}
-                    </div>
-                    {scan.parsedFields?.firstName && scan.parsedFields?.lastName && (
-                      <div className="text-xs text-muted-foreground mt-1">
-                        {scan.parsedFields.firstName} {scan.parsedFields.lastName}
+                    
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="text-sm font-medium capitalize truncate">
+                          {scan.useCase?.replace(/-/g, ' ') || 'Unknown'}
+                        </div>
+                        {scan.useCase?.startsWith('hello-world-demo-') && (
+                          <Badge variant="secondary" className="text-xs flex-shrink-0">
+                            Demo {scan.useCase.replace('hello-world-demo-', '')}
+                          </Badge>
+                        )}
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(scan.timestamp).toLocaleString()}
+                      </div>
+                      {scan.parsedFields?.firstName && scan.parsedFields?.lastName && (
+                        <div className="text-xs text-muted-foreground mt-1 truncate">
+                          {scan.parsedFields.firstName} {scan.parsedFields.lastName}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
           ) : (
             <Card className="p-6 text-center">
               <p className="text-sm text-muted-foreground">No scans yet. Start by using one of the demo scanners below.</p>
