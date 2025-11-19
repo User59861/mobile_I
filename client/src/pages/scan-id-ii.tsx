@@ -34,6 +34,8 @@ export default function ScanIdII() {
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
   const [demoError, setDemoError] = useState<string>("");
   const [isSavingDemo, setIsSavingDemo] = useState(false);
+  const [demoCountdown, setDemoCountdown] = useState<number>(3);
+  const [showFlash, setShowFlash] = useState(false);
   const demoVideoRef = useRef<HTMLVideoElement>(null);
   const demoStreamRef = useRef<MediaStream | null>(null);
 
@@ -271,6 +273,7 @@ export default function ScanIdII() {
     if (!showHelloWorldDemo) return;
 
     let isDestroyed = false;
+    let countdownInterval: NodeJS.Timeout | null = null;
 
     const init = async () => {
       try {
@@ -289,51 +292,69 @@ export default function ScanIdII() {
           await demoVideoRef.current.play();
         }
 
-        // Auto-capture after 2 seconds (simulating focus)
-        setTimeout(async () => {
-          if (isDestroyed || !demoVideoRef.current) return;
+        // Reset countdown and start countdown timer
+        setDemoCountdown(3);
+        let currentCount = 3;
+        
+        countdownInterval = setInterval(() => {
+          currentCount -= 1;
+          setDemoCountdown(currentCount);
           
-          const canvas = document.createElement('canvas');
-          canvas.width = demoVideoRef.current.videoWidth;
-          canvas.height = demoVideoRef.current.videoHeight;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(demoVideoRef.current, 0, 0);
-            const imageData = canvas.toDataURL('image/jpeg');
+          if (currentCount === 0) {
+            if (countdownInterval) clearInterval(countdownInterval);
             
-            // Save to database
-            try {
-              setIsSavingDemo(true);
+            // Show flash effect (focus)
+            setShowFlash(true);
+            
+            // Capture after flash
+            setTimeout(async () => {
+              setShowFlash(false);
               
-              // Upload image to object storage
-              const imageUrl = await uploadScanImage(imageData);
+              if (isDestroyed || !demoVideoRef.current) return;
               
-              const response = await fetch('/api/scans', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  scanId: `demo1-${Date.now()}`,
-                  useCase: 'hello-world-demo-1',
-                  imageUrl: imageUrl,
-                  timestamp: new Date().toISOString(),
-                }),
-              });
-              
-              if (response.ok) {
-                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
-                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-                setShowHelloWorldDemo(false);
-              } else {
-                throw new Error('Failed to save scan');
+              const canvas = document.createElement('canvas');
+              canvas.width = demoVideoRef.current.videoWidth;
+              canvas.height = demoVideoRef.current.videoHeight;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.drawImage(demoVideoRef.current, 0, 0);
+                const imageData = canvas.toDataURL('image/jpeg');
+                
+                // Save to database
+                try {
+                  setIsSavingDemo(true);
+                  
+                  // Upload image to object storage
+                  const imageUrl = await uploadScanImage(imageData);
+                  
+                  const response = await fetch('/api/scans', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      scanId: `demo1-${Date.now()}`,
+                      useCase: 'hello-world-demo-1',
+                      imageUrl: imageUrl,
+                      timestamp: new Date().toISOString(),
+                    }),
+                  });
+                  
+                  if (response.ok) {
+                    toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+                    queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                    setShowHelloWorldDemo(false);
+                  } else {
+                    throw new Error('Failed to save scan');
+                  }
+                } catch (error) {
+                  console.error('Error saving scan:', error);
+                  toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+                } finally {
+                  setIsSavingDemo(false);
+                }
               }
-            } catch (error) {
-              console.error('Error saving scan:', error);
-              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
-            } finally {
-              setIsSavingDemo(false);
-            }
+            }, 200); // 200ms flash duration
           }
-        }, 2000);
+        }, 1000); // Count down every second
       } catch (ex: any) {
         if (!isDestroyed) {
           const errMsg = ex.message || String(ex);
@@ -347,6 +368,7 @@ export default function ScanIdII() {
 
     return () => {
       isDestroyed = true;
+      if (countdownInterval) clearInterval(countdownInterval);
       if (demoStreamRef.current) {
         demoStreamRef.current.getTracks().forEach(track => track.stop());
         demoStreamRef.current = null;
@@ -357,6 +379,8 @@ export default function ScanIdII() {
   const toggleHelloWorldDemo = () => {
     setShowHelloWorldDemo(!showHelloWorldDemo);
     setDemoError("");
+    setDemoCountdown(3);
+    setShowFlash(false);
   };
 
   // Handle Hello World Demo 2 initialization and cleanup
@@ -825,13 +849,15 @@ export default function ScanIdII() {
 
               {/* Center Status Overlay */}
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
-                {!isSavingDemo && (
+                {!isSavingDemo && demoCountdown > 0 && (
                   <>
-                    <ScanLine className="h-20 w-20 text-white/60" />
+                    <div className="text-[120px] font-bold text-white animate-pulse">
+                      {demoCountdown}
+                    </div>
                     <div className="text-center px-4">
-                      <p className="text-xl font-semibold mb-2 text-white">Auto-Capture Active</p>
+                      <p className="text-xl font-semibold mb-2 text-white">Get Ready!</p>
                       <p className="text-sm text-white/80">
-                        Image will capture in 2 seconds...
+                        Photo capturing in {demoCountdown} second{demoCountdown !== 1 ? 's' : ''}...
                       </p>
                     </div>
                   </>
@@ -848,6 +874,11 @@ export default function ScanIdII() {
                   </>
                 )}
               </div>
+
+              {/* Flash Effect (Focus) */}
+              {showFlash && (
+                <div className="absolute inset-0 bg-white z-50 animate-pulse"></div>
+              )}
 
               {/* Bottom Controls Overlay */}
               <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
