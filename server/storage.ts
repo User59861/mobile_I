@@ -362,6 +362,8 @@ export class DbStorage implements IStorage {
         deviceTypeId: individualDevices.deviceTypeId,
         individualFingerprint: individualDevices.individualFingerprint,
         cameraDeviceIds: individualDevices.cameraDeviceIds,
+        cameraCapabilities: individualDevices.cameraCapabilities, // Individual device camera capabilities (with deviceId)
+        optimalConstraints: individualDevices.optimalConstraints, // Individual device optimal constraints (with deviceId)
         currentIpAddress: individualDevices.currentIpAddress,
         ipAddressesSeen: individualDevices.ipAddressesSeen,
         riskScore: individualDevices.riskScore,
@@ -377,7 +379,6 @@ export class DbStorage implements IStorage {
         osVersion: trackedDeviceTypes.osVersion,
         deviceTypeFingerprint: trackedDeviceTypes.deviceTypeFingerprint,
         cameraCount: trackedDeviceTypes.cameraCount,
-        cameraCapabilities: trackedDeviceTypes.cameraCapabilities,
       })
       .from(individualDevices)
       .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))
