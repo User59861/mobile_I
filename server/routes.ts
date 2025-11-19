@@ -1181,6 +1181,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update individual device camera capabilities and optimal constraints
+  app.patch("/api/individual-device/update-capabilities", async (req, res) => {
+    try {
+      const { deviceFingerprintHash, cameraCapabilities, optimalConstraints } = req.body;
+      
+      if (!deviceFingerprintHash) {
+        return res.status(400).json({ error: "Device fingerprint hash required" });
+      }
+      
+      // Get existing device
+      const existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+      
+      if (!existingDevice) {
+        return res.status(404).json({ error: "Device not found" });
+      }
+      
+      // Update device with full camera capabilities (including deviceId)
+      const updatedDevice = await storage.upsertIndividualDevice({
+        deviceFingerprintHash,
+        deviceTypeId: existingDevice.deviceTypeId,
+        individualFingerprint: existingDevice.individualFingerprint,
+        cameraDeviceIds: existingDevice.cameraDeviceIds || [],
+        cameraCapabilities, // FULL capabilities with deviceId
+        optimalConstraints, // Optimal constraints for this device
+        currentIpAddress: existingDevice.currentIpAddress,
+        ipAddressesSeen: existingDevice.ipAddressesSeen || [],
+        currentToken: existingDevice.currentToken,
+        tokenCreatedAt: existingDevice.tokenCreatedAt,
+        riskScore: existingDevice.riskScore || 0,
+        isFlagged: existingDevice.isFlagged || false,
+        flagReason: existingDevice.flagReason,
+      });
+      
+      console.log(`[Individual Device] Updated camera capabilities for device ${updatedDevice.id}`);
+      
+      res.json({
+        success: true,
+        message: "Camera capabilities updated successfully",
+        deviceId: updatedDevice.id,
+      });
+    } catch (error) {
+      console.error("Error updating individual device capabilities:", error);
+      res.status(500).json({ 
+        error: "Failed to update camera capabilities",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Verify device token from cookie
   app.get("/api/device/verify", async (req, res) => {
     const clearCookie = () => {

@@ -244,7 +244,7 @@ export default function ScanIdII() {
       
       // PHASE 2: Collect camera capabilities and optimal constraints (non-blocking)
       // This runs in background to avoid delaying the authentication success message
-      collectAndSendCameraCapabilities(cameraCount, deviceTypeFingerprint).catch(err => {
+      collectAndSendCameraCapabilities(cameraCount, deviceTypeFingerprint, deviceFingerprintHash).catch(err => {
         console.warn("Failed to collect camera capabilities (non-critical):", err);
       });
     } catch (error) {
@@ -256,7 +256,7 @@ export default function ScanIdII() {
   };
 
   // Collect full camera capabilities and send to backend
-  const collectAndSendCameraCapabilities = async (cameraCount: number, deviceTypeFingerprintHash: string) => {
+  const collectAndSendCameraCapabilities = async (cameraCount: number, deviceTypeFingerprintHash: string, deviceFingerprintHash: string) => {
     try {
       console.log("[DeviceConfig] Starting camera capabilities collection");
       
@@ -334,9 +334,27 @@ export default function ScanIdII() {
       });
       
       if (updateResponse.ok) {
-        console.log("[DeviceConfig] Camera capabilities successfully sent to backend");
+        console.log("[DeviceConfig] Device type camera capabilities successfully sent to backend (sanitized)");
       } else {
-        console.warn("[DeviceConfig] Failed to send camera capabilities:", await updateResponse.text());
+        console.warn("[DeviceConfig] Failed to send device type camera capabilities:", await updateResponse.text());
+      }
+      
+      // ALSO send FULL camera capabilities (including deviceId) to individual device
+      console.log("[DeviceConfig] Sending full camera capabilities to individual device");
+      const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceFingerprintHash,
+          cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
+          optimalConstraints,
+        }),
+      });
+      
+      if (individualDeviceResponse.ok) {
+        console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
+      } else {
+        console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
       }
     } catch (error) {
       console.error("[DeviceConfig] Error in camera capabilities collection:", error);

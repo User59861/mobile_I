@@ -318,6 +318,12 @@ export const individualDevices = pgTable("individual_devices", {
   // Camera unique identifiers (extracted for easy querying - stable deviceId only)
   cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera deviceId values
   
+  // Full camera capabilities (including deviceId) for this individual device
+  cameraCapabilities: jsonb("camera_capabilities"), // Array of full CameraCapabilities objects with deviceId
+  
+  // Optimal constraints for this individual device
+  optimalConstraints: jsonb("optimal_constraints"), // OptimalConstraints object (pdf417, ocrId, ocrCard)
+  
   // Authentication token (AES-256-CBC encrypted)
   currentToken: text("current_token"), // Encrypted authentication token for this device
   tokenCreatedAt: timestamp("token_created_at"), // When the current token was generated
@@ -346,6 +352,8 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   deviceTypeId: z.number().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
+  cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
+  optimalConstraints: z.any().optional().nullable(), // Optimal constraints for this device
   currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
   riskScore: z.number().optional().default(0),
