@@ -307,6 +307,7 @@ export const individualDevices = pgTable("individual_devices", {
   
   // Link to device type (foreign key for referential integrity)
   deviceTypeId: integer("device_type_id").references(() => trackedDeviceTypes.id),
+  deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }), // Hash of device type for linking
   
   // Individual device fingerprint - unique identifiers that distinguish this physical device
   individualFingerprint: jsonb("individual_fingerprint"), // {
@@ -350,6 +351,7 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   scanCount: true,
 }).extend({
   deviceTypeId: z.number().optional().nullable(),
+  deviceTypeFingerprintHash: z.string().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
   cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
