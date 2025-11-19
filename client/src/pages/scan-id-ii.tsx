@@ -872,12 +872,18 @@ export default function ScanIdII() {
     };
   }, []);
 
-  // Toggle Demo 10
-  const toggleDemo10 = () => { 
-    setShowDemo10(!showDemo10); 
+  // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
+  const toggleDemo10 = async () => { 
+    const newShowDemo10 = !showDemo10;
+    setShowDemo10(newShowDemo10);
     setDemo10Error("");
     setDemo10LiveData("");
     setDemo10Results([]);
+    
+    if (newShowDemo10) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      startDemo10Camera();
+    }
   };
 
   // Demo 10 Helper Functions
@@ -1705,7 +1711,7 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                Full Dynamsoft II barcode scanner with camera controls, scan modes, and live detection
+                Auto-starts camera in Zonal Scan mode for barcode detection
               </CardDescription>
             </CardHeader>
           </Card>
@@ -1724,48 +1730,30 @@ export default function ScanIdII() {
               
               {/* Top Controls Overlay */}
               <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="text-white hover:bg-white/20" 
-                      data-testid="button-demo10-back"
-                      onClick={toggleDemo10}
-                    >
-                      <ArrowLeft className="h-5 w-5" />
-                    </Button>
-                    <div className="text-white">
-                      <h1 className="text-lg font-bold">Hello World Demo 10</h1>
-                      <p className="text-xs text-white/80">Dynamsoft II Barcode Scanner</p>
-                    </div>
-                  </div>
-                  
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-white hover:bg-white/20"
-                    onClick={() => setDemo10SoundEnabled(!demo10SoundEnabled)}
-                    data-testid="button-demo10-sound-toggle"
+                <div className="flex items-center gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-white hover:bg-white/20" 
+                    data-testid="button-demo10-back"
+                    onClick={toggleDemo10}
                   >
-                    {demo10SoundEnabled ? (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
-                    ) : (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="22" y1="9" x2="16" y2="15"></line><line x1="16" y1="9" x2="22" y2="15"></line></svg>
-                    )}
+                    <ArrowLeft className="h-5 w-5" />
                   </Button>
+                  <div className="text-white">
+                    <h1 className="text-lg font-bold">Hello World Demo 10</h1>
+                    <p className="text-xs text-white/80">Zonal Barcode Scanner</p>
+                  </div>
                 </div>
               </div>
 
-              {/* Center Status Overlay */}
-              {!isDemo10Scanning && (
+              {/* Center Status Overlay - Initializing */}
+              {isDemo10Initializing && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
-                  <ScanLine className="h-20 w-20 text-white/60" />
+                  <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
                   <div className="text-center px-4">
-                    <p className="text-xl font-semibold mb-2 text-white">Ready to Scan</p>
-                    <p className="text-sm text-white/80">
-                      Click Camera to start scanning barcodes
-                    </p>
+                    <p className="text-xl font-semibold mb-2 text-white">Starting Camera...</p>
+                    <p className="text-sm text-white/80">Please wait</p>
                   </div>
                 </div>
               )}
@@ -1780,113 +1768,6 @@ export default function ScanIdII() {
                   </div>
                 </div>
               )}
-
-              {/* Bottom Controls Overlay */}
-              <div className="absolute bottom-0 left-0 right-0 z-40 bg-gradient-to-t from-black/60 to-transparent p-6">
-                <div className="flex flex-col items-center gap-4">
-                  {/* Mode Toggle */}
-                  <div className="flex items-center gap-2">
-                    <Badge variant={demo10ScanMode === "zonal" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
-                      <button
-                        onClick={() => {
-                          setDemo10ScanMode("zonal");
-                          if (demo10CameraEnhancerRef.current) {
-                            demo10CameraEnhancerRef.current.setScanRegion({
-                              x: 5,
-                              y: 30,
-                              width: 90,
-                              height: 40,
-                              isMeasuredInPercentage: true
-                            });
-                          }
-                        }}
-                        className="px-3 py-1"
-                        data-testid="button-demo10-zonal-mode"
-                        disabled={isDemo10Initializing}
-                      >
-                        Zonal Scan
-                      </button>
-                    </Badge>
-                    <Badge variant={demo10ScanMode === "full" ? "default" : "outline"} className="bg-white/20 text-white border-white/40">
-                      <button
-                        onClick={() => {
-                          setDemo10ScanMode("full");
-                          if (demo10CameraEnhancerRef.current) {
-                            demo10CameraEnhancerRef.current.setScanRegion({
-                              x: 0,
-                              y: 0,
-                              width: 100,
-                              height: 100,
-                              isMeasuredInPercentage: true
-                            });
-                          }
-                        }}
-                        className="px-3 py-1"
-                        data-testid="button-demo10-full-mode"
-                        disabled={isDemo10Initializing}
-                      >
-                        Full Image
-                      </button>
-                    </Badge>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap gap-3 justify-center pointer-events-auto">
-                    {!isDemo10Scanning ? (
-                      <Button
-                        onClick={startDemo10Camera}
-                        disabled={isDemo10Initializing}
-                        size="lg"
-                        className="bg-primary hover:bg-primary/90"
-                        data-testid="button-demo10-start-camera"
-                      >
-                        {isDemo10Initializing ? (
-                          <>
-                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                            Starting Camera...
-                          </>
-                        ) : (
-                          <>
-                            <Camera className="mr-2 h-5 w-5" />
-                            Camera
-                          </>
-                        )}
-                      </Button>
-                    ) : (
-                      <Button
-                        onClick={stopDemo10Camera}
-                        variant="destructive"
-                        size="lg"
-                        data-testid="button-demo10-stop-camera"
-                      >
-                        <CameraOff className="mr-2 h-5 w-5" />
-                        Stop Camera
-                      </Button>
-                    )}
-
-                    <Button
-                      onClick={() => demo10FileInputRef.current?.click()}
-                      variant="outline"
-                      size="lg"
-                      className="bg-white/10 border-white/40 text-white hover:bg-white/20"
-                      disabled={isDemo10Initializing}
-                      data-testid="button-demo10-upload"
-                    >
-                      <Upload className="mr-2 h-5 w-5" />
-                      Upload Image
-                    </Button>
-
-                    <input
-                      ref={demo10FileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleDemo10FileUpload}
-                      className="hidden"
-                      data-testid="input-demo10-file"
-                    />
-                  </div>
-                </div>
-              </div>
 
               {/* Error Overlay */}
               {demo10Error && (
