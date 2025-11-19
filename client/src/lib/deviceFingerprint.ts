@@ -17,6 +17,7 @@ export interface DeviceTypeComponents {
   cameraCount?: number;
   hardwareConcurrency?: number;
   maxTouchPoints?: number;
+  cameraCapabilities?: any; // Sanitized camera capabilities (no deviceId/label)
 }
 
 export async function generateDeviceFingerprintHash(components: FingerprintComponents): Promise<string | null> {
@@ -125,6 +126,7 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
  * Generate device TYPE fingerprint hash
  * This distinguishes device TYPES (e.g., iOS 16.3.1 with 2 cameras vs iOS 16.3.1 with 1 camera)
  * Unlike individual device fingerprint, this groups devices by shared hardware characteristics
+ * Now includes sanitized camera capabilities (without deviceId/label) as part of uniqueness
  */
 export async function generateDeviceTypeFingerprint(components: DeviceTypeComponents): Promise<string> {
   const parts: string[] = [];
@@ -145,6 +147,19 @@ export async function generateDeviceTypeFingerprint(components: DeviceTypeCompon
   // Include max touch points
   if (components.maxTouchPoints !== null && components.maxTouchPoints !== undefined) {
     parts.push(`touch:${components.maxTouchPoints}`);
+  }
+  
+  // Include sanitized camera capabilities (sorted JSON for stable hashing)
+  if (components.cameraCapabilities && Array.isArray(components.cameraCapabilities) && components.cameraCapabilities.length > 0) {
+    // Sort capabilities by a stable key if available, then stringify
+    const sortedCaps = components.cameraCapabilities.map((cap: any) => {
+      // Create a deterministic string representation
+      const keys = Object.keys(cap).sort();
+      const sorted: any = {};
+      keys.forEach(k => sorted[k] = cap[k]);
+      return sorted;
+    });
+    parts.push(`caps:${JSON.stringify(sortedCaps)}`);
   }
   
   const fingerprintString = parts.sort().join('|');

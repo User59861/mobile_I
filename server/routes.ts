@@ -551,8 +551,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const deviceData = insertDeviceInfoSchema.parse(req.body);
       
-      // Generate device type fingerprint hash for proper device type distinction
-      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+      // Use the device type fingerprint hash sent from frontend
+      // Frontend generates this hash INCLUDING sanitized camera capabilities
+      // This ensures devices with different camera capabilities get different device type IDs
+      const deviceTypeFingerprintHash = req.body.deviceTypeFingerprintHash || generateDeviceTypeFingerprint({
         userAgent: deviceData.userAgent,
         cameraCount: req.body.cameraCount,
         hardwareConcurrency: req.body.hardwareConcurrency,
@@ -560,13 +562,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       // Upsert into tracked_device_types table with fingerprint
+      // Camera capabilities are already sanitized on frontend (no deviceId/label)
       const trackedDevice = await storage.upsertDeviceType({
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
         platform: deviceData.platform,
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
-        cameraCapabilities: req.body.cameraCapabilities,
+        cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (no deviceId/label)
         optimalConstraints: req.body.optimalConstraints,
       });
       

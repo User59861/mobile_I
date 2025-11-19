@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
-import { discoverCameraCapabilities, generateOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
+import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, type CameraCapabilities } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -296,12 +296,26 @@ export default function ScanIdII() {
         return;
       }
       
+      // Sanitize capabilities by removing deviceId and label (unique identifiers)
+      const sanitizedCapabilities = allCameraCapabilities.map(cap => sanitizeCameraCapabilities(cap));
+      
       // Use the first camera's capabilities to generate optimal constraints
       const optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
       
       console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
+      console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
       
-      // Send to backend
+      // IMPORTANT: Regenerate device type fingerprint WITH camera capabilities included
+      // This ensures devices with different camera capabilities get different device type IDs
+      const deviceTypeComponentsWithCaps = await collectDeviceTypeComponents(cameraCount);
+      deviceTypeComponentsWithCaps.cameraCapabilities = sanitizedCapabilities;
+      const updatedDeviceTypeFingerprintHash = await generateDeviceTypeFingerprint(deviceTypeComponentsWithCaps);
+      
+      console.log(`[DeviceConfig] Regenerated device type fingerprint with capabilities`);
+      console.log(`[DeviceConfig] Old fingerprint: ${deviceTypeFingerprintHash.substring(0, 16)}...`);
+      console.log(`[DeviceConfig] New fingerprint: ${updatedDeviceTypeFingerprintHash.substring(0, 16)}...`);
+      
+      // Send to backend (with sanitized capabilities AND updated fingerprint)
       const updateResponse = await fetch('/api/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -312,8 +326,8 @@ export default function ScanIdII() {
           cameraCount,
           hardwareConcurrency: navigator.hardwareConcurrency,
           maxTouchPoints: navigator.maxTouchPoints,
-          deviceTypeFingerprintHash,
-          cameraCapabilities: allCameraCapabilities,
+          deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Use NEW fingerprint with capabilities
+          cameraCapabilities: sanitizedCapabilities, // Send sanitized capabilities
           optimalConstraints,
         }),
       });
