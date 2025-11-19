@@ -4,6 +4,16 @@
 
 This project is a React-based web application providing a versatile menu system with multiple barcode scanning options, including proprietary (Dynamsoft II) and open-source (ZXing) solutions. It supports real-time camera scanning and image uploads for various barcode formats like PDF417, QR codes, and Data Matrix. The application integrates advanced features such as driver's license field parsing, ID card text extraction (OpenAI Vision), and payment card data extraction (Gemini Vision). It collects comprehensive telemetry and persists data to a PostgreSQL database, aiming to deliver a robust, mobile-first scanning solution with a focus on utility and user experience.
 
+## Recent Changes
+
+### Device Type Fingerprint Fix (November 19, 2025)
+Fixed critical issue where devices were showing "Unknown" labels and failing to link to device types. Root causes addressed:
+1. **Frontend**: Added `userAgent` to `individualFingerprint` during authentication (scan-id-ii.tsx line 225) to enable device type detection
+2. **Fingerprint Update Flow**: Frontend sends recalculated `deviceTypeFingerprintHash` (with camera capabilities) to `/api/individual-device/update-capabilities` endpoint; backend accepts and uses it for linking
+3. **Re-Authentication Preservation**: Authentication endpoint preserves existing `deviceTypeFingerprintHash` for returning devices instead of recalculating it, preventing unlinking on re-auth
+
+Result: Devices now properly link to device types with correct labels (iOS, Android, Windows, Linux, macOS) instead of "Unknown". Linking persists across re-authentication sessions.
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
