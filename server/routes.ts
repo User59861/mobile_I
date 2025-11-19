@@ -566,6 +566,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         platform: deviceData.platform,
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
+        cameraCapabilities: req.body.cameraCapabilities,
+        optimalConstraints: req.body.optimalConstraints,
       });
       
       // Also update legacy deviceInfo table for backward compatibility
