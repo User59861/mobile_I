@@ -1059,26 +1059,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
       const currentIp = Array.isArray(ipAddress) ? ipAddress[0] : ipAddress.split(',')[0].trim();
       
-      // Check if device type exists, create/update if not
-      let deviceTypeId: number | undefined;
-      if (deviceTypeFingerprint && userAgent) {
-        // Extract OS version from user agent
-        const extractedOsVersion = extractOsVersion(userAgent);
-        
-        const trackedDeviceType = await storage.upsertDeviceType({
-          userAgent,
-          deviceType: deviceType || 'Unknown', // Use detected deviceType from frontend
-          platform: deviceTypeData?.platform,
-          osVersion: extractedOsVersion,
-          deviceTypeFingerprintHash: deviceTypeFingerprint,
-          deviceTypeFingerprint: deviceTypeData,
-          cameraCount: cameraCount || 0,
-        });
-        deviceTypeId = trackedDeviceType.id;
-      }
+      // NOTE: We do NOT create device type here because camera capabilities will be sent later
+      // which regenerates the fingerprint. Device type creation happens in /api/devices endpoint
+      // after camera capabilities are collected, ensuring we only create ONE device type entry
+      // with complete data (including camera capabilities and optimal constraints).
       
       // Check if individual device exists
       let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+      
+      // Try to find existing device type by looking up the individual device's device type
+      let deviceTypeId: number | undefined = existingDevice?.deviceTypeId || undefined;
       
       let isNewDevice = false;
       let dataVerified = true;
