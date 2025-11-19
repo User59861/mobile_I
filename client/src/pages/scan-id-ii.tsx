@@ -1070,36 +1070,7 @@ export default function ScanIdII() {
               </Button>
             </CardContent>
           </Card>
-
-          <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-help">
-            <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
-              <div className="rounded-full bg-orange-500/10 p-3">
-                <HelpCircle className="h-6 w-6 text-orange-600" />
-              </div>
-              <CardTitle className="text-base">Help & Tips</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center pb-3">
-              <CardDescription className="text-sm">
-                View scanning tips, troubleshooting guides, and feature documentation
-              </CardDescription>
-            </CardContent>
-          </Card>
         </div>
-
-        <Card className="bg-muted/50">
-          <CardHeader className="py-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <HelpCircle className="h-4 w-4" />
-              Quick Tips
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm text-muted-foreground pb-3">
-            <p>• <strong>Camera Scan:</strong> Best for real-time scanning with auto-detection</p>
-            <p>• <strong>Upload Image:</strong> Use when scanning from photos or screenshots</p>
-            <p>• <strong>Device Config:</strong> Opens barcode scanner test tool to verify camera functionality</p>
-            <p>• <strong>iOS Safari (Device 422):</strong> Uses Dynamsoft II architecture for optimal compatibility</p>
-          </CardContent>
-        </Card>
 
         {isRegistered && deviceInfo && (
           <Card className="bg-primary/5 border-primary/20 mt-4">
