@@ -1,10 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle } from "lucide-react";
+import { ArrowLeft, Camera, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X } from "lucide-react";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
+import { 
+  CaptureVisionRouter,
+  CameraEnhancer,
+  CameraView,
+  MultiFrameResultCrossFilter
+} from "dynamsoft-barcode-reader-bundle";
+import { initLicense } from "@/lib/barcode";
 
 export default function ScanIdII() {
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
@@ -17,6 +24,15 @@ export default function ScanIdII() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isRegistered, setIsRegistered] = useState(false);
   const [authCheckComplete, setAuthCheckComplete] = useState(false);
+  
+  // Hello World Demo state
+  const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
+  const [demoResults, setDemoResults] = useState<string>("");
+  const [demoError, setDemoError] = useState<string>("");
+  const demoContainerRef = useRef<HTMLDivElement>(null);
+  const cameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const routerRef = useRef<CaptureVisionRouter | null>(null);
+  const cameraViewRef = useRef<CameraView | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -206,6 +222,113 @@ export default function ScanIdII() {
     };
   }, []); // Run once on mount
 
+  // Handle Hello World Demo initialization and cleanup
+  useEffect(() => {
+    if (!showHelloWorldDemo) return;
+
+    let isDestroyed = false;
+
+    const init = async () => {
+      try {
+        await initLicense();
+
+        // Create CameraView instance for UI control
+        const cameraView = await CameraView.createInstance();
+        if (isDestroyed) return;
+        cameraViewRef.current = cameraView;
+
+        // Create CameraEnhancer instance for camera control
+        const cameraEnhancer = await CameraEnhancer.createInstance(cameraView);
+        if (isDestroyed) return;
+        cameraEnhancerRef.current = cameraEnhancer;
+
+        // Append UI to container
+        if (demoContainerRef.current) {
+          demoContainerRef.current.appendChild(cameraView.getUIElement());
+        }
+
+        // Create CaptureVisionRouter instance
+        const cvRouter = await CaptureVisionRouter.createInstance();
+        if (isDestroyed) return;
+        routerRef.current = cvRouter;
+        
+        cvRouter.setInput(cameraEnhancer);
+
+        // Define callback for barcode results
+        cvRouter.addResultReceiver({
+          onDecodedBarcodesReceived: (result: any) => {
+            if (!result.barcodeResultItems || result.barcodeResultItems.length === 0) return;
+
+            let resultText = "";
+            console.log(result);
+            for (let item of result.barcodeResultItems) {
+              resultText += `${item.formatString}: ${item.text}\n\n`;
+            }
+            setDemoResults(resultText);
+          }
+        });
+
+        // Add result filter for deduplication
+        const filter = new MultiFrameResultCrossFilter();
+        filter.enableResultCrossVerification("barcode", true);
+        filter.enableResultDeduplication("barcode", true);
+        await cvRouter.addResultFilter(filter);
+        if (isDestroyed) return;
+
+        // Open camera and start scanning
+        await cameraEnhancer.open();
+        cameraView.setScanLaserVisible(true);
+        if (isDestroyed) return;
+        
+        await cvRouter.startCapturing("ReadDenseBarcodes");
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          const errMsg = ex.message || String(ex);
+          console.error(ex);
+          setDemoError(errMsg);
+        }
+      }
+    };
+
+    init();
+
+    return () => {
+      isDestroyed = true;
+      
+      try {
+        routerRef.current?.dispose();
+        routerRef.current = null;
+      } catch (e) {
+        console.error("Error disposing router:", e);
+      }
+
+      try {
+        cameraEnhancerRef.current?.dispose();
+        cameraEnhancerRef.current = null;
+      } catch (e) {
+        console.error("Error disposing camera enhancer:", e);
+      }
+
+      try {
+        cameraViewRef.current?.dispose();
+        cameraViewRef.current = null;
+      } catch (e) {
+        console.error("Error disposing camera view:", e);
+      }
+      
+      // Clear the container
+      if (demoContainerRef.current) {
+        demoContainerRef.current.innerHTML = '';
+      }
+    };
+  }, [showHelloWorldDemo]);
+
+  const toggleHelloWorldDemo = () => {
+    setShowHelloWorldDemo(!showHelloWorldDemo);
+    setDemoResults("");
+    setDemoError("");
+  };
+
   // Show loading state while checking authentication
   if (isCheckingAuth) {
     return (
@@ -263,10 +386,70 @@ export default function ScanIdII() {
                 <Button size="sm" data-testid="button-start-scan">
                   Open Camera Scanner
                 </Button>
-                <p className="text-xs text-muted-foreground mt-2">Hello World Demo</p>
               </CardContent>
             </Card>
           </Link>
+        </div>
+
+        {/* Hello World Demo Section */}
+        <Card className="mb-4">
+          <CardHeader className="py-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Hello World Demo</CardTitle>
+              <Button 
+                onClick={toggleHelloWorldDemo} 
+                variant={showHelloWorldDemo ? "destructive" : "default"}
+                size="sm"
+                data-testid="button-toggle-demo"
+              >
+                {showHelloWorldDemo ? (
+                  <>
+                    <X className="h-4 w-4 mr-1" />
+                    Close Demo
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-4 w-4 mr-1" />
+                    Start Demo
+                  </>
+                )}
+              </Button>
+            </div>
+            <CardDescription className="text-sm">
+              Simple barcode scanner demo using Dynamsoft SDK
+            </CardDescription>
+          </CardHeader>
+          {showHelloWorldDemo && (
+            <CardContent className="pb-3">
+              {/* Camera Container */}
+              <div 
+                ref={demoContainerRef}
+                className="relative w-full rounded-md overflow-hidden mb-3"
+                style={{ height: '400px' }}
+                data-testid="demo-camera-container"
+              />
+
+              {/* Results Section */}
+              <div>
+                <div className="text-sm font-medium mb-2">Results:</div>
+                {demoError ? (
+                  <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">
+                    {demoError}
+                  </div>
+                ) : (
+                  <div 
+                    className="text-sm font-mono p-3 bg-muted rounded-md overflow-auto whitespace-pre-wrap min-h-[60px] max-h-[120px]"
+                    data-testid="demo-results"
+                  >
+                    {demoResults || "No barcodes detected yet..."}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
 
           <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-upload-image">
             <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
