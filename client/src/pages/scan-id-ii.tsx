@@ -106,6 +106,16 @@ export default function ScanIdII() {
   const demo11RouterRef = useRef<CaptureVisionRouter | null>(null);
   const demo11CaptureTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const [showDemo12, setShowDemo12] = useState(false);
+  const [demo12Error, setDemo12Error] = useState<string>("");
+  const [isSavingDemo12, setIsSavingDemo12] = useState(false);
+  const [demo12Countdown, setDemo12Countdown] = useState<number | null>(null);
+  const demo12ContainerRef = useRef<HTMLDivElement>(null);
+  const demo12CameraViewRef = useRef<CameraView | null>(null);
+  const demo12CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const demo12RouterRef = useRef<CaptureVisionRouter | null>(null);
+  const demo12CaptureTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -1034,6 +1044,151 @@ export default function ScanIdII() {
     };
   }, [showDemo11, toast]);
 
+  // Handle Hello World Demo 12 initialization and cleanup
+  useEffect(() => {
+    if (!showDemo12) return;
+    let isDestroyed = false;
+    let hasCaptured = false;
+
+    const captureImage = async () => {
+      if (isDestroyed || hasCaptured || !demo12CameraEnhancerRef.current) return;
+      hasCaptured = true;
+
+      try {
+        setIsSavingDemo12(true);
+        
+        const frame = await demo12CameraEnhancerRef.current.fetchImage();
+        const canvas = frame.toCanvas();
+        const imageData = canvas.toDataURL('image/jpeg');
+        
+        const imagePath = await uploadScanImage(imageData);
+        const response = await fetch('/api/scans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            scanId: `demo12-${Date.now()}`,
+            useCase: 'hello-world-demo-12',
+            imageUrl: imagePath,
+            timestamp: new Date().toISOString(),
+          }),
+        });
+
+        if (response.ok) {
+          toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+          queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+          setShowDemo12(false);
+        } else {
+          throw new Error('Failed to save scan');
+        }
+      } catch (error) {
+        console.error('[Demo12] Error capturing/saving image:', error);
+        toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+      } finally {
+        setIsSavingDemo12(false);
+      }
+    };
+
+    const init = async () => {
+      try {
+        await initLicense();
+
+        if (!demo12CameraViewRef.current && demo12ContainerRef.current) {
+          demo12CameraViewRef.current = await CameraView.createInstance(demo12ContainerRef.current);
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+
+        if (!demo12CameraEnhancerRef.current && demo12CameraViewRef.current) {
+          demo12CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo12CameraViewRef.current);
+          
+          try {
+            await demo12CameraEnhancerRef.current.setResolution({ width: 3840, height: 2160 });
+            console.log("[Demo12] Dynamsoft resolution set to 4K (3840x2160)");
+          } catch (e) {
+            console.log("[Demo12] 4K resolution not supported, trying Full HD...");
+            try {
+              await demo12CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+              console.log("[Demo12] Dynamsoft resolution set to Full HD (1920x1080)");
+            } catch (e2) {
+              console.log("[Demo12] Resolution setting not supported, using camera default");
+            }
+          }
+
+          demo12CameraEnhancerRef.current.setScanRegion({
+            x: 5,
+            y: 30,
+            width: 90,
+            height: 40,
+            isMeasuredInPercentage: true
+          });
+        }
+
+        if (!demo12RouterRef.current) {
+          demo12RouterRef.current = await CaptureVisionRouter.createInstance();
+          if (demo12CameraEnhancerRef.current) {
+            demo12RouterRef.current.setInput(demo12CameraEnhancerRef.current);
+          }
+        }
+
+        if (demo12CameraEnhancerRef.current) {
+          await demo12CameraEnhancerRef.current.open();
+        }
+
+        demo12CaptureTimerRef.current = setTimeout(() => {
+          if (!hasCaptured) {
+            console.log('[Demo12] Fallback timer triggered capture');
+            captureImage();
+          }
+        }, 3000);
+
+      } catch (ex: any) {
+        if (!isDestroyed) {
+          const errMsg = ex?.message || ex?.toString() || 'Failed to initialize camera';
+          console.error('[Demo12] Initialization error:', errMsg, ex);
+          setDemo12Error(errMsg);
+        }
+      }
+    };
+
+    init();
+
+    return () => {
+      isDestroyed = true;
+      
+      if (demo12CaptureTimerRef.current) {
+        clearTimeout(demo12CaptureTimerRef.current);
+        demo12CaptureTimerRef.current = null;
+      }
+
+      try {
+        if (demo12RouterRef.current) {
+          demo12RouterRef.current.dispose();
+          demo12RouterRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error disposing Demo12 router:", e);
+      }
+
+      try {
+        if (demo12CameraEnhancerRef.current) {
+          demo12CameraEnhancerRef.current.close();
+          demo12CameraEnhancerRef.current.dispose();
+          demo12CameraEnhancerRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error closing Demo12 camera enhancer:", e);
+      }
+
+      try {
+        if (demo12CameraViewRef.current) {
+          demo12CameraViewRef.current.dispose();
+          demo12CameraViewRef.current = null;
+        }
+      } catch (e) {
+        console.error("Error disposing Demo12 camera view:", e);
+      }
+    };
+  }, [showDemo12, toast]);
+
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
@@ -1356,6 +1511,8 @@ export default function ScanIdII() {
   };
 
   const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
+
+  const toggleDemo12 = () => { setShowDemo12(!showDemo12); setDemo12Error(""); };
 
   // ZXing PDF417 Decode Function
   const decodeImageWithZXing = async (imageUrl: string) => {
@@ -2084,6 +2241,96 @@ export default function ScanIdII() {
                     <h3 className="text-lg font-semibold mb-2">Error</h3>
                     <p className="text-sm mb-4">{demo11Error}</p>
                     <Button onClick={toggleDemo11} variant="destructive">
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Hello World Demo 12 Section - Auto-Capture */}
+        {!showDemo12 ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Hello World Demo 12</CardTitle>
+                <Button 
+                  onClick={toggleDemo12} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo12"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                Auto-capture image on camera focus (Dynamsoft II with guide lines)
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+          <div className="fixed inset-0 z-50">
+            <div 
+              className="absolute inset-0 bg-black"
+              data-testid="demo12-dynamsoft-container"
+            >
+              {/* Dynamsoft Camera Container */}
+              <div
+                ref={demo12ContainerRef}
+                className="dce-video-container"
+                data-testid="demo12-camera-view"
+              ></div>
+              
+              {/* Top Controls Overlay */}
+              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
+                <div className="flex items-center gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-white hover:bg-white/20" 
+                    data-testid="button-demo12-back"
+                    onClick={toggleDemo12}
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                  <div className="text-white">
+                    <h1 className="text-lg font-bold">Hello World Demo 12</h1>
+                    <p className="text-xs text-white/80">Auto-Capture on Focus</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Status Overlay */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                {isSavingDemo12 ? (
+                  <>
+                    <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                    <div className="text-center px-4">
+                      <p className="text-xl font-semibold mb-2 text-white">Saving Image...</p>
+                      <p className="text-sm text-white/80">Please wait</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Camera className="h-20 w-20 text-white/60" />
+                    <div className="text-center px-4">
+                      <p className="text-xl font-semibold mb-2 text-white">Focusing...</p>
+                      <p className="text-sm text-white/80">Image will auto-capture when ready</p>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Error Overlay */}
+              {demo12Error && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                    <h3 className="text-lg font-semibold mb-2">Error</h3>
+                    <p className="text-sm mb-4">{demo12Error}</p>
+                    <Button onClick={toggleDemo12} variant="destructive">
                       Close
                     </Button>
                   </div>
