@@ -548,27 +548,6 @@ export default function ScanIdII() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-          <Link href="/scan-id-ii/scan">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-start-scan">
-              <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
-                <div className="rounded-full bg-primary/10 p-3">
-                  <Camera className="h-6 w-6 text-primary" />
-                </div>
-                <CardTitle className="text-base">Start Camera Scan</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center pb-3">
-                <CardDescription className="text-sm mb-2">
-                  Launch the camera to scan driver's licenses with automatic barcode detection
-                </CardDescription>
-                <Button size="sm" data-testid="button-start-scan">
-                  Open Camera Scanner
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
-
         {/* Hello World Demo Section */}
         <Card className="mb-4">
           <CardHeader className="py-3">
