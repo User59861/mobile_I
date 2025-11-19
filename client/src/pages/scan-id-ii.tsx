@@ -42,12 +42,14 @@ export default function ScanIdII() {
   const demoCameraEnhancerRef = useRef<CameraEnhancer | null>(null);
   const demoRouterRef = useRef<CaptureVisionRouter | null>(null);
 
-  // Hello World Demo 2 state
+  // Hello World Demo 2 state - Dynamsoft II
   const [showDemo2, setShowDemo2] = useState(false);
   const [demo2Error, setDemo2Error] = useState<string>("");
   const [isSavingDemo2, setIsSavingDemo2] = useState(false);
-  const demo2VideoRef = useRef<HTMLVideoElement>(null);
-  const demo2StreamRef = useRef<MediaStream | null>(null);
+  const demo2ContainerRef = useRef<HTMLDivElement>(null);
+  const demo2CameraViewRef = useRef<CameraView | null>(null);
+  const demo2CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
+  const demo2RouterRef = useRef<CaptureVisionRouter | null>(null);
 
   // Hello World Demo 3 state
   const [showDemo3, setShowDemo3] = useState(false);
@@ -446,57 +448,89 @@ export default function ScanIdII() {
     setShowFlash(false);
   };
 
-  // Handle Hello World Demo 2 initialization and cleanup
+  // Handle Hello World Demo 2 initialization and cleanup - Dynamsoft II
   useEffect(() => {
     if (!showDemo2) return;
     let isDestroyed = false;
     const init = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: 'environment', width: 1920, height: 1080 } 
-        });
-        if (isDestroyed) {
-          stream.getTracks().forEach(track => track.stop());
-          return;
+        // Initialize Dynamsoft license
+        await initLicense();
+        if (isDestroyed) return;
+
+        // Create CameraView
+        if (!demo2CameraViewRef.current && demo2ContainerRef.current) {
+          demo2CameraViewRef.current = await CameraView.createInstance(demo2ContainerRef.current);
+          await new Promise(resolve => setTimeout(resolve, 500));
         }
-        demo2StreamRef.current = stream;
-        if (demo2VideoRef.current) {
-          demo2VideoRef.current.srcObject = stream;
-          await demo2VideoRef.current.play();
+        if (isDestroyed) return;
+
+        // Create CameraEnhancer
+        if (!demo2CameraEnhancerRef.current && demo2CameraViewRef.current) {
+          demo2CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo2CameraViewRef.current);
+          try {
+            await demo2CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
+            console.log("[Demo2] Dynamsoft resolution set to 1920x1080");
+          } catch (e) {
+            console.log("[Demo2] Resolution setting not supported, using default");
+          }
         }
+        if (isDestroyed) return;
+
+        // Create CaptureVisionRouter
+        if (!demo2RouterRef.current) {
+          demo2RouterRef.current = await CaptureVisionRouter.createInstance();
+        }
+        if (isDestroyed || !demo2CameraEnhancerRef.current || !demo2RouterRef.current) return;
+
+        // Set camera as input
+        demo2RouterRef.current.setInput(demo2CameraEnhancerRef.current);
+
+        // Open camera
+        await demo2CameraEnhancerRef.current.open();
+        
+        // Start capturing
+        await demo2RouterRef.current.startCapturing("ReadBarcodes_Balance");
+
+        if (isDestroyed) return;
+
+        // Auto-capture after 2 seconds
         setTimeout(async () => {
-          if (isDestroyed || !demo2VideoRef.current) return;
-          const canvas = document.createElement('canvas');
-          canvas.width = demo2VideoRef.current.videoWidth;
-          canvas.height = demo2VideoRef.current.videoHeight;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(demo2VideoRef.current, 0, 0);
-            const imageData = canvas.toDataURL('image/jpeg');
-            try {
-              setIsSavingDemo2(true);
-              const imageUrl = await uploadScanImage(imageData);
-              const response = await fetch('/api/scans', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  scanId: `demo2-${Date.now()}`,
-                  useCase: 'hello-world-demo-2',
-                  imageUrl: imageUrl,
-                  timestamp: new Date().toISOString(),
-                }),
-              });
-              if (response.ok) {
-                toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
-                queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-                setShowDemo2(false);
-              }
-            } catch (error) {
-              console.error('Error saving scan:', error);
-              toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
-            } finally {
-              setIsSavingDemo2(false);
+          if (isDestroyed || !demo2CameraEnhancerRef.current) return;
+          
+          const dceFrame = demo2CameraEnhancerRef.current.fetchImage();
+          if (!dceFrame) {
+            console.error("[Demo2] Failed to fetch image from camera");
+            setDemo2Error("Failed to capture image");
+            return;
+          }
+          
+          const canvas = dceFrame.toCanvas();
+          const imageData = canvas.toDataURL('image/jpeg');
+          
+          try {
+            setIsSavingDemo2(true);
+            const imageUrl = await uploadScanImage(imageData);
+            const response = await fetch('/api/scans', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                scanId: `demo2-${Date.now()}`,
+                useCase: 'hello-world-demo-2',
+                imageUrl: imageUrl,
+                timestamp: new Date().toISOString(),
+              }),
+            });
+            if (response.ok) {
+              toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
+              queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+              setShowDemo2(false);
             }
+          } catch (error) {
+            console.error('Error saving scan:', error);
+            toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
+          } finally {
+            setIsSavingDemo2(false);
           }
         }, 2000);
       } catch (ex: any) {
@@ -508,9 +542,35 @@ export default function ScanIdII() {
     init();
     return () => {
       isDestroyed = true;
-      if (demo2StreamRef.current) {
-        demo2StreamRef.current.getTracks().forEach(track => track.stop());
-        demo2StreamRef.current = null;
+      
+      // Clean up Dynamsoft resources
+      try {
+        if (demo2RouterRef.current) {
+          demo2RouterRef.current.stopCapturing();
+          demo2RouterRef.current.dispose();
+          demo2RouterRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo2] Error stopping router:", e);
+      }
+
+      try {
+        if (demo2CameraEnhancerRef.current) {
+          demo2CameraEnhancerRef.current.close();
+          demo2CameraEnhancerRef.current.dispose();
+          demo2CameraEnhancerRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo2] Error closing camera enhancer:", e);
+      }
+
+      try {
+        if (demo2CameraViewRef.current) {
+          demo2CameraViewRef.current.dispose();
+          demo2CameraViewRef.current = null;
+        }
+      } catch (e) {
+        console.error("[Demo2] Error disposing camera view:", e);
       }
     };
   }, [showDemo2, toast]);
@@ -1020,8 +1080,8 @@ export default function ScanIdII() {
                 <div className="text-sm text-destructive p-3 bg-destructive/10 rounded-md">{demo2Error}</div>
               ) : (
                 <div className="relative w-full rounded-md overflow-hidden bg-black" style={{ height: '400px' }}>
-                  <video ref={demo2VideoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="demo2-video" />
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded">
+                  <div ref={demo2ContainerRef} className="dce-video-container" data-testid="demo2-camera-view"></div>
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black/50 px-3 py-1 rounded z-10">
                     {isSavingDemo2 ? 'Saving...' : 'Focusing...'}
                   </div>
                 </div>
