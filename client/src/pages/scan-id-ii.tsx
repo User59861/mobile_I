@@ -897,7 +897,7 @@ export default function ScanIdII() {
               {/* Dynamsoft Camera Container */}
               <div
                 ref={demoContainerRef}
-                className="absolute inset-0 w-full h-full"
+                className="dce-video-container"
                 data-testid="demo-camera-view"
               ></div>
               
