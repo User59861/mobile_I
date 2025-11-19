@@ -15,6 +15,7 @@ import { initLicense } from "@/lib/barcode";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { uploadScanImage } from "@/lib/imageUpload";
 
 export default function ScanIdII() {
   const { toast } = useToast();
@@ -303,13 +304,17 @@ export default function ScanIdII() {
             // Save to database
             try {
               setIsSavingDemo(true);
+              
+              // Upload image to object storage
+              const imageUrl = await uploadScanImage(imageData);
+              
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo1-${Date.now()}`,
                   useCase: 'hello-world-demo-1',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
@@ -383,13 +388,14 @@ export default function ScanIdII() {
             const imageData = canvas.toDataURL('image/jpeg');
             try {
               setIsSavingDemo2(true);
+              const imageUrl = await uploadScanImage(imageData);
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo2-${Date.now()}`,
                   useCase: 'hello-world-demo-2',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
@@ -453,13 +459,14 @@ export default function ScanIdII() {
             const imageData = canvas.toDataURL('image/jpeg');
             try {
               setIsSavingDemo3(true);
+              const imageUrl = await uploadScanImage(imageData);
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo3-${Date.now()}`,
                   useCase: 'hello-world-demo-3',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
@@ -515,13 +522,14 @@ export default function ScanIdII() {
             const imageData = canvas.toDataURL('image/jpeg');
             try {
               setIsSavingDemo4(true);
+              const imageUrl = await uploadScanImage(imageData);
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo4-${Date.now()}`,
                   useCase: 'hello-world-demo-4',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
@@ -572,13 +580,14 @@ export default function ScanIdII() {
             const imageData = canvas.toDataURL('image/jpeg');
             try {
               setIsSavingDemo5(true);
+              const imageUrl = await uploadScanImage(imageData);
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo5-${Date.now()}`,
                   useCase: 'hello-world-demo-5',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
@@ -629,13 +638,14 @@ export default function ScanIdII() {
             const imageData = canvas.toDataURL('image/jpeg');
             try {
               setIsSavingDemo6(true);
+              const imageUrl = await uploadScanImage(imageData);
               const response = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   scanId: `demo6-${Date.now()}`,
                   useCase: 'hello-world-demo-6',
-                  imageDataUrl: imageData,
+                  imageUrl: imageUrl,
                   timestamp: new Date().toISOString(),
                 }),
               });
