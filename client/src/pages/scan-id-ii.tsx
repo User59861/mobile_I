@@ -121,13 +121,11 @@ export default function ScanIdII() {
   const [showDemo13, setShowDemo13] = useState(false);
   const [demo13Error, setDemo13Error] = useState<string>("");
   const [isSavingDemo13, setIsSavingDemo13] = useState(false);
-  const [demo13Countdown, setDemo13Countdown] = useState<number>(3);
-  const demo13ContainerRef = useRef<HTMLDivElement>(null);
-  const demo13CameraViewRef = useRef<CameraView | null>(null);
-  const demo13CameraEnhancerRef = useRef<CameraEnhancer | null>(null);
-  const demo13RouterRef = useRef<CaptureVisionRouter | null>(null);
-  const demo13CaptureTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const demo13CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [demo13ScanStatus, setDemo13ScanStatus] = useState<string>("Initializing camera...");
+  const demo13VideoRef = useRef<HTMLVideoElement>(null);
+  const demo13CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo13StreamRef = useRef<MediaStream | null>(null);
+  const demo13ScanningRef = useRef<boolean>(false);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -1304,170 +1302,186 @@ export default function ScanIdII() {
     };
   }, [showDemo12, toast]);
 
-  // Handle Hello World Demo 13 initialization and cleanup
+  // Handle Hello World Demo 13 - ZXing PDF417 Continuous Scanning (iOS 16 Optimized)
   useEffect(() => {
     if (!showDemo13) return;
-    let isDestroyed = false;
-    let hasCaptured = false;
+    
+    let stopped = false;
+    demo13ScanningRef.current = true;
 
-    const captureImage = async () => {
-      if (isDestroyed || hasCaptured || !demo13CameraEnhancerRef.current) return;
-      hasCaptured = true;
-
+    const startScanning = async () => {
       try {
-        setIsSavingDemo13(true);
+        setDemo13ScanStatus("Requesting camera access...");
         
-        const frame = await demo13CameraEnhancerRef.current.fetchImage();
-        const canvas = frame.toCanvas();
-        const imageData = canvas.toDataURL('image/jpeg');
-        
-        const imagePath = await uploadScanImage(imageData);
-        const response = await fetch('/api/scans', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            scanId: `demo13-${Date.now()}`,
-            useCase: 'hello-world-demo-13',
-            imageUrl: imagePath,
-            timestamp: new Date().toISOString(),
-          }),
-        });
+        // Optimal constraints for PDF417 on iOS 16
+        const pdf417VideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
 
-        if (response.ok) {
-          toast({ title: "Image captured!", description: "Saved to Recent Scanned Images" });
-          queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-          setShowDemo13(false);
-        } else {
-          throw new Error('Failed to save scan');
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+        } catch (err) {
+          console.warn('[Demo13] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
         }
-      } catch (error) {
-        console.error('[Demo13] Error capturing/saving image:', error);
-        toast({ title: "Error", description: "Failed to save image", variant: "destructive" });
-      } finally {
-        setIsSavingDemo13(false);
+
+        demo13StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        console.log('[Demo13] Camera settings:', settings);
+
+        if (!demo13VideoRef.current || !demo13CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo13VideoRef.current;
+        const canvas = demo13CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo13ScanStatus("Scanning for PDF417 barcode...");
+
+        // Import ZXing PDF417 reader
+        const { BrowserPDF417Reader } = await import('@zxing/browser');
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+
+        // Continuous scanning loop
+        const scanLoop = async () => {
+          if (stopped || !demo13ScanningRef.current) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              canvas.width = w;
+              canvas.height = h;
+              ctx.drawImage(video, 0, 0, w, h);
+
+              try {
+                // Convert canvas to data URL for ZXing decoding
+                const dataUrl = canvas.toDataURL('image/png');
+                const result = await reader.decodeFromImageUrl(dataUrl);
+
+                if (result && result.getText) {
+                  const barcodeText = result.getText();
+                  console.log('[Demo13] PDF417 decoded:', barcodeText);
+                  
+                  stopped = true;
+                  demo13ScanningRef.current = false;
+                  setDemo13ScanStatus("Barcode found! Saving...");
+                  
+                  // Stop camera stream
+                  if (demo13StreamRef.current) {
+                    demo13StreamRef.current.getTracks().forEach(t => t.stop());
+                  }
+
+                  // Save image and barcode result
+                  try {
+                    setIsSavingDemo13(true);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg');
+                    const imagePath = await uploadScanImage(imageDataUrl);
+                    
+                    const response = await fetch('/api/scans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        scanId: `demo13-${Date.now()}`,
+                        useCase: 'hello-world-demo-13-zxing',
+                        imageUrl: imagePath,
+                        rawText: barcodeText,
+                        timestamp: new Date().toISOString(),
+                      }),
+                    });
+
+                    if (response.ok) {
+                      toast({ 
+                        title: "PDF417 Barcode Scanned!", 
+                        description: `Found ${barcodeText.length} characters` 
+                      });
+                      queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                      setShowDemo13(false);
+                    } else {
+                      throw new Error('Failed to save scan');
+                    }
+                  } catch (saveError) {
+                    console.error('[Demo13] Error saving:', saveError);
+                    toast({ 
+                      title: "Error", 
+                      description: "Failed to save scan result", 
+                      variant: "destructive" 
+                    });
+                  } finally {
+                    setIsSavingDemo13(false);
+                  }
+                  
+                  return;
+                }
+              } catch (e) {
+                // ZXing throws when no barcode found - continue scanning
+              }
+            }
+          }
+
+          // Continue scanning
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+        // Timeout safeguard (30 seconds)
+        setTimeout(() => {
+          if (!stopped && demo13ScanningRef.current) {
+            stopped = true;
+            demo13ScanningRef.current = false;
+            if (demo13StreamRef.current) {
+              demo13StreamRef.current.getTracks().forEach(t => t.stop());
+            }
+            setDemo13Error('Scan timeout - no PDF417 barcode found in 30 seconds');
+          }
+        }, 30000);
+
+      } catch (error: any) {
+        console.error('[Demo13] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo13Error(errMsg);
       }
     };
 
-    const init = async () => {
-      try {
-        await initLicense();
-
-        if (!demo13CameraViewRef.current && demo13ContainerRef.current) {
-          demo13CameraViewRef.current = await CameraView.createInstance(demo13ContainerRef.current);
-          await new Promise(resolve => setTimeout(resolve, 500));
-        }
-
-        if (!demo13CameraEnhancerRef.current && demo13CameraViewRef.current) {
-          demo13CameraEnhancerRef.current = await CameraEnhancer.createInstance(demo13CameraViewRef.current);
-          
-          try {
-            await demo13CameraEnhancerRef.current.setResolution({ width: 3840, height: 2160 });
-            console.log("[Demo13] Dynamsoft resolution set to 4K (3840x2160)");
-          } catch (e) {
-            console.log("[Demo13] 4K resolution not supported, trying Full HD...");
-            try {
-              await demo13CameraEnhancerRef.current.setResolution({ width: 1920, height: 1080 });
-              console.log("[Demo13] Dynamsoft resolution set to Full HD (1920x1080)");
-            } catch (e2) {
-              console.log("[Demo13] Resolution setting not supported, using camera default");
-            }
-          }
-
-          demo13CameraEnhancerRef.current.setScanRegion({
-            x: 5,
-            y: 30,
-            width: 90,
-            height: 40,
-            isMeasuredInPercentage: true
-          });
-        }
-
-        if (!demo13RouterRef.current) {
-          demo13RouterRef.current = await CaptureVisionRouter.createInstance();
-          if (demo13CameraEnhancerRef.current) {
-            demo13RouterRef.current.setInput(demo13CameraEnhancerRef.current);
-          }
-        }
-
-        if (demo13CameraEnhancerRef.current) {
-          await demo13CameraEnhancerRef.current.open();
-        }
-
-        // Start countdown from 3
-        setDemo13Countdown(3);
-        
-        // Update countdown every second
-        let currentCount = 3;
-        demo13CountdownIntervalRef.current = setInterval(() => {
-          currentCount--;
-          setDemo13Countdown(currentCount);
-          
-          if (currentCount <= 0) {
-            if (demo13CountdownIntervalRef.current) {
-              clearInterval(demo13CountdownIntervalRef.current);
-              demo13CountdownIntervalRef.current = null;
-            }
-            if (!hasCaptured) {
-              console.log('[Demo13] Countdown complete, capturing image');
-              captureImage();
-            }
-          }
-        }, 1000);
-
-      } catch (ex: any) {
-        if (!isDestroyed) {
-          const errMsg = ex?.message || ex?.toString() || 'Failed to initialize camera';
-          console.error('[Demo13] Initialization error:', errMsg, ex);
-          setDemo13Error(errMsg);
-        }
-      }
-    };
-
-    init();
+    startScanning();
 
     return () => {
-      isDestroyed = true;
+      stopped = true;
+      demo13ScanningRef.current = false;
       
-      if (demo13CaptureTimerRef.current) {
-        clearTimeout(demo13CaptureTimerRef.current);
-        demo13CaptureTimerRef.current = null;
-      }
-
-      if (demo13CountdownIntervalRef.current) {
-        clearInterval(demo13CountdownIntervalRef.current);
-        demo13CountdownIntervalRef.current = null;
-      }
-
-      try {
-        if (demo13RouterRef.current) {
-          demo13RouterRef.current.dispose();
-          demo13RouterRef.current = null;
-        }
-      } catch (e) {
-        console.error("Error disposing Demo13 router:", e);
-      }
-
-      try {
-        if (demo13CameraEnhancerRef.current) {
-          demo13CameraEnhancerRef.current.close();
-          demo13CameraEnhancerRef.current.dispose();
-          demo13CameraEnhancerRef.current = null;
-        }
-      } catch (e) {
-        console.error("Error closing Demo13 camera enhancer:", e);
-      }
-
-      try {
-        if (demo13CameraViewRef.current) {
-          demo13CameraViewRef.current.dispose();
-          demo13CameraViewRef.current = null;
-        }
-      } catch (e) {
-        console.error("Error disposing Demo13 camera view:", e);
+      if (demo13StreamRef.current) {
+        demo13StreamRef.current.getTracks().forEach(track => track.stop());
+        demo13StreamRef.current = null;
       }
       
-      // Reset countdown for next time
-      setDemo13Countdown(3);
+      setDemo13ScanStatus("Initializing camera...");
     };
   }, [showDemo13, toast]);
 
@@ -1803,7 +1817,6 @@ export default function ScanIdII() {
   const toggleDemo13 = () => { 
     setShowDemo13(!showDemo13); 
     setDemo13Error(""); 
-    setDemo13Countdown(3);
   };
 
   // ZXing PDF417 Decode Function
@@ -2643,7 +2656,7 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* Hello World Demo 13 Section - Auto-Capture with Countdown */}
+        {/* Hello World Demo 13 Section - ZXing PDF417 Continuous Scanning (iOS 16 Optimized) */}
         {!showDemo13 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
@@ -2660,87 +2673,90 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                3-second countdown with auto-capture (4K resolution with orange guide lines)
+                ZXing PDF417 continuous scanning (iOS 16 optimized, 1920×1080 @ 30fps)
               </CardDescription>
             </CardHeader>
           </Card>
         ) : (
-          <div className="fixed inset-0 z-50">
-            <div 
-              className="absolute inset-0 bg-black"
-              data-testid="demo13-dynamsoft-container"
-            >
-              {/* Dynamsoft Camera Container */}
-              <div
-                ref={demo13ContainerRef}
-                className="dce-video-container"
-                data-testid="demo13-camera-view"
-              ></div>
-              
-              {/* Top Controls Overlay */}
-              <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/60 to-transparent p-4">
-                <div className="flex items-center gap-3">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="text-white hover:bg-white/20" 
-                    data-testid="button-demo13-back"
-                    onClick={toggleDemo13}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <div className="text-white">
-                    <h1 className="text-lg font-bold">Hello World Demo 13</h1>
-                    <p className="text-xs text-white/80">Auto-Capture with Countdown</p>
-                  </div>
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo13VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo13-video"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo13CanvasRef}
+              className="hidden"
+              data-testid="demo13-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-white hover:bg-white/20" 
+                  data-testid="button-demo13-back"
+                  onClick={toggleDemo13}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Hello World Demo 13</h1>
+                  <p className="text-xs text-white/80">ZXing PDF417 Scanner (iOS 16)</p>
                 </div>
               </div>
+            </div>
 
-              {/* Center Status Overlay */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
-                {isSavingDemo13 ? (
-                  <>
-                    <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
-                    <div className="text-center px-4">
-                      <p className="text-xl font-semibold mb-2 text-white">Saving Image...</p>
-                      <p className="text-sm text-white/80">Please wait</p>
-                    </div>
-                  </>
-                ) : demo13Countdown > 0 ? (
-                  <>
-                    <div className="text-center">
-                      <div 
-                        className="text-9xl font-bold text-white drop-shadow-2xl animate-pulse"
-                        data-testid="demo13-countdown"
-                      >
-                        {demo13Countdown}
+            {/* Center Status Overlay */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+              {isSavingDemo13 ? (
+                <>
+                  <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                  <div className="text-center px-4">
+                    <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                    <p className="text-sm text-white/80">Please wait</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="bg-black/50 backdrop-blur-sm rounded-lg p-6 max-w-md mx-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Camera className="h-8 w-8 text-white/80 animate-pulse" />
+                      <div>
+                        <p className="text-lg font-semibold text-white">{demo13ScanStatus}</p>
+                        <p className="text-xs text-white/70">Position barcode in view</p>
                       </div>
-                      <p className="text-lg text-white/90 mt-4">Get ready...</p>
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <Camera className="h-20 w-20 text-white/60" />
-                    <div className="text-center px-4">
-                      <p className="text-xl font-semibold mb-2 text-white">Capturing...</p>
+                    <div className="text-xs text-white/60">
+                      • 1920×1080 resolution @ 30fps<br/>
+                      • Continuous frame scanning<br/>
+                      • Optimized for iOS 16
                     </div>
-                  </>
-                )}
-              </div>
-
-              {/* Error Overlay */}
-              {demo13Error && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
-                  <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
-                    <h3 className="text-lg font-semibold mb-2">Error</h3>
-                    <p className="text-sm mb-4">{demo13Error}</p>
-                    <Button onClick={toggleDemo13} variant="destructive">
-                      Close
-                    </Button>
                   </div>
-                </div>
+                </>
               )}
             </div>
+
+            {/* Error Overlay */}
+            {demo13Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo13Error}</p>
+                  <Button onClick={toggleDemo13} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -1,0 +1,170 @@
+On iOS 16, “the best command” is really:
+
+Call getUserMedia with your optimal constraints, and
+
+Feed the resulting video frames into zxing-js (PDF417-only) and stop when you get a hit.
+
+Here’s a full, concrete example wired for your constraint block and zxing-js.
+
+1. Constraints tuned for PDF417 on iOS 16
+
+Take your JSON and turn it into a getUserMedia constraints object, with a sane fallback if that deviceId can’t be used:
+
+const pdf417VideoConstraints = {
+  audio: false,
+  video: {
+    width: {
+      ideal: 1920,
+      max: 1920
+    },
+    height: {
+      ideal: 1080,
+      max: 1080
+    },
+    aspectRatio: {
+      ideal: 1920 / 1080 // 1.777777...
+    },
+    frameRate: {
+      ideal: 30
+    },
+
+    // Your known-good camera:
+    deviceId: {
+      exact: "D2327E73485BABD74FAA45AD19E34ECB0D55E99D"
+    },
+
+    // Fallback so we still get the back camera even if deviceId is rejected
+    facingMode: { ideal: "environment" }
+  }
+};
+
+
+iOS 16 will honor what it can and silently ignore the rest. getSettings() will tell you what actually got applied.
+
+2. Wiring this to zxing-js (PDF417 only)
+
+Assuming you’re using the browser package (ES modules):
+
+import { BrowserPDF417Reader } from '@zxing/browser';
+// If you only have BrowserMultiFormatReader available, you can use that instead.
+
+
+HTML (minimal):
+
+<video id="video" playsinline style="width: 100%; height: auto;"></video>
+<canvas id="canvas" style="display:none;"></canvas>
+
+
+JS:
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+
+async function startPdf417Scan() {
+  let stream;
+
+  try {
+    // 1. Start camera with your optimal constraints
+    stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+  } catch (err) {
+    console.warn('Failed with deviceId, retrying without it:', err);
+
+    // Fallback: drop deviceId, keep everything else
+    const fallbackConstraints = {
+      audio: false,
+      video: {
+        width: { ideal: 1920, max: 1920 },
+        height: { ideal: 1080, max: 1080 },
+        aspectRatio: { ideal: 1920 / 1080 },
+        frameRate: { ideal: 30 },
+        facingMode: { ideal: 'environment' }
+      }
+    };
+
+    stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+  }
+
+  const [track] = stream.getVideoTracks();
+  console.log('Actual camera settings used:', track.getSettings());
+
+  video.srcObject = stream;
+  await video.play();
+
+  // 2. Set up zxing PDF417 reader
+  const reader = new BrowserPDF417Reader();
+
+  // 3. Loop: grab frames and try to decode PDF417
+  const ctx = canvas.getContext('2d');
+
+  return new Promise((resolve, reject) => {
+    let stopped = false;
+
+    async function scanLoop() {
+      if (stopped) return;
+
+      // Wait until video metadata is ready (dimensions known)
+      if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+
+        if (w > 0 && h > 0) {
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(video, 0, 0, w, h);
+
+          try {
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const result = await reader.decodeFromImageData(imageData);
+
+            // If decode succeeds, we’re done
+            if (result && result.getText) {
+              const text = result.getText();
+              console.log('PDF417 decoded:', text);
+
+              stopped = true;
+              stream.getTracks().forEach(t => t.stop());
+              resolve({ text, result });
+              return;
+            }
+          } catch (e) {
+            // zxing throws while scanning if no code is found – ignore and keep looping
+          }
+        }
+      }
+
+      // Try again on next animation frame
+      requestAnimationFrame(scanLoop);
+    }
+
+    scanLoop();
+
+    // Optional: add a timeout safeguard
+    setTimeout(() => {
+      if (!stopped) {
+        stopped = true;
+        stream.getTracks().forEach(t => t.stop());
+        reject(new Error('PDF417 scan timed out'));
+      }
+    }, 30000); // 30 seconds
+  });
+}
+
+// Example usage:
+startPdf417Scan()
+  .then(({ text }) => {
+    console.log('Final PDF417 result:', text);
+    // Do something with the decoded data
+  })
+  .catch(err => {
+    console.error('Scanning failed:', err);
+  });
+
+Why this is “best possible” on iOS 16
+
+You push your optimal constraints (1920×1080, 30fps, aspect ratio, specific deviceId, back camera).
+
+You let iOS ignore what it can’t do, but you can inspect getSettings() to see reality.
+
+You restrict zxing to PDF417 (via BrowserPDF417Reader), so it’s not wasting time on other formats.
+
+You scan continuously from a live video feed, which is how you get usable performance on iOS WebView/Safari.
