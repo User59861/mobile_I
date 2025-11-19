@@ -573,7 +573,7 @@ export default function ScanIdII() {
         <Card className="mb-4">
           <CardHeader className="py-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Hello World Demo</CardTitle>
+              <CardTitle className="text-base">Hello World Demo 1</CardTitle>
               <Button 
                 onClick={toggleHelloWorldDemo} 
                 variant={showHelloWorldDemo ? "destructive" : "default"}
