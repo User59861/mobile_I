@@ -353,6 +353,12 @@ export class DbStorage implements IStorage {
     return device;
   }
   
+  async getIndividualDeviceById(id: number): Promise<IndividualDevice | undefined> {
+    const [device] = await db.select().from(individualDevices)
+      .where(eq(individualDevices.id, id));
+    return device;
+  }
+  
   async getAllIndividualDevices(limit: number = 100): Promise<any[]> {
     // Join with trackedDeviceTypes to include user agent and device metadata
     const results = await db
