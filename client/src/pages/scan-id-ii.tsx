@@ -1612,11 +1612,11 @@ export default function ScanIdII() {
             </div>
           ) : recentScans?.scans && Array.isArray(recentScans.scans) && recentScans.scans.length > 0 ? (
             <Card className="overflow-hidden">
-              <div className="max-h-[420px] overflow-y-auto" data-testid="scans-container">
-                {recentScans.scans.map((scan: any, index: number) => (
+              <div data-testid="scans-container">
+                {recentScans.scans.slice(0, 2).map((scan: any, index: number) => (
                   <div 
                     key={scan.id} 
-                    className={`flex gap-3 p-3 hover-elevate ${index !== recentScans.scans.length - 1 ? 'border-b' : ''}`}
+                    className={`flex gap-3 p-3 hover-elevate ${index === 0 ? 'border-b' : ''}`}
                     data-testid={`scan-item-${scan.id}`}
                   >
                     {/* Thumbnail */}
