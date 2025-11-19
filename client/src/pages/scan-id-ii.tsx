@@ -283,38 +283,39 @@ export default function ScanIdII() {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const videoInputs = devices.filter(d => d.kind === 'videoinput');
       
-      if (videoInputs.length === 0) {
-        console.log("[DeviceConfig] No cameras found, skipping capabilities collection");
-        return;
-      }
-      
-      // Collect capabilities for all cameras
+      // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
       
-      for (const camera of videoInputs) {
-        try {
-          const capabilities = await discoverCameraCapabilities(camera.deviceId);
-          allCameraCapabilities.push(capabilities);
-          console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
-        } catch (err) {
-          console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+      if (videoInputs.length > 0) {
+        for (const camera of videoInputs) {
+          try {
+            const capabilities = await discoverCameraCapabilities(camera.deviceId);
+            allCameraCapabilities.push(capabilities);
+            console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
+          } catch (err) {
+            console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+          }
         }
-      }
-      
-      if (allCameraCapabilities.length === 0) {
-        console.log("[DeviceConfig] No camera capabilities collected");
-        return;
+      } else {
+        console.log("[DeviceConfig] No cameras found, will create device type without camera capabilities");
       }
       
       // Sanitize capabilities by removing deviceId (unique identifier)
       // Label and all other capability features are retained for device type fingerprinting
       const sanitizedCapabilities = allCameraCapabilities.map(cap => sanitizeCameraCapabilities(cap));
       
-      // Use the first camera's capabilities to generate optimal constraints
-      const optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
+      // Generate optimal constraints if cameras are available
+      let optimalConstraints: any = null;
+      let sanitizedOptimalConstraints: any = null;
       
-      console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
-      console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
+      if (allCameraCapabilities.length > 0) {
+        optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
+        sanitizedOptimalConstraints = sanitizeOptimalConstraints(optimalConstraints);
+        console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
+        console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
+      } else {
+        console.log(`[DeviceConfig] No camera capabilities to sanitize (cameraCount=${cameraCount})`);
+      }
       
       // IMPORTANT: Regenerate device type fingerprint WITH camera capabilities included
       // This ensures devices with different camera capabilities get different device type IDs
@@ -325,9 +326,6 @@ export default function ScanIdII() {
       console.log(`[DeviceConfig] Regenerated device type fingerprint with capabilities`);
       console.log(`[DeviceConfig] Old fingerprint: ${deviceTypeFingerprintHash.substring(0, 16)}...`);
       console.log(`[DeviceConfig] New fingerprint: ${updatedDeviceTypeFingerprintHash.substring(0, 16)}...`);
-      
-      // Sanitize optimal constraints by removing deviceId (for device type storage)
-      const sanitizedOptimalConstraints = sanitizeOptimalConstraints(optimalConstraints);
       
       // Send to backend (with sanitized capabilities AND sanitized optimal constraints)
       const updateResponse = await fetch('/api/devices', {
@@ -347,27 +345,29 @@ export default function ScanIdII() {
       });
       
       if (updateResponse.ok) {
-        console.log("[DeviceConfig] Device type camera capabilities successfully sent to backend (sanitized)");
+        console.log("[DeviceConfig] Device type created/updated successfully");
       } else {
-        console.warn("[DeviceConfig] Failed to send device type camera capabilities:", await updateResponse.text());
+        console.warn("[DeviceConfig] Failed to create/update device type:", await updateResponse.text());
       }
       
-      // ALSO send FULL camera capabilities (including deviceId) to individual device
-      console.log("[DeviceConfig] Sending full camera capabilities to individual device");
-      const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          deviceFingerprintHash,
-          cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
-          optimalConstraints,
-        }),
-      });
-      
-      if (individualDeviceResponse.ok) {
-        console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
-      } else {
-        console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
+      // ALSO send FULL camera capabilities (including deviceId) to individual device (if any cameras were found)
+      if (allCameraCapabilities.length > 0) {
+        console.log("[DeviceConfig] Sending full camera capabilities to individual device");
+        const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceFingerprintHash,
+            cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
+            optimalConstraints,
+          }),
+        });
+        
+        if (individualDeviceResponse.ok) {
+          console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
+        } else {
+          console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
+        }
       }
     } catch (error) {
       console.error("[DeviceConfig] Error in camera capabilities collection:", error);
