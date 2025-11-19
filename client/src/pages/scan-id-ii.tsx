@@ -12,6 +12,7 @@ import {
   MultiFrameResultCrossFilter
 } from "dynamsoft-barcode-reader-bundle";
 import { initLicense } from "@/lib/barcode";
+import { useQuery } from "@tanstack/react-query";
 
 export default function ScanIdII() {
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
@@ -69,6 +70,12 @@ export default function ScanIdII() {
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+  // Fetch recent scans
+  const { data: recentScans, isLoading: scansLoading } = useQuery({
+    queryKey: ['/api/scans'],
+    enabled: authCheckComplete,
+  });
 
   const handleDeviceConfig = async () => {
     try {
@@ -546,6 +553,49 @@ export default function ScanIdII() {
           <p className="text-sm text-muted-foreground max-w-2xl mx-auto">
             Enhanced scanning experience with improved autofocus, Device Type 422 support, and advanced camera configuration options.
           </p>
+        </div>
+
+        {/* Recent Scanned Images Section */}
+        <div className="mb-4">
+          <h3 className="text-lg font-semibold mb-3">Recent Scanned Images</h3>
+          {scansLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : recentScans && Array.isArray(recentScans) && recentScans.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {recentScans.slice(0, 6).map((scan: any) => (
+                <Card key={scan.id} className="overflow-hidden" data-testid={`card-scan-${scan.id}`}>
+                  {(scan.imageDataUrl || scan.imageUrl) && (
+                    <div className="aspect-video bg-muted relative">
+                      <img 
+                        src={scan.imageDataUrl || scan.imageUrl} 
+                        alt={`Scan ${scan.scanId}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <CardContent className="p-3">
+                    <div className="text-xs text-muted-foreground mb-1">
+                      {new Date(scan.timestamp).toLocaleString()}
+                    </div>
+                    <div className="text-sm font-medium capitalize">
+                      {scan.useCase?.replace('-', ' ')}
+                    </div>
+                    {scan.parsedFields?.firstName && scan.parsedFields?.lastName && (
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {scan.parsedFields.firstName} {scan.parsedFields.lastName}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card className="p-6 text-center">
+              <p className="text-sm text-muted-foreground">No scans yet. Start by using one of the demo scanners below.</p>
+            </Card>
+          )}
         </div>
 
         {/* Hello World Demo Section */}
