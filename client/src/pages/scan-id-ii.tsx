@@ -727,11 +727,18 @@ export default function ScanIdII() {
                     </div>
                   )}
                   <CardContent className="p-3">
-                    <div className="text-xs text-muted-foreground mb-1">
-                      {new Date(scan.timestamp).toLocaleString()}
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(scan.timestamp).toLocaleString()}
+                      </div>
+                      {scan.useCase?.startsWith('hello-world-demo-') && (
+                        <div className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded">
+                          Demo {scan.useCase.replace('hello-world-demo-', '')}
+                        </div>
+                      )}
                     </div>
                     <div className="text-sm font-medium capitalize">
-                      {scan.useCase?.replace('-', ' ')}
+                      {scan.useCase?.replace(/-/g, ' ')}
                     </div>
                     {scan.parsedFields?.firstName && scan.parsedFields?.lastName && (
                       <div className="text-xs text-muted-foreground mt-1">
