@@ -203,8 +203,13 @@ export default function ScanIdII() {
           const data = await response.json();
           
           if (data.isAuthenticated && data.deviceInfo) {
-            console.log("[ScanIdII] Device authenticated:", data.deviceInfo);
-            setDeviceInfo(data.deviceInfo);
+            // Combine deviceId with deviceInfo (same pattern as authenticate flow)
+            const combinedDeviceInfo = {
+              ...data.deviceInfo,
+              deviceId: data.deviceId,
+            };
+            console.log("[ScanIdII] Device authenticated:", combinedDeviceInfo);
+            setDeviceInfo(combinedDeviceInfo);
             setIsRegistered(true);
           } else {
             console.log("[ScanIdII] Device not authenticated, auto-starting device configuration");
