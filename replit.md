@@ -6,6 +6,28 @@ This project is a React-based web application providing a versatile menu system 
 
 ## Recent Changes
 
+### HW - Demo 16 Android Optimization (November 20, 2025)
+Enhanced Demo 16 with hardcoded Android-specific camera constraints for optimal PDF417 scanning:
+- **Device Detection**: Automatically detects Android devices via user agent
+- **Hardcoded Constraints**: 1920×1080 @ 30fps with back camera (facingMode: 'environment')
+- **Advanced Camera Features**: Applies hardcoded settings after stream initialization:
+  - **Zoom**: Fixed 1.5x zoom for better barcode legibility
+  - **Continuous Focus**: `focusMode: 'continuous'` for automatic focus tracking
+  - **Continuous Exposure**: `exposureMode: 'continuous'` for dynamic lighting adaptation
+  - **Continuous White Balance**: `whiteBalanceMode: 'continuous'` for accurate color
+  - **Torch**: Enabled by default for low-light performance
+- **Fallback Handling**: Individual constraint retry if batch application fails
+- **Status Updates**: Shows "Camera enhanced (zoom + focus + torch)..." and "Scanning (Android optimized)..." messages
+- **Non-Android Devices**: Skip Android enhancements, use standard scanning flow
+- **Dialog Accessibility**: Fixed DialogContent missing DialogTitle/DialogDescription warnings with sr-only elements
+
+### Auto-Triggered Device Configuration No-Reload Fix (November 20, 2025)
+Fixed jarring page reload behavior when Device Configuration auto-triggers on first visit:
+- **Auto-triggered flow**: No page reload after configuration - seamless transition to authenticated UI
+- **Manual flow**: Still reloads to ensure clean state when user clicks "Device Configuration" card
+- **Implementation**: `wasAutoTriggered` flag differentiates flows; auto uses React Query cache invalidation instead of reload
+- **Result**: Smoother first-time user experience without sacrificing manual configuration reliability
+
 ### IP Geolocation Feature (November 20, 2025)
 Added automatic IP geolocation to display city and state for device IP addresses in the admin dashboard:
 - **Backend**: Created geolocation service using ipinfo.io free API (1000 requests/day limit)

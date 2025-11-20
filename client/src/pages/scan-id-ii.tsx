@@ -2348,7 +2348,7 @@ export default function ScanIdII() {
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
 
-    // Android-specific camera enhancement function
+    // Android-specific camera enhancement function (hardcoded for typical Android back camera)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
       if (!track.getCapabilities || !track.applyConstraints) {
         console.log('[Demo16] Device does not support getCapabilities/applyConstraints');
@@ -2356,36 +2356,40 @@ export default function ScanIdII() {
       }
 
       const caps = track.getCapabilities();
-      console.log('[Demo16] Camera capabilities:', caps);
+      console.log('[Demo16] Android camera capabilities:', caps);
 
-      const advanced: any[] = [];
+      // Hardcoded advanced constraints based on typical Android back camera
+      // (camera 0, facing back: zoom [1-8], focusMode includes "continuous", torch support)
+      const advanced: any[] = [
+        // Use the autofocus system
+        { focusMode: 'continuous' },
+        
+        // Let camera handle exposure & white balance dynamically
+        { exposureMode: 'continuous' },
+        { whiteBalanceMode: 'continuous' },
+        
+        // Mild zoom for better barcode legibility (1.5x zoom)
+        { zoom: 1.5 },
+        
+        // Turn on torch for better low-light performance
+        { torch: true }
+      ];
 
-      // Slight zoom often makes PDF417 / documents easier to read
-      if ('zoom' in caps && caps.zoom) {
-        const midZoom = caps.zoom.min + 0.3 * (caps.zoom.max - caps.zoom.min);
-        advanced.push({ zoom: midZoom });
-        console.log('[Demo16] Applying zoom:', midZoom);
-      }
-
-      // Some Android devices support continuous focus mode via constraints
-      if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-        advanced.push({ focusMode: 'continuous' });
-        console.log('[Demo16] Applying continuous focus mode');
-      }
-
-      // Torch can help in low light, if the device supports it
-      if ('torch' in caps) {
-        advanced.push({ torch: true });
-        console.log('[Demo16] Enabling torch');
-      }
-
-      if (advanced.length) {
-        try {
-          await track.applyConstraints({ advanced });
-          console.log('[Demo16] Applied advanced Android constraints:', advanced);
-          setDemo16ScanStatus("Camera enhanced (zoom + focus + torch)...");
-        } catch (e) {
-          console.warn('[Demo16] Failed to apply advanced constraints:', e);
+      try {
+        await track.applyConstraints({ advanced } as any);
+        console.log('[Demo16] Applied hardcoded Android constraints:', advanced);
+        console.log('[Demo16] Final settings after enhancement:', track.getSettings());
+        setDemo16ScanStatus("Camera enhanced (zoom + focus + torch)...");
+      } catch (e) {
+        console.warn('[Demo16] Failed to apply advanced constraints:', e);
+        // Try individual constraints if batch fails
+        for (const constraint of advanced) {
+          try {
+            await track.applyConstraints({ advanced: [constraint] } as any);
+            console.log('[Demo16] Applied individual constraint:', constraint);
+          } catch (individualError) {
+            console.warn('[Demo16] Failed to apply constraint:', constraint, individualError);
+          }
         }
       }
     };
@@ -5050,6 +5054,10 @@ export default function ScanIdII() {
       {/* Device Config Full Screen Dialog */}
       <Dialog open={showDeviceConfig} onOpenChange={handleConfigDialogOpen}>
         <DialogContent className="max-w-full w-screen h-screen p-0 m-0 border-0" data-testid="dialog-device-config">
+          <DialogTitle className="sr-only">Device Configuration</DialogTitle>
+          <DialogDescription className="sr-only">
+            Authenticating device and collecting camera capabilities
+          </DialogDescription>
           <div className="relative w-full h-full flex items-center justify-center bg-black">
             {isAuthenticating && (
               <div className="flex flex-col items-center justify-center gap-8">

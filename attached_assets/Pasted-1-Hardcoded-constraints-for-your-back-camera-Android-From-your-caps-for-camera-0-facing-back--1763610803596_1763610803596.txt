@@ -1,0 +1,122 @@
+1. Hardcoded constraints for your back camera (Android)
+
+From your caps for camera 0, facing back:
+
+width.max = 4080, height.max = 3060 → we’ll request 1920 × 1080, safely inside that
+
+frameRate.max = 30 → we’ll request 30 fps
+
+focusMode includes "continuous" → we’ll ask for that
+
+zoom is [1 … 8] (step 0.1) → we’ll pick 1.5 as a mild zoom
+
+torch: true → we can turn it on in low light if you want
+
+// Hardcoded PDF417-friendly constraints based on your capabilities
+const pdf417AndroidConstraints = {
+  audio: false,
+  video: {
+    // Use back camera. If you know the deviceId that corresponds to
+    // "camera 0, facing back", you can add deviceId below.
+    facingMode: { ideal: 'environment' },
+
+    // Inside [min=1, max=4080] × [min=1, max=3060]
+    width: {
+      ideal: 1920,
+      max: 1920,
+      min: 1
+    },
+    height: {
+      ideal: 1080,
+      max: 1080,
+      min: 1
+    },
+
+    // Inside [min=0, max=30]
+    frameRate: {
+      ideal: 30,
+      max: 30,
+      min: 0
+    },
+
+    // Aspect ratio: any positive value up to 4080 is allowed; 16:9 is fine
+    aspectRatio: {
+      ideal: 1920 / 1080
+    }
+
+    // If you have the deviceId string for this caps block, add:
+    // deviceId: { exact: 'YOUR_DEVICE_ID_FOR_CAMERA_0_FACING_BACK' }
+  }
+};
+
+2. Hardcoded advanced constraints for this camera
+
+Now, for this specific camera’s caps:
+
+"zoom": { "min": 1, "max": 8, "step": 0.1 },
+"focusMode": ["manual", "single-shot", "continuous"],
+"exposureMode": ["continuous", "manual"],
+"whiteBalanceMode": ["continuous", "manual"],
+"torch": true,
+"focusDistance": { "min": 0.07, "max": 4.05, "step": 0.01 }
+
+
+We’ll:
+
+Turn on continuous autofocus
+
+Use continuous exposure & white balance
+
+Set a small zoom (1.5)
+
+(Optionally) turn on torch
+
+I’ll not set focusDistance, iso, exposureTime, or colorTemperature here, because those push you into a more manual mode that can fight AF.
+
+async function enhanceCamera0FacingBack(track) {
+  // This assumes track.getCapabilities() matched the "camera 0, facing back" entry you posted.
+  // If not, you can still call this; unsupported keys will just be ignored or may throw.
+  const advanced = [
+    // Use the autofocus system
+    { focusMode: 'continuous' },       // from ["manual", "single-shot", "continuous"]
+
+    // Let camera handle exposure & white balance dynamically
+    { exposureMode: 'continuous' },    // from ["continuous", "manual"]
+    { whiteBalanceMode: 'continuous' },// from ["continuous", "manual"]
+
+    // Mild zoom for better barcode legibility (within [1, 8], step 0.1)
+    { zoom: 1.5 },
+
+    // Turn on torch if available (you can remove this if you don't always want it)
+    { torch: true }
+  ];
+
+  try {
+    await track.applyConstraints({ advanced });
+    console.log('Applied advanced constraints for camera 0, facing back:', advanced);
+  } catch (e) {
+    console.warn('Failed to apply advanced constraints:', e);
+  }
+}
+
+3. Putting it together with getUserMedia
+async function startPdf417CameraAndroid(videoElement) {
+  // 1. Start the stream with hardcoded constraints
+  const stream = await navigator.mediaDevices.getUserMedia(pdf417AndroidConstraints);
+  const [track] = stream.getVideoTracks();
+
+  console.log('Android settings used:', track.getSettings());
+  console.log('Android capabilities:', track.getCapabilities && track.getCapabilities());
+
+  // 2. Enhance using the camera-0-facing-back capabilities you posted
+  await enhanceCamera0FacingBack(track);
+
+  // 3. Show preview
+  videoElement.srcObject = stream;
+  await videoElement.play();
+
+  return { stream, track };
+}
+
+
+From there, you plug the same zxing-js BrowserPDF417Reader loop on top of this stream as before.
