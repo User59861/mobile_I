@@ -1259,6 +1259,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Set token as HTTP-only cookie for better security and persistence
+      const cookieMaxAge = 60 * 60 * 24 * 7; // 7 days in seconds
+      const isProduction = process.env.NODE_ENV === 'production';
+      res.cookie('device_token', token, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: 'strict',
+        maxAge: cookieMaxAge * 1000, // maxAge is in milliseconds
+        path: '/'
+      });
+      
       res.json({
         success: true,
         isNewDevice,

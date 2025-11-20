@@ -193,27 +193,10 @@ export default function ScanIdII() {
   // Check authentication status on component mount
   useEffect(() => {
     const checkAuth = async () => {
-      // First check if device_token cookie exists to avoid unnecessary API call
-      const hasDeviceToken = document.cookie.split(';').some(cookie => 
-        cookie.trim().startsWith('device_token=')
-      );
-      
-      if (!hasDeviceToken) {
-        console.log("[ScanIdII] No device token found, auto-starting device configuration");
-        setIsRegistered(false);
-        setDeviceInfo(null);
-        setIsCheckingAuth(false);
-        setAuthCheckComplete(true);
-        // Automatically trigger device configuration
-        setWasAutoTriggered(true);
-        setShowDeviceConfig(true);
-        setTimeout(() => handleDeviceConfig(), 100);
-        return;
-      }
-      
+      // Call API to verify device authentication (HTTP-only cookie sent automatically)
       try {
         const response = await fetch('/api/device/verify', {
-          credentials: 'include' // Include cookies
+          credentials: 'include' // Include HTTP-only cookies
         });
         
         if (response.ok) {
@@ -338,11 +321,8 @@ export default function ScanIdII() {
       
       const data = await response.json();
       
-      // Save token as cookie (7 days expiration)
-      const maxAge = 60 * 60 * 24 * 7; // 7 days in seconds
-      const isSecure = window.location.protocol === 'https:' ? '; Secure' : '';
-      document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict${isSecure}`;
-      console.log("[ScanIdII] Device token cookie set successfully");
+      // Backend sets the device_token cookie as HTTP-only for security
+      console.log("[ScanIdII] Device authenticated successfully (cookie set by server)");
       
       // Combine deviceId with deviceInfo
       const combinedDeviceInfo = {

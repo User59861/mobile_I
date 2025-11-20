@@ -6,6 +6,14 @@ This project is a React-based web application providing a versatile menu system 
 
 ## Recent Changes
 
+### Device Token Cookie Persistence Fix (November 20, 2025)
+Fixed issue where Device Configuration was re-triggering on every page load:
+- **Root Cause**: Frontend was setting `device_token` cookie via JavaScript, which didn't persist properly in Chrome
+- **Solution**: Backend now sets `device_token` as HTTP-only cookie with proper attributes (httpOnly, secure in production, SameSite=Strict, 7-day maxAge)
+- **Frontend Update**: Removed redundant JavaScript cookie-setting code; frontend now relies on backend-set HTTP-only cookie
+- **Auth Check**: Updated frontend auth check to call `/api/device/verify` API instead of checking `document.cookie` (HTTP-only cookies can't be read by JavaScript)
+- **Result**: Device authentication now persists correctly across page navigations and browser sessions
+
 ### HW - Demo 16 Android Optimization (November 20, 2025)
 Enhanced Demo 16 with hardcoded Android-specific camera constraints for optimal PDF417 scanning:
 - **Device Detection**: Automatically detects Android devices via user agent
