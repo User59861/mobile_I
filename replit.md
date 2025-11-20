@@ -14,8 +14,8 @@ Fixed issue where Device Configuration was re-triggering on every page load:
 - **Auth Check**: Updated frontend auth check to call `/api/device/verify` API instead of checking `document.cookie` (HTTP-only cookies can't be read by JavaScript)
 - **Result**: Device authentication now persists correctly across page navigations and browser sessions
 
-### HW - Demo 16 Android Optimization (November 20, 2025)
-Enhanced Demo 16 with hardcoded Android-specific camera constraints for optimal PDF417 scanning:
+### Card Scan - Android Optimization (November 20, 2025)
+Enhanced Card Scan - Android with hardcoded Android-specific camera constraints for optimal PDF417 scanning:
 - **Device Detection**: Automatically detects Android devices via user agent
 - **Hardcoded Constraints**: 1920×1080 @ 30fps with back camera (facingMode: 'environment')
 - **Advanced Camera Features**: Applies hardcoded settings after stream initialization:

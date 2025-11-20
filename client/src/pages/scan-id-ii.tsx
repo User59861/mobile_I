@@ -2270,7 +2270,7 @@ export default function ScanIdII() {
     };
   }, [showDemo15, demo15ShowResults]);
 
-  // Handle HW - Demo 16 - ZXing PDF417 Continuous Scanning (Android-tuned)
+  // Handle Card Scan - Android - ZXing PDF417 Continuous Scanning (Android-tuned)
   useEffect(() => {
     if (!showDemo16) return;
     
@@ -4558,12 +4558,12 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* HW - Demo 16 Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
+        {/* Card Scan - Android Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
         {!showDemo14 && !showDemo15 && !showDemo16 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">HW - Demo 16</CardTitle>
+                <CardTitle className="text-base">Card Scan - Android</CardTitle>
                 <Button 
                   onClick={toggleDemo16} 
                   variant="default"
@@ -4620,7 +4620,7 @@ export default function ScanIdII() {
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="text-white">
-                  <h1 className="text-lg font-bold">HW - Demo 16</h1>
+                  <h1 className="text-lg font-bold">Card Scan - Android</h1>
                   <p className="text-xs text-white/80">ZXing PDF417 Scanner (Copy of Demo 15)</p>
                 </div>
               </div>
