@@ -1193,15 +1193,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Token reuse: Use existing token for returning devices, only generate new token for new devices
-      let token: string;
-      let tokenTimestamp: number;
+      let token: string = '';
+      let tokenTimestamp: number = Date.now();
+      let shouldReuseToken = false;
       
       if (existingDevice && existingDevice.currentToken) {
-        // REUSE existing token for returning device
-        token = existingDevice.currentToken;
-        tokenTimestamp = existingDevice.tokenCreatedAt?.getTime() || Date.now();
-        console.log(`[Auth] Reusing existing token for device ${existingDevice.id}`);
-      } else {
+        // Check if existing token has correct device ID by decrypting it
+        try {
+          // Decrypt token to verify it has the correct device ID
+          const parts = existingDevice.currentToken.split(':');
+          if (parts.length === 3) {
+            const [ivBase64, encryptedBase64] = parts;
+            const key = createHash('sha256').update(encryptionKey).digest();
+            const iv = Buffer.from(ivBase64, 'base64');
+            const encryptedBuffer = Buffer.from(encryptedBase64, 'base64');
+            const decipher = createDecipheriv('aes-256-cbc', key, iv);
+            let decrypted = decipher.update(encryptedBuffer);
+            decrypted = Buffer.concat([decrypted, decipher.final()]);
+            const decryptedToken = JSON.parse(decrypted.toString('utf8'));
+            
+            if (decryptedToken.deviceId === existingDevice.id) {
+              // Token has correct device ID - safe to reuse
+              token = existingDevice.currentToken;
+              tokenTimestamp = existingDevice.tokenCreatedAt?.getTime() || Date.now();
+              shouldReuseToken = true;
+              console.log(`[Auth] Reusing existing token for device ${existingDevice.id}`);
+            } else {
+              console.log(`[Auth] Token has stale device ID (${decryptedToken.deviceId} vs ${existingDevice.id}), generating new token`);
+            }
+          } else {
+            console.warn(`[Auth] Token format invalid for device ${existingDevice.id}, generating new token`);
+          }
+        } catch (decryptError) {
+          console.warn(`[Auth] Failed to decrypt existing token for device ${existingDevice.id}, generating new token`);
+        }
+      }
+      
+      if (!shouldReuseToken) {
         // Generate NEW encrypted token with HMAC signature for new devices
         const key = createHash('sha256').update(encryptionKey).digest();
         const iv = randomBytes(16);
