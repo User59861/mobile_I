@@ -1427,12 +1427,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       if (!token) {
+        console.log("[Verify] No token found in cookie");
         clearCookie();
         return res.status(401).json({ 
           isAuthenticated: false,
           reason: "No token found"
         });
       }
+      
+      console.log("[Verify] Token found in cookie, length:", token.length);
       
       // Verify SESSION_SECRET is set
       const encryptionKey = process.env.SESSION_SECRET;
@@ -1449,7 +1452,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         // Parse token format: ivBase64:encryptedBase64:signatureBase64
         const parts = token.split(':');
+        console.log("[Verify] Token parts count:", parts.length);
         if (parts.length !== 3) {
+          console.log("[Verify] Invalid token format - expected 3 parts, got", parts.length);
           clearCookie();
           return res.status(401).json({ 
             isAuthenticated: false,
