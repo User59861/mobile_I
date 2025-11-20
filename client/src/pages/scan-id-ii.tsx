@@ -381,6 +381,41 @@ export default function ScanIdII() {
         
         if (individualDeviceResponse.ok) {
           console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
+          
+          // Store client-readable cookies for Demo 15 to use
+          // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
+          try {
+            // Get first camera for settings (typical use case)
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            const [track] = stream.getVideoTracks();
+            const caps = track.getCapabilities ? track.getCapabilities() : {};
+            const settings = track.getSettings ? track.getSettings() : {};
+            stream.getTracks().forEach(t => t.stop());
+            
+            // Cookie 1: Camera Capabilities + Settings
+            const capsPayload = {
+              caps,
+              settings,
+              timestamp: Date.now()
+            };
+            const capsJson = JSON.stringify(capsPayload);
+            const capsEncoded = encodeURIComponent(capsJson);
+            document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax`;
+            console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
+            
+            // Cookie 2: Optimal Constraints (sanitized)
+            const constraintsPayload = {
+              constraints: sanitizedOptimalConstraints,
+              timestamp: Date.now()
+            };
+            const constraintsJson = JSON.stringify(constraintsPayload);
+            const constraintsEncoded = encodeURIComponent(constraintsJson);
+            document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax`;
+            console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
+          } catch (cookieError) {
+            console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
+            // Continue - not critical
+          }
         } else {
           console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
         }
@@ -1904,8 +1939,8 @@ export default function ScanIdII() {
       try {
         setDemo15ScanStatus("Requesting camera access...");
         
-        // Optimal constraints for PDF417 on iOS 16
-        const pdf417VideoConstraints: MediaStreamConstraints = {
+        // Read client-readable cookies to build intelligent constraints
+        let pdf417VideoConstraints: MediaStreamConstraints = {
           audio: false,
           video: {
             width: { ideal: 1920, max: 1920 },
@@ -1915,6 +1950,58 @@ export default function ScanIdII() {
             facingMode: { ideal: "environment" }
           }
         };
+        
+        // Try to read cookies and enhance constraints
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          // Read capabilities cookie
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, settings } = JSON.parse(decoded);
+            console.log('[Demo15] Using stored camera capabilities:', caps);
+            console.log('[Demo15] Using stored camera settings:', settings);
+            
+            // Build constraints from stored capabilities
+            if (caps.width && caps.height) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.width = { ideal: Math.min(caps.width.max || 1920, 1920), max: caps.width.max || 1920 };
+              video.height = { ideal: Math.min(caps.height.max || 1080, 1080), max: caps.height.max || 1080 };
+            }
+            if (caps.frameRate) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max || 30, 30) };
+            }
+            if (caps.focusMode && caps.focusMode.includes('continuous')) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).advanced = [{ focusMode: 'continuous' } as any];
+            }
+            
+            setDemo15ScanStatus("Using stored camera configuration...");
+          }
+          
+          // Read optimal constraints cookie (alternative approach)
+          if (cookies['pdf417Constraints']) {
+            const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+            const { constraints } = JSON.parse(decoded);
+            if (constraints && constraints.pdf417) {
+              console.log('[Demo15] Using stored PDF417 optimal constraints:', constraints.pdf417);
+              // Merge with existing constraints (only if video is MediaTrackConstraints)
+              if (typeof pdf417VideoConstraints.video === 'object') {
+                pdf417VideoConstraints.video = {
+                  ...pdf417VideoConstraints.video,
+                  ...constraints.pdf417
+                };
+              }
+              setDemo15ScanStatus("Using optimal PDF417 constraints...");
+            }
+          }
+        } catch (cookieError) {
+          console.warn('[Demo15] Could not read camera cookies, using defaults:', cookieError);
+          // Fall back to default constraints (already set above)
+        }
 
         let stream: MediaStream;
         try {
