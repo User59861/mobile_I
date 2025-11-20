@@ -1213,12 +1213,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use base64 to avoid delimiter issues with cookie parsing
       const token = `${payload}:${signature}`;
       
-      // Fetch IP geolocation data
+      // Fetch IP geolocation data (only if successful to preserve existing data)
       const geolocation = await getIpGeolocation(currentIp);
-      console.log(`[Auth] Fetched geolocation for ${currentIp}:`, geolocation);
+      if (geolocation) {
+        console.log(`[Auth] Fetched geolocation for ${currentIp}:`, geolocation);
+      }
       
       // Create or update device with token and device type fingerprint for linking
-      const device = await storage.upsertIndividualDevice({
+      // Only include geolocation if successfully fetched to preserve existing location data
+      const deviceData: any = {
         deviceFingerprintHash,
         deviceTypeId,
         deviceTypeFingerprintHash,
@@ -1226,14 +1229,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cameraDeviceIds: cameraDeviceIds || [],
         currentIpAddress: currentIp,
         ipAddressesSeen: currentIp ? [currentIp] : [],
-        ipCity: geolocation.city,
-        ipRegion: geolocation.region,
-        ipCountry: geolocation.country,
         currentToken: token,
         tokenCreatedAt: new Date(tokenTimestamp),
         riskScore: 0,
         isFlagged: false,
-      });
+      };
+      
+      // Only add geolocation fields if we successfully fetched them with non-empty values
+      // This preserves existing location data when API returns partial or empty results
+      if (geolocation) {
+        if (geolocation.city) deviceData.ipCity = geolocation.city;
+        if (geolocation.region) deviceData.ipRegion = geolocation.region;
+        if (geolocation.country) deviceData.ipCountry = geolocation.country;
+      }
+      
+      const device = await storage.upsertIndividualDevice(deviceData);
       
       // Get device type information for enriched response
       let deviceTypeName = 'Unknown';
