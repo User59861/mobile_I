@@ -6,6 +6,12 @@ This project is a React-based web application providing a versatile menu system 
 
 ## Recent Changes
 
+### Individual Devices Table Column Update (November 20, 2025)
+Updated Admin Panel Individual Devices table to prioritize network tracking over historical metadata:
+- **Removed columns**: "First Seen" (date device was first tracked) and "Scan Count" (number of scans from device)
+- **Added column**: "Last IP Address" (displays current/presenting IP address for each device)
+- Note: First Seen and Scan Count data remain accessible in the "View Details" dialog for each device
+
 ### OS Version Display Fix (November 20, 2025)
 Fixed OS Version display in Admin Panel Individual Device "View Details" dialog. Previously showed raw/null data; now correctly parses user agent strings using `extractOsVersion` function to display human-readable OS versions (e.g., "iOS 17.2", "Windows 10", "Android 13", "Linux"). This ensures consistency across all device information displays: individual device table, view details dialog, and Scan ID II registered device panel.
 

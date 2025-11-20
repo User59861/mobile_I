@@ -1875,8 +1875,7 @@ export default function Admin() {
                           <TableHead>Platform</TableHead>
                           <TableHead>OS Version</TableHead>
                           <TableHead>Cameras</TableHead>
-                          <TableHead>Scan Count</TableHead>
-                          <TableHead>First Seen</TableHead>
+                          <TableHead>Last IP Address</TableHead>
                           <TableHead>Last Seen</TableHead>
                           <TableHead>Actions</TableHead>
                         </TableRow>
@@ -1917,14 +1916,9 @@ export default function Admin() {
                               )}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="secondary" data-testid={`badge-scan-count-${device.id}`}>
-                                {device.scanCount} {device.scanCount === 1 ? 'scan' : 'scans'}
+                              <Badge variant="default" data-testid={`badge-ip-address-${device.id}`}>
+                                {device.currentIpAddress || 'Unknown'}
                               </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <span className="text-sm">
-                                {new Date(device.firstSeen).toLocaleDateString()}
-                              </span>
                             </TableCell>
                             <TableCell>
                               <span className="text-sm">
