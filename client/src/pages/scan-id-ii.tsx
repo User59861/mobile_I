@@ -1962,7 +1962,7 @@ export default function ScanIdII() {
     };
   }, [showDemo14, demo14ShowResults]);
 
-  // Handle HW - os16 Use Cookies - ZXing PDF417 Continuous Scanning (Copy of Demo 14)
+  // Handle Card Scan - os16 - ZXing PDF417 Continuous Scanning (Copy of Demo 14)
   useEffect(() => {
     if (!showDemo15) return;
     
@@ -4376,12 +4376,12 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* HW - os16 Use Cookies Section - ZXing PDF417 Continuous Scanning (Copy of Demo 14) */}
+        {/* Card Scan - os16 Section - ZXing PDF417 Continuous Scanning (Copy of Demo 14) */}
         {!showDemo14 && !showDemo15 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">HW - os16 Use Cookies</CardTitle>
+                <CardTitle className="text-base">Card Scan - os16</CardTitle>
                 <Button 
                   onClick={toggleDemo15} 
                   variant="default"
@@ -4438,7 +4438,7 @@ export default function ScanIdII() {
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="text-white">
-                  <h1 className="text-lg font-bold">HW - os16 Use Cookies</h1>
+                  <h1 className="text-lg font-bold">Card Scan - os16</h1>
                   <p className="text-xs text-white/80">ZXing PDF417 Scanner (Copy of Demo 14)</p>
                 </div>
               </div>
