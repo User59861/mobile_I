@@ -33,6 +33,7 @@ export default function ScanIdII() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isRegistered, setIsRegistered] = useState(false);
   const [authCheckComplete, setAuthCheckComplete] = useState(false);
+  const [wasAutoTriggered, setWasAutoTriggered] = useState(false);
   
   // Hello World Demo 1 state - Dynamsoft II
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
@@ -204,6 +205,7 @@ export default function ScanIdII() {
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
         // Automatically trigger device configuration
+        setWasAutoTriggered(true);
         setShowDeviceConfig(true);
         setTimeout(() => handleDeviceConfig(), 100);
         return;
@@ -226,6 +228,7 @@ export default function ScanIdII() {
             setDeviceInfo(null);
             setIsRegistered(false);
             // Automatically trigger device configuration
+            setWasAutoTriggered(true);
             setShowDeviceConfig(true);
             setTimeout(() => handleDeviceConfig(), 100);
           }
@@ -234,6 +237,7 @@ export default function ScanIdII() {
           setDeviceInfo(null);
           setIsRegistered(false);
           // Automatically trigger device configuration
+          setWasAutoTriggered(true);
           setShowDeviceConfig(true);
           setTimeout(() => handleDeviceConfig(), 100);
         }
@@ -242,6 +246,7 @@ export default function ScanIdII() {
         setDeviceInfo(null);
         setIsRegistered(false);
         // Automatically trigger device configuration
+        setWasAutoTriggered(true);
         setShowDeviceConfig(true);
         setTimeout(() => handleDeviceConfig(), 100);
       } finally {
@@ -521,6 +526,7 @@ export default function ScanIdII() {
     setAuthError("");
     setDeviceInfo(null);
     setPermissionInfoAcknowledged(false);
+    setWasAutoTriggered(false); // Manual trigger, not auto
     
     // iOS: Show info dialog first
     if (isIOS) {
@@ -550,8 +556,18 @@ export default function ScanIdII() {
     setShowDeviceConfig(false);
     setAuthSuccess(false);
     setIsRegistered(true); // Mark as registered after successful config
-    // Reload the page to refresh authentication state
-    window.location.reload();
+    
+    // Invalidate queries to refresh UI without reload
+    queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+    
+    // Only reload if configuration was manually triggered
+    // Auto-triggered configuration should just close and show authenticated state
+    if (!wasAutoTriggered) {
+      window.location.reload();
+    } else {
+      // Reset flag for next time
+      setWasAutoTriggered(false);
+    }
   };
 
   // Check device authentication on mount
