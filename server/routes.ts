@@ -7,6 +7,7 @@ import { GoogleGenAI } from "@google/genai";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
 import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "crypto";
+import { getIpGeolocation } from "./geolocation";
 
 interface RemoteLog {
   timestamp: string;
@@ -1212,6 +1213,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use base64 to avoid delimiter issues with cookie parsing
       const token = `${payload}:${signature}`;
       
+      // Fetch IP geolocation data
+      const geolocation = await getIpGeolocation(currentIp);
+      console.log(`[Auth] Fetched geolocation for ${currentIp}:`, geolocation);
+      
       // Create or update device with token and device type fingerprint for linking
       const device = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
@@ -1221,6 +1226,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cameraDeviceIds: cameraDeviceIds || [],
         currentIpAddress: currentIp,
         ipAddressesSeen: currentIp ? [currentIp] : [],
+        ipCity: geolocation.city,
+        ipRegion: geolocation.region,
+        ipCountry: geolocation.country,
         currentToken: token,
         tokenCreatedAt: new Date(tokenTimestamp),
         riskScore: 0,

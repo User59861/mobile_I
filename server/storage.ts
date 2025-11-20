@@ -325,6 +325,9 @@ export class DbStorage implements IStorage {
     if (device.isFlagged !== undefined) setClause.isFlagged = device.isFlagged;
     if (device.flagReason !== undefined) setClause.flagReason = device.flagReason;
     if (device.currentIpAddress !== undefined) setClause.currentIpAddress = device.currentIpAddress;
+    if (device.ipCity !== undefined) setClause.ipCity = device.ipCity;
+    if (device.ipRegion !== undefined) setClause.ipRegion = device.ipRegion;
+    if (device.ipCountry !== undefined) setClause.ipCountry = device.ipCountry;
     if (device.currentToken !== undefined) setClause.currentToken = device.currentToken;
     if (device.tokenCreatedAt !== undefined) setClause.tokenCreatedAt = device.tokenCreatedAt;
     
@@ -366,6 +369,9 @@ export class DbStorage implements IStorage {
         optimalConstraints: individualDevices.optimalConstraints, // Individual device optimal constraints (with deviceId)
         currentIpAddress: individualDevices.currentIpAddress,
         ipAddressesSeen: individualDevices.ipAddressesSeen,
+        ipCity: individualDevices.ipCity,
+        ipRegion: individualDevices.ipRegion,
+        ipCountry: individualDevices.ipCountry,
         riskScore: individualDevices.riskScore,
         isFlagged: individualDevices.isFlagged,
         flagReason: individualDevices.flagReason,

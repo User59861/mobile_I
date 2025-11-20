@@ -332,6 +332,9 @@ export const individualDevices = pgTable("individual_devices", {
   // IP addresses seen from this device
   currentIpAddress: varchar("current_ip_address"), // Most recent/presenting IP address
   ipAddressesSeen: text("ip_addresses_seen").array().default(sql`ARRAY[]::text[]`), // Array of IPs this device has used
+  ipCity: varchar("ip_city"), // City for current IP address
+  ipRegion: varchar("ip_region"), // State/region for current IP address
+  ipCountry: varchar("ip_country"), // Country for current IP address
   
   // Fraud risk assessment
   riskScore: integer("risk_score").default(0), // 0-100 risk score
@@ -358,6 +361,9 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   optimalConstraints: z.any().optional().nullable(), // Optimal constraints for this device
   currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
+  ipCity: z.string().optional().nullable(),
+  ipRegion: z.string().optional().nullable(),
+  ipCountry: z.string().optional().nullable(),
   riskScore: z.number().optional().default(0),
   isFlagged: z.boolean().optional().default(false),
   flagReason: z.string().optional().nullable(),

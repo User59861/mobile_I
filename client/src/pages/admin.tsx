@@ -1916,9 +1916,18 @@ export default function Admin() {
                               )}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="default" data-testid={`badge-ip-address-${device.id}`}>
-                                {device.currentIpAddress || 'Unknown'}
-                              </Badge>
+                              <div className="flex flex-col gap-1">
+                                <Badge variant="default" data-testid={`badge-ip-address-${device.id}`}>
+                                  {device.currentIpAddress || 'Unknown'}
+                                </Badge>
+                                {device.ipCity || device.ipRegion ? (
+                                  <span className="text-xs text-muted-foreground" data-testid={`text-ip-location-${device.id}`}>
+                                    {device.ipCity && device.ipRegion 
+                                      ? `${device.ipCity}, ${device.ipRegion}`
+                                      : device.ipCity || device.ipRegion}
+                                  </span>
+                                ) : null}
+                              </div>
                             </TableCell>
                             <TableCell>
                               <span className="text-sm">
