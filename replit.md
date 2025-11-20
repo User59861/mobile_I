@@ -6,6 +6,9 @@ This project is a React-based web application providing a versatile menu system 
 
 ## Recent Changes
 
+### OS Version Display Fix (November 20, 2025)
+Fixed OS Version display in Admin Panel Individual Device "View Details" dialog. Previously showed raw/null data; now correctly parses user agent strings using `extractOsVersion` function to display human-readable OS versions (e.g., "iOS 17.2", "Windows 10", "Android 13", "Linux"). This ensures consistency across all device information displays: individual device table, view details dialog, and Scan ID II registered device panel.
+
 ### Device Type Fingerprint Fix (November 19, 2025)
 Fixed critical issue where devices were showing "Unknown" labels and failing to link to device types. Root causes addressed:
 1. **Frontend**: Added `userAgent` to `individualFingerprint` during authentication (scan-id-ii.tsx line 225) to enable device type detection

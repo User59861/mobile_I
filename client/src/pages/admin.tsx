@@ -2265,7 +2265,7 @@ export default function Admin() {
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">OS Version:</span>
-                      <Badge>{selectedIndividualDevice.osVersion || 'Unknown'}</Badge>
+                      <Badge>{extractOsVersion(selectedIndividualDevice.userAgent) || 'Unknown'}</Badge>
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Camera Count:</span>
