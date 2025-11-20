@@ -2338,18 +2338,63 @@ export default function ScanIdII() {
     };
   }, [showDemo15, demo15ShowResults]);
 
-  // Handle HW - Demo 16 - ZXing PDF417 Continuous Scanning (Copy of Demo 15)
+  // Handle HW - Demo 16 - ZXing PDF417 Continuous Scanning (Android-tuned)
   useEffect(() => {
     if (!showDemo16) return;
     
     let stopped = false;
     demo16ScanningRef.current = true;
 
+    // Detect Android
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    // Android-specific camera enhancement function
+    const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('[Demo16] Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities();
+      console.log('[Demo16] Camera capabilities:', caps);
+
+      const advanced: any[] = [];
+
+      // Slight zoom often makes PDF417 / documents easier to read
+      if ('zoom' in caps && caps.zoom) {
+        const midZoom = caps.zoom.min + 0.3 * (caps.zoom.max - caps.zoom.min);
+        advanced.push({ zoom: midZoom });
+        console.log('[Demo16] Applying zoom:', midZoom);
+      }
+
+      // Some Android devices support continuous focus mode via constraints
+      if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+        advanced.push({ focusMode: 'continuous' });
+        console.log('[Demo16] Applying continuous focus mode');
+      }
+
+      // Torch can help in low light, if the device supports it
+      if ('torch' in caps) {
+        advanced.push({ torch: true });
+        console.log('[Demo16] Enabling torch');
+      }
+
+      if (advanced.length) {
+        try {
+          await track.applyConstraints({ advanced });
+          console.log('[Demo16] Applied advanced Android constraints:', advanced);
+          setDemo16ScanStatus("Camera enhanced (zoom + focus + torch)...");
+        } catch (e) {
+          console.warn('[Demo16] Failed to apply advanced constraints:', e);
+        }
+      }
+    };
+
     const startScanning = async () => {
       try {
-        setDemo16ScanStatus("Requesting camera access...");
+        setDemo16ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
         
-        // Read client-readable cookies to build intelligent constraints
+        // Android-tuned constraints for PDF417 scanning
         let pdf417VideoConstraints: MediaStreamConstraints = {
           audio: false,
           video: {
@@ -2434,6 +2479,11 @@ export default function ScanIdII() {
         const settings = track.getSettings();
         console.log('[Demo16] Camera settings:', settings);
 
+        // Apply Android-specific camera enhancements if on Android
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
         if (!demo16VideoRef.current || !demo16CanvasRef.current) {
           throw new Error('Video or canvas element not ready');
         }
@@ -2444,7 +2494,7 @@ export default function ScanIdII() {
         video.srcObject = stream;
         await video.play();
         
-        setDemo16ScanStatus("Scanning for PDF417 barcode...");
+        setDemo16ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
 
         // Import ZXing PDF417 reader
         const { BrowserPDF417Reader } = await import('@zxing/browser');

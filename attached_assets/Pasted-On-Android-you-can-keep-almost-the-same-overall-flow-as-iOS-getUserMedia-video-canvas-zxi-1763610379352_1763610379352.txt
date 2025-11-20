@@ -1,0 +1,161 @@
+On Android you can keep almost the same overall flow as iOS (getUserMedia → <video> → <canvas> → zxing-js), but you can usually be a bit more aggressive with constraints because Chrome/Android exposes richer camera controls and generally has better autofocus behavior.
+
+I’ll give you:
+
+A constraints block tuned for Android + PDF417
+
+A zxing-js wiring snippet (very similar to what you already have)
+
+A couple of Android-specific tweaks (focus / zoom, if available)
+
+1. Constraints tuned for PDF417 on Android
+
+On Android/Chrome the back camera is usually the right choice and 1920×1080 @ 30fps is realistic.
+
+You can start with:
+
+const pdf417AndroidConstraints = {
+  audio: false,
+  video: {
+    width: {
+      ideal: 1920,
+      max: 1920
+    },
+    height: {
+      ideal: 1080,
+      max: 1080
+    },
+    aspectRatio: {
+      ideal: 1920 / 1080 // 1.777777777...
+    },
+    frameRate: {
+      ideal: 30
+    },
+
+    // Prefer back camera
+    facingMode: { ideal: 'environment' },
+
+    // Optional: hardware-specific camera if you've stored deviceId
+    // deviceId: { exact: '...' }
+  }
+};
+
+
+Once the stream is running, Android Chrome often exposes more in getCapabilities() (e.g., zoom, sometimes torch). You can then apply more advanced constraints:
+
+async function enhanceAndroidCamera(track) {
+  if (!track.getCapabilities || !track.applyConstraints) return;
+
+  const caps = track.getCapabilities();
+
+  const advanced = [];
+
+  // Slight zoom often makes PDF417 / documents easier to read
+  if ('zoom' in caps) {
+    const midZoom = caps.zoom.min + 0.3 * (caps.zoom.max - caps.zoom.min);
+    advanced.push({ zoom: midZoom });
+  }
+
+  // Some Android devices support continuous focus mode via constraints
+  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+    advanced.push({ focusMode: 'continuous' });
+  }
+
+  // Torch can help in low light, if the device supports it
+  if ('torch' in caps) {
+    advanced.push({ torch: true });
+  }
+
+  if (advanced.length) {
+    try {
+      await track.applyConstraints({ advanced });
+      console.log('Applied advanced Android constraints:', advanced);
+    } catch (e) {
+      console.warn('Failed to apply advanced constraints:', e);
+    }
+  }
+}
+
+
+On iOS, that focusMode chunk is basically a no-op; on Android it can actually work.
+
+2. Wiring this to zxing-js (PDF417 only)
+
+Same basic layout as your iOS function, just swapping in the Android constraints and the enhanceAndroidCamera call.
+
+import { BrowserPDF417Reader } from '@zxing/browser';
+
+const video  = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+
+async function startPdf417ScanAndroid() {
+  // 1. Start camera with Android-friendly constraints
+  const stream = await navigator.mediaDevices.getUserMedia(pdf417AndroidConstraints);
+  const [track] = stream.getVideoTracks();
+  console.log('Android camera settings:', track.getSettings());
+
+  // 2. Try to enhance with zoom / continuous focus / torch if supported
+  await enhanceAndroidCamera(track);
+
+  video.srcObject = stream;
+  await video.play();
+
+  const reader = new BrowserPDF417Reader();
+  const ctx = canvas.getContext('2d');
+
+  return new Promise((resolve, reject) => {
+    let stopped = false;
+
+    async function scanLoop() {
+      if (stopped) return;
+
+      if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+
+        if (w > 0 && h > 0) {
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(video, 0, 0, w, h);
+
+          try {
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const result = await reader.decodeFromImageData(imageData);
+
+            if (result && result.getText) {
+              const text = result.getText();
+              console.log('PDF417 decoded (Android):', text);
+              stopped = true;
+              stream.getTracks().forEach(t => t.stop());
+              resolve({ text, result });
+              return;
+            }
+          } catch (e) {
+            // No code in this frame – expected, keep looping
+          }
+        }
+      }
+
+      requestAnimationFrame(scanLoop);
+    }
+
+    scanLoop();
+
+    setTimeout(() => {
+      if (!stopped) {
+        stopped = true;
+        stream.getTracks().forEach(t => t.stop());
+        reject(new Error('PDF417 scan timed out (Android)'));
+      }
+    }, 30000);
+  });
+}
+
+
+Usage:
+
+startPdf417ScanAndroid()
+  .then(({ text }) => {
+    console.log('Final PDF417 result on Android:', text);
+  })
+  .catch(console.error);
