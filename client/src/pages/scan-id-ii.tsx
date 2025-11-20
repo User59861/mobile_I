@@ -184,11 +184,14 @@ export default function ScanIdII() {
       );
       
       if (!hasDeviceToken) {
-        console.log("[ScanIdII] No device token found, skipping authentication check");
+        console.log("[ScanIdII] No device token found, auto-starting device configuration");
         setIsRegistered(false);
         setDeviceInfo(null);
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
+        // Automatically trigger device configuration
+        setShowDeviceConfig(true);
+        setTimeout(() => handleDeviceConfig(), 100);
         return;
       }
       
@@ -205,19 +208,28 @@ export default function ScanIdII() {
             setDeviceInfo(data.deviceInfo);
             setIsRegistered(true);
           } else {
-            console.log("[ScanIdII] Device not authenticated");
+            console.log("[ScanIdII] Device not authenticated, auto-starting device configuration");
             setDeviceInfo(null);
             setIsRegistered(false);
+            // Automatically trigger device configuration
+            setShowDeviceConfig(true);
+            setTimeout(() => handleDeviceConfig(), 100);
           }
         } else {
-          console.log("[ScanIdII] Auth verification failed");
+          console.log("[ScanIdII] Auth verification failed, auto-starting device configuration");
           setDeviceInfo(null);
           setIsRegistered(false);
+          // Automatically trigger device configuration
+          setShowDeviceConfig(true);
+          setTimeout(() => handleDeviceConfig(), 100);
         }
       } catch (error) {
         console.error("[ScanIdII] Auth check error:", error);
         setDeviceInfo(null);
         setIsRegistered(false);
+        // Automatically trigger device configuration
+        setShowDeviceConfig(true);
+        setTimeout(() => handleDeviceConfig(), 100);
       } finally {
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
