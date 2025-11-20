@@ -1272,15 +1272,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Set token as HTTP-only cookie for better security and persistence
+      // IMPORTANT: Manually build Set-Cookie header to avoid URL-encoding the token value
+      // res.cookie() automatically URL-encodes, which breaks the token format (iv:encrypted:signature)
       const cookieMaxAge = 60 * 60 * 24 * 7; // 7 days in seconds
       const isProduction = process.env.NODE_ENV === 'production';
-      res.cookie('device_token', token, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'strict',
-        maxAge: cookieMaxAge * 1000, // maxAge is in milliseconds
-        path: '/'
-      });
+      const cookieValue = `device_token=${token}; Path=/; Max-Age=${cookieMaxAge}; HttpOnly; SameSite=Strict${isProduction ? '; Secure' : ''}`;
+      res.setHeader('Set-Cookie', cookieValue);
       
       res.json({
         success: true,
