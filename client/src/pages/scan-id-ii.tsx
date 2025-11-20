@@ -175,6 +175,58 @@ export default function ScanIdII() {
     enabled: authCheckComplete,
   });
 
+  // Check authentication status on component mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      // First check if device_token cookie exists to avoid unnecessary API call
+      const hasDeviceToken = document.cookie.split(';').some(cookie => 
+        cookie.trim().startsWith('device_token=')
+      );
+      
+      if (!hasDeviceToken) {
+        console.log("[ScanIdII] No device token found, skipping authentication check");
+        setIsRegistered(false);
+        setDeviceInfo(null);
+        setIsCheckingAuth(false);
+        setAuthCheckComplete(true);
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/device/verify', {
+          credentials: 'include' // Include cookies
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          
+          if (data.isAuthenticated && data.deviceInfo) {
+            console.log("[ScanIdII] Device authenticated:", data.deviceInfo);
+            setDeviceInfo(data.deviceInfo);
+            setIsRegistered(true);
+          } else {
+            console.log("[ScanIdII] Device not authenticated");
+            setDeviceInfo(null);
+            setIsRegistered(false);
+          }
+        } else {
+          console.log("[ScanIdII] Auth verification failed");
+          setDeviceInfo(null);
+          setIsRegistered(false);
+        }
+      } catch (error) {
+        console.error("[ScanIdII] Auth check error:", error);
+        setDeviceInfo(null);
+        setIsRegistered(false);
+      } finally {
+        setIsCheckingAuth(false);
+        setAuthCheckComplete(true);
+      }
+    };
+    
+    checkAuth();
+  }, []); // Run once on mount
+
   const handleDeviceConfig = async () => {
     try {
       setIsAuthenticating(true);
@@ -257,7 +309,9 @@ export default function ScanIdII() {
       
       // Save token as cookie (7 days expiration)
       const maxAge = 60 * 60 * 24 * 7; // 7 days in seconds
-      document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict`;
+      const isSecure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `device_token=${data.token}; path=/; max-age=${maxAge}; SameSite=Strict${isSecure}`;
+      console.log("[ScanIdII] Device token cookie set successfully");
       
       // Combine deviceId with deviceInfo
       const combinedDeviceInfo = {
@@ -265,6 +319,7 @@ export default function ScanIdII() {
         deviceId: data.deviceId,
       };
       setDeviceInfo(combinedDeviceInfo);
+      setIsRegistered(true); // Mark as registered immediately
       setAuthSuccess(true);
       
       // PHASE 2: Collect camera capabilities and optimal constraints (non-blocking)
@@ -400,7 +455,10 @@ export default function ScanIdII() {
             };
             const capsJson = JSON.stringify(capsPayload);
             const capsEncoded = encodeURIComponent(capsJson);
-            document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax`;
+            // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
+            // Secure flag is implied in production HTTPS environments
+            const isSecure = window.location.protocol === 'https:' ? '; Secure' : '';
+            document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
             
             // Cookie 2: Optimal Constraints (sanitized)
@@ -410,7 +468,7 @@ export default function ScanIdII() {
             };
             const constraintsJson = JSON.stringify(constraintsPayload);
             const constraintsEncoded = encodeURIComponent(constraintsJson);
-            document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax`;
+            document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
           } catch (cookieError) {
             console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
@@ -4158,26 +4216,82 @@ export default function ScanIdII() {
                 <CheckCircle className="h-4 w-4" />
                 Registered Device
               </CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Device detected and authenticated automatically
+              </CardDescription>
             </CardHeader>
-            <CardContent className="pb-3">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground font-semibold mb-1">Device Type</p>
-                  <p className="font-mono text-xs" data-testid="text-device-type" title={deviceInfo.deviceTypeName || 'Unknown'}>
-                    {deviceInfo.deviceTypeId ? `Type ${deviceInfo.deviceTypeId}` : 'Unknown'}
-                  </p>
+            <CardContent className="pb-3 space-y-4">
+              {/* Device Type Section */}
+              <div className="border-l-2 border-primary/30 pl-3">
+                <p className="text-xs font-semibold text-primary mb-2">Device Type Information</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Type ID</p>
+                    <p className="font-mono text-xs" data-testid="text-device-type-id">
+                      {deviceInfo.deviceTypeId || 'Not assigned'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Platform</p>
+                    <p className="font-mono text-xs truncate" data-testid="text-device-platform" title={deviceInfo.platform}>
+                      {deviceInfo.platform || 'Unknown'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">OS Version</p>
+                    <p className="font-mono text-xs" data-testid="text-device-os-version">
+                      {deviceInfo.osVersion || 'Unknown'}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <p className="text-xs text-muted-foreground mb-1">User Agent</p>
+                    <p className="font-mono text-xs break-all" data-testid="text-device-user-agent" title={deviceInfo.deviceTypeName}>
+                      {deviceInfo.deviceTypeName || 'Unknown'}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-muted-foreground font-semibold mb-1">Software</p>
-                  <p className="font-mono text-xs truncate" data-testid="text-device-software" title={`${deviceInfo.platform || 'Unknown'} - ${deviceInfo.osVersion || 'Unknown'}`}>
-                    {deviceInfo.platform || 'Unknown'} - {deviceInfo.osVersion || 'Unknown'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground font-semibold mb-1">Device ID</p>
-                  <p className="font-mono text-xs" data-testid="text-device-id">
-                    {deviceInfo.deviceId || 'Unknown'}
-                  </p>
+              </div>
+
+              {/* Individual Device Section */}
+              <div className="border-l-2 border-green-500/30 pl-3">
+                <p className="text-xs font-semibold text-green-600 dark:text-green-500 mb-2">Individual Device Information</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Device ID</p>
+                    <p className="font-mono text-xs" data-testid="text-individual-device-id">
+                      {deviceInfo.deviceId || 'Unknown'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Cameras</p>
+                    <p className="font-mono text-xs" data-testid="text-device-camera-count">
+                      {deviceInfo.cameraCount || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Scan Count</p>
+                    <p className="font-mono text-xs" data-testid="text-device-scan-count">
+                      {deviceInfo.scanCount || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">First Seen</p>
+                    <p className="font-mono text-xs" data-testid="text-device-first-seen">
+                      {deviceInfo.firstSeen ? new Date(deviceInfo.firstSeen).toLocaleDateString() : 'Unknown'}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-muted-foreground mb-1">Fingerprint Hash</p>
+                    <p className="font-mono text-xs break-all" data-testid="text-device-fingerprint" title={deviceInfo.fingerprintHash}>
+                      {deviceInfo.fingerprintHash ? `${deviceInfo.fingerprintHash.substring(0, 32)}...` : 'Unknown'}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-muted-foreground mb-1">Last Seen</p>
+                    <p className="font-mono text-xs" data-testid="text-device-last-seen">
+                      {deviceInfo.lastSeen ? new Date(deviceInfo.lastSeen).toLocaleString() : 'Unknown'}
+                    </p>
+                  </div>
                 </div>
               </div>
             </CardContent>
