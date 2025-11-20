@@ -146,6 +146,20 @@ export default function ScanIdII() {
   const demo14ScanningRef = useRef<boolean>(false);
   const demo14AnimationFrameRef = useRef<number | null>(null);
 
+  const [showDemo15, setShowDemo15] = useState(false);
+  const [demo15Error, setDemo15Error] = useState<string>("");
+  const [isSavingDemo15, setIsSavingDemo15] = useState(false);
+  const [demo15ScanStatus, setDemo15ScanStatus] = useState<string>("Initializing camera...");
+  const [demo15DecodedText, setDemo15DecodedText] = useState<string>("");
+  const [demo15CapturedImage, setDemo15CapturedImage] = useState<string>("");
+  const [demo15ShowResults, setDemo15ShowResults] = useState(false);
+  const demo15VideoRef = useRef<HTMLVideoElement>(null);
+  const demo15CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo15OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo15StreamRef = useRef<MediaStream | null>(null);
+  const demo15ScanningRef = useRef<boolean>(false);
+  const demo15AnimationFrameRef = useRef<number | null>(null);
+
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -1879,6 +1893,262 @@ export default function ScanIdII() {
     };
   }, [showDemo14, demo14ShowResults]);
 
+  // Handle Hello World Demo 15 - ZXing PDF417 Continuous Scanning (Copy of Demo 14)
+  useEffect(() => {
+    if (!showDemo15) return;
+    
+    let stopped = false;
+    demo15ScanningRef.current = true;
+
+    const startScanning = async () => {
+      try {
+        setDemo15ScanStatus("Requesting camera access...");
+        
+        // Optimal constraints for PDF417 on iOS 16
+        const pdf417VideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+        } catch (err) {
+          console.warn('[Demo15] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo15StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        console.log('[Demo15] Camera settings:', settings);
+
+        if (!demo15VideoRef.current || !demo15CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo15VideoRef.current;
+        const canvas = demo15CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo15ScanStatus("Scanning for PDF417 barcode...");
+
+        // Import ZXing PDF417 reader
+        const { BrowserPDF417Reader } = await import('@zxing/browser');
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+
+        // Continuous scanning loop
+        const scanLoop = async () => {
+          if (stopped || !demo15ScanningRef.current) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              canvas.width = w;
+              canvas.height = h;
+              ctx.drawImage(video, 0, 0, w, h);
+
+              try {
+                // Convert canvas to data URL for ZXing decoding
+                const dataUrl = canvas.toDataURL('image/png');
+                const result = await reader.decodeFromImageUrl(dataUrl);
+
+                if (result && result.getText) {
+                  const barcodeText = result.getText();
+                  console.log('[Demo15] PDF417 decoded:', barcodeText);
+                  
+                  stopped = true;
+                  demo15ScanningRef.current = false;
+                  setDemo15ScanStatus("Barcode found!");
+                  
+                  // Stop camera stream
+                  if (demo15StreamRef.current) {
+                    demo15StreamRef.current.getTracks().forEach(t => t.stop());
+                  }
+
+                  // Capture image and show results dialog
+                  const imageDataUrl = canvas.toDataURL('image/jpeg');
+                  setDemo15CapturedImage(imageDataUrl);
+                  setDemo15DecodedText(barcodeText);
+                  setDemo15ShowResults(true);
+                  
+                  return;
+                }
+              } catch (e) {
+                // ZXing throws when no barcode found - continue scanning
+              }
+            }
+          }
+
+          // Continue scanning
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+        // Timeout safeguard (30 seconds)
+        setTimeout(() => {
+          if (!stopped && demo15ScanningRef.current) {
+            stopped = true;
+            demo15ScanningRef.current = false;
+            if (demo15StreamRef.current) {
+              demo15StreamRef.current.getTracks().forEach(t => t.stop());
+            }
+            setDemo15Error('Scan timeout - no PDF417 barcode found in 30 seconds');
+          }
+        }, 30000);
+
+      } catch (error: any) {
+        console.error('[Demo15] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo15Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo15ScanningRef.current = false;
+      
+      if (demo15StreamRef.current) {
+        demo15StreamRef.current.getTracks().forEach(track => track.stop());
+        demo15StreamRef.current = null;
+      }
+      
+      setDemo15ScanStatus("Initializing camera...");
+      
+      // Clean up animation frame
+      if (demo15AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo15AnimationFrameRef.current);
+        demo15AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo15, toast]);
+
+  // Demo 15 - Draw Orange Guide Lines Overlay
+  useEffect(() => {
+    if (!showDemo15 || demo15ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo15OverlayCanvasRef.current;
+      const video = demo15VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      // Set canvas size to match video display size
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Define scan region (horizontal rectangle for PDF417)
+      const region = {
+        x: canvas.width * 0.05,
+        y: canvas.height * 0.35,
+        width: canvas.width * 0.90,
+        height: canvas.height * 0.30
+      };
+      
+      // Draw semi-transparent overlay outside scan region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y); // Top
+      ctx.fillRect(0, region.y, region.x, region.height); // Left
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Draw scan region border (orange)
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      // Draw corner indicators (orange)
+      const cornerLength = 40;
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      
+      // Top-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + cornerLength, region.y);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Top-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Bottom-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      // Bottom-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Add text hint (orange)
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = '#ff6600';
+      ctx.textAlign = 'center';
+      ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 15);
+      
+      // Continue animation loop
+      if (showDemo15 && !demo15ShowResults) {
+        demo15AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    // Start drawing after a small delay to ensure video is ready
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo15AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo15AnimationFrameRef.current);
+        demo15AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo15, demo15ShowResults]);
+
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
@@ -2314,6 +2584,60 @@ export default function ScanIdII() {
     setDemo14DecodedText("");
     setDemo14CapturedImage("");
     setShowDemo14(false);
+  };
+
+  const toggleDemo15 = () => { 
+    setShowDemo15(!showDemo15); 
+    setDemo15Error(""); 
+  };
+
+  // Save Demo 15 results
+  const handleDemo15Save = async () => {
+    try {
+      setIsSavingDemo15(true);
+      const imagePath = await uploadScanImage(demo15CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo15-${Date.now()}`,
+          useCase: 'hello-world-demo-15-zxing',
+          imageUrl: imagePath,
+          rawText: demo15DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "PDF417 Barcode Scanned!", 
+          description: `Saved ${demo15DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo15ShowResults(false);
+        setShowDemo15(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo15] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo15(false);
+    }
+  };
+
+  // Discard Demo 15 results and restart scanning
+  const handleDemo15Discard = () => {
+    setDemo15ShowResults(false);
+    setDemo15DecodedText("");
+    setDemo15CapturedImage("");
+    setShowDemo15(false);
   };
 
   // ZXing PDF417 Decode Function
@@ -3334,7 +3658,7 @@ export default function ScanIdII() {
         )}
 
         {/* Hello World Demo 14 Section - ZXing PDF417 Continuous Scanning (iOS 16 Optimized) */}
-        {!showDemo14 ? (
+        {!showDemo14 && !showDemo15 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -3354,7 +3678,9 @@ export default function ScanIdII() {
               </CardDescription>
             </CardHeader>
           </Card>
-        ) : (
+        ) : null}
+
+        {showDemo14 && (
           <div className="fixed inset-0 z-50 bg-black">
             {/* Video Element for Camera Feed */}
             <video
@@ -3501,6 +3827,188 @@ export default function ScanIdII() {
                         variant="outline"
                         disabled={isSavingDemo14}
                         data-testid="button-demo14-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Hello World Demo 15 Section - ZXing PDF417 Continuous Scanning (Copy of Demo 14) */}
+        {!showDemo14 && !showDemo15 ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Hello World Demo 15</CardTitle>
+                <Button 
+                  onClick={toggleDemo15} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo15"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                ZXing PDF417 continuous scanning (Copy of Demo 14)
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : null}
+
+        {showDemo15 && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo15VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo15-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo15OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo15-overlay-canvas"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo15CanvasRef}
+              className="hidden"
+              data-testid="demo15-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-white hover:bg-white/20" 
+                  data-testid="button-demo15-back"
+                  onClick={toggleDemo15}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Hello World Demo 15</h1>
+                  <p className="text-xs text-white/80">ZXing PDF417 Scanner (Copy of Demo 14)</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Center Status Overlay */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+              {isSavingDemo15 ? (
+                <>
+                  <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                  <div className="text-center px-4">
+                    <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                    <p className="text-sm text-white/80">Please wait</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="bg-black/50 backdrop-blur-sm rounded-lg p-6 max-w-md mx-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <Camera className="h-8 w-8 text-white/80 animate-pulse" />
+                      <div>
+                        <p className="text-lg font-semibold text-white">{demo15ScanStatus}</p>
+                        <p className="text-xs text-white/70">Position barcode in view</p>
+                      </div>
+                    </div>
+                    <div className="text-xs text-white/60">
+                      • 1920×1080 resolution @ 30fps<br/>
+                      • Continuous frame scanning<br/>
+                      • Optimized for iOS 16
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Error Overlay */}
+            {demo15Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo15Error}</p>
+                  <Button onClick={toggleDemo15} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo15ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      PDF417 Decoded Successfully!
+                    </h2>
+                    
+                    {/* Captured Image Preview */}
+                    {demo15CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                        <img 
+                          src={demo15CapturedImage} 
+                          alt="Captured barcode" 
+                          className="w-full rounded-lg border"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo15DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo15DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo15Save}
+                        disabled={isSavingDemo15}
+                        className="flex-1"
+                        data-testid="button-demo15-save"
+                      >
+                        {isSavingDemo15 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo15Discard}
+                        variant="outline"
+                        disabled={isSavingDemo15}
+                        data-testid="button-demo15-discard"
                       >
                         <X className="h-4 w-4 mr-2" />
                         Discard
