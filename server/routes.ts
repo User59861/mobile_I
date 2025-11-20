@@ -637,12 +637,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Extract OS version from user agent
+      const osVersion = extractOsVersion(deviceData.userAgent);
+      
       // Upsert into tracked_device_types table with fingerprint
       // Camera capabilities and optimal constraints are sanitized (no deviceId)
       const trackedDevice = await storage.upsertDeviceType({
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
         platform: deviceData.platform,
+        osVersion: osVersion || undefined, // Extract and include OS version
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
         cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (deviceId removed)
