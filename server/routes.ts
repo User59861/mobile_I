@@ -1188,30 +1188,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "Server configuration error - contact administrator" });
       }
       
-      // Generate encrypted token with HMAC signature
-      const key = createHash('sha256').update(encryptionKey).digest();
-      const iv = randomBytes(16);
+      // Token reuse: Use existing token for returning devices, only generate new token for new devices
+      let token: string;
+      let tokenTimestamp: number;
       
-      const tokenTimestamp = Date.now();
-      const tokenData = JSON.stringify({
-        deviceId: existingDevice?.id || 0, // Placeholder for new devices
-        fingerprintHash: deviceFingerprintHash,
-        timestamp: tokenTimestamp,
-      });
-      
-      const cipher = createCipheriv('aes-256-cbc', key, iv);
-      let encrypted = cipher.update(tokenData, 'utf8', 'hex');
-      encrypted += cipher.final('hex');
-      
-      // Create HMAC signature of encrypted data
-      const hmac = createHmac('sha256', encryptionKey);
-      const payload = `${iv.toString('base64')}:${Buffer.from(encrypted, 'hex').toString('base64')}`;
-      hmac.update(payload);
-      const signature = hmac.digest('base64');
-      
-      // Token format (URL-safe base64): iv:encrypted:signature
-      // Use base64 to avoid delimiter issues with cookie parsing
-      const token = `${payload}:${signature}`;
+      if (existingDevice && existingDevice.currentToken) {
+        // REUSE existing token for returning device
+        token = existingDevice.currentToken;
+        tokenTimestamp = existingDevice.tokenCreatedAt?.getTime() || Date.now();
+        console.log(`[Auth] Reusing existing token for device ${existingDevice.id}`);
+      } else {
+        // Generate NEW encrypted token with HMAC signature for new devices
+        const key = createHash('sha256').update(encryptionKey).digest();
+        const iv = randomBytes(16);
+        
+        tokenTimestamp = Date.now();
+        const tokenData = JSON.stringify({
+          deviceId: existingDevice?.id || 0, // Placeholder for new devices
+          fingerprintHash: deviceFingerprintHash,
+          timestamp: tokenTimestamp,
+        });
+        
+        const cipher = createCipheriv('aes-256-cbc', key, iv);
+        let encrypted = cipher.update(tokenData, 'utf8', 'hex');
+        encrypted += cipher.final('hex');
+        
+        // Create HMAC signature of encrypted data
+        const hmac = createHmac('sha256', encryptionKey);
+        const payload = `${iv.toString('base64')}:${Buffer.from(encrypted, 'hex').toString('base64')}`;
+        hmac.update(payload);
+        const signature = hmac.digest('base64');
+        
+        // Token format (URL-safe base64): iv:encrypted:signature
+        // Use base64 to avoid delimiter issues with cookie parsing
+        token = `${payload}:${signature}`;
+        console.log(`[Auth] Generated new token for ${isNewDevice ? 'new' : 'existing'} device`);
+      }
       
       // Fetch IP geolocation data (only if successful to preserve existing data)
       const geolocation = await getIpGeolocation(currentIp);

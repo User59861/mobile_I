@@ -550,60 +550,7 @@ export default function ScanIdII() {
     }
   };
 
-  // Check device authentication on mount
-  useEffect(() => {
-    let isMounted = true;
-    
-    const checkDeviceAuth = async () => {
-      try {
-        const response = await fetch('/api/device/verify');
-        
-        // Handle HTTP error status
-        if (!response.ok) {
-          // 401 = not authenticated, 500 = server error
-          if (!isMounted) return;
-          setIsRegistered(false);
-          setIsCheckingAuth(false);
-          setAuthCheckComplete(true);
-          return;
-        }
-        
-        const data = await response.json();
-        
-        if (!isMounted) return;
-        
-        if (data.isAuthenticated) {
-          setIsRegistered(true);
-          // Combine deviceId with deviceInfo for display
-          setDeviceInfo({
-            ...data.deviceInfo,
-            deviceId: data.deviceId,
-          });
-          setIsCheckingAuth(false);
-          setAuthCheckComplete(true);
-        } else {
-          // Not authenticated - just show menu
-          console.log("Device not registered:", data.reason);
-          setIsRegistered(false);
-          setIsCheckingAuth(false);
-          setAuthCheckComplete(true);
-        }
-      } catch (error) {
-        console.error("Error checking device authentication:", error);
-        if (!isMounted) return;
-        // On error, assume not registered and show menu
-        setIsRegistered(false);
-        setIsCheckingAuth(false);
-        setAuthCheckComplete(true);
-      }
-    };
-
-    checkDeviceAuth();
-    
-    return () => {
-      isMounted = false;
-    };
-  }, []); // Run once on mount
+  // Removed duplicate useEffect - authentication check already handled above (line ~194)
 
   // Handle Hello World Demo initialization and cleanup - Dynamsoft II
   useEffect(() => {
