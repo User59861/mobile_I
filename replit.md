@@ -6,6 +6,15 @@ This project is a React-based web application providing a versatile menu system 
 
 ## Recent Changes
 
+### IP Geolocation Feature (November 20, 2025)
+Added automatic IP geolocation to display city and state for device IP addresses in the admin dashboard:
+- **Backend**: Created geolocation service using ipinfo.io free API (1000 requests/day limit)
+- **Private IP filtering**: Comprehensive detection for RFC1918, IPv6 unique-local, link-local addresses to avoid wasting API quota
+- **Data preservation**: Only updates location fields when successfully fetched; preserves existing data on API failures
+- **UI**: Displays "City, State" below IP address in Individual Devices table when geolocation data available
+- **Schema**: Added ipCity, ipRegion, ipCountry fields to individualDevices table
+- **Note**: Geolocation fetched during device authentication; existing devices will get location data on next authentication
+
 ### Individual Devices Table Column Update (November 20, 2025)
 Updated Admin Panel Individual Devices table to prioritize network tracking over historical metadata:
 - **Removed columns**: "First Seen" (date device was first tracked) and "Scan Count" (number of scans from device)
