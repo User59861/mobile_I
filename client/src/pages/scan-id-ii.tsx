@@ -536,6 +536,8 @@ export default function ScanIdII() {
     setShowDeviceConfig(false);
     setAuthSuccess(false);
     setIsRegistered(true); // Mark as registered after successful config
+    // Reload the page to refresh authentication state
+    window.location.reload();
   };
 
   // Check device authentication on mount
