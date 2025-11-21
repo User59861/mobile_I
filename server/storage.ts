@@ -465,6 +465,10 @@ export class DbStorage implements IStorage {
   }
   
   async deletePlatform(id: number): Promise<boolean> {
+    // First, delete all device configurations that reference this platform
+    await db.delete(deviceConfigurations).where(eq(deviceConfigurations.platformId, id));
+    
+    // Then delete the platform itself
     const result = await db.delete(platforms).where(eq(platforms.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
