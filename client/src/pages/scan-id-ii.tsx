@@ -633,6 +633,10 @@ export default function ScanIdII() {
             document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
             
+            // Also save to localStorage (fallback when cookies are blocked)
+            localStorage.setItem('pdf417Caps', capsJson);
+            console.log("[DeviceConfig] localStorage 'pdf417Caps' set successfully");
+            
             // Cookie 2: Optimal Constraints (sanitized)
             const constraintsPayload = {
               constraints: sanitizedOptimalConstraints,
@@ -642,6 +646,10 @@ export default function ScanIdII() {
             const constraintsEncoded = encodeURIComponent(constraintsJson);
             document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
+            
+            // Also save to localStorage (fallback when cookies are blocked)
+            localStorage.setItem('pdf417Constraints', constraintsJson);
+            console.log("[DeviceConfig] localStorage 'pdf417Constraints' set successfully");
           } catch (cookieError) {
             console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
             // Continue - not critical
@@ -716,22 +724,35 @@ export default function ScanIdII() {
       let pdf417Caps = null;
       let pdf417Constraints = null;
 
+      // Try to read from cookies first, fallback to localStorage
       try {
         if (cookies['pdf417Caps']) {
           const decoded = decodeURIComponent(cookies['pdf417Caps']);
           pdf417Caps = JSON.parse(decoded);
+        } else {
+          // Fallback to localStorage
+          const localValue = localStorage.getItem('pdf417Caps');
+          if (localValue) {
+            pdf417Caps = JSON.parse(localValue);
+          }
         }
       } catch (e) {
-        pdf417Caps = { error: 'Failed to parse pdf417Caps cookie' };
+        pdf417Caps = { error: 'Failed to parse pdf417Caps' };
       }
 
       try {
         if (cookies['pdf417Constraints']) {
           const decoded = decodeURIComponent(cookies['pdf417Constraints']);
           pdf417Constraints = JSON.parse(decoded);
+        } else {
+          // Fallback to localStorage
+          const localValue = localStorage.getItem('pdf417Constraints');
+          if (localValue) {
+            pdf417Constraints = JSON.parse(localValue);
+          }
         }
       } catch (e) {
-        pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
+        pdf417Constraints = { error: 'Failed to parse pdf417Constraints' };
       }
 
       // Read all localStorage data
@@ -5977,22 +5998,35 @@ export default function ScanIdII() {
               let pdf417Caps = null;
               let pdf417Constraints = null;
 
+              // Try to read from cookies first, fallback to localStorage
               try {
                 if (cookies['pdf417Caps']) {
                   const decoded = decodeURIComponent(cookies['pdf417Caps']);
                   pdf417Caps = JSON.parse(decoded);
+                } else {
+                  // Fallback to localStorage
+                  const localValue = localStorage.getItem('pdf417Caps');
+                  if (localValue) {
+                    pdf417Caps = JSON.parse(localValue);
+                  }
                 }
               } catch (e) {
-                pdf417Caps = { error: 'Failed to parse pdf417Caps cookie' };
+                pdf417Caps = { error: 'Failed to parse pdf417Caps' };
               }
 
               try {
                 if (cookies['pdf417Constraints']) {
                   const decoded = decodeURIComponent(cookies['pdf417Constraints']);
                   pdf417Constraints = JSON.parse(decoded);
+                } else {
+                  // Fallback to localStorage
+                  const localValue = localStorage.getItem('pdf417Constraints');
+                  if (localValue) {
+                    pdf417Constraints = JSON.parse(localValue);
+                  }
                 }
               } catch (e) {
-                pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
+                pdf417Constraints = { error: 'Failed to parse pdf417Constraints' };
               }
 
               // Read all localStorage data
