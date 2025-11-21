@@ -468,16 +468,61 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Get BACK camera (environment-facing) for PDF417 scanning
-            const stream = await navigator.mediaDevices.getUserMedia({ 
-              video: { facingMode: "environment" }, 
-              audio: false 
-            });
-            const [track] = stream.getVideoTracks();
-            const caps = track.getCapabilities ? track.getCapabilities() : {};
-            const settings = track.getSettings ? track.getSettings() : {};
-            const label = track.label || 'Unknown Camera';
-            stream.getTracks().forEach(t => t.stop());
+            // Detect Android
+            const isAndroid = /Android/i.test(navigator.userAgent);
+            
+            let targetCamera = null;
+            let caps: any = {};
+            let settings: any = {};
+            let label = 'Unknown Camera';
+            
+            if (isAndroid) {
+              // Android: Find Camera 0 specifically
+              console.log('[DeviceConfig] Android detected - finding Camera 0');
+              
+              // First, get permission with any camera
+              const permissionStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+              permissionStream.getTracks().forEach(t => t.stop());
+              
+              // Now enumerate devices (labels will be populated after permission)
+              const devices = await navigator.mediaDevices.enumerateDevices();
+              const videoDevices = devices.filter(d => d.kind === 'videoinput');
+              console.log('[DeviceConfig] Found video devices:', videoDevices.map(d => d.label));
+              
+              // Find Camera 0 (look for label containing "camera 0" or "back" or first device)
+              targetCamera = videoDevices.find(d => 
+                d.label.toLowerCase().includes('camera 0') || 
+                d.label.toLowerCase().includes('camera0')
+              ) || videoDevices.find(d =>
+                d.label.toLowerCase().includes('back') ||
+                d.label.toLowerCase().includes('rear')
+              ) || videoDevices[0]; // Fallback to first camera
+              
+              if (targetCamera) {
+                console.log('[DeviceConfig] Selected camera:', targetCamera.label);
+                // Get capabilities from Camera 0 specifically
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                  video: { deviceId: { exact: targetCamera.deviceId } },
+                  audio: false 
+                });
+                const [track] = stream.getVideoTracks();
+                caps = track.getCapabilities ? track.getCapabilities() : {};
+                settings = track.getSettings ? track.getSettings() : {};
+                label = track.label || targetCamera.label || 'Camera 0';
+                stream.getTracks().forEach(t => t.stop());
+              }
+            } else {
+              // Non-Android: Use back camera (environment-facing) for PDF417 scanning
+              const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: "environment" }, 
+                audio: false 
+              });
+              const [track] = stream.getVideoTracks();
+              caps = track.getCapabilities ? track.getCapabilities() : {};
+              settings = track.getSettings ? track.getSettings() : {};
+              label = track.label || 'Unknown Camera';
+              stream.getTracks().forEach(t => t.stop());
+            }
             
             // Cookie 1: Camera Capabilities + Settings + Label
             const capsPayload = {
