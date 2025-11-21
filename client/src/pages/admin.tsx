@@ -2334,13 +2334,14 @@ export default function Admin() {
                               </Badge>
                             </TableCell>
                             <TableCell>
-                              <Dialog>
-                                <DialogTrigger asChild>
-                                  <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
-                                    <Eye className="w-4 h-4 mr-1" />
-                                    View
-                                  </Button>
-                                </DialogTrigger>
+                              <div className="flex gap-2">
+                                <Dialog>
+                                  <DialogTrigger asChild>
+                                    <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
+                                      <Eye className="w-4 h-4 mr-1" />
+                                      View
+                                    </Button>
+                                  </DialogTrigger>
                                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
                                   <DialogHeader>
                                     <DialogTitle className="flex items-center gap-2">
@@ -2492,6 +2493,33 @@ export default function Admin() {
                                   </div>
                                 </DialogContent>
                               </Dialog>
+                              <Button 
+                                size="sm" 
+                                variant="destructive" 
+                                data-testid={`button-delete-platform-${platform.id}`}
+                                onClick={async () => {
+                                  if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
+                                    try {
+                                      await apiRequest('DELETE', `/api/platforms/${platform.id}`);
+                                      toast({
+                                        title: "Platform deleted",
+                                        description: `${platform.displayName} has been deleted successfully`,
+                                      });
+                                      queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+                                    } catch (error) {
+                                      toast({
+                                        title: "Error",
+                                        description: "Failed to delete platform",
+                                        variant: "destructive",
+                                      });
+                                    }
+                                  }
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4 mr-1" />
+                                Delete
+                              </Button>
+                            </div>
                             </TableCell>
                           </TableRow>
                         ))}

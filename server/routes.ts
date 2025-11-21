@@ -722,7 +722,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const deviceConfig = await storage.upsertDeviceConfiguration({
             make: parsedUA.make as string,
             model: parsedUA.model as string,
-            platform: deviceData.platform,
+            platform: (deviceData.platform || 'Unknown') as string,
             browserVersion: parsedUA.browserVersion as string,
             osVersion: parsedUA.osVersion as string,
             browserName: parsedUA.browserName || undefined,
@@ -1045,6 +1045,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error fetching platforms:", error);
       res.status(500).json({ 
         error: "Failed to fetch platforms",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Delete a platform
+  app.delete("/api/platforms/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid platform ID" });
+      }
+
+      const deleted = await storage.deletePlatform(id);
+      if (deleted) {
+        res.json({ success: true, message: "Platform deleted successfully" });
+      } else {
+        res.status(404).json({ error: "Platform not found" });
+      }
+    } catch (error) {
+      console.error("Error deleting platform:", error);
+      res.status(500).json({ 
+        error: "Failed to delete platform",
         details: error instanceof Error ? error.message : String(error)
       });
     }

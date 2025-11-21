@@ -72,6 +72,7 @@ export interface IStorage {
   getPlatform(name: string): Promise<Platform | undefined>;
   getAllPlatforms(): Promise<Platform[]>;
   updatePlatform(name: string, updates: Partial<InsertPlatform>): Promise<Platform | undefined>;
+  deletePlatform(id: number): Promise<boolean>;
   incrementPlatformDeviceTypeCount(platformName: string): Promise<void>;
   incrementPlatformScanCount(platformName: string): Promise<void>;
   
@@ -460,6 +461,11 @@ export class DbStorage implements IStorage {
       .where(eq(platforms.name, name))
       .returning();
     return platform;
+  }
+  
+  async deletePlatform(id: number): Promise<boolean> {
+    const result = await db.delete(platforms).where(eq(platforms.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
   
   async incrementPlatformDeviceTypeCount(platformName: string): Promise<void> {
