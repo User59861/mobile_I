@@ -9,6 +9,10 @@ export interface CameraCapabilities {
   deviceId?: string;
   label?: string;
   
+  // Raw capabilities and settings (for cookie storage)
+  rawCapabilities?: any;
+  rawSettings?: any;
+  
   // Resolution capabilities
   width?: { min?: number; max?: number };
   height?: { min?: number; max?: number };
@@ -58,6 +62,7 @@ export async function discoverCameraCapabilities(deviceId: string): Promise<Came
     
     const track = stream.getVideoTracks()[0];
     const capabilities: any = track.getCapabilities();
+    const settings: any = track.getSettings();
     
     // Stop stream immediately
     stream.getTracks().forEach(t => t.stop());
@@ -66,6 +71,8 @@ export async function discoverCameraCapabilities(deviceId: string): Promise<Came
     return {
       deviceId,
       label: track.label,
+      rawCapabilities: capabilities,  // Store raw for cookie
+      rawSettings: settings,           // Store raw for cookie
       width: capabilities.width,
       height: capabilities.height,
       aspectRatio: capabilities.aspectRatio,

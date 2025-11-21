@@ -532,24 +532,20 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Use the first camera deviceId that was saved earlier (Camera 0 on Android)
+            // Reuse capabilities from the first camera (Camera 0 on Android)
+            // This avoids a redundant getUserMedia call
             let caps: any = {};
             let settings: any = {};
             let label = 'Unknown Camera';
             
-            if (firstCameraDeviceId && firstCameraLabel) {
-              console.log('[DeviceConfig] Storing capabilities for camera:', firstCameraLabel);
+            if (allCameraCapabilities.length > 0 && firstCameraLabel) {
+              console.log('[DeviceConfig] Reusing capabilities from first camera:', firstCameraLabel);
               
-              // Get capabilities from this specific camera using the exact deviceId
-              const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { deviceId: { exact: firstCameraDeviceId } },
-                audio: false 
-              });
-              const [track] = stream.getVideoTracks();
-              caps = track.getCapabilities ? track.getCapabilities() : {};
-              settings = track.getSettings ? track.getSettings() : {};
-              label = track.label || firstCameraLabel || 'Unknown Camera';
-              stream.getTracks().forEach(t => t.stop());
+              // Use the raw capabilities and settings we already collected
+              const firstCameraCaps = allCameraCapabilities[0];
+              caps = firstCameraCaps.rawCapabilities || {};
+              settings = firstCameraCaps.rawSettings || {};
+              label = firstCameraCaps.label || firstCameraLabel || 'Unknown Camera';
               
               console.log('[DeviceConfig] Camera label being saved to cookie:', label);
             } else {
