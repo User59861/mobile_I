@@ -412,17 +412,50 @@ export function generateOptimalConstraints(
 }
 
 /**
- * Sanitize camera capabilities by removing only the deviceId (unique device identifier)
- * Keeps label and all other capability features for device type fingerprinting
+ * Sanitize camera capabilities by removing ALL individual camera identifiers
+ * Used for device type storage to avoid storing device-specific identifiers
+ * 
+ * Removes:
+ * - deviceId (unique camera identifier)
+ * - label (varies per camera: "Camera 0", "camera2 0, facing back", etc.)
+ * - rawSettings.deviceId (nested deviceId in settings)
+ * - rawCapabilities.deviceId (nested deviceId in capabilities if present)
+ * 
+ * Keeps only generic capabilities that are shared across device types:
+ * - Resolution ranges, focus modes, exposure settings, etc.
  */
-export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId'> {
-  const { deviceId, ...sanitized } = capabilities;
-  return sanitized;
+export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId' | 'label'> {
+  const { deviceId, label, rawSettings, rawCapabilities, ...rest } = capabilities;
+  
+  // Clean raw settings if present
+  let cleanedRawSettings = rawSettings;
+  if (rawSettings) {
+    const { deviceId: settingsDeviceId, ...otherSettings } = rawSettings;
+    cleanedRawSettings = otherSettings;
+  }
+  
+  // Clean raw capabilities if present
+  let cleanedRawCapabilities = rawCapabilities;
+  if (rawCapabilities) {
+    const { deviceId: capsDeviceId, ...otherCapabilities } = rawCapabilities;
+    cleanedRawCapabilities = otherCapabilities;
+  }
+  
+  return {
+    ...rest,
+    rawSettings: cleanedRawSettings,
+    rawCapabilities: cleanedRawCapabilities,
+  };
 }
 
 /**
- * Sanitize optimal constraints by removing deviceId references
+ * Sanitize optimal constraints by removing ALL deviceId references
  * Used for device type storage to avoid storing device-specific identifiers
+ * 
+ * Removes:
+ * - Top-level deviceId
+ * - video.deviceId (nested in video constraints)
+ * - Any deviceId in advanced constraint arrays
  */
 export function sanitizeOptimalConstraints(constraints: OptimalConstraints): OptimalConstraints {
   const sanitized: OptimalConstraints = {};
@@ -432,12 +465,30 @@ export function sanitizeOptimalConstraints(constraints: OptimalConstraints): Opt
     if (value && typeof value === 'object') {
       const constraintCopy = { ...value };
       
-      // Remove deviceId from the constraint
+      // Remove top-level deviceId
       delete (constraintCopy as any).deviceId;
       
-      // Clean up empty advanced arrays
-      if (Array.isArray((constraintCopy as any).advanced) && (constraintCopy as any).advanced.length === 0) {
-        delete (constraintCopy as any).advanced;
+      // Remove video.deviceId if present
+      if ((constraintCopy as any).video && typeof (constraintCopy as any).video === 'object') {
+        const videoCopy = { ...(constraintCopy as any).video };
+        delete videoCopy.deviceId;
+        (constraintCopy as any).video = videoCopy;
+      }
+      
+      // Remove deviceId from advanced constraint arrays
+      if (Array.isArray((constraintCopy as any).advanced)) {
+        (constraintCopy as any).advanced = (constraintCopy as any).advanced.map((adv: any) => {
+          if (adv && typeof adv === 'object') {
+            const { deviceId, ...rest } = adv;
+            return rest;
+          }
+          return adv;
+        });
+        
+        // Clean up empty advanced arrays
+        if ((constraintCopy as any).advanced.length === 0) {
+          delete (constraintCopy as any).advanced;
+        }
       }
       
       sanitized[key as keyof OptimalConstraints] = constraintCopy;
