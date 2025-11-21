@@ -220,7 +220,7 @@ export default function ScanIdII() {
   
   // Cookies dialog state
   const [showCookiesDialog, setShowCookiesDialog] = useState(false);
-  const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any } | null>(null);
+  const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any; localStorage: Record<string, any> } | null>(null);
 
   // Fetch recent scans
   const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
@@ -734,7 +734,27 @@ export default function ScanIdII() {
         pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
       }
 
-      setCookiesData({ pdf417Caps, pdf417Constraints });
+      // Read all localStorage data
+      const localStorageData: Record<string, any> = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key) {
+            const value = localStorage.getItem(key);
+            try {
+              // Try to parse as JSON, otherwise store as string
+              localStorageData[key] = value ? JSON.parse(value) : value;
+            } catch {
+              // If not valid JSON, store as string
+              localStorageData[key] = value;
+            }
+          }
+        }
+      } catch (e) {
+        localStorageData['error'] = 'Failed to read localStorage';
+      }
+
+      setCookiesData({ pdf417Caps, pdf417Constraints, localStorage: localStorageData });
       setShowCookiesDialog(true);
     }, 300);
   };
@@ -5975,7 +5995,27 @@ export default function ScanIdII() {
                 pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
               }
 
-              setCookiesData({ pdf417Caps, pdf417Constraints });
+              // Read all localStorage data
+              const localStorageData: Record<string, any> = {};
+              try {
+                for (let i = 0; i < localStorage.length; i++) {
+                  const key = localStorage.key(i);
+                  if (key) {
+                    const value = localStorage.getItem(key);
+                    try {
+                      // Try to parse as JSON, otherwise store as string
+                      localStorageData[key] = value ? JSON.parse(value) : value;
+                    } catch {
+                      // If not valid JSON, store as string
+                      localStorageData[key] = value;
+                    }
+                  }
+                }
+              } catch (e) {
+                localStorageData['error'] = 'Failed to read localStorage';
+              }
+
+              setCookiesData({ pdf417Caps, pdf417Constraints, localStorage: localStorageData });
               setShowCookiesDialog(true);
             }}
           >
@@ -6202,10 +6242,10 @@ export default function ScanIdII() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSearch className="h-5 w-5" />
-              Camera Configuration Cookies
+              Browser Storage Data
             </DialogTitle>
             <DialogDescription>
-              Camera capabilities and optimal constraints stored in browser cookies
+              Camera configuration cookies and local storage data
             </DialogDescription>
           </DialogHeader>
           
@@ -6243,6 +6283,25 @@ export default function ScanIdII() {
                   <p className="text-sm text-destructive">No pdf417Constraints cookie found</p>
                   <p className="text-xs text-muted-foreground mt-2">
                     Run Device Configuration to create this cookie
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* LocalStorage Data */}
+            <div className="space-y-2 pt-4 border-t">
+              <h3 className="text-sm font-semibold">Local Storage Data</h3>
+              {cookiesData?.localStorage && Object.keys(cookiesData.localStorage).length > 0 ? (
+                <div className="rounded-lg bg-muted p-4">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-localstorage">
+                    {JSON.stringify(cookiesData.localStorage, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-muted/50 border p-4">
+                  <p className="text-sm text-muted-foreground">No localStorage data found</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    localStorage is empty or not accessible
                   </p>
                 </div>
               )}
