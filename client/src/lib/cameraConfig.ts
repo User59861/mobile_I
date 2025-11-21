@@ -51,6 +51,35 @@ export interface OptimalConstraints {
 }
 
 /**
+ * Android-specific comprehensive camera probe result
+ * Captures enumerated vs truth IDs, settings, capabilities, and optimal constraints
+ */
+export interface AndroidCameraProbeResult {
+  index: number;
+  status: 'ok' | string; // 'ok' or 'fail: <reason>'
+  enumeratedLabel: string;
+  enumeratedId: string;
+  groupId: string;
+  truthLabel?: string;
+  truthId?: string;
+  constraintsUsedToOpen?: MediaStreamConstraints;
+  settings?: MediaTrackSettings;
+  capabilities?: MediaTrackCapabilities;
+  optimalConstraints?: MediaStreamConstraints;
+  error?: string;
+}
+
+/**
+ * Android comprehensive probe environment data
+ */
+export interface AndroidProbeEnvironment {
+  secureContext: boolean;
+  userAgent: string;
+  origin: string;
+  enumeratedCount: number;
+}
+
+/**
  * Discover full camera capabilities from a video track
  */
 export async function discoverCameraCapabilities(deviceId: string): Promise<CameraCapabilities> {
@@ -94,6 +123,192 @@ export async function discoverCameraCapabilities(deviceId: string): Promise<Came
     };
   } catch (error) {
     console.error("Failed to discover camera capabilities:", error);
+    throw error;
+  }
+}
+
+/**
+ * ANDROID COMPREHENSIVE CAMERA DISCOVERY
+ * Implements Android-specific camera probing to get ground truth camera data
+ */
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Ensure permission is granted once (required before enumeration on Android)
+ */
+async function ensurePermissionOnce(): Promise<void> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    stream.getTracks().forEach(t => t.stop());
+  } catch (error) {
+    console.warn("[AndroidProbe] Permission denied or unavailable, continuing anyway:", error);
+    // Don't throw - allow probing to continue even if permission is denied
+  }
+}
+
+/**
+ * Prime Android rear camera pipeline (wakes rear camera so labels/IDs/caps are real)
+ */
+async function primeRearOnce(): Promise<void> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" } }
+    });
+    stream.getTracks().forEach(t => t.stop());
+    await sleep(200);
+  } catch (error) {
+    console.warn("[AndroidProbe] Could not prime rear camera:", error);
+  }
+}
+
+/**
+ * Build optimal constraints from settings and capabilities (Android-specific)
+ */
+function buildAndroidOptimalConstraints(
+  settings: MediaTrackSettings,
+  caps: MediaTrackCapabilities
+): MediaStreamConstraints {
+  const maxW = caps.width?.max ?? settings.width ?? 1920;
+  const maxH = caps.height?.max ?? settings.height ?? 1080;
+  const maxFPS = caps.frameRate?.max ?? 30;
+
+  const optimal: MediaStreamConstraints = {
+    audio: false,
+    video: {
+      // Lock to TRUTH deviceId if browser reports it
+      ...(settings.deviceId ? { deviceId: { exact: settings.deviceId } } : {}),
+      width: { ideal: Math.min(1920, maxW), max: maxW },
+      height: { ideal: Math.min(1080, maxH), max: maxH },
+      frameRate: { ideal: Math.min(30, maxFPS) },
+      facingMode: "environment",
+      advanced: []
+    } as MediaTrackConstraints
+  };
+
+  // Continuous focus if supported (ensure advanced array exists and is mutable)
+  if (Array.isArray((caps as any).focusMode) && (caps as any).focusMode.includes("continuous")) {
+    if (Array.isArray((optimal.video as any).advanced)) {
+      (optimal.video as any).advanced.push({ focusMode: "continuous" });
+    }
+  }
+
+  // Widest FOV by default (zoom=min) if supported (ensure advanced array exists and is mutable)
+  if ((caps as any).zoom && typeof (caps as any).zoom.min === "number") {
+    if (Array.isArray((optimal.video as any).advanced)) {
+      (optimal.video as any).advanced.push({ zoom: (caps as any).zoom.min });
+    }
+  }
+
+  if (Array.isArray((optimal.video as any).advanced) && (optimal.video as any).advanced.length === 0) {
+    delete (optimal.video as any).advanced;
+  }
+
+  return optimal;
+}
+
+/**
+ * Probe a single Android camera device to get truth data
+ */
+async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraProbeResult> {
+  // Android-friendly open: IDEAL deviceId, not exact
+  const constraints: MediaStreamConstraints = {
+    audio: false,
+    video: { deviceId: { ideal: dev.deviceId } }
+  };
+
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  const track = stream.getVideoTracks()[0];
+  const settings = track.getSettings?.() || {};
+  const caps = track.getCapabilities?.() || {};
+
+  const truthId = settings.deviceId || dev.deviceId;
+  const truthLabel = track.label || "(no track label)";
+
+  const result: AndroidCameraProbeResult = {
+    index: -1, // Will be set by caller
+    enumeratedLabel: dev.label || "",
+    enumeratedId: dev.deviceId,
+    groupId: dev.groupId || "",
+    truthLabel,
+    truthId,
+    constraintsUsedToOpen: constraints,
+    settings, // full truth settings
+    capabilities: caps, // full truth capabilities
+    optimalConstraints: buildAndroidOptimalConstraints(settings, caps),
+    status: 'ok'
+  };
+
+  stream.getTracks().forEach(t => t.stop());
+  return result;
+}
+
+/**
+ * Comprehensive Android camera discovery
+ * Returns ground truth data for all cameras on Android devices
+ */
+export async function discoverAndroidCamerasComprehensive(): Promise<{
+  env: AndroidProbeEnvironment;
+  cameras: AndroidCameraProbeResult[];
+}> {
+  try {
+    if (!window.isSecureContext) {
+      throw new Error("Camera access requires HTTPS / secure context");
+    }
+
+    console.log("[AndroidProbe] Starting comprehensive camera discovery");
+
+    // 1) Permission once
+    await ensurePermissionOnce();
+    console.log("[AndroidProbe] Permission granted");
+
+    // 2) Prime rear once (important on Android)
+    await primeRearOnce();
+    console.log("[AndroidProbe] Rear camera primed");
+
+    // 3) Enumerate ALL cameras Chrome exposes
+    const devices = (await navigator.mediaDevices.enumerateDevices())
+      .filter(d => d.kind === "videoinput");
+
+    console.log(`[AndroidProbe] Found ${devices.length} cameras`);
+
+    const results: AndroidCameraProbeResult[] = [];
+    const env: AndroidProbeEnvironment = {
+      secureContext: window.isSecureContext,
+      userAgent: navigator.userAgent,
+      origin: location.origin,
+      enumeratedCount: devices.length
+    };
+
+    // 4) Truth-probe every camera
+    for (let i = 0; i < devices.length; i++) {
+      const dev = devices[i];
+
+      try {
+        const result = await probeAndroidDevice(dev);
+        result.index = i;
+        results.push(result);
+        console.log(`[AndroidProbe] Probed camera ${i}: ${result.truthLabel}`);
+      } catch (e: any) {
+        results.push({
+          index: i,
+          enumeratedLabel: dev.label || "",
+          enumeratedId: dev.deviceId,
+          groupId: dev.groupId || "",
+          status: `fail: ${e.name || "error"}`,
+          error: e.message || String(e)
+        });
+        console.warn(`[AndroidProbe] Failed to probe camera ${i}:`, e);
+      }
+
+      await sleep(250); // release delay helps Android multi-lens
+    }
+
+    console.log("[AndroidProbe] Comprehensive discovery complete");
+    return { env, cameras: results };
+  } catch (error) {
+    console.error("[AndroidProbe] Fatal error:", error);
     throw error;
   }
 }

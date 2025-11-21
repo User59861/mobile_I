@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
-import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
+import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -406,62 +406,6 @@ export default function ScanIdII() {
       // Detect Android
       const isAndroid = /Android/i.test(navigator.userAgent);
       
-      // Get all available cameras
-      // First, request permission (needed to get camera labels)
-      let permissionStream: MediaStream | null = null;
-      try {
-        // On Android, request back camera to avoid locking front camera
-        permissionStream = await navigator.mediaDevices.getUserMedia({ 
-          video: isAndroid ? { facingMode: "environment" } : true,
-          audio: false 
-        });
-      } catch (err) {
-        console.warn('[DeviceConfig] Could not get camera permission:', err);
-      }
-      
-      // Now enumerate devices (labels will be populated after permission)
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      let videoInputs = devices.filter(d => d.kind === 'videoinput');
-      
-      // Stop permission stream
-      if (permissionStream) {
-        permissionStream.getTracks().forEach(t => t.stop());
-      }
-      
-      // On Android, ensure Camera 0 is first in the list
-      if (isAndroid && videoInputs.length > 1) {
-        console.log('[DeviceConfig] Android detected - reordering cameras to prioritize Camera 0');
-        console.log('[DeviceConfig] Original camera order:', videoInputs.map(d => d.label));
-        
-        // Find Camera 0
-        const camera0Index = videoInputs.findIndex(d => 
-          d.label.toLowerCase().includes('camera 0') || 
-          d.label.toLowerCase().includes('camera0')
-        );
-        
-        if (camera0Index > 0) {
-          // Move Camera 0 to the front
-          const camera0 = videoInputs[camera0Index];
-          videoInputs = [camera0, ...videoInputs.filter((_, i) => i !== camera0Index)];
-          console.log('[DeviceConfig] Reordered camera list (Camera 0 moved to front):', videoInputs.map(d => d.label));
-        } else if (camera0Index === 0) {
-          console.log('[DeviceConfig] Camera 0 already first in list');
-        } else {
-          // Camera 0 not found, prioritize back/rear camera
-          const backCameraIndex = videoInputs.findIndex(d =>
-            d.label.toLowerCase().includes('back') ||
-            d.label.toLowerCase().includes('rear')
-          );
-          if (backCameraIndex > 0) {
-            const backCamera = videoInputs[backCameraIndex];
-            videoInputs = [backCamera, ...videoInputs.filter((_, i) => i !== backCameraIndex)];
-            console.log('[DeviceConfig] Camera 0 not found, prioritized back camera:', videoInputs.map(d => d.label));
-          } else {
-            console.log('[DeviceConfig] Camera 0 not found, using default order:', videoInputs.map(d => d.label));
-          }
-        }
-      }
-      
       // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
       
@@ -469,23 +413,118 @@ export default function ScanIdII() {
       let firstCameraDeviceId: string | null = null;
       let firstCameraLabel: string | null = null;
       
-      if (videoInputs.length > 0) {
-        // Save first camera info before collecting capabilities
-        firstCameraDeviceId = videoInputs[0].deviceId;
-        firstCameraLabel = videoInputs[0].label;
-        console.log(`[DeviceConfig] First camera in list (will be saved to cookie): ${firstCameraLabel}`);
-        
-        for (const camera of videoInputs) {
-          try {
-            const capabilities = await discoverCameraCapabilities(camera.deviceId);
-            allCameraCapabilities.push(capabilities);
-            console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
-          } catch (err) {
-            console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+      // ANDROID: Use comprehensive camera probing for ground truth data
+      if (isAndroid) {
+        console.log("[DeviceConfig] Android detected - using comprehensive camera probing");
+        try {
+          const androidProbeResult = await discoverAndroidCamerasComprehensive();
+          console.log(`[DeviceConfig] Android probe complete: ${androidProbeResult.cameras.length} cameras discovered`);
+          
+          // Convert Android probe results to CameraCapabilities format
+          // Handle partial successes: collect successful cameras even if some fail
+          let successfulCameras = 0;
+          let failedCameras = 0;
+          
+          for (const camera of androidProbeResult.cameras) {
+            if (camera.status === 'ok' && camera.capabilities) {
+              try {
+                const caps: CameraCapabilities = {
+                  deviceId: camera.truthId || camera.enumeratedId,
+                  label: camera.truthLabel || camera.enumeratedLabel,
+                  rawCapabilities: camera.capabilities,
+                  rawSettings: camera.settings,
+                  width: camera.capabilities.width,
+                  height: camera.capabilities.height,
+                  aspectRatio: camera.capabilities.aspectRatio,
+                  frameRate: camera.capabilities.frameRate,
+                  focusMode: (camera.capabilities as any).focusMode,
+                  focusDistance: (camera.capabilities as any).focusDistance,
+                  exposureMode: (camera.capabilities as any).exposureMode,
+                  exposureCompensation: (camera.capabilities as any).exposureCompensation,
+                  exposureTime: (camera.capabilities as any).exposureTime,
+                  iso: (camera.capabilities as any).iso,
+                  whiteBalanceMode: (camera.capabilities as any).whiteBalanceMode,
+                  colorTemperature: (camera.capabilities as any).colorTemperature,
+                  torch: (camera.capabilities as any).torch,
+                  zoom: (camera.capabilities as any).zoom,
+                  brightness: (camera.capabilities as any).brightness,
+                  contrast: (camera.capabilities as any).contrast,
+                  saturation: (camera.capabilities as any).saturation,
+                  sharpness: (camera.capabilities as any).sharpness,
+                };
+                allCameraCapabilities.push(caps);
+                successfulCameras++;
+                console.log(`[DeviceConfig] ✓ Android truth camera ${camera.index}: ${camera.truthLabel}`);
+              } catch (conversionError) {
+                console.warn(`[DeviceConfig] ✗ Failed to convert camera ${camera.index} data:`, conversionError);
+                failedCameras++;
+              }
+            } else {
+              console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} probe failed: ${camera.status || 'unknown error'}`);
+              failedCameras++;
+            }
           }
+          
+          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} successful, ${failedCameras} failed`);
+          
+          // Store first camera info (Camera 0 on Android) if any succeeded
+          if (allCameraCapabilities.length > 0) {
+            firstCameraDeviceId = allCameraCapabilities[0].deviceId || null;
+            firstCameraLabel = allCameraCapabilities[0].label || null;
+            console.log(`[DeviceConfig] Android Camera 0 (truth): ${firstCameraLabel}`);
+          } else if (failedCameras > 0) {
+            // All cameras failed - fall back to standard probing
+            console.warn("[DeviceConfig] All Android cameras failed probe, falling back to standard discovery");
+          }
+        } catch (androidError) {
+          console.error("[DeviceConfig] Android comprehensive probing threw exception, falling back to standard discovery:", androidError);
+          // Fallback to standard probing (continue below)
         }
-      } else {
-        console.log("[DeviceConfig] No cameras found, will create device type without camera capabilities");
+      }
+      
+      // NON-ANDROID or Android fallback: Standard camera discovery
+      if (!isAndroid || allCameraCapabilities.length === 0) {
+        console.log("[DeviceConfig] Using standard camera discovery");
+        
+        // Get all available cameras
+        // First, request permission (needed to get camera labels)
+        let permissionStream: MediaStream | null = null;
+        try {
+          permissionStream = await navigator.mediaDevices.getUserMedia({ 
+            video: true,
+            audio: false 
+          });
+        } catch (err) {
+          console.warn('[DeviceConfig] Could not get camera permission:', err);
+        }
+        
+        // Now enumerate devices (labels will be populated after permission)
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter(d => d.kind === 'videoinput');
+        
+        // Stop permission stream
+        if (permissionStream) {
+          permissionStream.getTracks().forEach(t => t.stop());
+        }
+        
+        if (videoInputs.length > 0) {
+          // Save first camera info before collecting capabilities
+          firstCameraDeviceId = videoInputs[0].deviceId;
+          firstCameraLabel = videoInputs[0].label;
+          console.log(`[DeviceConfig] First camera in list (will be saved to cookie): ${firstCameraLabel}`);
+          
+          for (const camera of videoInputs) {
+            try {
+              const capabilities = await discoverCameraCapabilities(camera.deviceId);
+              allCameraCapabilities.push(capabilities);
+              console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
+            } catch (err) {
+              console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+            }
+          }
+        } else {
+          console.log("[DeviceConfig] No cameras found, will create device type without camera capabilities");
+        }
       }
       
       // Sanitize capabilities by removing deviceId (unique identifier)

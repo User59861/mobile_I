@@ -715,6 +715,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Log structured telemetry for linkage success monitoring
       console.log(`[Device Type Linking] Device type ${trackedDevice.id} created/updated, ${linkedCount} individual device(s) linked (fingerprint: ${deviceTypeFingerprintHash.substring(0, 8)}...)`);
       
+      // ANDROID COMPREHENSIVE DATA: Auto-populate device_configurations table
+      // This stores the definitive ground truth configuration for this specific device combination
+      if (parsedUA.make && parsedUA.model && parsedUA.browserVersion && parsedUA.osVersion) {
+        try {
+          const deviceConfig = await storage.upsertDeviceConfiguration({
+            make: parsedUA.make as string,
+            model: parsedUA.model as string,
+            platform: deviceData.platform,
+            browserVersion: parsedUA.browserVersion as string,
+            osVersion: parsedUA.osVersion as string,
+            browserName: parsedUA.browserName || undefined,
+            optimalConstraints: sanitizedOptimalConstraints,
+            needsManualReview: parsedUA.needsManualReview || false,
+          });
+          console.log(`[DeviceConfig] ✓ Upserted device configuration ${deviceConfig.id} for ${parsedUA.make} ${parsedUA.model} (platform: ${deviceData.platform}, browser: ${parsedUA.browserVersion}, OS: ${parsedUA.osVersion})`);
+        } catch (configError) {
+          console.error("[DeviceConfig] ✗ CRITICAL: Failed to persist device configuration:", {
+            make: parsedUA.make,
+            model: parsedUA.model,
+            platform: deviceData.platform,
+            error: configError instanceof Error ? configError.message : String(configError)
+          });
+          // Don't fail the request if device config upsert fails (already logged critical error)
+        }
+      } else {
+        console.log(`[DeviceConfig] Skipping device configuration upsert - incomplete parsed data (make: ${parsedUA.make || 'null'}, model: ${parsedUA.model || 'null'}, browserVersion: ${parsedUA.browserVersion || 'null'}, osVersion: ${parsedUA.osVersion || 'null'})`);
+      }
+      
       // Return the tracked device type (with ID for transparent canvas check)
       res.json(trackedDevice);
     } catch (error) {
