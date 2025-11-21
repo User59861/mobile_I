@@ -189,7 +189,6 @@ export default function ScanIdII() {
   const [demo17Error, setDemo17Error] = useState<string>("");
   const [isSavingDemo17, setIsSavingDemo17] = useState(false);
   const [demo17ScanStatus, setDemo17ScanStatus] = useState<string>("Initializing camera...");
-  const [demo17DecodedText, setDemo17DecodedText] = useState<string>("");
   const [demo17CapturedImage, setDemo17CapturedImage] = useState<string>("");
   const [demo17ShowResults, setDemo17ShowResults] = useState(false);
   const [demo17ShowConstraintsDialog, setDemo17ShowConstraintsDialog] = useState(false);
@@ -3287,56 +3286,35 @@ export default function ScanIdII() {
                 // ignore getImageData exceptions
               }
 
-              // When frame is stable, capture and send to Vision API
+              // When frame is stable, capture the first in-focus image
               if (!stopped && demo17ScanningRef.current && demo17IsStableRef.current) {
-                // Only attempt OCR when stable
-                try {
-                  // Capture full frame for OCR
-                  canvas.width = w;
-                  canvas.height = h;
-                  ctx.drawImage(video, 0, 0, w, h);
-                  const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                  
-                  console.log('[Demo17] Frame stable, sending to Vision API for OCR...');
-                  
-                  // Call Vision API
-                  const response = await fetch('/api/ocr/extract-text', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: imageDataUrl })
-                  });
-                  
-                  if (response.ok) {
-                    const result = await response.json();
-                    if (result.text && result.text.trim().length > 0) {
-                      console.log('[Demo17] OCR text extracted:', result.text);
-                      
-                      stopped = true;
-                      demo17ScanningRef.current = false;
-                      setDemo17ScanStatus("Text found!");
-                      
-                      // Clear countdown timer
-                      if (demo17CountdownIntervalRef.current) {
-                        clearInterval(demo17CountdownIntervalRef.current);
-                        demo17CountdownIntervalRef.current = null;
-                      }
-                      
-                      // Stop camera stream
-                      if (demo17StreamRef.current) {
-                        demo17StreamRef.current.getTracks().forEach(t => t.stop());
-                      }
-
-                      setDemo17CapturedImage(imageDataUrl);
-                      setDemo17DecodedText(result.text);
-                      setDemo17ShowResults(true);
-                      
-                      return;
-                    }
-                  }
-                } catch (e) {
-                  console.error('[Demo17] OCR error:', e);
-                  // Continue scanning
+                // Capture full frame
+                canvas.width = w;
+                canvas.height = h;
+                ctx.drawImage(video, 0, 0, w, h);
+                const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                
+                console.log('[Demo17] First in-focus frame captured!');
+                
+                stopped = true;
+                demo17ScanningRef.current = false;
+                setDemo17ScanStatus("Image captured!");
+                
+                // Clear countdown timer
+                if (demo17CountdownIntervalRef.current) {
+                  clearInterval(demo17CountdownIntervalRef.current);
+                  demo17CountdownIntervalRef.current = null;
                 }
+                
+                // Stop camera stream
+                if (demo17StreamRef.current) {
+                  demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                }
+
+                setDemo17CapturedImage(imageDataUrl);
+                setDemo17ShowResults(true);
+                
+                return;
               }
             }
           }
@@ -4054,17 +4032,17 @@ export default function ScanIdII() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           scanId: `demo17-${Date.now()}`,
-          useCase: 'hello-world-demo-17-ocr',
+          useCase: 'hello-world-demo-17-image-capture',
           imageUrl: imagePath,
-          rawText: demo17DecodedText,
+          rawText: '',
           timestamp: new Date().toISOString(),
         }),
       });
 
       if (response.ok) {
         toast({ 
-          title: "OCR Scan Complete!", 
-          description: `Saved ${demo17DecodedText.length} characters` 
+          title: "Image Captured!", 
+          description: "First in-focus frame saved successfully" 
         });
         queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
         setDemo17ShowResults(false);
@@ -4087,7 +4065,6 @@ export default function ScanIdII() {
   // Discard Demo 17 results and restart scanning
   const handleDemo17Discard = () => {
     setDemo17ShowResults(false);
-    setDemo17DecodedText("");
     setDemo17CapturedImage("");
     setShowDemo17(false);
   };
@@ -5789,32 +5766,20 @@ export default function ScanIdII() {
                   <div className="p-6">
                     <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
                       <CheckCircle className="h-6 w-6 text-green-500" />
-                      OCR Text Extracted Successfully!
+                      First In-Focus Frame Captured!
                     </h2>
                     
                     {/* Captured Image Preview */}
                     {demo17CapturedImage && (
-                      <div className="mb-4">
-                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                      <div className="mb-6">
                         <img 
                           src={demo17CapturedImage} 
-                          alt="Captured card" 
+                          alt="Captured in-focus frame" 
                           className="w-full rounded-lg border"
+                          data-testid="img-demo17-captured"
                         />
                       </div>
                     )}
-                    
-                    {/* Decoded Text */}
-                    <div className="mb-6">
-                      <h3 className="text-sm font-semibold mb-2">
-                        Extracted Text ({demo17DecodedText.length} characters):
-                      </h3>
-                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
-                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
-                          {demo17DecodedText}
-                        </pre>
-                      </div>
-                    </div>
                     
                     {/* Action Buttons */}
                     <div className="flex gap-3">
