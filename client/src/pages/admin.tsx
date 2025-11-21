@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo, Scan } from "@shared/schema";
+import type { DeviceInfo, Scan, Platform } from "@shared/schema";
 
 const getDeviceIcon = (deviceType: string) => {
   switch (deviceType) {
@@ -1513,10 +1513,15 @@ export default function Admin() {
     queryKey: ['/api/fraud-analysis'],
   });
 
+  const { data: platformsData, isLoading: platformsLoading } = useQuery<{ platforms: Platform[]; count: number }>({
+    queryKey: ['/api/platforms'],
+  });
+
   const devices = deviceData?.devices || [];
   const scans = scanData?.scans || [];
   const fraudAnalyses = fraudData?.analyses || [];
   const fraudSummary = fraudData?.summary;
+  const platforms = platformsData?.platforms || [];
   
   const filteredDevices = devices.filter(device => 
     device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1568,6 +1573,10 @@ export default function Admin() {
             <TabsTrigger value="fraud" className="gap-2">
               <Shield className="w-4 h-4" />
               Fraud Detection
+            </TabsTrigger>
+            <TabsTrigger value="platforms" className="gap-2">
+              <Camera className="w-4 h-4" />
+              Platforms
             </TabsTrigger>
           </TabsList>
 
@@ -2228,6 +2237,219 @@ export default function Admin() {
           </CardContent>
         </Card>
       </TabsContent>
+
+          <TabsContent value="platforms" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Supported Platforms ({platforms.length})</CardTitle>
+                <CardDescription>
+                  Camera discovery strategies and platform-specific configurations
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {platformsLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Loading platforms...
+                  </div>
+                ) : platforms.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No platforms found
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Platform</TableHead>
+                          <TableHead>Discovery Strategy</TableHead>
+                          <TableHead>Camera Ordering</TableHead>
+                          <TableHead>Device Types</TableHead>
+                          <TableHead>Total Scans</TableHead>
+                          <TableHead>Details</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {platforms.map((platform) => (
+                          <TableRow key={platform.id} data-testid={`platform-row-${platform.name}`}>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                {getDeviceIcon(platform.name)}
+                                <div>
+                                  <div className="font-semibold">{platform.displayName}</div>
+                                  <code className="text-xs text-muted-foreground">{platform.name}</code>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="max-w-md">
+                              <div className="space-y-2">
+                                {platform.requiresPermissionFirst && (
+                                  <Badge variant="outline" className="text-xs">
+                                    Permission First
+                                  </Badge>
+                                )}
+                                {platform.prioritizeCamera0 && (
+                                  <Badge variant="outline" className="text-xs">
+                                    Prioritize Camera 0
+                                  </Badge>
+                                )}
+                                <p className="text-sm text-muted-foreground">
+                                  {platform.discoveryStrategy?.substring(0, 80)}
+                                  {platform.discoveryStrategy && platform.discoveryStrategy.length > 80 ? '...' : ''}
+                                </p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="max-w-xs">
+                              <p className="text-sm text-muted-foreground">
+                                {platform.cameraOrderingStrategy?.substring(0, 60)}
+                                {platform.cameraOrderingStrategy && platform.cameraOrderingStrategy.length > 60 ? '...' : ''}
+                              </p>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {platform.deviceTypeCount}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {platform.totalScans}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Dialog>
+                                <DialogTrigger asChild>
+                                  <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
+                                    <Eye className="w-4 h-4 mr-1" />
+                                    View
+                                  </Button>
+                                </DialogTrigger>
+                                <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                                  <DialogHeader>
+                                    <DialogTitle className="flex items-center gap-2">
+                                      {getDeviceIcon(platform.name)}
+                                      {platform.displayName} Platform Details
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                      Camera discovery strategy and platform-specific configurations
+                                    </DialogDescription>
+                                  </DialogHeader>
+                                  
+                                  <div className="space-y-6">
+                                    {/* Platform Overview */}
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <Card>
+                                        <CardHeader className="pb-2">
+                                          <CardDescription>Device Types</CardDescription>
+                                          <CardTitle className="text-3xl">{platform.deviceTypeCount}</CardTitle>
+                                        </CardHeader>
+                                      </Card>
+                                      <Card>
+                                        <CardHeader className="pb-2">
+                                          <CardDescription>Total Scans</CardDescription>
+                                          <CardTitle className="text-3xl">{platform.totalScans}</CardTitle>
+                                        </CardHeader>
+                                      </Card>
+                                    </div>
+
+                                    {/* Discovery Strategy */}
+                                    <div>
+                                      <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                        <Camera className="w-4 h-4" />
+                                        Discovery Strategy
+                                      </h3>
+                                      <div className="space-y-3">
+                                        <div className="flex gap-2">
+                                          {platform.requiresPermissionFirst && (
+                                            <Badge variant="outline">
+                                              Permission Required First
+                                            </Badge>
+                                          )}
+                                          {platform.prioritizeCamera0 && (
+                                            <Badge variant="outline">
+                                              Prioritize Camera 0
+                                            </Badge>
+                                          )}
+                                          {platform.defaultCameraFacing && (
+                                            <Badge variant="secondary">
+                                              Default: {platform.defaultCameraFacing}
+                                            </Badge>
+                                          )}
+                                        </div>
+                                        <div className="bg-muted p-4 rounded-lg">
+                                          <p className="text-sm">{platform.discoveryStrategy}</p>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Camera Ordering */}
+                                    {platform.cameraOrderingStrategy && (
+                                      <div>
+                                        <h3 className="font-semibold mb-3">Camera Ordering Strategy</h3>
+                                        <div className="bg-muted p-4 rounded-lg">
+                                          <p className="text-sm">{platform.cameraOrderingStrategy}</p>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Expected Patterns */}
+                                    {platform.expectedCameraLabelPattern && (
+                                      <div>
+                                        <h3 className="font-semibold mb-3">Expected Camera Labels</h3>
+                                        <div className="bg-muted p-4 rounded-lg">
+                                          <code className="text-sm">{platform.expectedCameraLabelPattern}</code>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Platform Notes */}
+                                    {platform.platformNotes && (
+                                      <div>
+                                        <h3 className="font-semibold mb-3">Platform Notes</h3>
+                                        <div className="bg-muted p-4 rounded-lg">
+                                          <p className="text-sm">{platform.platformNotes}</p>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* WebKit Issues */}
+                                    {platform.webkitIssues && (
+                                      <div>
+                                        <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                          <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                                          WebKit-Specific Issues
+                                        </h3>
+                                        <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-900 p-4 rounded-lg">
+                                          <p className="text-sm">{platform.webkitIssues}</p>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Metadata */}
+                                    <div>
+                                      <h3 className="font-semibold mb-3">Metadata</h3>
+                                      <div className="grid grid-cols-2 gap-3 text-sm">
+                                        <div>
+                                          <div className="text-muted-foreground">Created</div>
+                                          <div>{new Date(platform.createdAt).toLocaleDateString()}</div>
+                                        </div>
+                                        <div>
+                                          <div className="text-muted-foreground">Last Updated</div>
+                                          <div>{new Date(platform.updatedAt).toLocaleDateString()}</div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </DialogContent>
+                              </Dialog>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
         </Tabs>
         
