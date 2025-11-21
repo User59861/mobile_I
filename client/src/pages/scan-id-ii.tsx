@@ -174,6 +174,14 @@ export default function ScanIdII() {
   const demo16StreamRef = useRef<MediaStream | null>(null);
   const demo16ScanningRef = useRef<boolean>(false);
   const demo16AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 16 - Frame stability and countdown state
+  const [demo16Countdown, setDemo16Countdown] = useState<number>(10);
+  const [demo16IsStable, setDemo16IsStable] = useState<boolean>(false);
+  const [demo16ShowTimeout, setDemo16ShowTimeout] = useState<boolean>(false);
+  const demo16LastSampleRef = useRef<Float32Array | null>(null);
+  const demo16LastUnstableTimeRef = useRef<number>(0);
+  const demo16CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -2270,12 +2278,19 @@ export default function ScanIdII() {
     };
   }, [showDemo15, demo15ShowResults]);
 
-  // Handle Card Scan - Android - ZXing PDF417 Continuous Scanning (Android-tuned)
+  // Handle Card Scan - Android - ZXing PDF417 with Frame Stability & Countdown
   useEffect(() => {
     if (!showDemo16) return;
     
     let stopped = false;
     demo16ScanningRef.current = true;
+    
+    // Reset states
+    setDemo16Countdown(10);
+    setDemo16IsStable(false);
+    setDemo16ShowTimeout(false);
+    demo16LastSampleRef.current = null;
+    demo16LastUnstableTimeRef.current = performance.now();
 
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
@@ -2440,8 +2455,82 @@ export default function ScanIdII() {
         if (!ctx) {
           throw new Error('Could not get canvas context');
         }
+        
+        // Frame stability detection constants
+        const STABLE_THRESHOLD = 5;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+        
+        // Frame stability checker
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
+          
+          if (!demo16LastSampleRef.current || demo16LastSampleRef.current.length !== count) {
+            demo16LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo16LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
+            return false;
+          }
+          
+          let diff = 0;
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray =
+              0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo16LastSampleRef.current[idx]);
+            demo16LastSampleRef.current[idx] = gray;
+          }
+          
+          return (diff / count) < STABLE_THRESHOLD;
+        };
+        
+        // Start countdown timer
+        let countdownValue = 10;
+        setDemo16Countdown(10);
+        demo16CountdownIntervalRef.current = setInterval(() => {
+          if (!demo16ScanningRef.current) {
+            if (demo16CountdownIntervalRef.current) {
+              clearInterval(demo16CountdownIntervalRef.current);
+              demo16CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo16Countdown(countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo16CountdownIntervalRef.current) {
+              clearInterval(demo16CountdownIntervalRef.current);
+              demo16CountdownIntervalRef.current = null;
+            }
+            
+            // Force stop scanning immediately
+            stopped = true;
+            demo16ScanningRef.current = false;
+            
+            // Stop camera stream
+            if (demo16StreamRef.current) {
+              demo16StreamRef.current.getTracks().forEach(t => t.stop());
+              demo16StreamRef.current = null;
+            }
+            
+            // Show timeout message
+            setDemo16ShowTimeout(true);
+            
+            // Close scanner after 2 seconds
+            setTimeout(() => {
+              setShowDemo16(false);
+            }, 2000);
+          }
+        }, 1000);
 
-        // Continuous scanning loop
+        // Continuous scanning loop with stability detection
         const scanLoop = async () => {
           if (stopped || !demo16ScanningRef.current) return;
 
@@ -2450,38 +2539,84 @@ export default function ScanIdII() {
             const h = video.videoHeight;
 
             if (w > 0 && h > 0) {
-              canvas.width = w;
-              canvas.height = h;
-              ctx.drawImage(video, 0, 0, w, h);
-
+              // Define scan region (30% tall box, same as HTML version)
+              const SCAN_REGION = {
+                xMarginFrac: 0.05,
+                yTopFrac: 0.35,
+                yBottomFrac: 0.6024
+              };
+              
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+              
+              canvas.width = rw;
+              canvas.height = rh;
+              
+              // Draw only the scan region
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              // Check frame stability on EVERY frame (no gating)
+              const now = performance.now();
+              
               try {
-                // Convert canvas to data URL for ZXing decoding
-                const dataUrl = canvas.toDataURL('image/png');
-                const result = await reader.decodeFromImageUrl(dataUrl);
-
-                if (result && result.getText) {
-                  const barcodeText = result.getText();
-                  console.log('[Demo16] PDF417 decoded:', barcodeText);
-                  
-                  stopped = true;
-                  demo16ScanningRef.current = false;
-                  setDemo16ScanStatus("Barcode found!");
-                  
-                  // Stop camera stream
-                  if (demo16StreamRef.current) {
-                    demo16StreamRef.current.getTracks().forEach(t => t.stop());
-                  }
-
-                  // Capture image and show results dialog
-                  const imageDataUrl = canvas.toDataURL('image/jpeg');
-                  setDemo16CapturedImage(imageDataUrl);
-                  setDemo16DecodedText(barcodeText);
-                  setDemo16ShowResults(true);
-                  
-                  return;
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+                
+                if (!stable) {
+                  // Frame is unstable - reset timestamp and mark unstable immediately
+                  demo16LastUnstableTimeRef.current = now;
+                  setDemo16IsStable(false);
+                } else if (now - demo16LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  // Frame is stable AND has been stable for full settle+hold period (1000ms total)
+                  setDemo16IsStable(true);
                 }
-              } catch (e) {
-                // ZXing throws when no barcode found - continue scanning
+              } catch {
+                // ignore getImageData exceptions
+              }
+
+              // Check if scanning was stopped before attempting decode
+              if (!stopped && demo16ScanningRef.current) {
+                try {
+                  // Convert canvas to data URL for ZXing decoding
+                  const dataUrl = canvas.toDataURL('image/png');
+                  const result = await reader.decodeFromImageUrl(dataUrl);
+
+                  if (result && result.getText) {
+                    const barcodeText = result.getText();
+                    console.log('[Demo16] PDF417 decoded:', barcodeText);
+                    
+                    stopped = true;
+                    demo16ScanningRef.current = false;
+                    setDemo16ScanStatus("Barcode found!");
+                    
+                    // Clear countdown timer
+                    if (demo16CountdownIntervalRef.current) {
+                      clearInterval(demo16CountdownIntervalRef.current);
+                      demo16CountdownIntervalRef.current = null;
+                    }
+                    
+                    // Stop camera stream
+                    if (demo16StreamRef.current) {
+                      demo16StreamRef.current.getTracks().forEach(t => t.stop());
+                    }
+
+                    // Capture full frame for results
+                    canvas.width = w;
+                    canvas.height = h;
+                    ctx.drawImage(video, 0, 0, w, h);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg');
+                    setDemo16CapturedImage(imageDataUrl);
+                    setDemo16DecodedText(barcodeText);
+                    setDemo16ShowResults(true);
+                    
+                    return;
+                  }
+                } catch (e) {
+                  // ZXing throws when no barcode found - continue scanning only if still active
+                  if (!stopped && !demo16ScanningRef.current) return;
+                }
               }
             }
           }
@@ -2491,18 +2626,6 @@ export default function ScanIdII() {
         };
 
         scanLoop();
-
-        // Timeout safeguard (30 seconds)
-        setTimeout(() => {
-          if (!stopped && demo16ScanningRef.current) {
-            stopped = true;
-            demo16ScanningRef.current = false;
-            if (demo16StreamRef.current) {
-              demo16StreamRef.current.getTracks().forEach(t => t.stop());
-            }
-            setDemo16Error('Scan timeout - no PDF417 barcode found in 30 seconds');
-          }
-        }, 30000);
 
       } catch (error: any) {
         console.error('[Demo16] Scanning error:', error);
@@ -2522,6 +2645,12 @@ export default function ScanIdII() {
         demo16StreamRef.current = null;
       }
       
+      // Clear countdown timer
+      if (demo16CountdownIntervalRef.current) {
+        clearInterval(demo16CountdownIntervalRef.current);
+        demo16CountdownIntervalRef.current = null;
+      }
+      
       setDemo16ScanStatus("Initializing camera...");
       
       // Clean up animation frame
@@ -2532,7 +2661,7 @@ export default function ScanIdII() {
     };
   }, [showDemo16, toast]);
 
-  // Demo 16 - Draw Orange Guide Lines Overlay
+  // Demo 16 - Draw Overlay with Stability Detection
   useEffect(() => {
     if (!showDemo16 || demo16ShowResults) return;
 
@@ -2552,12 +2681,18 @@ export default function ScanIdII() {
       // Clear canvas
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
-      // Define scan region (horizontal rectangle for PDF417)
+      // Define scan region (smaller 30% tall box, matching HTML version)
+      const SCAN_REGION = {
+        xMarginFrac: 0.05,
+        yTopFrac: 0.35,
+        yBottomFrac: 0.6024
+      };
+      
       const region = {
-        x: canvas.width * 0.05,
-        y: canvas.height * 0.35,
-        width: canvas.width * 0.90,
-        height: canvas.height * 0.30
+        x: canvas.width * SCAN_REGION.xMarginFrac,
+        y: canvas.height * SCAN_REGION.yTopFrac,
+        width: canvas.width * (1 - 2 * SCAN_REGION.xMarginFrac),
+        height: canvas.height * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac)
       };
       
       // Draw semi-transparent overlay outside scan region
@@ -2567,14 +2702,17 @@ export default function ScanIdII() {
       ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
       ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
       
-      // Draw scan region border (orange)
-      ctx.strokeStyle = '#ff6600';
+      // Color changes based on stability: green when stable, orange otherwise
+      const boxColor = demo16IsStable ? '#00c800' : '#ff6600';
+      
+      // Draw scan region border
+      ctx.strokeStyle = boxColor;
       ctx.lineWidth = 3;
       ctx.strokeRect(region.x, region.y, region.width, region.height);
       
-      // Draw corner indicators (orange)
-      const cornerLength = 40;
-      ctx.strokeStyle = '#ff6600';
+      // Draw corner indicators
+      const cornerLength = 25;
+      ctx.strokeStyle = boxColor;
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       
@@ -2606,11 +2744,14 @@ export default function ScanIdII() {
       ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
       ctx.stroke();
       
-      // Add text hint (orange)
+      // Add dynamic text hint
       ctx.font = '14px sans-serif';
-      ctx.fillStyle = '#ff6600';
+      ctx.fillStyle = boxColor;
       ctx.textAlign = 'center';
-      ctx.fillText('Position PDF417 barcode here', canvas.width / 2, region.y - 15);
+      const hintText = demo16IsStable 
+        ? 'Ready – hold steady for decoding' 
+        : 'Position PDF417 barcode here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
       
       // Continue animation loop
       if (showDemo16 && !demo16ShowResults) {
@@ -2630,7 +2771,7 @@ export default function ScanIdII() {
         demo16AnimationFrameRef.current = null;
       }
     };
-  }, [showDemo16, demo16ShowResults]);
+  }, [showDemo16, demo16ShowResults, demo16IsStable]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
@@ -4575,7 +4716,7 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                ZXing PDF417 continuous scanning (Copy of Demo 15)
+                PDF417 scanner with frame stability detection and 10-second countdown
               </CardDescription>
             </CardHeader>
           </Card>
@@ -4621,40 +4762,48 @@ export default function ScanIdII() {
                 </Button>
                 <div className="text-white">
                   <h1 className="text-lg font-bold">Card Scan - Android</h1>
-                  <p className="text-xs text-white/80">ZXing PDF417 Scanner (Copy of Demo 15)</p>
+                  <p className="text-xs text-white/80">Frame Stability Detection + 10s Countdown</p>
                 </div>
               </div>
             </div>
 
-            {/* Center Status Overlay */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
-              {isSavingDemo16 ? (
-                <>
-                  <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
-                  <div className="text-center px-4">
-                    <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
-                    <p className="text-sm text-white/80">Please wait</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="bg-black/50 backdrop-blur-sm rounded-lg p-6 max-w-md mx-4">
-                    <div className="flex items-center gap-3 mb-3">
-                      <Camera className="h-8 w-8 text-white/80 animate-pulse" />
-                      <div>
-                        <p className="text-lg font-semibold text-white">{demo16ScanStatus}</p>
-                        <p className="text-xs text-white/70">Position barcode in view</p>
-                      </div>
-                    </div>
-                    <div className="text-xs text-white/60">
-                      • 1920×1080 resolution @ 30fps<br/>
-                      • Continuous frame scanning<br/>
-                      • Optimized for iOS 16
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+            {/* Countdown Display (above scan box) */}
+            {!isSavingDemo16 && !demo16ShowResults && demo16Countdown > 0 && (
+              <div 
+                className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo16Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
+                style={{ top: 'calc(35vh - 70px)' }}
+                data-testid="demo16-countdown"
+              >
+                {demo16Countdown}
+              </div>
+            )}
+            
+            {/* Bottom Hint */}
+            {!isSavingDemo16 && !demo16ShowResults && !demo16ShowTimeout && (
+              <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
+                Hold the ID steady inside the frame.
+              </div>
+            )}
+            
+            {/* Timeout Message */}
+            {demo16ShowTimeout && (
+              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
+                data-testid="demo16-timeout-message"
+              >
+                No Barcode Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Saving Overlay */}
+            {isSavingDemo16 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                <div className="text-center px-4">
+                  <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                  <p className="text-sm text-white/80">Please wait</p>
+                </div>
+              </div>
+            )}
 
             {/* Error Overlay */}
             {demo16Error && (
