@@ -424,28 +424,17 @@ export function generateOptimalConstraints(
  * Keeps only generic capabilities that are shared across device types:
  * - Resolution ranges, focus modes, exposure settings, etc.
  */
-export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId' | 'label'> {
+export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Omit<CameraCapabilities, 'deviceId' | 'label' | 'rawSettings' | 'rawCapabilities'> {
   const { deviceId, label, rawSettings, rawCapabilities, ...rest } = capabilities;
   
-  // Clean raw settings if present
-  let cleanedRawSettings = rawSettings;
-  if (rawSettings) {
-    const { deviceId: settingsDeviceId, ...otherSettings } = rawSettings;
-    cleanedRawSettings = otherSettings;
-  }
+  // EXCLUDE rawSettings and rawCapabilities entirely from device type fingerprint
+  // These contain dynamic, session-specific values (current brightness, exposure, zoom, etc.)
+  // that change between sessions and cause duplicate device types with different fingerprint hashes
+  // 
+  // Individual devices still store full camera data (including raw settings/capabilities)
+  // for fraud detection purposes - this sanitization is ONLY for device TYPE grouping
   
-  // Clean raw capabilities if present
-  let cleanedRawCapabilities = rawCapabilities;
-  if (rawCapabilities) {
-    const { deviceId: capsDeviceId, ...otherCapabilities } = rawCapabilities;
-    cleanedRawCapabilities = otherCapabilities;
-  }
-  
-  return {
-    ...rest,
-    rawSettings: cleanedRawSettings,
-    rawCapabilities: cleanedRawCapabilities,
-  };
+  return rest;
 }
 
 /**
