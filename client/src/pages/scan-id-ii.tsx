@@ -469,14 +469,17 @@ export default function ScanIdII() {
             const [track] = stream.getVideoTracks();
             const caps = track.getCapabilities ? track.getCapabilities() : {};
             const settings = track.getSettings ? track.getSettings() : {};
+            const label = track.label || 'Unknown Camera';
             stream.getTracks().forEach(t => t.stop());
             
-            // Cookie 1: Camera Capabilities + Settings
+            // Cookie 1: Camera Capabilities + Settings + Label
             const capsPayload = {
               caps,
               settings,
+              label,
               timestamp: Date.now()
             };
+            console.log('[DeviceConfig] Storing camera label in cookie:', label);
             const capsJson = JSON.stringify(capsPayload);
             const capsEncoded = encodeURIComponent(capsJson);
             // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
@@ -2372,14 +2375,16 @@ export default function ScanIdII() {
           // Read capabilities cookie
           if (cookies['pdf417Caps']) {
             const decoded = decodeURIComponent(cookies['pdf417Caps']);
-            const { caps, settings } = JSON.parse(decoded);
+            const { caps, settings, label } = JSON.parse(decoded);
             console.log('[Demo16] Using stored camera capabilities:', caps);
             console.log('[Demo16] Using stored camera settings:', settings);
+            console.log('[Demo16] Camera label from cookie:', label);
             
             // CRITICAL: Lock to the specific camera deviceId (matches HTML reference)
+            // This is typically "Camera 0" - the first back camera configured during Device Configuration
             if (settings && settings.deviceId) {
               (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
-              console.log('[Demo16] Locked to camera deviceId:', settings.deviceId);
+              console.log('[Demo16] Locked to camera:', label, '(deviceId:', settings.deviceId, ')');
             }
             
             // Build constraints from stored capabilities
