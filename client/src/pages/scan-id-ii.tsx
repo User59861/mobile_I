@@ -2415,7 +2415,7 @@ export default function ScanIdII() {
     }
   }, [showDemo16]);
   
-  // Handle Card Scan - Android - ZXing PDF417 with Frame Stability & Countdown
+  // Handle Card Scan - Android (pdf417) - ZXing PDF417 with Frame Stability & Countdown
   useEffect(() => {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo16 || demo16ShowConstraintsDialog) return;
@@ -4859,12 +4859,12 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* Card Scan - Android Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
+        {/* Card Scan - Android (pdf417) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
         {!showDemo14 && !showDemo15 && !showDemo16 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Card Scan - Android</CardTitle>
+                <CardTitle className="text-base">Card Scan - Android (pdf417)</CardTitle>
                 <Button 
                   onClick={toggleDemo16} 
                   variant="default"
@@ -4921,7 +4921,7 @@ export default function ScanIdII() {
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="text-white">
-                  <h1 className="text-lg font-bold">Card Scan - Android</h1>
+                  <h1 className="text-lg font-bold">Card Scan - Android (pdf417)</h1>
                   <p className="text-xs text-white/80">Frame Stability Detection + 10s Countdown</p>
                 </div>
               </div>
@@ -5417,7 +5417,7 @@ export default function ScanIdII() {
               Optimal PDF417 Constraints
             </DialogTitle>
             <DialogDescription>
-              Camera constraints that will be applied for Card Scan - Android
+              Camera constraints that will be applied for Card Scan - Android (pdf417)
             </DialogDescription>
           </DialogHeader>
           
