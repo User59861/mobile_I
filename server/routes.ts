@@ -688,15 +688,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Parse user agent to extract make, model, browser info, and OS version
+      // Parse user agent to extract make, model, browser info, OS version, and platform
       const parsedUA = parseUserAgent(deviceData.userAgent);
+      
+      // Use parsed platform (Android, iOS, etc.) instead of navigator.platform (Linux armv8l, etc.)
+      // Fall back to frontend platform only if parser couldn't determine it
+      const detectedPlatform = (parsedUA.platform && parsedUA.platform !== 'Unknown') 
+        ? parsedUA.platform 
+        : deviceData.platform;
       
       // Upsert into tracked_device_types table with fingerprint
       // Camera capabilities and optimal constraints are sanitized (no deviceId)
       const trackedDevice = await storage.upsertDeviceType({
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
-        platform: deviceData.platform,
+        platform: detectedPlatform, // Use detected platform (Android/iOS) not navigator.platform (Linux armv8l)
         osVersion: parsedUA.osVersion || undefined,
         make: parsedUA.make,
         model: parsedUA.model,
@@ -722,19 +728,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const deviceConfig = await storage.upsertDeviceConfiguration({
             make: parsedUA.make as string,
             model: parsedUA.model as string,
-            platform: (deviceData.platform || 'Unknown') as string,
+            platform: detectedPlatform, // Use detected platform (Android/iOS) for consistency
             browserVersion: parsedUA.browserVersion as string,
             osVersion: parsedUA.osVersion as string,
             browserName: parsedUA.browserName || undefined,
             optimalConstraints: sanitizedOptimalConstraints,
             needsManualReview: parsedUA.needsManualReview || false,
           });
-          console.log(`[DeviceConfig] ✓ Upserted device configuration ${deviceConfig.id} for ${parsedUA.make} ${parsedUA.model} (platform: ${deviceData.platform}, browser: ${parsedUA.browserVersion}, OS: ${parsedUA.osVersion})`);
+          console.log(`[DeviceConfig] ✓ Upserted device configuration ${deviceConfig.id} for ${parsedUA.make} ${parsedUA.model} (platform: ${detectedPlatform}, browser: ${parsedUA.browserVersion}, OS: ${parsedUA.osVersion})`);
         } catch (configError) {
           console.error("[DeviceConfig] ✗ CRITICAL: Failed to persist device configuration:", {
             make: parsedUA.make,
             model: parsedUA.model,
-            platform: deviceData.platform,
+            platform: detectedPlatform,
             error: configError instanceof Error ? configError.message : String(configError)
           });
           // Don't fail the request if device config upsert fails (already logged critical error)
