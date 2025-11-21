@@ -379,7 +379,42 @@ export default function ScanIdII() {
       
       // Get all available cameras
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoInputs = devices.filter(d => d.kind === 'videoinput');
+      let videoInputs = devices.filter(d => d.kind === 'videoinput');
+      
+      // On Android, ensure Camera 0 is first in the list
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      if (isAndroid && videoInputs.length > 1) {
+        console.log('[DeviceConfig] Android detected - reordering cameras to prioritize Camera 0');
+        console.log('[DeviceConfig] Original camera order:', videoInputs.map(d => d.label));
+        
+        // Find Camera 0
+        const camera0Index = videoInputs.findIndex(d => 
+          d.label.toLowerCase().includes('camera 0') || 
+          d.label.toLowerCase().includes('camera0')
+        );
+        
+        if (camera0Index > 0) {
+          // Move Camera 0 to the front
+          const camera0 = videoInputs[camera0Index];
+          videoInputs = [camera0, ...videoInputs.filter((_, i) => i !== camera0Index)];
+          console.log('[DeviceConfig] Reordered camera list:', videoInputs.map(d => d.label));
+        } else if (camera0Index === 0) {
+          console.log('[DeviceConfig] Camera 0 already first in list');
+        } else {
+          // Camera 0 not found, prioritize back/rear camera
+          const backCameraIndex = videoInputs.findIndex(d =>
+            d.label.toLowerCase().includes('back') ||
+            d.label.toLowerCase().includes('rear')
+          );
+          if (backCameraIndex > 0) {
+            const backCamera = videoInputs[backCameraIndex];
+            videoInputs = [backCamera, ...videoInputs.filter((_, i) => i !== backCameraIndex)];
+            console.log('[DeviceConfig] Camera 0 not found, prioritized back camera:', videoInputs.map(d => d.label));
+          } else {
+            console.log('[DeviceConfig] Camera 0 not found, using default order:', videoInputs.map(d => d.label));
+          }
+        }
+      }
       
       // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
