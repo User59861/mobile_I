@@ -3241,8 +3241,19 @@ export default function ScanIdII() {
         }, 1000);
 
         // Continuous scanning loop with stability detection
+        console.log('[Demo17] Starting scan loop');
+        let frameCount = 0;
+        
         const scanLoop = async () => {
-          if (stopped || !demo17ScanningRef.current) return;
+          if (stopped || !demo17ScanningRef.current) {
+            console.log('[Demo17] Scan loop stopped', { stopped, scanning: demo17ScanningRef.current });
+            return;
+          }
+
+          frameCount++;
+          if (frameCount % 30 === 0) {
+            console.log('[Demo17] Processing frame', frameCount, 'readyState:', video.readyState);
+          }
 
           if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
             const w = video.videoWidth;
@@ -3273,17 +3284,25 @@ export default function ScanIdII() {
               try {
                 const imgData = ctx.getImageData(0, 0, rw, rh);
                 const stable = isFrameStable(imgData);
+                const timeSinceUnstable = now - demo17LastUnstableTimeRef.current;
+                
+                if (frameCount % 30 === 0) {
+                  console.log('[Demo17] Stability check:', { stable, timeSinceUnstable, isStableRef: demo17IsStableRef.current });
+                }
                 
                 if (!stable) {
                   demo17LastUnstableTimeRef.current = now;
                   demo17IsStableRef.current = false;
                   setDemo17IsStable(false);
-                } else if (now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                } else if (timeSinceUnstable > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  if (!demo17IsStableRef.current) {
+                    console.log('[Demo17] Frame is now stable! Capturing...');
+                  }
                   demo17IsStableRef.current = true;
                   setDemo17IsStable(true);
                 }
-              } catch {
-                // ignore getImageData exceptions
+              } catch (e) {
+                console.error('[Demo17] getImageData error:', e);
               }
 
               // When frame is stable, capture the first in-focus image
