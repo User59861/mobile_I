@@ -464,8 +464,11 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Get first camera for settings (typical use case)
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            // Get BACK camera (environment-facing) for PDF417 scanning
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+              video: { facingMode: "environment" }, 
+              audio: false 
+            });
             const [track] = stream.getVideoTracks();
             const caps = track.getCapabilities ? track.getCapabilities() : {};
             const settings = track.getSettings ? track.getSettings() : {};
