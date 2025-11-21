@@ -2295,49 +2295,53 @@ export default function ScanIdII() {
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
 
-    // Android-specific camera enhancement function (hardcoded for typical Android back camera)
+    // Android-specific camera enhancement function (only apply supported features)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
       if (!track.getCapabilities || !track.applyConstraints) {
         console.log('[Demo16] Device does not support getCapabilities/applyConstraints');
         return;
       }
 
-      const caps = track.getCapabilities();
+      const caps = track.getCapabilities() as any;
       console.log('[Demo16] Android camera capabilities:', caps);
 
-      // Hardcoded advanced constraints based on typical Android back camera
-      // (camera 0, facing back: zoom [1-8], focusMode includes "continuous", torch support)
-      const advanced: any[] = [
-        // Use the autofocus system
-        { focusMode: 'continuous' },
-        
-        // Let camera handle exposure & white balance dynamically
-        { exposureMode: 'continuous' },
-        { whiteBalanceMode: 'continuous' },
-        
-        // Mild zoom for better barcode legibility (1.5x zoom)
-        { zoom: 1.5 },
-        
-        // Turn on torch for better low-light performance
-        { torch: true }
-      ];
-
-      try {
-        await track.applyConstraints({ advanced } as any);
-        console.log('[Demo16] Applied hardcoded Android constraints:', advanced);
-        console.log('[Demo16] Final settings after enhancement:', track.getSettings());
-        setDemo16ScanStatus("Camera enhanced (zoom + focus + torch)...");
-      } catch (e) {
-        console.warn('[Demo16] Failed to apply advanced constraints:', e);
-        // Try individual constraints if batch fails
-        for (const constraint of advanced) {
-          try {
-            await track.applyConstraints({ advanced: [constraint] } as any);
-            console.log('[Demo16] Applied individual constraint:', constraint);
-          } catch (individualError) {
-            console.warn('[Demo16] Failed to apply constraint:', constraint, individualError);
+      // Build advanced constraints only for features actually supported
+      // NOTE: We don't add focusMode here because it was already set in getUserMedia
+      // constraints from the cookie data. Adding it again could override/conflict.
+      const advanced: any[] = [];
+      
+      // Only add torch if supported
+      if (caps.torch === true) {
+        advanced.push({ torch: true });
+        console.log('[Demo16] Torch supported, will enable');
+      }
+      
+      // Only add zoom if supported and reasonable
+      if (caps.zoom && caps.zoom.max >= 1.5) {
+        advanced.push({ zoom: 1.5 });
+        console.log('[Demo16] Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      }
+      
+      if (advanced.length > 0) {
+        try {
+          await track.applyConstraints({ advanced } as any);
+          console.log('[Demo16] Applied Android enhancements:', advanced);
+          console.log('[Demo16] Final settings after enhancement:', track.getSettings());
+          setDemo16ScanStatus("Camera enhanced (torch + zoom)...");
+        } catch (e) {
+          console.warn('[Demo16] Failed to apply batch constraints:', e);
+          // Try individual constraints if batch fails
+          for (const constraint of advanced) {
+            try {
+              await track.applyConstraints({ advanced: [constraint] } as any);
+              console.log('[Demo16] Applied individual constraint:', constraint);
+            } catch (individualError) {
+              console.warn('[Demo16] Failed to apply constraint:', constraint, individualError);
+            }
           }
         }
+      } else {
+        console.log('[Demo16] No additional Android enhancements available');
       }
     };
 
@@ -2372,17 +2376,33 @@ export default function ScanIdII() {
             console.log('[Demo16] Using stored camera capabilities:', caps);
             console.log('[Demo16] Using stored camera settings:', settings);
             
+            // CRITICAL: Lock to the specific camera deviceId (matches HTML reference)
+            if (settings && settings.deviceId) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
+              console.log('[Demo16] Locked to camera deviceId:', settings.deviceId);
+            }
+            
             // Build constraints from stored capabilities
-            if (caps.width && caps.height) {
+            if (caps.width && caps.width.max) {
               const video = pdf417VideoConstraints.video as MediaTrackConstraints;
-              video.width = { ideal: Math.min(caps.width.max || 1920, 1920), max: caps.width.max || 1920 };
-              video.height = { ideal: Math.min(caps.height.max || 1080, 1080), max: caps.height.max || 1080 };
+              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
             }
-            if (caps.frameRate) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max || 30, 30) };
+            if (caps.height && caps.height.max) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
             }
-            if (caps.focusMode && caps.focusMode.includes('continuous')) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).advanced = [{ focusMode: 'continuous' } as any];
+            if (caps.frameRate && caps.frameRate.max) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+            }
+            
+            // Only apply focusMode if capabilities confirm support (matches HTML reference)
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ focusMode: 'continuous' } as any);
+              console.log('[Demo16] Added focusMode: continuous from capabilities');
+            } else {
+              console.log('[Demo16] Continuous autofocus not supported by this camera');
             }
             
             setDemo16ScanStatus("Using stored camera configuration...");

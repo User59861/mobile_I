@@ -14,19 +14,23 @@ Fixed issue where Device Configuration was re-triggering on every page load:
 - **Auth Check**: Updated frontend auth check to call `/api/device/verify` API instead of checking `document.cookie` (HTTP-only cookies can't be read by JavaScript)
 - **Result**: Device authentication now persists correctly across page navigations and browser sessions
 
-### Card Scan - Android Optimization (November 20, 2025)
-Enhanced Card Scan - Android with hardcoded Android-specific camera constraints for optimal PDF417 scanning:
-- **Device Detection**: Automatically detects Android devices via user agent
-- **Hardcoded Constraints**: 1920×1080 @ 30fps with back camera (facingMode: 'environment')
-- **Advanced Camera Features**: Applies hardcoded settings after stream initialization:
-  - **Zoom**: Fixed 1.5x zoom for better barcode legibility
-  - **Continuous Focus**: `focusMode: 'continuous'` for automatic focus tracking
-  - **Continuous Exposure**: `exposureMode: 'continuous'` for dynamic lighting adaptation
-  - **Continuous White Balance**: `whiteBalanceMode: 'continuous'` for accurate color
-  - **Torch**: Enabled by default for low-light performance
-- **Fallback Handling**: Individual constraint retry if batch application fails
-- **Status Updates**: Shows "Camera enhanced (zoom + focus + torch)..." and "Scanning (Android optimized)..." messages
-- **Non-Android Devices**: Skip Android enhancements, use standard scanning flow
+### Card Scan - Android Autofocus Fix (November 21, 2025)
+Fixed critical autofocus issues to match HTML reference demo behavior:
+- **deviceId Lock**: Now locks to specific camera deviceId from `pdf417Caps` cookie, ensuring we use the exact camera configured during Device Configuration
+- **Capability-Based Focus**: Only applies `focusMode: 'continuous'` when cookie confirms camera support (matches HTML reference)
+- **Cookie-First Approach**: getUserMedia constraints built from cookie data (deviceId, width, height, frameRate, focusMode) before stream initialization
+- **Android Enhancements**: Post-stream constraints only apply torch and zoom (if supported), never override focusMode from cookies
+- **Removed Hardcoded Focus**: Eliminated hardcoded `focusMode: 'continuous'` that was forcing unsupported cameras into over-constrained state
+- **Result**: Continuous autofocus now engages reliably when supported, matching HTML demo performance
+
+### Card Scan - Android Frame Stability & Countdown (November 21, 2025)
+Implemented HTML reference-based PDF417 scanner with stability detection and timeout:
+- **Frame Stability Detection**: Orange scan box turns green after 1000ms of sustained stability (500ms settle + 500ms hold)
+- **10-Second Countdown Timer**: Large countdown displayed above scan region, auto-closes scanner after timeout
+- **Smaller Scan Region**: 30% height box (yTopFrac: 0.35, yBottomFrac: 0.6024) optimized for PDF417 barcode position
+- **Timeout Message**: "No Barcode Detected. Ending Scan…" appears when timer expires, auto-closes after 2 seconds
+- **ZXing PDF417 Decoding**: Scans PDF417 barcodes with frame stability gating for better accuracy
+- **Clean Exit**: Scanning stops immediately when countdown expires, prevents late decode errors
 - **Dialog Accessibility**: Fixed DialogContent missing DialogTitle/DialogDescription warnings with sr-only elements
 
 ### Auto-Triggered Device Configuration No-Reload Fix (November 20, 2025)
