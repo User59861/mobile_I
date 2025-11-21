@@ -1036,11 +1036,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Platform endpoints
   
-  // Get all platforms
+  // Get all platforms with actual OS versions
   app.get("/api/platforms", async (req, res) => {
     try {
       const platforms = await storage.getAllPlatforms();
-      res.json({ platforms, count: platforms.length });
+      
+      // Enrich each platform with actual OS versions from tracked device types
+      const enrichedPlatforms = await Promise.all(
+        platforms.map(async (platform) => {
+          const deviceTypes = await storage.getTrackedDeviceTypesByPlatformName(platform.name);
+          
+          // Get unique OS versions, filter out null/undefined, and sort
+          const actualOsVersions = Array.from(
+            new Set(
+              deviceTypes
+                .map(dt => dt.osVersion)
+                .filter(v => v !== null && v !== undefined && v !== '')
+            )
+          ).sort();
+          
+          return {
+            ...platform,
+            actualOsVersions, // Array of actual specific OS versions seen
+          };
+        })
+      );
+      
+      res.json({ platforms: enrichedPlatforms, count: enrichedPlatforms.length });
     } catch (error) {
       console.error("Error fetching platforms:", error);
       res.status(500).json({ 

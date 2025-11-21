@@ -2399,12 +2399,21 @@ export default function Admin() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              {platform.osVersions ? (
-                                <Badge variant="secondary" className="font-mono text-xs">
-                                  {platform.osVersions}
-                                </Badge>
+                              {(platform as any).actualOsVersions && (platform as any).actualOsVersions.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {(platform as any).actualOsVersions.slice(0, 3).map((version: string, idx: number) => (
+                                    <Badge key={idx} variant="outline" className="font-mono text-xs">
+                                      {version}
+                                    </Badge>
+                                  ))}
+                                  {(platform as any).actualOsVersions.length > 3 && (
+                                    <Badge variant="secondary" className="text-xs">
+                                      +{(platform as any).actualOsVersions.length - 3} more
+                                    </Badge>
+                                  )}
+                                </div>
                               ) : (
-                                <span className="text-muted-foreground text-xs">Not specified</span>
+                                <span className="text-muted-foreground text-xs">No versions tracked yet</span>
                               )}
                             </TableCell>
                             <TableCell className="max-w-md">
@@ -2479,37 +2488,57 @@ export default function Admin() {
                                     </div>
 
                                     {/* OS Version Coverage */}
-                                    {platform.osVersions && (
-                                      <div>
-                                        <h3 className="font-semibold mb-3">Operating System Versions</h3>
-                                        <div className="bg-muted p-4 rounded-lg">
-                                          <div className="space-y-2">
+                                    <div>
+                                      <h3 className="font-semibold mb-3">Operating System Versions</h3>
+                                      <div className="bg-muted p-4 rounded-lg">
+                                        <div className="space-y-3">
+                                          {/* Actual tracked versions */}
+                                          {(platform as any).actualOsVersions && (platform as any).actualOsVersions.length > 0 ? (
                                             <div>
-                                              <span className="text-sm font-medium">Supported Versions:</span>
+                                              <span className="text-sm font-medium">Actual Tracked Versions ({(platform as any).actualOsVersions.length}):</span>
+                                              <div className="flex flex-wrap gap-1 mt-2">
+                                                {(platform as any).actualOsVersions.map((version: string, idx: number) => (
+                                                  <Badge key={idx} variant="outline" className="font-mono text-xs">
+                                                    {version}
+                                                  </Badge>
+                                                ))}
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <div>
+                                              <span className="text-sm font-medium">Actual Tracked Versions:</span>
+                                              <p className="text-sm text-muted-foreground mt-1">No specific versions tracked yet</p>
+                                            </div>
+                                          )}
+                                          
+                                          {/* Supported range */}
+                                          {platform.osVersions && (
+                                            <div className="pt-3 border-t">
+                                              <span className="text-sm font-medium">Supported Range:</span>
                                               <p className="text-sm mt-1">{platform.osVersions}</p>
+                                              <div className="grid grid-cols-2 gap-3 mt-2">
+                                                {platform.minOsVersion && (
+                                                  <div>
+                                                    <span className="text-xs text-muted-foreground">Minimum:</span>
+                                                    <Badge variant="secondary" className="ml-2">
+                                                      {platform.minOsVersion}+
+                                                    </Badge>
+                                                  </div>
+                                                )}
+                                                {platform.maxOsVersion && (
+                                                  <div>
+                                                    <span className="text-xs text-muted-foreground">Maximum:</span>
+                                                    <Badge variant="secondary" className="ml-2">
+                                                      {platform.maxOsVersion}
+                                                    </Badge>
+                                                  </div>
+                                                )}
+                                              </div>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-3 mt-3">
-                                              {platform.minOsVersion && (
-                                                <div>
-                                                  <span className="text-xs text-muted-foreground">Minimum:</span>
-                                                  <Badge variant="secondary" className="ml-2">
-                                                    {platform.minOsVersion}+
-                                                  </Badge>
-                                                </div>
-                                              )}
-                                              {platform.maxOsVersion && (
-                                                <div>
-                                                  <span className="text-xs text-muted-foreground">Maximum:</span>
-                                                  <Badge variant="secondary" className="ml-2">
-                                                    {platform.maxOsVersion}
-                                                  </Badge>
-                                                </div>
-                                              )}
-                                            </div>
-                                          </div>
+                                          )}
                                         </div>
                                       </div>
-                                    )}
+                                    </div>
 
                                     {/* Discovery Strategy */}
                                     <div>
