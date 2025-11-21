@@ -377,12 +377,32 @@ export default function ScanIdII() {
       else if (/Mac/.test(userAgent)) deviceType = 'macOS';
       else if (/Linux/.test(userAgent)) deviceType = 'Linux';
       
+      // Detect Android
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      
       // Get all available cameras
+      // First, request permission (needed to get camera labels)
+      let permissionStream: MediaStream | null = null;
+      try {
+        // On Android, request back camera to avoid locking front camera
+        permissionStream = await navigator.mediaDevices.getUserMedia({ 
+          video: isAndroid ? { facingMode: "environment" } : true,
+          audio: false 
+        });
+      } catch (err) {
+        console.warn('[DeviceConfig] Could not get camera permission:', err);
+      }
+      
+      // Now enumerate devices (labels will be populated after permission)
       const devices = await navigator.mediaDevices.enumerateDevices();
       let videoInputs = devices.filter(d => d.kind === 'videoinput');
       
+      // Stop permission stream
+      if (permissionStream) {
+        permissionStream.getTracks().forEach(t => t.stop());
+      }
+      
       // On Android, ensure Camera 0 is first in the list
-      const isAndroid = /Android/i.test(navigator.userAgent);
       if (isAndroid && videoInputs.length > 1) {
         console.log('[DeviceConfig] Android detected - reordering cameras to prioritize Camera 0');
         console.log('[DeviceConfig] Original camera order:', videoInputs.map(d => d.label));
@@ -397,7 +417,7 @@ export default function ScanIdII() {
           // Move Camera 0 to the front
           const camera0 = videoInputs[camera0Index];
           videoInputs = [camera0, ...videoInputs.filter((_, i) => i !== camera0Index)];
-          console.log('[DeviceConfig] Reordered camera list:', videoInputs.map(d => d.label));
+          console.log('[DeviceConfig] Reordered camera list (Camera 0 moved to front):', videoInputs.map(d => d.label));
         } else if (camera0Index === 0) {
           console.log('[DeviceConfig] Camera 0 already first in list');
         } else {
@@ -503,60 +523,31 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Detect Android
-            const isAndroid = /Android/i.test(navigator.userAgent);
-            
-            let targetCamera = null;
+            // Reuse the already-reordered videoInputs array from above
+            // On Android, this list already has Camera 0 first (if found)
             let caps: any = {};
             let settings: any = {};
             let label = 'Unknown Camera';
             
-            if (isAndroid) {
-              // Android: Find Camera 0 specifically
-              console.log('[DeviceConfig] Android detected - finding Camera 0');
+            if (videoInputs.length > 0) {
+              // Use the first camera in the list (Camera 0 on Android after reordering)
+              const targetCamera = videoInputs[0];
+              console.log('[DeviceConfig] Storing capabilities for camera:', targetCamera.label);
               
-              // First, get permission with any camera
-              const permissionStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-              permissionStream.getTracks().forEach(t => t.stop());
-              
-              // Now enumerate devices (labels will be populated after permission)
-              const devices = await navigator.mediaDevices.enumerateDevices();
-              const videoDevices = devices.filter(d => d.kind === 'videoinput');
-              console.log('[DeviceConfig] Found video devices:', videoDevices.map(d => d.label));
-              
-              // Find Camera 0 (look for label containing "camera 0" or "back" or first device)
-              targetCamera = videoDevices.find(d => 
-                d.label.toLowerCase().includes('camera 0') || 
-                d.label.toLowerCase().includes('camera0')
-              ) || videoDevices.find(d =>
-                d.label.toLowerCase().includes('back') ||
-                d.label.toLowerCase().includes('rear')
-              ) || videoDevices[0]; // Fallback to first camera
-              
-              if (targetCamera) {
-                console.log('[DeviceConfig] Selected camera:', targetCamera.label);
-                // Get capabilities from Camera 0 specifically
-                const stream = await navigator.mediaDevices.getUserMedia({ 
-                  video: { deviceId: { exact: targetCamera.deviceId } },
-                  audio: false 
-                });
-                const [track] = stream.getVideoTracks();
-                caps = track.getCapabilities ? track.getCapabilities() : {};
-                settings = track.getSettings ? track.getSettings() : {};
-                label = track.label || targetCamera.label || 'Camera 0';
-                stream.getTracks().forEach(t => t.stop());
-              }
-            } else {
-              // Non-Android: Use back camera (environment-facing) for PDF417 scanning
+              // Get capabilities from this specific camera
               const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: "environment" }, 
+                video: { deviceId: { exact: targetCamera.deviceId } },
                 audio: false 
               });
               const [track] = stream.getVideoTracks();
               caps = track.getCapabilities ? track.getCapabilities() : {};
               settings = track.getSettings ? track.getSettings() : {};
-              label = track.label || 'Unknown Camera';
+              label = track.label || targetCamera.label || 'Unknown Camera';
               stream.getTracks().forEach(t => t.stop());
+              
+              console.log('[DeviceConfig] Camera label being saved to cookie:', label);
+            } else {
+              console.warn('[DeviceConfig] No cameras available, cannot save capabilities to cookie');
             }
             
             // Cookie 1: Camera Capabilities + Settings + Label
