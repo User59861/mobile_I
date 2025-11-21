@@ -372,6 +372,54 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
 export type InsertIndividualDevice = z.infer<typeof insertIndividualDeviceSchema>;
 export type IndividualDevice = typeof individualDevices.$inferSelect;
 
+// Platforms table - tracks supported operating system platforms and their camera discovery strategies
+export const platforms = pgTable("platforms", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull().unique(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
+  displayName: varchar("display_name", { length: 100 }).notNull(), // 'Apple iOS', 'Google Android', etc.
+  
+  // Discovery strategy metadata
+  discoveryStrategy: text("discovery_strategy"), // Description of camera enumeration approach
+  requiresPermissionFirst: boolean("requires_permission_first").notNull().default(false), // iOS needs getUserMedia before enumerate
+  prioritizeCamera0: boolean("prioritize_camera0").notNull().default(false), // Android-specific
+  defaultCameraFacing: varchar("default_camera_facing", { length: 20 }), // 'environment', 'user', 'any'
+  cameraOrderingStrategy: text("camera_ordering_strategy"), // How to reorder camera list
+  
+  // Expected camera label patterns (for validation)
+  expectedCameraLabelPattern: text("expected_camera_label_pattern"), // Examples: "Camera 0", "Back Camera", "FaceTime HD Camera"
+  
+  // Platform quirks and notes
+  platformNotes: text("platform_notes"), // Special considerations, bugs, workarounds
+  webkitIssues: text("webkit_issues"), // iOS Safari/WebKit specific issues
+  
+  // Statistics (updated by triggers or application logic)
+  deviceTypeCount: integer("device_type_count").notNull().default(0), // Number of device types using this platform
+  totalScans: integer("total_scans").notNull().default(0), // Total scans from this platform
+  
+  // Timestamps
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Insert schema for platforms
+export const insertPlatformSchema = createInsertSchema(platforms).omit({
+  id: true,
+  deviceTypeCount: true,
+  totalScans: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  discoveryStrategy: z.string().optional().nullable(),
+  defaultCameraFacing: z.string().optional().nullable(),
+  cameraOrderingStrategy: z.string().optional().nullable(),
+  expectedCameraLabelPattern: z.string().optional().nullable(),
+  platformNotes: z.string().optional().nullable(),
+  webkitIssues: z.string().optional().nullable(),
+});
+
+export type InsertPlatform = z.infer<typeof insertPlatformSchema>;
+export type Platform = typeof platforms.$inferSelect;
+
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
 export const insertDeviceInfoSchema = insertTrackedDeviceTypeSchema;

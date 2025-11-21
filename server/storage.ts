@@ -3,12 +3,15 @@ import {
   scans, 
   trackedDeviceTypes,
   individualDevices,
+  platforms,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
   type InsertTrackedDeviceType,
   type IndividualDevice,
   type InsertIndividualDevice,
+  type Platform,
+  type InsertPlatform,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -60,6 +63,14 @@ export interface IStorage {
   getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
   deleteIndividualDevice(id: number): Promise<boolean>;
   linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
+  
+  // Platform operations
+  createPlatform(platform: InsertPlatform): Promise<Platform>;
+  getPlatform(name: string): Promise<Platform | undefined>;
+  getAllPlatforms(): Promise<Platform[]>;
+  updatePlatform(name: string, updates: Partial<InsertPlatform>): Promise<Platform | undefined>;
+  incrementPlatformDeviceTypeCount(platformName: string): Promise<void>;
+  incrementPlatformScanCount(platformName: string): Promise<void>;
   
   // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
@@ -405,6 +416,50 @@ export class DbStorage implements IStorage {
       .set({ deviceTypeId })
       .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash));
     return result.rowCount || 0;
+  }
+  
+  // Platform operations
+  async createPlatform(platform: InsertPlatform): Promise<Platform> {
+    const [result] = await db.insert(platforms).values(platform).returning();
+    return result;
+  }
+  
+  async getPlatform(name: string): Promise<Platform | undefined> {
+    const [platform] = await db.select().from(platforms).where(eq(platforms.name, name));
+    return platform;
+  }
+  
+  async getAllPlatforms(): Promise<Platform[]> {
+    return db.select().from(platforms).orderBy(platforms.name);
+  }
+  
+  async updatePlatform(name: string, updates: Partial<InsertPlatform>): Promise<Platform | undefined> {
+    const [platform] = await db
+      .update(platforms)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(platforms.name, name))
+      .returning();
+    return platform;
+  }
+  
+  async incrementPlatformDeviceTypeCount(platformName: string): Promise<void> {
+    await db
+      .update(platforms)
+      .set({ 
+        deviceTypeCount: sql`${platforms.deviceTypeCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(platforms.name, platformName));
+  }
+  
+  async incrementPlatformScanCount(platformName: string): Promise<void> {
+    await db
+      .update(platforms)
+      .set({ 
+        totalScans: sql`${platforms.totalScans} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(platforms.name, platformName));
   }
 }
 
