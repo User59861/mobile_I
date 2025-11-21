@@ -439,7 +439,16 @@ export default function ScanIdII() {
       // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
       
+      // Store the first camera's info for cookie storage (Camera 0 on Android after reordering)
+      let firstCameraDeviceId: string | null = null;
+      let firstCameraLabel: string | null = null;
+      
       if (videoInputs.length > 0) {
+        // Save first camera info before collecting capabilities
+        firstCameraDeviceId = videoInputs[0].deviceId;
+        firstCameraLabel = videoInputs[0].label;
+        console.log(`[DeviceConfig] First camera in list (will be saved to cookie): ${firstCameraLabel}`);
+        
         for (const camera of videoInputs) {
           try {
             const capabilities = await discoverCameraCapabilities(camera.deviceId);
@@ -523,26 +532,23 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Reuse the already-reordered videoInputs array from above
-            // On Android, this list already has Camera 0 first (if found)
+            // Use the first camera deviceId that was saved earlier (Camera 0 on Android)
             let caps: any = {};
             let settings: any = {};
             let label = 'Unknown Camera';
             
-            if (videoInputs.length > 0) {
-              // Use the first camera in the list (Camera 0 on Android after reordering)
-              const targetCamera = videoInputs[0];
-              console.log('[DeviceConfig] Storing capabilities for camera:', targetCamera.label);
+            if (firstCameraDeviceId && firstCameraLabel) {
+              console.log('[DeviceConfig] Storing capabilities for camera:', firstCameraLabel);
               
-              // Get capabilities from this specific camera
+              // Get capabilities from this specific camera using the exact deviceId
               const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { deviceId: { exact: targetCamera.deviceId } },
+                video: { deviceId: { exact: firstCameraDeviceId } },
                 audio: false 
               });
               const [track] = stream.getVideoTracks();
               caps = track.getCapabilities ? track.getCapabilities() : {};
               settings = track.getSettings ? track.getSettings() : {};
-              label = track.label || targetCamera.label || 'Unknown Camera';
+              label = track.label || firstCameraLabel || 'Unknown Camera';
               stream.getTracks().forEach(t => t.stop());
               
               console.log('[DeviceConfig] Camera label being saved to cookie:', label);
