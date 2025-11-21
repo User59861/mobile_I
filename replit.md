@@ -36,7 +36,11 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage Solutions
 
 **Database**: PostgreSQL via Neon serverless driver with Drizzle ORM.
-**Schema Design**: Includes `Scans` table for comprehensive scan data and `DeviceInfo` table for tracking unique devices and access metadata.
+**Schema Design**: 
+- `Scans` table: Comprehensive scan data with telemetry and transaction tracking
+- `TrackedDeviceTypes` table: Grouped device configurations by hardware/software fingerprint
+- `IndividualDevices` table: Unique physical device tracking with camera fingerprinting
+- `Platforms` table: Operating system platform metadata including camera discovery strategies, ordering algorithms, WebKit-specific quirks, and platform-specific configuration notes (iOS, Android, Windows, macOS, Linux)
 
 ## External Dependencies
 
