@@ -185,6 +185,31 @@ export default function ScanIdII() {
   const demo16LastUnstableTimeRef = useRef<number>(0);
   const demo16CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const [showDemo17, setShowDemo17] = useState(false);
+  const [demo17Error, setDemo17Error] = useState<string>("");
+  const [isSavingDemo17, setIsSavingDemo17] = useState(false);
+  const [demo17ScanStatus, setDemo17ScanStatus] = useState<string>("Initializing camera...");
+  const [demo17DecodedText, setDemo17DecodedText] = useState<string>("");
+  const [demo17CapturedImage, setDemo17CapturedImage] = useState<string>("");
+  const [demo17ShowResults, setDemo17ShowResults] = useState(false);
+  const [demo17ShowConstraintsDialog, setDemo17ShowConstraintsDialog] = useState(false);
+  const [demo17ConstraintsData, setDemo17ConstraintsData] = useState<any>(null);
+  const demo17VideoRef = useRef<HTMLVideoElement>(null);
+  const demo17CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo17OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo17StreamRef = useRef<MediaStream | null>(null);
+  const demo17ScanningRef = useRef<boolean>(false);
+  const demo17AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 17 - Frame stability and countdown state
+  const [demo17Countdown, setDemo17Countdown] = useState<number>(10);
+  const [demo17IsStable, setDemo17IsStable] = useState<boolean>(false);
+  const demo17IsStableRef = useRef<boolean>(false);
+  const [demo17ShowTimeout, setDemo17ShowTimeout] = useState<boolean>(false);
+  const demo17LastSampleRef = useRef<Float32Array | null>(null);
+  const demo17LastUnstableTimeRef = useRef<number>(0);
+  const demo17CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -2933,6 +2958,534 @@ export default function ScanIdII() {
     };
   }, [showDemo16, demo16ShowResults, demo16IsStable]);
 
+  // Show constraints dialog when Demo 17 is opened
+  useEffect(() => {
+    if (!showDemo17) return;
+    
+    try {
+      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+        const [name, value] = cookie.trim().split('=');
+        acc[name] = value;
+        return acc;
+      }, {} as Record<string, string>);
+      
+      let pdf417Constraints = null;
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        pdf417Constraints = JSON.parse(decoded);
+      }
+      
+      setDemo17ConstraintsData(pdf417Constraints);
+      setDemo17ShowConstraintsDialog(true);
+    } catch (e) {
+      console.error('[Demo17] Failed to parse constraints cookie:', e);
+    }
+  }, [showDemo17]);
+  
+  // Handle Card Scan - Android (ocr) - OCR with Frame Stability & Countdown
+  useEffect(() => {
+    // Only start camera after constraints dialog is dismissed
+    if (!showDemo17 || demo17ShowConstraintsDialog) return;
+    
+    let stopped = false;
+    demo17ScanningRef.current = true;
+    
+    // Reset states
+    setDemo17Countdown(10);
+    setDemo17IsStable(false);
+    setDemo17ShowTimeout(false);
+    demo17LastSampleRef.current = null;
+    demo17LastUnstableTimeRef.current = performance.now();
+
+    // Detect Android
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    // Android-specific camera enhancement function (only apply supported features)
+    const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('[Demo17] Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities() as any;
+      console.log('[Demo17] Android camera capabilities:', caps);
+
+      const advanced: any[] = [];
+      
+      // Only add zoom if supported and reasonable
+      if (caps.zoom && caps.zoom.max >= 1.5) {
+        advanced.push({ zoom: 1.5 });
+        console.log('[Demo17] Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      }
+      
+      if (advanced.length > 0) {
+        try {
+          await track.applyConstraints({ advanced } as any);
+          console.log('[Demo17] Applied Android enhancements:', advanced);
+          console.log('[Demo17] Final settings after enhancement:', track.getSettings());
+          setDemo17ScanStatus("Camera enhanced (zoom)...");
+        } catch (e) {
+          console.warn('[Demo17] Failed to apply batch constraints:', e);
+        }
+      } else {
+        console.log('[Demo17] No additional Android enhancements available');
+      }
+    };
+
+    const startScanning = async () => {
+      try {
+        setDemo17ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
+        
+        // Android-tuned constraints for OCR scanning
+        let ocrVideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+        
+        // Try to read cookies and enhance constraints
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          // Read capabilities cookie
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, settings, label } = JSON.parse(decoded);
+            console.log('[Demo17] Using stored camera capabilities:', caps);
+            console.log('[Demo17] Using stored camera settings:', settings);
+            console.log('[Demo17] Camera label from cookie:', label);
+            
+            // CRITICAL: Lock to the specific camera deviceId
+            if (settings && settings.deviceId) {
+              (ocrVideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
+              console.log('[Demo17] Locked to camera:', label, '(deviceId:', settings.deviceId, ')');
+            }
+            
+            // Build constraints from stored capabilities
+            if (caps.width && caps.width.max) {
+              const video = ocrVideoConstraints.video as MediaTrackConstraints;
+              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
+            }
+            if (caps.height && caps.height.max) {
+              const video = ocrVideoConstraints.video as MediaTrackConstraints;
+              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
+            }
+            if (caps.frameRate && caps.frameRate.max) {
+              (ocrVideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+            }
+            
+            // Only apply focusMode if capabilities confirm support
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              const video = ocrVideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ focusMode: 'continuous' } as any);
+              console.log('[Demo17] Added focusMode: continuous from capabilities');
+            } else {
+              console.log('[Demo17] Continuous autofocus not supported by this camera');
+            }
+            
+            setDemo17ScanStatus("Using stored camera configuration...");
+          }
+          
+          // Read optimal constraints cookie (alternative approach)
+          if (cookies['pdf417Constraints']) {
+            const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+            const { constraints } = JSON.parse(decoded);
+            if (constraints && constraints.pdf417) {
+              console.log('[Demo17] Using stored PDF417 optimal constraints:', constraints.pdf417);
+              // Merge with existing constraints
+              if (typeof ocrVideoConstraints.video === 'object') {
+                ocrVideoConstraints.video = {
+                  ...ocrVideoConstraints.video,
+                  ...constraints.pdf417
+                };
+              }
+              setDemo17ScanStatus("Using optimal OCR constraints...");
+            }
+          }
+        } catch (cookieError) {
+          console.warn('[Demo17] Could not read camera cookies, using defaults:', cookieError);
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(ocrVideoConstraints);
+        } catch (err) {
+          console.warn('[Demo17] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo17StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        console.log('[Demo17] Camera settings:', settings);
+
+        // Apply Android-specific camera enhancements if on Android
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
+        if (!demo17VideoRef.current || !demo17CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo17VideoRef.current;
+        const canvas = demo17CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo17ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for text...");
+
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+        
+        // Frame stability detection constants
+        const STABLE_THRESHOLD = 5;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+        
+        // Frame stability checker
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
+          
+          if (!demo17LastSampleRef.current || demo17LastSampleRef.current.length !== count) {
+            demo17LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo17LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
+            return false;
+          }
+          
+          let diff = 0;
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray =
+              0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo17LastSampleRef.current[idx]);
+            demo17LastSampleRef.current[idx] = gray;
+          }
+          
+          return (diff / count) < STABLE_THRESHOLD;
+        };
+        
+        // Start countdown timer
+        let countdownValue = 10;
+        setDemo17Countdown(10);
+        demo17CountdownIntervalRef.current = setInterval(() => {
+          if (!demo17ScanningRef.current) {
+            if (demo17CountdownIntervalRef.current) {
+              clearInterval(demo17CountdownIntervalRef.current);
+              demo17CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo17Countdown(countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo17CountdownIntervalRef.current) {
+              clearInterval(demo17CountdownIntervalRef.current);
+              demo17CountdownIntervalRef.current = null;
+            }
+            
+            // Force stop scanning immediately
+            stopped = true;
+            demo17ScanningRef.current = false;
+            
+            // Stop camera stream
+            if (demo17StreamRef.current) {
+              demo17StreamRef.current.getTracks().forEach(t => t.stop());
+              demo17StreamRef.current = null;
+            }
+            
+            // Show timeout message
+            setDemo17ShowTimeout(true);
+            
+            // Close scanner after 2 seconds
+            setTimeout(() => {
+              setShowDemo17(false);
+            }, 2000);
+          }
+        }, 1000);
+
+        // Continuous scanning loop with stability detection
+        const scanLoop = async () => {
+          if (stopped || !demo17ScanningRef.current) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              // Define scan region (30% tall box)
+              const SCAN_REGION = {
+                xMarginFrac: 0.05,
+                yTopFrac: 0.35,
+                yBottomFrac: 0.6024
+              };
+              
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+              
+              canvas.width = rw;
+              canvas.height = rh;
+              
+              // Draw only the scan region
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              // Check frame stability on EVERY frame
+              const now = performance.now();
+              
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+                
+                if (!stable) {
+                  demo17LastUnstableTimeRef.current = now;
+                  demo17IsStableRef.current = false;
+                  setDemo17IsStable(false);
+                } else if (now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  demo17IsStableRef.current = true;
+                  setDemo17IsStable(true);
+                }
+              } catch {
+                // ignore getImageData exceptions
+              }
+
+              // When frame is stable, capture and send to Vision API
+              if (!stopped && demo17ScanningRef.current && demo17IsStableRef.current) {
+                // Only attempt OCR when stable
+                try {
+                  // Capture full frame for OCR
+                  canvas.width = w;
+                  canvas.height = h;
+                  ctx.drawImage(video, 0, 0, w, h);
+                  const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                  
+                  console.log('[Demo17] Frame stable, sending to Vision API for OCR...');
+                  
+                  // Call Vision API
+                  const response = await fetch('/api/ocr/extract-text', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageDataUrl })
+                  });
+                  
+                  if (response.ok) {
+                    const result = await response.json();
+                    if (result.text && result.text.trim().length > 0) {
+                      console.log('[Demo17] OCR text extracted:', result.text);
+                      
+                      stopped = true;
+                      demo17ScanningRef.current = false;
+                      setDemo17ScanStatus("Text found!");
+                      
+                      // Clear countdown timer
+                      if (demo17CountdownIntervalRef.current) {
+                        clearInterval(demo17CountdownIntervalRef.current);
+                        demo17CountdownIntervalRef.current = null;
+                      }
+                      
+                      // Stop camera stream
+                      if (demo17StreamRef.current) {
+                        demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                      }
+
+                      setDemo17CapturedImage(imageDataUrl);
+                      setDemo17DecodedText(result.text);
+                      setDemo17ShowResults(true);
+                      
+                      return;
+                    }
+                  }
+                } catch (e) {
+                  console.error('[Demo17] OCR error:', e);
+                  // Continue scanning
+                }
+              }
+            }
+          }
+
+          // Continue scanning
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error: any) {
+        console.error('[Demo17] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo17Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo17ScanningRef.current = false;
+      
+      if (demo17StreamRef.current) {
+        demo17StreamRef.current.getTracks().forEach(track => track.stop());
+        demo17StreamRef.current = null;
+      }
+      
+      // Clear countdown timer
+      if (demo17CountdownIntervalRef.current) {
+        clearInterval(demo17CountdownIntervalRef.current);
+        demo17CountdownIntervalRef.current = null;
+      }
+      
+      setDemo17ScanStatus("Initializing camera...");
+      
+      // Clean up animation frame
+      if (demo17AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo17AnimationFrameRef.current);
+        demo17AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo17, demo17ShowConstraintsDialog, toast]);
+
+  // Demo 17 - Draw Overlay with Stability Detection
+  useEffect(() => {
+    if (!showDemo17 || demo17ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo17OverlayCanvasRef.current;
+      const video = demo17VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      // Set canvas size to match video display size
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Define scan region
+      const SCAN_REGION = {
+        xMarginFrac: 0.05,
+        yTopFrac: 0.35,
+        yBottomFrac: 0.6024
+      };
+      
+      const region = {
+        x: canvas.width * SCAN_REGION.xMarginFrac,
+        y: canvas.height * SCAN_REGION.yTopFrac,
+        width: canvas.width * (1 - 2 * SCAN_REGION.xMarginFrac),
+        height: canvas.height * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac)
+      };
+      
+      // Draw semi-transparent overlay outside scan region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y); // Top
+      ctx.fillRect(0, region.y, region.x, region.height); // Left
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Color changes based on stability: green when stable, orange otherwise
+      const boxColor = demo17IsStable ? '#00c800' : '#ff6600';
+      
+      // Draw scan region border
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      // Draw corner indicators
+      const cornerLength = 25;
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      
+      // Top-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + cornerLength, region.y);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Top-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Bottom-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      // Bottom-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Add dynamic text hint
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = boxColor;
+      ctx.textAlign = 'center';
+      const hintText = demo17IsStable 
+        ? 'Ready – hold steady for OCR' 
+        : 'Position text here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
+      
+      // Continue animation loop
+      if (showDemo17 && !demo17ShowResults) {
+        demo17AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    // Start drawing after a small delay to ensure video is ready
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo17AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo17AnimationFrameRef.current);
+        demo17AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo17, demo17ShowResults, demo17IsStable]);
+
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
@@ -3476,6 +4029,60 @@ export default function ScanIdII() {
     setDemo16DecodedText("");
     setDemo16CapturedImage("");
     setShowDemo16(false);
+  };
+
+  const toggleDemo17 = () => { 
+    setShowDemo17(!showDemo17); 
+    setDemo17Error(""); 
+  };
+
+  // Save Demo 17 results
+  const handleDemo17Save = async () => {
+    try {
+      setIsSavingDemo17(true);
+      const imagePath = await uploadScanImage(demo17CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo17-${Date.now()}`,
+          useCase: 'hello-world-demo-17-ocr',
+          imageUrl: imagePath,
+          rawText: demo17DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "OCR Scan Complete!", 
+          description: `Saved ${demo17DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo17ShowResults(false);
+        setShowDemo17(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo17] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo17(false);
+    }
+  };
+
+  // Discard Demo 17 results and restart scanning
+  const handleDemo17Discard = () => {
+    setDemo17ShowResults(false);
+    setDemo17DecodedText("");
+    setDemo17CapturedImage("");
+    setShowDemo17(false);
   };
 
   // ZXing PDF417 Decode Function
@@ -4860,7 +5467,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (pdf417) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 ? (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 ? (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -5037,6 +5644,196 @@ export default function ScanIdII() {
                         variant="outline"
                         disabled={isSavingDemo16}
                         data-testid="button-demo16-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Card Scan - Android (ocr) Section - OCR with Vision API */}
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 ? (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Card Scan - Android (ocr)</CardTitle>
+                <Button 
+                  onClick={toggleDemo17} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo17"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                OCR scanner with frame stability detection and 10-second countdown
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : null}
+
+        {showDemo17 && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo17VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo17-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo17OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo17-overlay-canvas"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo17CanvasRef}
+              className="hidden"
+              data-testid="demo17-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-white hover:bg-white/20" 
+                  data-testid="button-demo17-back"
+                  onClick={toggleDemo17}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Card Scan - Android (ocr)</h1>
+                  <p className="text-xs text-white/80">Frame Stability Detection + 10s Countdown</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Countdown Display (above scan box) */}
+            {!isSavingDemo17 && !demo17ShowResults && demo17Countdown > 0 && (
+              <div 
+                className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo17Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
+                style={{ top: 'calc(35vh - 70px)' }}
+                data-testid="demo17-countdown"
+              >
+                {demo17Countdown}
+              </div>
+            )}
+            
+            {/* Bottom Hint */}
+            {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
+              <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
+                Hold the card steady inside the frame.
+              </div>
+            )}
+            
+            {/* Timeout Message */}
+            {demo17ShowTimeout && (
+              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
+                data-testid="demo17-timeout-message"
+              >
+                No Text Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Saving Overlay */}
+            {isSavingDemo17 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                <div className="text-center px-4">
+                  <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                  <p className="text-sm text-white/80">Please wait</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error Overlay */}
+            {demo17Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo17Error}</p>
+                  <Button onClick={toggleDemo17} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo17ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      OCR Text Extracted Successfully!
+                    </h2>
+                    
+                    {/* Captured Image Preview */}
+                    {demo17CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                        <img 
+                          src={demo17CapturedImage} 
+                          alt="Captured card" 
+                          className="w-full rounded-lg border"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Extracted Text ({demo17DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo17DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo17Save}
+                        disabled={isSavingDemo17}
+                        className="flex-1"
+                        data-testid="button-demo17-save"
+                      >
+                        {isSavingDemo17 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo17Discard}
+                        variant="outline"
+                        disabled={isSavingDemo17}
+                        data-testid="button-demo17-discard"
                       >
                         <X className="h-4 w-4 mr-2" />
                         Discard
@@ -5449,6 +6246,54 @@ export default function ScanIdII() {
             <Button 
               onClick={() => setDemo16ShowConstraintsDialog(false)} 
               data-testid="button-continue-demo16"
+            >
+              Continue to Camera
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demo 17 Constraints Dialog */}
+      <Dialog open={demo17ShowConstraintsDialog} onOpenChange={setDemo17ShowConstraintsDialog}>
+        <DialogContent className="max-w-3xl" data-testid="dialog-demo17-constraints">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Optimal OCR Constraints
+            </DialogTitle>
+            <DialogDescription>
+              Camera constraints that will be applied for Card Scan - Android (ocr)
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {demo17ConstraintsData?.constraints ? (
+              <div className="rounded-lg bg-muted p-4">
+                <div className="text-xs text-muted-foreground mb-2">OCR Optimal Constraints:</div>
+                <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-demo17-constraints">
+                  {JSON.stringify(demo17ConstraintsData.constraints, null, 2)}
+                </pre>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                <p className="text-sm text-destructive">No optimal constraints found</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Run Device Configuration to generate optimal constraints
+                </p>
+              </div>
+            )}
+            
+            {demo17ConstraintsData?.timestamp && (
+              <p className="text-xs text-muted-foreground">
+                Generated: {new Date(demo17ConstraintsData.timestamp).toLocaleString()}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setDemo17ShowConstraintsDialog(false)} 
+              data-testid="button-continue-demo17"
             >
               Continue to Camera
             </Button>

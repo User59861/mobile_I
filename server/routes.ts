@@ -312,6 +312,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // OCR endpoint for general text extraction
+  app.post("/api/ocr/extract-text", async (req, res) => {
+    if (!isOpenAIConfigured()) {
+      return res.status(503).json({ 
+        error: "OCR service is not configured",
+        details: "OpenAI integration is not set up. Please configure AI_INTEGRATIONS_OPENAI_BASE_URL and AI_INTEGRATIONS_OPENAI_API_KEY."
+      });
+    }
+
+    try {
+      const { image } = req.body;
+      
+      if (!image) {
+        return res.status(400).json({ error: "Image data URL is required" });
+      }
+
+      const prompt = "Extract all visible text from this image. Return the text exactly as it appears, preserving line breaks and formatting where possible.";
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: prompt
+              },
+              {
+                type: "image_url",
+                image_url: { url: image }
+              }
+            ]
+          }
+        ],
+        max_tokens: 1000
+      });
+
+      const extractedText = response.choices[0]?.message?.content || "";
+      
+      res.json({ text: extractedText });
+    } catch (error) {
+      console.error("OCR extract-text error:", error);
+      res.status(500).json({ 
+        error: "Failed to extract text from image",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Scan storage endpoints
   
   // Initiate a transaction (creates initial record when camera starts)
