@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Android Truth Camera Dump (All Cameras / Caps / Optimal)</title>
+<style>
+  /* No UI */
+  html, body { margin:0; padding:0; background:#000; }
+</style>
+</head>
+<body>
+
+<script>
+(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function ensurePermissionOnce() {
+    const s = await navigator.mediaDevices.getUserMedia({ video:true, audio:false });
+    s.getTracks().forEach(t => t.stop());
+  }
+
+  async function primeRearOnce() {
+    // Wakes Android rear pipeline so labels/IDs/caps are real
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        audio:false,
+        video:{ facingMode:{ ideal:"environment" } }
+      });
+      s.getTracks().forEach(t => t.stop());
+      await sleep(200);
+    } catch {}
+  }
+
+  function buildOptimalConstraints(settings, caps) {
+    const maxW   = caps.width?.max ?? settings.width ?? 1920;
+    const maxH   = caps.height?.max ?? settings.height ?? 1080;
+    const maxFPS = caps.frameRate?.max ?? 30;
+
+    const optimal = {
+      audio: false,
+      video: {
+        // Lock to TRUTH deviceId if browser reports it
+        ...(settings.deviceId ? { deviceId: { exact: settings.deviceId } } : {}),
+
+        width:  { ideal: Math.min(1920, maxW), max: maxW },
+        height: { ideal: Math.min(1080, maxH), max: maxH },
+        frameRate: { ideal: Math.min(30, maxFPS) },
+        facingMode: "environment",
+        advanced: []
+      }
+    };
+
+    // Continuous focus if supported
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+      optimal.video.advanced.push({ focusMode: "continuous" });
+    }
+
+    // Widest FOV by default (zoom=min) if supported
+    if (caps.zoom && typeof caps.zoom.min === "number") {
+      optimal.video.advanced.push({ zoom: caps.zoom.min });
+    }
+
+    if (!optimal.video.advanced.length) delete optimal.video.advanced;
+    return optimal;
+  }
+
+  async function probeDevice(dev) {
+    // Android-friendly open: IDEAL deviceId, not exact
+    const constraints = {
+      audio:false,
+      video:{ deviceId:{ ideal: dev.deviceId } }
+    };
+
+    const s = await navigator.mediaDevices.getUserMedia(constraints);
+    const track    = s.getVideoTracks()[0];
+    const settings = track.getSettings?.() || {};
+    const caps     = track.getCapabilities?.() || {};
+
+    const truthId    = settings.deviceId || dev.deviceId;
+    const truthLabel = track.label || "(no track label)";
+
+    const row = {
+      enumeratedLabel: dev.label || "",
+      enumeratedId: dev.deviceId,
+      groupId: dev.groupId || "",
+      truthLabel,
+      truthId,
+      constraintsUsedToOpen: constraints,
+      settings,          // full truth settings
+      capabilities: caps, // full truth capabilities
+      optimalConstraints: buildOptimalConstraints(settings, caps)
+    };
+
+    s.getTracks().forEach(t => t.stop());
+    return row;
+  }
+
+  try {
+    if (!window.isSecureContext) {
+      alert("ERROR: Camera access requires HTTPS / secure context.");
+      return;
+    }
+
+    // 1) Permission once
+    await ensurePermissionOnce();
+
+    // 2) Prime rear once (important on Android)
+    await primeRearOnce();
+
+    // 3) Enumerate ALL cameras Chrome exposes
+    const devices = (await navigator.mediaDevices.enumerateDevices())
+      .filter(d => d.kind === "videoinput");
+
+    const results = [];
+    const env = {
+      secureContext: window.isSecureContext,
+      userAgent: navigator.userAgent,
+      origin: location.origin,
+      enumeratedCount: devices.length
+    };
+
+    // 4) Truth-probe every camera
+    for (let i = 0; i < devices.length; i++) {
+      const dev = devices[i];
+
+      try {
+        const row = await probeDevice(dev);
+        row.index = i;
+        row.status = "ok";
+        results.push(row);
+      } catch (e) {
+        results.push({
+          index: i,
+          enumeratedLabel: dev.label || "",
+          enumeratedId: dev.deviceId,
+          groupId: dev.groupId || "",
+          status: `fail: ${e.name || "error"}`,
+          error: e.message || String(e)
+        });
+      }
+
+      await sleep(250); // release delay helps Android multi-lens
+    }
+
+    // 5) One popup text screen with EVERYTHING
+    alert(JSON.stringify({ env, cameras: results }, null, 2));
+
+  } catch (e) {
+    alert("FATAL ERROR:\n\n" + (e.message || e));
+  }
+})();
+</script>
+
+</body>
+</html>
