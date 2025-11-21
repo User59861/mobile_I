@@ -634,14 +634,8 @@ export default function ScanIdII() {
     // Invalidate queries to refresh UI without reload
     queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
     
-    // Only reload if configuration was manually triggered
-    // Auto-triggered configuration should just close and show authenticated state
-    if (!wasAutoTriggered) {
-      window.location.reload();
-    } else {
-      // Reset flag for next time
-      setWasAutoTriggered(false);
-    }
+    // Reset auto-trigger flag
+    setWasAutoTriggered(false);
   };
 
   // Removed duplicate useEffect - authentication check already handled above (line ~194)
