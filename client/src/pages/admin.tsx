@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo, Scan, Platform } from "@shared/schema";
+import type { DeviceInfo, Scan, Platform, DeviceConfiguration } from "@shared/schema";
 
 const getDeviceIcon = (deviceType: string) => {
   switch (deviceType) {
@@ -1516,12 +1516,17 @@ export default function Admin() {
   const { data: platformsData, isLoading: platformsLoading } = useQuery<{ platforms: Platform[]; count: number }>({
     queryKey: ['/api/platforms'],
   });
+  
+  const { data: deviceConfigsData, isLoading: deviceConfigsLoading } = useQuery<{ configurations: DeviceConfiguration[]; count: number }>({
+    queryKey: ['/api/device-configurations'],
+  });
 
   const devices = deviceData?.devices || [];
   const scans = scanData?.scans || [];
   const fraudAnalyses = fraudData?.analyses || [];
   const fraudSummary = fraudData?.summary;
   const platforms = platformsData?.platforms || [];
+  const deviceConfigurations = deviceConfigsData?.configurations || [];
   
   const filteredDevices = devices.filter(device => 
     device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1577,6 +1582,10 @@ export default function Admin() {
             <TabsTrigger value="platforms" className="gap-2">
               <Camera className="w-4 h-4" />
               Platforms
+            </TabsTrigger>
+            <TabsTrigger value="device-configs" className="gap-2">
+              <Database className="w-4 h-4" />
+              Device Configurations
             </TabsTrigger>
           </TabsList>
 
@@ -2483,6 +2492,105 @@ export default function Admin() {
                                   </div>
                                 </DialogContent>
                               </Dialog>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="device-configs" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Device Configurations ({deviceConfigurations.length})</CardTitle>
+                <CardDescription>
+                  Unique device configurations identified by make, model, platform, browser version, and OS version
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {deviceConfigsLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Loading device configurations...
+                  </div>
+                ) : deviceConfigurations.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No device configurations found. Device configurations are created automatically when devices are tracked.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Make</TableHead>
+                          <TableHead>Model</TableHead>
+                          <TableHead>Platform</TableHead>
+                          <TableHead>Browser</TableHead>
+                          <TableHead>OS Version</TableHead>
+                          <TableHead>Device Count</TableHead>
+                          <TableHead>Scan Count</TableHead>
+                          <TableHead>Review Status</TableHead>
+                          <TableHead>Last Seen</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {deviceConfigurations.map((config) => (
+                          <TableRow key={config.id} data-testid={`device-config-row-${config.id}`}>
+                            <TableCell>
+                              <div className="font-semibold">{config.make}</div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="font-medium">{config.model}</div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                {getDeviceIcon(config.platform)}
+                                <span>{config.platform}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1">
+                                <div className="font-medium">{config.browserName || 'Unknown'}</div>
+                                <Badge variant="outline" className="text-xs font-mono">
+                                  {config.browserVersion}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className="font-mono">
+                                {config.osVersion}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {config.deviceCount}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {config.scanCount}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {config.needsManualReview ? (
+                                <Badge variant="destructive" className="text-xs">
+                                  <AlertTriangle className="w-3 h-3 mr-1" />
+                                  Needs Review
+                                </Badge>
+                              ) : (
+                                <Badge variant="default" className="text-xs">
+                                  <CheckCircle className="w-3 h-3 mr-1" />
+                                  Verified
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <div className="text-sm text-muted-foreground">
+                                {new Date(config.lastSeen).toLocaleString()}
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}

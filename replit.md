@@ -38,9 +38,11 @@ Preferred communication style: Simple, everyday language.
 **Database**: PostgreSQL via Neon serverless driver with Drizzle ORM.
 **Schema Design**: 
 - `Scans` table: Comprehensive scan data with telemetry and transaction tracking
-- `TrackedDeviceTypes` table: Grouped device configurations by hardware/software fingerprint
+- `TrackedDeviceTypes` table: Grouped device configurations by hardware/software fingerprint, now enhanced with make, model, browserName, and browserVersion fields parsed from user agents
 - `IndividualDevices` table: Unique physical device tracking with camera fingerprinting
-- `Platforms` table: Operating system platform metadata including camera discovery strategies, ordering algorithms, WebKit-specific quirks, and platform-specific configuration notes (iOS, Android, Windows, macOS, Linux)
+- `Platforms` table: Operating system platform metadata including camera discovery strategies, ordering algorithms, WebKit-specific quirks, platform-specific configuration notes, and OS version coverage (iOS 15.0+, Android 11.0+, Windows 10+, macOS 11.0+, Linux)
+- `DeviceConfigurations` table: Unique device configurations identified by composite key (make, model, platform, browserVersion, osVersion), with foreign key to Platforms for discovery strategy inheritance and per-device camera optimization overrides
+**User Agent Parser**: Server-side parser extracts make (Apple, Samsung, Google, etc.), model (iPhone 14 Pro, Pixel 7, etc.), browser info, and OS version from user agent strings with fallback to "Unknown" and needsManualReview flag for unrecognized devices
 
 ## External Dependencies
 

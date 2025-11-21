@@ -8,6 +8,7 @@ import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
 import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "crypto";
 import { getIpGeolocation } from "./geolocation";
+import { parseUserAgent } from "./userAgentParser";
 
 interface RemoteLog {
   timestamp: string;
@@ -687,8 +688,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Extract OS version from user agent
-      const osVersion = extractOsVersion(deviceData.userAgent);
+      // Parse user agent to extract make, model, browser info, and OS version
+      const parsedUA = parseUserAgent(deviceData.userAgent);
       
       // Upsert into tracked_device_types table with fingerprint
       // Camera capabilities and optimal constraints are sanitized (no deviceId)
@@ -696,7 +697,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAgent: deviceData.userAgent,
         deviceType: deviceData.deviceType,
         platform: deviceData.platform,
-        osVersion: osVersion || undefined, // Extract and include OS version
+        osVersion: parsedUA.osVersion || undefined,
+        make: parsedUA.make,
+        model: parsedUA.model,
+        browserName: parsedUA.browserName,
+        browserVersion: parsedUA.browserVersion,
         deviceTypeFingerprintHash,
         cameraCount: req.body.cameraCount,
         cameraCapabilities: req.body.cameraCapabilities, // Sanitized capabilities (deviceId removed)
@@ -1116,6 +1121,174 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error seeding platforms:", error);
       res.status(500).json({ 
         error: "Failed to seed platforms",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // Device Configuration endpoints
+  
+  // Get all device configurations
+  app.get("/api/device-configurations", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const platformId = req.query.platformId ? parseInt(req.query.platformId as string) : undefined;
+      
+      let configurations;
+      if (platformId) {
+        configurations = await storage.getDeviceConfigurationsByPlatform(platformId);
+      } else {
+        configurations = await storage.getAllDeviceConfigurations(limit);
+      }
+      
+      res.json({ configurations, count: configurations.length });
+    } catch (error) {
+      console.error("Error fetching device configurations:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device configurations",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Get device configuration by ID
+  app.get("/api/device-configurations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const configuration = await storage.getDeviceConfiguration(id);
+      
+      if (!configuration) {
+        return res.status(404).json({ error: "Device configuration not found" });
+      }
+      
+      res.json(configuration);
+    } catch (error) {
+      console.error("Error fetching device configuration:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Create or update device configuration (upsert)
+  app.post("/api/device-configurations", async (req, res) => {
+    try {
+      const configuration = await storage.upsertDeviceConfiguration(req.body);
+      res.json(configuration);
+    } catch (error) {
+      console.error("Error upserting device configuration:", error);
+      res.status(500).json({ 
+        error: "Failed to save device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Update specific device configuration
+  app.patch("/api/device-configurations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const configuration = await storage.updateDeviceConfiguration(id, req.body);
+      
+      if (!configuration) {
+        return res.status(404).json({ error: "Device configuration not found" });
+      }
+      
+      res.json(configuration);
+    } catch (error) {
+      console.error("Error updating device configuration:", error);
+      res.status(500).json({ 
+        error: "Failed to update device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Delete device configuration
+  app.delete("/api/device-configurations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteDeviceConfiguration(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Device configuration not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting device configuration:", error);
+      res.status(500).json({ 
+        error: "Failed to delete device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Backfill device configurations from tracked device types
+  app.post("/api/device-configurations/backfill", async (req, res) => {
+    try {
+      const deviceTypes = await storage.getAllDeviceTypes();
+      const platforms = await storage.getAllPlatforms();
+      
+      let created = 0;
+      let updated = 0;
+      let errors = 0;
+      
+      for (const deviceType of deviceTypes) {
+        try {
+          // Parse user agent to get make, model, browser info
+          const parsedUA = parseUserAgent(deviceType.userAgent);
+          
+          // Find matching platform
+          const platform = platforms.find(p => p.name === parsedUA.platform);
+          
+          // Create/update device configuration
+          const config = await storage.upsertDeviceConfiguration({
+            make: parsedUA.make,
+            model: parsedUA.model,
+            platform: parsedUA.platform,
+            browserVersion: parsedUA.browserVersion,
+            osVersion: parsedUA.osVersion || deviceType.osVersion || 'Unknown',
+            platformId: platform?.id || null,
+            browserName: parsedUA.browserName,
+            needsManualReview: parsedUA.needsManualReview,
+            optimalConstraints: deviceType.optimalConstraints || null,
+            instructionText: deviceType.instructionText || null,
+          });
+          
+          // Check if this was a new record or an update
+          const existing = await storage.getDeviceConfigurationByComposite(
+            parsedUA.make,
+            parsedUA.model,
+            parsedUA.platform,
+            parsedUA.browserVersion,
+            parsedUA.osVersion || deviceType.osVersion || 'Unknown'
+          );
+          
+          if (existing && existing.id === config.id) {
+            updated++;
+          } else {
+            created++;
+          }
+        } catch (error) {
+          console.error(`Error backfilling device type ${deviceType.id}:`, error);
+          errors++;
+        }
+      }
+      
+      res.json({ 
+        success: true,
+        created,
+        updated,
+        errors,
+        total: deviceTypes.length,
+        message: `Backfill complete: ${created} created, ${updated} updated, ${errors} errors out of ${deviceTypes.length} device types`
+      });
+    } catch (error) {
+      console.error("Error backfilling device configurations:", error);
+      res.status(500).json({ 
+        error: "Failed to backfill device configurations",
         details: error instanceof Error ? error.message : String(error)
       });
     }

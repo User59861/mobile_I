@@ -4,6 +4,7 @@ import {
   trackedDeviceTypes,
   individualDevices,
   platforms,
+  deviceConfigurations,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -12,12 +13,14 @@ import {
   type InsertIndividualDevice,
   type Platform,
   type InsertPlatform,
+  type DeviceConfiguration,
+  type InsertDeviceConfiguration,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
   type InsertDeviceInfo 
 } from "@shared/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql, and } from "drizzle-orm";
 
 /**
  * Startup migration: Ensure partial unique index exists for device type fingerprint
@@ -71,6 +74,23 @@ export interface IStorage {
   updatePlatform(name: string, updates: Partial<InsertPlatform>): Promise<Platform | undefined>;
   incrementPlatformDeviceTypeCount(platformName: string): Promise<void>;
   incrementPlatformScanCount(platformName: string): Promise<void>;
+  
+  // Device Configuration operations (unique device configs by make/model/platform/browser/OS)
+  upsertDeviceConfiguration(config: InsertDeviceConfiguration): Promise<DeviceConfiguration>;
+  getDeviceConfiguration(id: number): Promise<DeviceConfiguration | undefined>;
+  getDeviceConfigurationByComposite(
+    make: string,
+    model: string,
+    platform: string,
+    browserVersion: string,
+    osVersion: string
+  ): Promise<DeviceConfiguration | undefined>;
+  getAllDeviceConfigurations(limit?: number): Promise<DeviceConfiguration[]>;
+  getDeviceConfigurationsByPlatform(platformId: number): Promise<DeviceConfiguration[]>;
+  updateDeviceConfiguration(id: number, updates: Partial<InsertDeviceConfiguration>): Promise<DeviceConfiguration | undefined>;
+  incrementDeviceConfigurationDeviceCount(id: number): Promise<void>;
+  incrementDeviceConfigurationScanCount(id: number): Promise<void>;
+  deleteDeviceConfiguration(id: number): Promise<boolean>;
   
   // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
@@ -460,6 +480,100 @@ export class DbStorage implements IStorage {
         updatedAt: new Date()
       })
       .where(eq(platforms.name, platformName));
+  }
+  
+  // Device Configuration operations
+  async upsertDeviceConfiguration(config: InsertDeviceConfiguration): Promise<DeviceConfiguration> {
+    const existing = await this.getDeviceConfigurationByComposite(
+      config.make,
+      config.model,
+      config.platform,
+      config.browserVersion,
+      config.osVersion
+    );
+    
+    if (existing) {
+      const [updated] = await db
+        .update(deviceConfigurations)
+        .set({ ...config, lastSeen: new Date(), updatedAt: new Date() })
+        .where(eq(deviceConfigurations.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(deviceConfigurations).values(config).returning();
+      return created;
+    }
+  }
+  
+  async getDeviceConfiguration(id: number): Promise<DeviceConfiguration | undefined> {
+    const [config] = await db.select().from(deviceConfigurations).where(eq(deviceConfigurations.id, id));
+    return config;
+  }
+  
+  async getDeviceConfigurationByComposite(
+    make: string,
+    model: string,
+    platform: string,
+    browserVersion: string,
+    osVersion: string
+  ): Promise<DeviceConfiguration | undefined> {
+    const [config] = await db.select().from(deviceConfigurations).where(
+      and(
+        eq(deviceConfigurations.make, make),
+        eq(deviceConfigurations.model, model),
+        eq(deviceConfigurations.platform, platform),
+        eq(deviceConfigurations.browserVersion, browserVersion),
+        eq(deviceConfigurations.osVersion, osVersion)
+      )
+    );
+    return config;
+  }
+  
+  async getAllDeviceConfigurations(limit?: number): Promise<DeviceConfiguration[]> {
+    if (limit) {
+      return db.select().from(deviceConfigurations).limit(limit).orderBy(desc(deviceConfigurations.lastSeen));
+    }
+    return db.select().from(deviceConfigurations).orderBy(desc(deviceConfigurations.lastSeen));
+  }
+  
+  async getDeviceConfigurationsByPlatform(platformId: number): Promise<DeviceConfiguration[]> {
+    return db.select().from(deviceConfigurations)
+      .where(eq(deviceConfigurations.platformId, platformId))
+      .orderBy(desc(deviceConfigurations.lastSeen));
+  }
+  
+  async updateDeviceConfiguration(id: number, updates: Partial<InsertDeviceConfiguration>): Promise<DeviceConfiguration | undefined> {
+    const [config] = await db
+      .update(deviceConfigurations)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(deviceConfigurations.id, id))
+      .returning();
+    return config;
+  }
+  
+  async incrementDeviceConfigurationDeviceCount(id: number): Promise<void> {
+    await db
+      .update(deviceConfigurations)
+      .set({ 
+        deviceCount: sql`${deviceConfigurations.deviceCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(deviceConfigurations.id, id));
+  }
+  
+  async incrementDeviceConfigurationScanCount(id: number): Promise<void> {
+    await db
+      .update(deviceConfigurations)
+      .set({ 
+        scanCount: sql`${deviceConfigurations.scanCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(deviceConfigurations.id, id));
+  }
+  
+  async deleteDeviceConfiguration(id: number): Promise<boolean> {
+    const result = await db.delete(deviceConfigurations).where(eq(deviceConfigurations.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 }
 

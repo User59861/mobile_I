@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb, unique } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -253,6 +253,13 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   platform: varchar("platform"), // More detailed platform info
   osVersion: varchar("os_version"), // Extracted OS version (e.g., "17.2.1", "Android 13")
+  
+  // Device identification (parsed from user agent)
+  make: varchar("make"), // Device manufacturer (e.g., "Apple", "Samsung", "Google", "Unknown")
+  model: varchar("model"), // Device model (e.g., "iPhone 14 Pro", "Pixel 7", "Unknown")
+  browserName: varchar("browser_name"), // Browser name (e.g., "Safari", "Chrome", "Firefox")
+  browserVersion: varchar("browser_version"), // Browser version (e.g., "16.0", "119.0.0.0")
+  
   instructionText: text("instruction_text"), // Device-specific scanning instructions
   
   // Device type fingerprint hash - unique identifier for this device type configuration
@@ -290,6 +297,10 @@ export const insertTrackedDeviceTypeSchema = createInsertSchema(trackedDeviceTyp
   instructionText: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
   osVersion: z.string().optional().nullable(),
+  make: z.string().optional().nullable(),
+  model: z.string().optional().nullable(),
+  browserName: z.string().optional().nullable(),
+  browserVersion: z.string().optional().nullable(),
   deviceTypeFingerprintHash: z.string().optional().nullable(),
   deviceTypeFingerprint: z.any().optional().nullable(),
   cameraCapabilities: z.any().optional().nullable(),
@@ -427,6 +438,84 @@ export const insertPlatformSchema = createInsertSchema(platforms).omit({
 
 export type InsertPlatform = z.infer<typeof insertPlatformSchema>;
 export type Platform = typeof platforms.$inferSelect;
+
+// Device Configurations table - unique device configurations with composite unique key
+// Represents a specific combination of make, model, platform, browser version, and OS version
+// Links to platforms table for OS-level discovery strategy inheritance
+export const deviceConfigurations = pgTable("device_configurations", {
+  id: serial("id").primaryKey(),
+  
+  // Composite unique identifier components
+  make: varchar("make", { length: 100 }).notNull(), // Device manufacturer (e.g., "Apple", "Samsung", "Google", "Unknown")
+  model: varchar("model", { length: 100 }).notNull(), // Device model (e.g., "iPhone 14 Pro", "Pixel 7", "Unknown")
+  platform: varchar("platform", { length: 50 }).notNull(), // Platform/OS (e.g., "iOS", "Android", "Windows")
+  browserVersion: varchar("browser_version", { length: 50 }).notNull(), // Browser version (e.g., "16.0", "119.0.0.0")
+  osVersion: varchar("os_version", { length: 50 }).notNull(), // Operating system version (e.g., "17.1", "13")
+  
+  // Foreign key to platforms table (for OS-level strategy inheritance)
+  platformId: integer("platform_id").references(() => platforms.id),
+  
+  // Browser information
+  browserName: varchar("browser_name", { length: 50 }), // Browser name (e.g., "Safari", "Chrome", "Firefox")
+  
+  // Camera discovery overrides (inherit from platform if null)
+  discoveryStrategy: text("discovery_strategy"), // Override platform discovery strategy
+  requiresPermissionFirst: boolean("requires_permission_first"), // Override permission requirement
+  prioritizeCamera0: boolean("prioritize_camera0"), // Override camera 0 prioritization
+  defaultCameraFacing: varchar("default_camera_facing", { length: 20 }), // Override default facing mode
+  cameraOrderingStrategy: text("camera_ordering_strategy"), // Override ordering strategy
+  
+  // Device-specific optimizations
+  optimalConstraints: jsonb("optimal_constraints"), // Device-specific optimal camera constraints
+  instructionText: text("instruction_text"), // Device-specific scanning instructions
+  
+  // Data quality flags
+  needsManualReview: boolean("needs_manual_review").notNull().default(false), // Make/model parsed but needs confirmation
+  
+  // Statistics
+  deviceCount: integer("device_count").notNull().default(0), // Number of individual devices with this configuration
+  scanCount: integer("scan_count").notNull().default(0), // Total scans from this configuration
+  
+  // Timestamps
+  firstSeen: timestamp("first_seen").notNull().defaultNow(),
+  lastSeen: timestamp("last_seen").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  // Composite unique constraint on the five key fields
+  uniqueConfiguration: unique("unique_device_configuration").on(
+    table.make,
+    table.model,
+    table.platform,
+    table.browserVersion,
+    table.osVersion
+  ),
+}));
+
+// Insert schema for device configurations
+export const insertDeviceConfigurationSchema = createInsertSchema(deviceConfigurations).omit({
+  id: true,
+  deviceCount: true,
+  scanCount: true,
+  firstSeen: true,
+  lastSeen: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  platformId: z.number().optional().nullable(),
+  browserName: z.string().optional().nullable(),
+  discoveryStrategy: z.string().optional().nullable(),
+  requiresPermissionFirst: z.boolean().optional().nullable(),
+  prioritizeCamera0: z.boolean().optional().nullable(),
+  defaultCameraFacing: z.string().optional().nullable(),
+  cameraOrderingStrategy: z.string().optional().nullable(),
+  optimalConstraints: z.any().optional().nullable(),
+  instructionText: z.string().optional().nullable(),
+  needsManualReview: z.boolean().optional().default(false),
+});
+
+export type InsertDeviceConfiguration = z.infer<typeof insertDeviceConfigurationSchema>;
+export type DeviceConfiguration = typeof deviceConfigurations.$inferSelect;
 
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
