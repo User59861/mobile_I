@@ -1001,6 +1001,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Platform endpoints
+  
+  // Get all platforms
+  app.get("/api/platforms", async (req, res) => {
+    try {
+      const platforms = await storage.getAllPlatforms();
+      res.json({ platforms, count: platforms.length });
+    } catch (error) {
+      console.error("Error fetching platforms:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch platforms",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Seed initial platform data
+  app.post("/api/platforms/seed", async (req, res) => {
+    try {
+      const platformsData = [
+        {
+          name: "iOS",
+          displayName: "Apple iOS",
+          discoveryStrategy: "getUserMedia() BEFORE enumerateDevices() to get proper camera labels. iOS Safari requires camera permission before device enumeration.",
+          requiresPermissionFirst: true,
+          prioritizeCamera0: false,
+          defaultCameraFacing: "environment",
+          cameraOrderingStrategy: "Use standard enumeration order. Back camera typically appears first.",
+          expectedCameraLabelPattern: "Back Camera, Front Camera",
+          platformNotes: "iOS Safari has strict privacy controls. Camera access requires user permission. WebKit-based browser.",
+          webkitIssues: "WebKit getUserMedia() API may not properly initialize cameras without permission. Device Type 422 uses DynamSoft SDK to address initialization issues. Active autofocus re-triggering required for optimal focus.",
+        },
+        {
+          name: "Android",
+          displayName: "Google Android",
+          discoveryStrategy: "Standard enumerateDevices() works reliably. Reorder camera list to prioritize 'Camera 0' (main rear camera).",
+          requiresPermissionFirst: false,
+          prioritizeCamera0: true,
+          defaultCameraFacing: "environment",
+          cameraOrderingStrategy: "Move 'Camera 0' to front of list as it's typically the main rear camera with best quality.",
+          expectedCameraLabelPattern: "Camera 0, Camera 1, camera2 0 facing back",
+          platformNotes: "Android Chrome provides reliable camera access. Multiple camera labels possible depending on manufacturer.",
+          webkitIssues: null,
+        },
+        {
+          name: "Windows",
+          displayName: "Microsoft Windows",
+          discoveryStrategy: "Standard enumerateDevices() provides detailed camera labels. Usually includes manufacturer names.",
+          requiresPermissionFirst: false,
+          prioritizeCamera0: false,
+          defaultCameraFacing: "user",
+          cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
+          expectedCameraLabelPattern: "Integrated Camera, USB Camera, Logitech HD Pro Webcam",
+          platformNotes: "Windows provides detailed device labels. Multiple cameras common (built-in + external).",
+          webkitIssues: null,
+        },
+        {
+          name: "macOS",
+          displayName: "Apple macOS",
+          discoveryStrategy: "Standard enumerateDevices() works reliably. Safari and Chrome both provide good camera access.",
+          requiresPermissionFirst: false,
+          prioritizeCamera0: false,
+          defaultCameraFacing: "user",
+          cameraOrderingStrategy: "Use standard enumeration order. FaceTime cameras typically appear first.",
+          expectedCameraLabelPattern: "FaceTime HD Camera, FaceTime Camera",
+          platformNotes: "macOS Safari and Chrome provide reliable camera access. System permissions required.",
+          webkitIssues: null,
+        },
+        {
+          name: "Linux",
+          displayName: "Linux",
+          discoveryStrategy: "Standard enumerateDevices() provides camera access. Device labels vary by distribution.",
+          requiresPermissionFirst: false,
+          prioritizeCamera0: false,
+          defaultCameraFacing: "user",
+          cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
+          expectedCameraLabelPattern: "Integrated Webcam, USB Camera, /dev/video0",
+          platformNotes: "Linux camera support varies by distribution and hardware. Chrome/Firefox provide good WebRTC support.",
+          webkitIssues: null,
+        },
+      ];
+      
+      const createdPlatforms = [];
+      for (const platformData of platformsData) {
+        const existing = await storage.getPlatform(platformData.name);
+        if (!existing) {
+          const platform = await storage.createPlatform(platformData);
+          createdPlatforms.push(platform);
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        created: createdPlatforms.length,
+        message: `Seeded ${createdPlatforms.length} platforms` 
+      });
+    } catch (error) {
+      console.error("Error seeding platforms:", error);
+      res.status(500).json({ 
+        error: "Failed to seed platforms",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Fraud detection endpoints
   
   // Get fraud analysis for all scans
