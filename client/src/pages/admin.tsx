@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan, Platform, DeviceConfiguration } from "@shared/schema";
@@ -1470,6 +1470,114 @@ interface FraudAnalysisResponse {
   };
 }
 
+// Platform Device Types Dialog Component
+function PlatformDeviceTypesDialog({ platformName, platformDisplayName }: { platformName: string; platformDisplayName: string }) {
+  const [open, setOpen] = useState(false);
+  
+  const { data: deviceTypesData, isLoading } = useQuery<{ deviceTypes: DeviceInfo[]; count: number }>({
+    queryKey: ['/api/platforms', platformName, 'device-types'],
+    queryFn: async () => {
+      const response = await fetch(`/api/platforms/${platformName}/device-types`);
+      if (!response.ok) throw new Error('Failed to fetch device types');
+      return response.json();
+    },
+    enabled: open,
+  });
+  
+  const deviceTypes = deviceTypesData?.deviceTypes || [];
+  
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" data-testid={`button-view-device-types-${platformName}`}>
+          <List className="w-4 h-4 mr-1" />
+          Device Types
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-5xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {getDeviceIcon(platformName)}
+            {platformDisplayName} - Device Types ({deviceTypes.length})
+          </DialogTitle>
+          <DialogDescription>
+            Tracked device types for this platform with make, model, OS version, and browser information
+          </DialogDescription>
+        </DialogHeader>
+        
+        {isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading device types...
+          </div>
+        ) : deviceTypes.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No device types found for this platform
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Make</TableHead>
+                  <TableHead>Model</TableHead>
+                  <TableHead>Platform</TableHead>
+                  <TableHead>OS Version</TableHead>
+                  <TableHead>Browser</TableHead>
+                  <TableHead>Browser Version</TableHead>
+                  <TableHead>Cameras</TableHead>
+                  <TableHead>Last Seen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {deviceTypes.map((deviceType) => (
+                  <TableRow key={deviceType.id} data-testid={`device-type-row-${deviceType.id}`}>
+                    <TableCell className="font-medium">
+                      {deviceType.make || <span className="text-muted-foreground">Unknown</span>}
+                    </TableCell>
+                    <TableCell>
+                      {deviceType.model || <span className="text-muted-foreground">Unknown</span>}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">
+                        {deviceType.platform || deviceType.deviceType}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {deviceType.osVersion ? (
+                        <Badge variant="outline" className="font-mono text-xs">
+                          {deviceType.osVersion}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">Not specified</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {deviceType.browserName || <span className="text-muted-foreground">Unknown</span>}
+                    </TableCell>
+                    <TableCell>
+                      {deviceType.browserVersion ? (
+                        <code className="text-xs text-muted-foreground">{deviceType.browserVersion}</code>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{deviceType.cameraCount}</Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {new Date(deviceType.lastSeen).toLocaleDateString()}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIndividualDevice, setSelectedIndividualDevice] = useState<any | null>(null);
@@ -2339,7 +2447,7 @@ export default function Admin() {
                                   <DialogTrigger asChild>
                                     <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
                                       <Eye className="w-4 h-4 mr-1" />
-                                      View
+                                      View Details
                                     </Button>
                                   </DialogTrigger>
                                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
@@ -2493,6 +2601,9 @@ export default function Admin() {
                                   </div>
                                 </DialogContent>
                               </Dialog>
+                              
+                              <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
+                              
                               <Button 
                                 size="sm" 
                                 variant="destructive" 

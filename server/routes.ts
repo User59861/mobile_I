@@ -1072,6 +1072,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // Get tracked device types for a platform
+  app.get("/api/platforms/:name/device-types", async (req, res) => {
+    try {
+      const platformName = req.params.name;
+      const deviceTypes = await storage.getTrackedDeviceTypesByPlatformName(platformName);
+      res.json({ deviceTypes, count: deviceTypes.length });
+    } catch (error) {
+      console.error("Error fetching device types for platform:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device types",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
   
   // Seed initial platform data
   app.post("/api/platforms/seed", async (req, res) => {

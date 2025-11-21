@@ -92,6 +92,7 @@ export interface IStorage {
   incrementDeviceConfigurationDeviceCount(id: number): Promise<void>;
   incrementDeviceConfigurationScanCount(id: number): Promise<void>;
   deleteDeviceConfiguration(id: number): Promise<boolean>;
+  getTrackedDeviceTypesByPlatformName(platformName: string): Promise<TrackedDeviceType[]>;
   
   // Legacy device operations (for backward compatibility)
   upsertDeviceInfo(device: InsertDeviceInfo): Promise<DeviceInfo>;
@@ -580,6 +581,13 @@ export class DbStorage implements IStorage {
   async deleteDeviceConfiguration(id: number): Promise<boolean> {
     const result = await db.delete(deviceConfigurations).where(eq(deviceConfigurations.id, id));
     return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async getTrackedDeviceTypesByPlatformName(platformName: string): Promise<TrackedDeviceType[]> {
+    return db.select()
+      .from(trackedDeviceTypes)
+      .where(eq(trackedDeviceTypes.platform, platformName))
+      .orderBy(desc(trackedDeviceTypes.lastSeen));
   }
 }
 
