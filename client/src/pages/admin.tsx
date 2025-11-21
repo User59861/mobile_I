@@ -2261,6 +2261,7 @@ export default function Admin() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Platform</TableHead>
+                          <TableHead>OS Versions</TableHead>
                           <TableHead>Discovery Strategy</TableHead>
                           <TableHead>Camera Ordering</TableHead>
                           <TableHead>Device Types</TableHead>
@@ -2279,6 +2280,15 @@ export default function Admin() {
                                   <code className="text-xs text-muted-foreground">{platform.name}</code>
                                 </div>
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              {platform.osVersions ? (
+                                <Badge variant="secondary" className="font-mono text-xs">
+                                  {platform.osVersions}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">Not specified</span>
+                              )}
                             </TableCell>
                             <TableCell className="max-w-md">
                               <div className="space-y-2">
@@ -2349,6 +2359,39 @@ export default function Admin() {
                                         </CardHeader>
                                       </Card>
                                     </div>
+
+                                    {/* OS Version Coverage */}
+                                    {platform.osVersions && (
+                                      <div>
+                                        <h3 className="font-semibold mb-3">Operating System Versions</h3>
+                                        <div className="bg-muted p-4 rounded-lg">
+                                          <div className="space-y-2">
+                                            <div>
+                                              <span className="text-sm font-medium">Supported Versions:</span>
+                                              <p className="text-sm mt-1">{platform.osVersions}</p>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-3 mt-3">
+                                              {platform.minOsVersion && (
+                                                <div>
+                                                  <span className="text-xs text-muted-foreground">Minimum:</span>
+                                                  <Badge variant="secondary" className="ml-2">
+                                                    {platform.minOsVersion}+
+                                                  </Badge>
+                                                </div>
+                                              )}
+                                              {platform.maxOsVersion && (
+                                                <div>
+                                                  <span className="text-xs text-muted-foreground">Maximum:</span>
+                                                  <Badge variant="secondary" className="ml-2">
+                                                    {platform.maxOsVersion}
+                                                  </Badge>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )}
 
                                     {/* Discovery Strategy */}
                                     <div>
