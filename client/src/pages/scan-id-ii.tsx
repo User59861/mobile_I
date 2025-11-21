@@ -168,6 +168,8 @@ export default function ScanIdII() {
   const [demo16DecodedText, setDemo16DecodedText] = useState<string>("");
   const [demo16CapturedImage, setDemo16CapturedImage] = useState<string>("");
   const [demo16ShowResults, setDemo16ShowResults] = useState(false);
+  const [demo16ShowConstraintsDialog, setDemo16ShowConstraintsDialog] = useState(false);
+  const [demo16ConstraintsData, setDemo16ConstraintsData] = useState<any>(null);
   const demo16VideoRef = useRef<HTMLVideoElement>(null);
   const demo16CanvasRef = useRef<HTMLCanvasElement>(null);
   const demo16OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -2389,9 +2391,34 @@ export default function ScanIdII() {
     };
   }, [showDemo15, demo15ShowResults]);
 
-  // Handle Card Scan - Android - ZXing PDF417 with Frame Stability & Countdown
+  // Show constraints dialog when Demo 16 is opened
   useEffect(() => {
     if (!showDemo16) return;
+    
+    try {
+      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+        const [name, value] = cookie.trim().split('=');
+        acc[name] = value;
+        return acc;
+      }, {} as Record<string, string>);
+      
+      let pdf417Constraints = null;
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        pdf417Constraints = JSON.parse(decoded);
+      }
+      
+      setDemo16ConstraintsData(pdf417Constraints);
+      setDemo16ShowConstraintsDialog(true);
+    } catch (e) {
+      console.error('[Demo16] Failed to parse constraints cookie:', e);
+    }
+  }, [showDemo16]);
+  
+  // Handle Card Scan - Android - ZXing PDF417 with Frame Stability & Countdown
+  useEffect(() => {
+    // Only start camera after constraints dialog is dismissed
+    if (!showDemo16 || demo16ShowConstraintsDialog) return;
     
     let stopped = false;
     demo16ScanningRef.current = true;
@@ -2792,7 +2819,7 @@ export default function ScanIdII() {
         demo16AnimationFrameRef.current = null;
       }
     };
-  }, [showDemo16, toast]);
+  }, [showDemo16, demo16ShowConstraintsDialog, toast]);
 
   // Demo 16 - Draw Overlay with Stability Detection
   useEffect(() => {
@@ -5376,6 +5403,54 @@ export default function ScanIdII() {
               data-testid="button-close-cookies-dialog"
             >
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demo 16 Constraints Dialog */}
+      <Dialog open={demo16ShowConstraintsDialog} onOpenChange={setDemo16ShowConstraintsDialog}>
+        <DialogContent className="max-w-3xl" data-testid="dialog-demo16-constraints">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Optimal PDF417 Constraints
+            </DialogTitle>
+            <DialogDescription>
+              Camera constraints that will be applied for Card Scan - Android
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {demo16ConstraintsData?.constraints ? (
+              <div className="rounded-lg bg-muted p-4">
+                <div className="text-xs text-muted-foreground mb-2">PDF417 Optimal Constraints:</div>
+                <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-demo16-constraints">
+                  {JSON.stringify(demo16ConstraintsData.constraints, null, 2)}
+                </pre>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                <p className="text-sm text-destructive">No optimal constraints found</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Run Device Configuration to generate optimal constraints
+                </p>
+              </div>
+            )}
+            
+            {demo16ConstraintsData?.timestamp && (
+              <p className="text-xs text-muted-foreground">
+                Generated: {new Date(demo16ConstraintsData.timestamp).toLocaleString()}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setDemo16ShowConstraintsDialog(false)} 
+              data-testid="button-continue-demo16"
+            >
+              Continue to Camera
             </Button>
           </DialogFooter>
         </DialogContent>
