@@ -2421,11 +2421,9 @@ export default function ScanIdII() {
       // constraints from the cookie data. Adding it again could override/conflict.
       const advanced: any[] = [];
       
-      // Only add torch if supported
-      if (caps.torch === true) {
-        advanced.push({ torch: true });
-        console.log('[Demo16] Torch supported, will enable');
-      }
+      // Always try to enable torch on Android (many devices support it but don't report correctly)
+      advanced.push({ torch: true });
+      console.log('[Demo16] Attempting to enable torch (caps.torch:', caps.torch, ')');
       
       // Only add zoom if supported and reasonable
       if (caps.zoom && caps.zoom.max >= 1.5) {
