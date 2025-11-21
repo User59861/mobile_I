@@ -2969,13 +2969,20 @@ export default function ScanIdII() {
         return acc;
       }, {} as Record<string, string>);
       
-      let pdf417Constraints = null;
+      let ocrIdConstraints = null;
       if (cookies['pdf417Constraints']) {
         const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-        pdf417Constraints = JSON.parse(decoded);
+        const parsed = JSON.parse(decoded);
+        // Extract just the ocrId constraints for display
+        if (parsed.constraints && parsed.constraints.ocrId) {
+          ocrIdConstraints = {
+            constraints: { ocrId: parsed.constraints.ocrId },
+            timestamp: parsed.timestamp
+          };
+        }
       }
       
-      setDemo17ConstraintsData(pdf417Constraints);
+      setDemo17ConstraintsData(ocrIdConstraints);
       setDemo17ShowConstraintsDialog(true);
     } catch (e) {
       console.error('[Demo17] Failed to parse constraints cookie:', e);
@@ -3100,13 +3107,13 @@ export default function ScanIdII() {
           if (cookies['pdf417Constraints']) {
             const decoded = decodeURIComponent(cookies['pdf417Constraints']);
             const { constraints } = JSON.parse(decoded);
-            if (constraints && constraints.pdf417) {
-              console.log('[Demo17] Using stored PDF417 optimal constraints:', constraints.pdf417);
+            if (constraints && constraints.ocrId) {
+              console.log('[Demo17] Using stored ocrId optimal constraints:', constraints.ocrId);
               // Merge with existing constraints
               if (typeof ocrVideoConstraints.video === 'object') {
                 ocrVideoConstraints.video = {
                   ...ocrVideoConstraints.video,
-                  ...constraints.pdf417
+                  ...constraints.ocrId
                 };
               }
               setDemo17ScanStatus("Using optimal OCR constraints...");
