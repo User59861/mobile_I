@@ -191,6 +191,10 @@ export default function ScanIdII() {
   const [decodingImage, setDecodingImage] = useState(false);
   const [decodeResult, setDecodeResult] = useState<{ success: boolean; text?: string; error?: string } | null>(null);
   const [selectedScanImage, setSelectedScanImage] = useState<string>("");
+  
+  // Cookies dialog state
+  const [showCookiesDialog, setShowCookiesDialog] = useState(false);
+  const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any } | null>(null);
 
   // Fetch recent scans
   const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
@@ -4958,6 +4962,57 @@ export default function ScanIdII() {
               </Button>
             </CardContent>
           </Card>
+
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer h-full" 
+            data-testid="card-cookies"
+            onClick={() => {
+              const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+                const [name, value] = cookie.trim().split('=');
+                acc[name] = value;
+                return acc;
+              }, {} as Record<string, string>);
+
+              let pdf417Caps = null;
+              let pdf417Constraints = null;
+
+              try {
+                if (cookies['pdf417Caps']) {
+                  const decoded = decodeURIComponent(cookies['pdf417Caps']);
+                  pdf417Caps = JSON.parse(decoded);
+                }
+              } catch (e) {
+                pdf417Caps = { error: 'Failed to parse pdf417Caps cookie' };
+              }
+
+              try {
+                if (cookies['pdf417Constraints']) {
+                  const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+                  pdf417Constraints = JSON.parse(decoded);
+                }
+              } catch (e) {
+                pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
+              }
+
+              setCookiesData({ pdf417Caps, pdf417Constraints });
+              setShowCookiesDialog(true);
+            }}
+          >
+            <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
+              <div className="rounded-full bg-purple-500/10 p-3">
+                <FileSearch className="h-6 w-6 text-purple-600" />
+              </div>
+              <CardTitle className="text-base">Cookies</CardTitle>
+            </CardHeader>
+            <CardContent className="text-center pb-3">
+              <CardDescription className="text-sm mb-2">
+                View stored camera configuration and optimal constraints cookies
+              </CardDescription>
+              <Button variant="outline" size="sm" data-testid="button-cookies">
+                View Cookies
+              </Button>
+            </CardContent>
+          </Card>
         </div>
 
         {isRegistered && deviceInfo && (
@@ -5153,6 +5208,71 @@ export default function ScanIdII() {
               onClick={() => setDecodeDialogOpen(false)} 
               variant="outline"
               data-testid="button-close-decode-dialog"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cookies Dialog */}
+      <Dialog open={showCookiesDialog} onOpenChange={setShowCookiesDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-cookies">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSearch className="h-5 w-5" />
+              Camera Configuration Cookies
+            </DialogTitle>
+            <DialogDescription>
+              Camera capabilities and optimal constraints stored in browser cookies
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            {/* pdf417Caps Cookie */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">pdf417Caps Cookie</h3>
+              {cookiesData?.pdf417Caps ? (
+                <div className="rounded-lg bg-muted p-4">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-pdf417caps">
+                    {JSON.stringify(cookiesData.pdf417Caps, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                  <p className="text-sm text-destructive">No pdf417Caps cookie found</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Run Device Configuration to create this cookie
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* pdf417Constraints Cookie */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">pdf417Constraints Cookie</h3>
+              {cookiesData?.pdf417Constraints ? (
+                <div className="rounded-lg bg-muted p-4">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-pdf417constraints">
+                    {JSON.stringify(cookiesData.pdf417Constraints, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                  <p className="text-sm text-destructive">No pdf417Constraints cookie found</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Run Device Configuration to create this cookie
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setShowCookiesDialog(false)} 
+              variant="outline"
+              data-testid="button-close-cookies-dialog"
             >
               Close
             </Button>
