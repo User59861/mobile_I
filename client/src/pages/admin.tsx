@@ -1772,6 +1772,10 @@ export default function Admin() {
               <Database className="w-4 h-4" />
               Device Configurations
             </TabsTrigger>
+            <TabsTrigger value="testing" className="gap-2" data-testid="tab-testing">
+              <FileText className="w-4 h-4" />
+              Testing
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="scans" className="space-y-6">
@@ -2813,6 +2817,34 @@ export default function Admin() {
                     </Table>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="testing" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Test Management System</CardTitle>
+                <CardDescription>
+                  Manage individual device testing procedures and track results
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="text-center py-12 text-muted-foreground">
+                  <FileText className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                  <h3 className="text-lg font-semibold mb-2">Test Management System</h3>
+                  <p className="mb-4">
+                    Database-backed testing system for tracking Individual Device testing procedures
+                  </p>
+                  <div className="space-y-2 text-sm">
+                    <p>✓ Test Cases - Stored testing rules and procedures</p>
+                    <p>✓ Test Runs - Track when tests are executed</p>
+                    <p>✓ Test Results - Record pass/fail status and evidence</p>
+                  </div>
+                  <Badge variant="secondary" className="mt-4">
+                    Coming Soon - Full UI being built
+                  </Badge>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

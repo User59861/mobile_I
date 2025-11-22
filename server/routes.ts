@@ -2275,6 +2275,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test Management routes
+  app.get("/api/test-cases", async (req, res) => {
+    try {
+      const activeOnly = req.query.activeOnly === 'true';
+      const testCases = await storage.getAllTestCases(activeOnly);
+      res.json({ testCases, count: testCases.length });
+    } catch (error) {
+      console.error("Error fetching test cases:", error);
+      res.status(500).json({ error: "Failed to fetch test cases" });
+    }
+  });
+
+  app.get("/api/test-runs", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const testRuns = await storage.getAllTestRuns(limit);
+      res.json({ testRuns, count: testRuns.length });
+    } catch (error) {
+      console.error("Error fetching test runs:", error);
+      res.status(500).json({ error: "Failed to fetch test runs" });
+    }
+  });
+
+  app.post("/api/test-runs", async (req, res) => {
+    try {
+      const testRun = await storage.createTestRun(req.body);
+      res.json(testRun);
+    } catch (error) {
+      console.error("Error creating test run:", error);
+      res.status(500).json({ error: "Failed to create test run" });
+    }
+  });
+
+  app.get("/api/test-runs/:id/results", async (req, res) => {
+    try {
+      const testRunId = parseInt(req.params.id);
+      const results = await storage.getTestResultsByRun(testRunId);
+      res.json({ results, count: results.length });
+    } catch (error) {
+      console.error("Error fetching test results:", error);
+      res.status(500).json({ error: "Failed to fetch test results" });
+    }
+  });
+
+  app.post("/api/test-results", async (req, res) => {
+    try {
+      const testResult = await storage.createTestResult(req.body);
+      
+      // Update test run counts
+      const testRun = await storage.getTestRun(testResult.testRunId);
+      if (testRun) {
+        const updates: any = {};
+        if (testResult.status === 'passed') {
+          updates.passedTests = (testRun.passedTests || 0) + 1;
+        } else if (testResult.status === 'failed') {
+          updates.failedTests = (testRun.failedTests || 0) + 1;
+        } else if (testResult.status === 'skipped') {
+          updates.skippedTests = (testRun.skippedTests || 0) + 1;
+        }
+        await storage.updateTestRun(testResult.testRunId, updates);
+      }
+      
+      res.json(testResult);
+    } catch (error) {
+      console.error("Error creating test result:", error);
+      res.status(500).json({ error: "Failed to create test result" });
+    }
+  });
+
+  app.patch("/api/test-runs/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const testRun = await storage.updateTestRun(id, req.body);
+      res.json(testRun);
+    } catch (error) {
+      console.error("Error updating test run:", error);
+      res.status(500).json({ error: "Failed to update test run" });
+    }
+  });
+
+  app.post("/api/test-runs/:id/complete", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const testRun = await storage.completeTestRun(id);
+      res.json(testRun);
+    } catch (error) {
+      console.error("Error completing test run:", error);
+      res.status(500).json({ error: "Failed to complete test run" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
