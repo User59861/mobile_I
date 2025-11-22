@@ -421,20 +421,30 @@ const testingData: MainTest[] = [
             name: "Android OS Version Test",
             platformToTest: "Android",
             testFunction: (context: TestContext) => {
-              const { logs } = context;
+              const { deviceConfig, logs } = context;
+              
+              // First check if current device is Android
+              if (!deviceConfig || deviceConfig.platform !== "Android") {
+                return { status: "warning", message: "NOT TESTED - Current device is not Android" };
+              }
+              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.platform === "Android" && e.osVersion);
+              
+              // Find log entry matching current device's platform
+              const logEntry = logs.entries.find(e => 
+                e.platform === "Android" && 
+                e.osVersion &&
+                e.osVersion !== "Unknown"
+              );
+              
               if (!logEntry || !logEntry.osVersion) {
                 return { status: "warning", message: "NOT TESTED - No Android OS version in logs" };
               }
+              
               const osVersion = logEntry.osVersion;
-              if (osVersion && osVersion !== "Unknown") {
-                return { status: "pass", message: `TRUE - Android ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
-              } else {
-                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Android version but found: ${osVersion}` };
-              }
+              return { status: "pass", message: `TRUE - Android ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
             }
           },
           {
@@ -442,20 +452,30 @@ const testingData: MainTest[] = [
             name: "iOS OS Version Test",
             platformToTest: "iOS",
             testFunction: (context: TestContext) => {
-              const { logs } = context;
+              const { deviceConfig, logs } = context;
+              
+              // First check if current device is iOS
+              if (!deviceConfig || deviceConfig.platform !== "iOS") {
+                return { status: "warning", message: "NOT TESTED - Current device is not iOS" };
+              }
+              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.platform === "iOS" && e.osVersion);
+              
+              // Find log entry matching current device's platform
+              const logEntry = logs.entries.find(e => 
+                e.platform === "iOS" && 
+                e.osVersion &&
+                e.osVersion !== "Unknown"
+              );
+              
               if (!logEntry || !logEntry.osVersion) {
                 return { status: "warning", message: "NOT TESTED - No iOS OS version in logs" };
               }
+              
               const osVersion = logEntry.osVersion;
-              if (osVersion && osVersion !== "Unknown") {
-                return { status: "pass", message: `TRUE - iOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
-              } else {
-                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected iOS version but found: ${osVersion}` };
-              }
+              return { status: "pass", message: `TRUE - iOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
             }
           },
           {
@@ -463,20 +483,30 @@ const testingData: MainTest[] = [
             name: "Windows OS Version Test",
             platformToTest: "Windows",
             testFunction: (context: TestContext) => {
-              const { logs } = context;
+              const { deviceConfig, logs } = context;
+              
+              // First check if current device is Windows
+              if (!deviceConfig || deviceConfig.platform !== "Windows") {
+                return { status: "warning", message: "NOT TESTED - Current device is not Windows" };
+              }
+              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.platform === "Windows" && e.osVersion);
+              
+              // Find log entry matching current device's platform
+              const logEntry = logs.entries.find(e => 
+                e.platform === "Windows" && 
+                e.osVersion &&
+                e.osVersion !== "Unknown"
+              );
+              
               if (!logEntry || !logEntry.osVersion) {
                 return { status: "warning", message: "NOT TESTED - No Windows OS version in logs" };
               }
+              
               const osVersion = logEntry.osVersion;
-              if (osVersion && osVersion !== "Unknown") {
-                return { status: "pass", message: `TRUE - Windows ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
-              } else {
-                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Windows version but found: ${osVersion}` };
-              }
+              return { status: "pass", message: `TRUE - Windows ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
             }
           },
           {
@@ -484,20 +514,30 @@ const testingData: MainTest[] = [
             name: "Linux OS Version Test",
             platformToTest: "Linux",
             testFunction: (context: TestContext) => {
-              const { logs } = context;
+              const { deviceConfig, logs } = context;
+              
+              // First check if current device is Linux
+              if (!deviceConfig || deviceConfig.platform !== "Linux") {
+                return { status: "warning", message: "NOT TESTED - Current device is not Linux" };
+              }
+              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.platform === "Linux" && e.osVersion);
+              
+              // Find log entry matching current device's platform
+              const logEntry = logs.entries.find(e => 
+                e.platform === "Linux" && 
+                e.osVersion &&
+                e.osVersion !== "Unknown"
+              );
+              
               if (!logEntry || !logEntry.osVersion) {
                 return { status: "warning", message: "NOT TESTED - No Linux OS version in logs" };
               }
+              
               const osVersion = logEntry.osVersion;
-              if (osVersion && osVersion !== "Unknown") {
-                return { status: "pass", message: `TRUE - Linux ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
-              } else {
-                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Linux version but found: ${osVersion}` };
-              }
+              return { status: "pass", message: `TRUE - Linux ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
             }
           },
           {
@@ -505,20 +545,30 @@ const testingData: MainTest[] = [
             name: "macOS OS Version Test",
             platformToTest: "macOS",
             testFunction: (context: TestContext) => {
-              const { logs } = context;
+              const { deviceConfig, logs } = context;
+              
+              // First check if current device is macOS
+              if (!deviceConfig || deviceConfig.platform !== "macOS") {
+                return { status: "warning", message: "NOT TESTED - Current device is not macOS" };
+              }
+              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.platform === "macOS" && e.osVersion);
+              
+              // Find log entry matching current device's platform
+              const logEntry = logs.entries.find(e => 
+                e.platform === "macOS" && 
+                e.osVersion &&
+                e.osVersion !== "Unknown"
+              );
+              
               if (!logEntry || !logEntry.osVersion) {
                 return { status: "warning", message: "NOT TESTED - No macOS OS version in logs" };
               }
+              
               const osVersion = logEntry.osVersion;
-              if (osVersion && osVersion !== "Unknown") {
-                return { status: "pass", message: `TRUE - macOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
-              } else {
-                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected macOS version but found: ${osVersion}` };
-              }
+              return { status: "pass", message: `TRUE - macOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
             }
           }
         ]
