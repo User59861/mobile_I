@@ -396,11 +396,6 @@ export const platforms = pgTable("platforms", {
   name: varchar("name", { length: 50 }).notNull().unique(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   displayName: varchar("display_name", { length: 100 }).notNull(), // 'Apple iOS', 'Google Android', etc.
   
-  // OS Version coverage
-  osVersions: text("os_versions"), // Which OS versions this configuration applies to (e.g., "iOS 15.0+", "Android 11+")
-  minOsVersion: varchar("min_os_version", { length: 50 }), // Minimum supported OS version
-  maxOsVersion: varchar("max_os_version", { length: 50 }), // Maximum supported OS version (null = all future versions)
-  
   // Discovery strategy metadata
   discoveryStrategy: text("discovery_strategy"), // Description of camera enumeration approach
   requiresPermissionFirst: boolean("requires_permission_first").notNull().default(false), // iOS needs getUserMedia before enumerate
@@ -432,9 +427,6 @@ export const insertPlatformSchema = createInsertSchema(platforms).omit({
   createdAt: true,
   updatedAt: true,
 }).extend({
-  osVersions: z.string().optional().nullable(),
-  minOsVersion: z.string().optional().nullable(),
-  maxOsVersion: z.string().optional().nullable(),
   discoveryStrategy: z.string().optional().nullable(),
   defaultCameraFacing: z.string().optional().nullable(),
   cameraOrderingStrategy: z.string().optional().nullable(),
