@@ -83,23 +83,27 @@ export interface AndroidProbeEnvironment {
 /**
  * Discover full camera capabilities from a video track
  */
-export async function discoverCameraCapabilities(deviceId: string): Promise<CameraCapabilities> {
+export async function discoverCameraCapabilities(enumeratedDeviceId: string): Promise<CameraCapabilities> {
   try {
-    // Request camera access
+    // Request camera access using enumeratedId
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { deviceId: { exact: deviceId } }
+      video: { deviceId: { exact: enumeratedDeviceId } }
     });
     
     const track = stream.getVideoTracks()[0];
     const capabilities: any = track.getCapabilities();
     const settings: any = track.getSettings();
     
+    // Extract truth deviceId from track settings (actual deviceId used by getUserMedia)
+    const truthDeviceId = settings.deviceId || enumeratedDeviceId;
+    
     // Stop stream immediately
     stream.getTracks().forEach(t => t.stop());
     
     // Map capabilities to our interface
     return {
-      deviceId,
+      deviceId: truthDeviceId,              // truthId (from track.getSettings().deviceId)
+      enumeratedId: enumeratedDeviceId,     // enumeratedId (from enumerateDevices())
       label: track.label,
       rawCapabilities: capabilities,  // Store raw for cookie
       rawSettings: settings,           // Store raw for cookie
