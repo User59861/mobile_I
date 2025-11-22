@@ -2513,7 +2513,8 @@ export default function Admin() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Platform</TableHead>
+                          <TableHead>Device Type</TableHead>
+                          <TableHead>Browser Version</TableHead>
                           <TableHead>Discovery Strategy</TableHead>
                           <TableHead>Camera Ordering</TableHead>
                           <TableHead>Device Types</TableHead>
@@ -2532,6 +2533,9 @@ export default function Admin() {
                                   <code className="text-xs text-muted-foreground">{platform.name}</code>
                                 </div>
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-muted-foreground">—</span>
                             </TableCell>
                             <TableCell className="max-w-md">
                                   <div className="space-y-2">
