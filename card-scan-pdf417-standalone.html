@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card Scan - Android (PDF417)</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #1a1a1a;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .scanner-container {
+      max-width: 600px;
+      width: 100%;
+      background: #2a2a2a;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #999;
+      text-align: center;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+
+    .scan-region {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      top: 35%;
+      bottom: 39.76%;
+      border: 2px solid #00ff00;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00ff00, transparent);
+      animation: scan 2s linear infinite;
+    }
+
+    @keyframes scan {
+      0%, 100% { top: 0; }
+      50% { top: calc(100% - 2px); }
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .status-text {
+      font-size: 14px;
+      color: #999;
+    }
+
+    .countdown {
+      font-size: 18px;
+      font-weight: bold;
+      color: #00ff00;
+      background: rgba(0, 255, 0, 0.1);
+      padding: 4px 12px;
+      border-radius: 4px;
+    }
+
+    .countdown.warning {
+      color: #ff9500;
+      background: rgba(255, 149, 0, 0.1);
+    }
+
+    .countdown.critical {
+      color: #ff3b30;
+      background: rgba(255, 59, 48, 0.1);
+    }
+
+    .stability-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .stability-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff3b30;
+    }
+
+    .stability-dot.stable {
+      background: #00ff00;
+    }
+
+    .results-container {
+      background: #1a1a1a;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .results-image {
+      width: 100%;
+      border-radius: 4px;
+      margin-bottom: 12px;
+    }
+
+    .results-text {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      background: #000;
+      padding: 12px;
+      border-radius: 4px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #00ff00;
+    }
+
+    .error {
+      background: rgba(255, 59, 48, 0.1);
+      border: 1px solid #ff3b30;
+      color: #ff3b30;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .timeout {
+      background: rgba(255, 149, 0, 0.1);
+      border: 1px solid #ff9500;
+      color: #ff9500;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #00ff00;
+      color: #000;
+    }
+
+    .btn-primary:hover {
+      background: #00cc00;
+    }
+
+    .btn-secondary {
+      background: #3a3a3a;
+      color: #fff;
+      margin-top: 8px;
+    }
+
+    .btn-secondary:hover {
+      background: #4a4a4a;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="scanner-container">
+    <h1>Card Scan - Android (pdf417)</h1>
+    <p class="subtitle">ZXing PDF417 with Frame Stability Detection</p>
+
+    <div id="error-container" class="error hidden"></div>
+    <div id="timeout-container" class="timeout hidden">⏱️ Scan timeout - closing scanner...</div>
+
+    <div class="video-container">
+      <video id="video" playsinline autoplay></video>
+      <canvas id="canvas"></canvas>
+      <div class="overlay">
+        <div class="scan-region">
+          <div class="scan-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="status-text" class="status-text">Initializing camera...</span>
+      <span id="countdown" class="countdown">10</span>
+    </div>
+
+    <div class="stability-indicator">
+      <div id="stability-dot" class="stability-dot"></div>
+      <span id="stability-text">Detecting stability...</span>
+    </div>
+
+    <div id="results-container" class="results-container hidden">
+      <img id="results-image" class="results-image" alt="Captured frame">
+      <div id="results-text" class="results-text"></div>
+    </div>
+
+    <button id="stop-btn" class="btn-secondary">Stop Scanning</button>
+    <button id="restart-btn" class="btn-primary hidden">Scan Again</button>
+  </div>
+
+  <script type="module">
+    import { BrowserPDF417Reader } from 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
+
+    // DOM elements
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const statusText = document.getElementById('status-text');
+    const countdownEl = document.getElementById('countdown');
+    const stabilityDot = document.getElementById('stability-dot');
+    const stabilityText = document.getElementById('stability-text');
+    const errorContainer = document.getElementById('error-container');
+    const timeoutContainer = document.getElementById('timeout-container');
+    const resultsContainer = document.getElementById('results-container');
+    const resultsImage = document.getElementById('results-image');
+    const resultsText = document.getElementById('results-text');
+    const stopBtn = document.getElementById('stop-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    // State
+    let stream = null;
+    let scanning = false;
+    let stopped = false;
+    let countdownInterval = null;
+    let lastSample = null;
+    let lastUnstableTime = performance.now();
+    let isStable = false;
+
+    // Constants
+    const STABLE_THRESHOLD = 5;
+    const SETTLE_DELAY_MS = 500;
+    const STABLE_HOLD_MS = 500;
+    const SCAN_REGION = {
+      xMarginFrac: 0.05,
+      yTopFrac: 0.35,
+      yBottomFrac: 0.6024
+    };
+
+    // Detect Android
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    // Frame stability checker
+    function isFrameStable(imageData) {
+      const data = imageData.data;
+      const step = 16;
+      const count = Math.floor(data.length / (4 * step));
+
+      if (!lastSample || lastSample.length !== count) {
+        lastSample = new Float32Array(count);
+        let idx = 0;
+        for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+          lastSample[idx] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+        return false;
+      }
+
+      let diff = 0;
+      let idx = 0;
+      for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        diff += Math.abs(gray - lastSample[idx]);
+        lastSample[idx] = gray;
+      }
+
+      return (diff / count) < STABLE_THRESHOLD;
+    }
+
+    // Update stability UI
+    function updateStability(stable) {
+      isStable = stable;
+      if (stable) {
+        stabilityDot.classList.add('stable');
+        stabilityText.textContent = 'Frame stable ✓';
+      } else {
+        stabilityDot.classList.remove('stable');
+        stabilityText.textContent = 'Detecting stability...';
+      }
+    }
+
+    // Android camera enhancements
+    async function enhanceAndroidCamera(track) {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities();
+      console.log('Android camera capabilities:', caps);
+
+      const advanced = [];
+
+      // Only add zoom if supported and reasonable
+      if (caps.zoom && caps.zoom.max >= 1.5) {
+        advanced.push({ zoom: 1.5 });
+        console.log('Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      }
+
+      if (advanced.length > 0) {
+        try {
+          await track.applyConstraints({ advanced });
+          console.log('Applied Android enhancements:', advanced);
+          console.log('Final settings after enhancement:', track.getSettings());
+        } catch (e) {
+          console.warn('Failed to apply constraints:', e);
+        }
+      }
+    }
+
+    // Start scanning
+    async function startScanning() {
+      try {
+        scanning = true;
+        stopped = false;
+        lastSample = null;
+        lastUnstableTime = performance.now();
+        updateStability(false);
+
+        errorContainer.classList.add('hidden');
+        timeoutContainer.classList.add('hidden');
+        resultsContainer.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        restartBtn.classList.add('hidden');
+
+        statusText.textContent = isAndroid ? 'Requesting camera access (Android)...' : 'Requesting camera access...';
+
+        // Camera constraints optimized for PDF417
+        const constraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: 'environment' }
+          }
+        };
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          console.warn('Failed with optimal constraints, using fallback:', err);
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          });
+        }
+
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        console.log('Camera settings:', settings);
+
+        // Apply Android enhancements
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
+        video.srcObject = stream;
+        await video.play();
+
+        statusText.textContent = isAndroid ? 'Scanning (Android optimized)...' : 'Scanning for PDF417 barcode...';
+
+        // Initialize ZXing reader
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+
+        // Start countdown
+        let countdown = 10;
+        countdownEl.textContent = countdown;
+        countdownInterval = setInterval(() => {
+          if (!scanning) {
+            clearInterval(countdownInterval);
+            return;
+          }
+
+          countdown--;
+          countdownEl.textContent = countdown;
+          
+          // Update countdown styling
+          countdownEl.classList.remove('warning', 'critical');
+          if (countdown <= 3) {
+            countdownEl.classList.add('critical');
+          } else if (countdown <= 5) {
+            countdownEl.classList.add('warning');
+          }
+
+          if (countdown === 0) {
+            clearInterval(countdownInterval);
+            stopped = true;
+            scanning = false;
+
+            if (stream) {
+              stream.getTracks().forEach(t => t.stop());
+              stream = null;
+            }
+
+            timeoutContainer.classList.remove('hidden');
+            stopBtn.classList.add('hidden');
+            restartBtn.classList.remove('hidden');
+          }
+        }, 1000);
+
+        // Scanning loop
+        const scanLoop = async () => {
+          if (stopped || !scanning) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              // Calculate scan region
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+
+              canvas.width = rw;
+              canvas.height = rh;
+
+              // Draw scan region
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+
+              // Check frame stability
+              const now = performance.now();
+
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+
+                if (!stable) {
+                  lastUnstableTime = now;
+                  updateStability(false);
+                } else if (now - lastUnstableTime > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  updateStability(true);
+                }
+              } catch {
+                // Ignore getImageData exceptions
+              }
+
+              // Try to decode barcode
+              if (!stopped && scanning) {
+                try {
+                  const dataUrl = canvas.toDataURL('image/png');
+                  const result = await reader.decodeFromImageUrl(dataUrl);
+
+                  if (result && result.getText) {
+                    const barcodeText = result.getText();
+                    console.log('PDF417 decoded:', barcodeText);
+
+                    stopped = true;
+                    scanning = false;
+                    statusText.textContent = 'Barcode found!';
+
+                    clearInterval(countdownInterval);
+
+                    if (stream) {
+                      stream.getTracks().forEach(t => t.stop());
+                    }
+
+                    // Capture full frame
+                    canvas.width = w;
+                    canvas.height = h;
+                    ctx.drawImage(video, 0, 0, w, h);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg');
+
+                    resultsImage.src = imageDataUrl;
+                    resultsText.textContent = barcodeText;
+                    resultsContainer.classList.remove('hidden');
+                    stopBtn.classList.add('hidden');
+                    restartBtn.classList.remove('hidden');
+
+                    return;
+                  }
+                } catch (e) {
+                  // ZXing throws when no barcode found - continue
+                }
+              }
+            }
+          }
+
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error) {
+        console.error('Scanning error:', error);
+        errorContainer.textContent = error?.message || 'Failed to start scanning';
+        errorContainer.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+        restartBtn.classList.remove('hidden');
+      }
+    }
+
+    // Stop scanning
+    function stopScanning() {
+      stopped = true;
+      scanning = false;
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+
+      stopBtn.classList.add('hidden');
+      restartBtn.classList.remove('hidden');
+      statusText.textContent = 'Scanning stopped';
+    }
+
+    // Event listeners
+    stopBtn.addEventListener('click', stopScanning);
+    restartBtn.addEventListener('click', () => {
+      startScanning();
+    });
+
+    // Auto-start on load
+    startScanning();
+  </script>
+</body>
+</html>
