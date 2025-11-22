@@ -1749,7 +1749,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     if (!baselineData?.baseline) {
       return "detect-new";
     }
-    return baselineData.baseline.nameId.toString();
+    return baselineData.baseline.platformId.toString();
   };
 
   return (
