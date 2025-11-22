@@ -9,7 +9,8 @@ export interface FingerprintComponents {
   webglVendor?: string;
   hardwareConcurrency?: number;
   maxTouchPoints?: number;
-  cameraDeviceIds?: string[];
+  cameraDeviceIds?: string[]; // truthIds from track.getSettings().deviceId (Android)
+  cameraEnumeratedIds?: string[]; // enumeratedIds from enumerateDevices()
 }
 
 export interface DeviceTypeComponents {
@@ -46,7 +47,14 @@ export async function generateDeviceFingerprintHash(components: FingerprintCompo
   if (components.cameraDeviceIds && components.cameraDeviceIds.length > 0) {
     const sortedIds = [...components.cameraDeviceIds].filter(Boolean).sort();
     if (sortedIds.length > 0) {
-      parts.push(`cameraIds:${sortedIds.join(',')}`);
+      parts.push(`cameraTruthIds:${sortedIds.join(',')}`);
+    }
+  }
+  
+  if (components.cameraEnumeratedIds && components.cameraEnumeratedIds.length > 0) {
+    const sortedIds = [...components.cameraEnumeratedIds].filter(Boolean).sort();
+    if (sortedIds.length > 0) {
+      parts.push(`cameraEnumIds:${sortedIds.join(',')}`);
     }
   }
   
@@ -110,11 +118,19 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
     console.warn("Could not get WebGL info:", e);
   }
   
-  // Get camera device IDs (stable identifiers only)
+  // Get camera enumerated device IDs (from enumerateDevices)
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const cameras = devices.filter(d => d.kind === 'videoinput');
-    components.cameraDeviceIds = cameras.map(c => c.deviceId).filter(Boolean);
+    const enumeratedIds = cameras.map(c => c.deviceId).filter(Boolean);
+    
+    // For non-Android devices (or fallback), use enumeratedIds as truthIds
+    // Android devices will overwrite these with actual truthIds during probing
+    components.cameraEnumeratedIds = enumeratedIds;
+    components.cameraDeviceIds = enumeratedIds; // Fallback: use enumeratedIds as truthIds
+    
+    // Note: Android probing will replace cameraDeviceIds with actual truthIds
+    // from track.getSettings().deviceId
   } catch (e) {
     console.warn("Could not enumerate cameras:", e);
   }

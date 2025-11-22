@@ -372,18 +372,31 @@ export function generateIndividualDeviceFingerprintHash(scan: Scan): string | nu
   }
   
   if (scan.cameraFingerprints && Array.isArray(scan.cameraFingerprints)) {
-    const cameraIds = scan.cameraFingerprints
+    // Extract truthIds (from track.getSettings().deviceId)
+    const cameraTruthIds = scan.cameraFingerprints
       .map((cam: any) => cam.deviceId)
       .filter(Boolean)
       .sort();
     
-    if (cameraIds.length > 0) {
-      components.push(`cameraIds:${cameraIds.join(',')}`);
+    if (cameraTruthIds.length > 0) {
+      components.push(`cameraTruthIds:${cameraTruthIds.join(',')}`);
+    }
+    
+    // Extract enumeratedIds (from enumerateDevices())
+    // Note: For backward compatibility, we also check if enumeratedId exists
+    // Older scans may not have this field
+    const cameraEnumIds = scan.cameraFingerprints
+      .map((cam: any) => cam.enumeratedId)
+      .filter(Boolean)
+      .sort();
+    
+    if (cameraEnumIds.length > 0) {
+      components.push(`cameraEnumIds:${cameraEnumIds.join(',')}`);
     }
     
     // NOTE: groupId intentionally excluded from fingerprint (unstable, changes between sessions)
     // Browser can reassign groupIds on restart due to privacy protections
-    // We only use stable deviceId for reliable device tracking
+    // We use both truthIds and enumeratedIds for reliable device tracking
   }
   
   if (components.length < 3) {

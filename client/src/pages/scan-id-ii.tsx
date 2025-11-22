@@ -429,7 +429,8 @@ export default function ScanIdII() {
             if (camera.status === 'ok' && camera.capabilities) {
               try {
                 const caps: CameraCapabilities = {
-                  deviceId: camera.truthId || camera.enumeratedId,
+                  deviceId: camera.truthId || camera.enumeratedId, // truthId (from track.getSettings().deviceId)
+                  enumeratedId: camera.enumeratedId, // enumeratedId (from enumerateDevices())
                   label: camera.truthLabel || camera.enumeratedLabel,
                   rawCapabilities: camera.capabilities,
                   rawSettings: camera.settings,
@@ -602,6 +603,8 @@ export default function ScanIdII() {
             let caps: any = {};
             let settings: any = {};
             let label = 'Unknown Camera';
+            let enumeratedId = '';
+            let truthId = '';
             
             if (allCameraCapabilities.length > 0) {
               console.log('[DeviceConfig] Selecting camera from', allCameraCapabilities.length, 'available cameras');
@@ -655,17 +658,22 @@ export default function ScanIdII() {
               caps = selectedCamera.rawCapabilities || {};
               settings = selectedCamera.rawSettings || {};
               label = selectedCamera.label || 'Unknown Camera';
+              enumeratedId = selectedCamera.enumeratedId || '';
+              truthId = selectedCamera.deviceId || '';
               
-              console.log('[DeviceConfig] Camera label being saved to cookie/localStorage:', label);
+              console.log('[DeviceConfig] Camera being saved to cookie/localStorage:', label);
+              console.log('[DeviceConfig] EnumeratedId:', enumeratedId, 'TruthId:', truthId);
             } else {
               console.warn('[DeviceConfig] No cameras available, cannot save capabilities to cookie');
             }
             
-            // Cookie 1: Camera Capabilities + Settings + Label
+            // Cookie 1: Camera Capabilities + Settings + Label + IDs
             const capsPayload = {
               caps,
               settings,
               label,
+              enumeratedId: enumeratedId || undefined,
+              truthId: truthId || undefined,
               timestamp: Date.now()
             };
             console.log('[DeviceConfig] Storing camera label in cookie:', label);

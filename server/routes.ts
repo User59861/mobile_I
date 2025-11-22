@@ -1810,14 +1810,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Update device with full camera capabilities (including deviceId) AND updated fingerprint
+      // Extract camera IDs from capabilities (both truthIds and enumeratedIds)
+      const newCameraTruthIds: string[] = [];
+      const newCameraEnumeratedIds: string[] = [];
+      
+      if (Array.isArray(cameraCapabilities)) {
+        for (const cap of cameraCapabilities) {
+          if (cap.deviceId) {
+            newCameraTruthIds.push(cap.deviceId); // truthId from track.getSettings().deviceId
+          }
+          if (cap.enumeratedId) {
+            newCameraEnumeratedIds.push(cap.enumeratedId); // enumeratedId from enumerateDevices()
+          }
+        }
+      }
+      
+      // MERGE new IDs with existing IDs (preserve historical data, avoid duplicates)
+      const existingTruthIds = existingDevice.cameraDeviceIds || [];
+      const existingEnumeratedIds = existingDevice.cameraEnumeratedIds || [];
+      
+      const mergedTruthIds = Array.from(new Set([...existingTruthIds, ...newCameraTruthIds]));
+      const mergedEnumeratedIds = Array.from(new Set([...existingEnumeratedIds, ...newCameraEnumeratedIds]));
+      
+      // Update device with full camera capabilities (including both deviceId types) AND updated fingerprint
       const updatedDevice = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
         deviceTypeId,
         deviceTypeFingerprintHash: finalDeviceTypeFingerprintHash, // Use UPDATED fingerprint with capabilities
         individualFingerprint: existingDevice.individualFingerprint,
-        cameraDeviceIds: existingDevice.cameraDeviceIds || [],
-        cameraCapabilities, // FULL capabilities with deviceId
+        cameraDeviceIds: mergedTruthIds, // MERGED truthIds from track.getSettings().deviceId
+        cameraEnumeratedIds: mergedEnumeratedIds, // MERGED enumeratedIds from enumerateDevices()
+        cameraCapabilities, // FULL capabilities with both deviceId and enumeratedId
         optimalConstraints, // Optimal constraints for this device
         currentIpAddress: existingDevice.currentIpAddress,
         ipAddressesSeen: existingDevice.ipAddressesSeen || [],

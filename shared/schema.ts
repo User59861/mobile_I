@@ -327,8 +327,9 @@ export const individualDevices = pgTable("individual_devices", {
     // batteryPattern: "unique charging behavior"
   // }
   
-  // Camera unique identifiers (extracted for easy querying - stable deviceId only)
-  cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera deviceId values
+  // Camera unique identifiers (extracted for easy querying)
+  cameraDeviceIds: text("camera_device_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera truthId values (from track.getSettings().deviceId)
+  cameraEnumeratedIds: text("camera_enumerated_ids").array().default(sql`ARRAY[]::text[]`), // Array of camera enumeratedId values (from enumerateDevices())
   
   // Full camera capabilities (including deviceId) for this individual device
   cameraCapabilities: jsonb("camera_capabilities"), // Array of full CameraCapabilities objects with deviceId

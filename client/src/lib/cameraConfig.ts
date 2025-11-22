@@ -6,7 +6,8 @@
 
 export interface CameraCapabilities {
   // Basic capabilities
-  deviceId?: string;
+  deviceId?: string; // truthId (from track.getSettings().deviceId)
+  enumeratedId?: string; // enumeratedId (from enumerateDevices())
   label?: string;
   
   // Raw capabilities and settings (for cookie storage)
