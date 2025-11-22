@@ -3112,16 +3112,36 @@ export default function ScanIdII() {
         return acc;
       }, {} as Record<string, string>);
       
-      let pdf417Constraints = null;
-      if (cookies['pdf417Constraints']) {
-        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-        pdf417Constraints = JSON.parse(decoded);
+      let configData: any = {
+        deviceInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          screenSize: `${window.screen.width} × ${window.screen.height}`,
+          pixelRatio: window.devicePixelRatio
+        }
+      };
+      
+      // Read camera capabilities
+      if (cookies['pdf417Caps']) {
+        const decoded = decodeURIComponent(cookies['pdf417Caps']);
+        const capsData = JSON.parse(decoded);
+        configData.cameraCapabilities = capsData.caps;
+        configData.cameraSettings = capsData.settings;
+        configData.cameraLabel = capsData.label;
       }
       
-      setDemo17ConstraintsData(pdf417Constraints);
+      // Read optimal constraints
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        const constraintsData = JSON.parse(decoded);
+        configData.constraints = constraintsData.constraints;
+        configData.timestamp = constraintsData.timestamp;
+      }
+      
+      setDemo17ConstraintsData(configData);
       setDemo17ShowConstraintsDialog(true);
     } catch (e) {
-      console.error('[Demo17] Failed to parse constraints cookie:', e);
+      console.error('[Demo17] Failed to parse configuration cookies:', e);
     }
   }, [showDemo17]);
   
@@ -6576,40 +6596,150 @@ export default function ScanIdII() {
         </DialogContent>
       </Dialog>
 
-      {/* Demo 16 Constraints Dialog */}
+      {/* Demo 17 Camera Configuration Dialog */}
       <Dialog open={demo17ShowConstraintsDialog} onOpenChange={setDemo17ShowConstraintsDialog}>
-        <DialogContent className="max-w-3xl" data-testid="dialog-demo17-constraints">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-demo17-constraints">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Optimal PDF417 Constraints
+              Camera Configuration
             </DialogTitle>
             <DialogDescription>
-              Camera constraints that will be applied for Card Scan - Android (ocr)
+              Configuration being used for Card Scan - Android (ocr)
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
+            {/* Device Information */}
+            {demo17ConstraintsData?.deviceInfo && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📱</span> Device Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Platform</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.platform}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Screen Size</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.screenSize}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Pixel Ratio</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.pixelRatio}</div>
+                  </div>
+                  <div className="md:col-span-1">
+                    <div className="text-xs text-muted-foreground">User Agent</div>
+                    <div className="text-xs font-mono mt-1 break-all">{demo17ConstraintsData.deviceInfo.userAgent}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Camera Information */}
+            {demo17ConstraintsData?.cameraLabel && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📹</span> Camera Information
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Camera Label</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.cameraLabel}</div>
+                  </div>
+                  
+                  {demo17ConstraintsData.cameraSettings && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Current Settings</div>
+                      <div className="rounded bg-muted p-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                          {demo17ConstraintsData.cameraSettings.width && (
+                            <div>
+                              <span className="text-muted-foreground">Width:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.width}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.height && (
+                            <div>
+                              <span className="text-muted-foreground">Height:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.height}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.frameRate && (
+                            <div>
+                              <span className="text-muted-foreground">FPS:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.frameRate}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.facingMode && (
+                            <div>
+                              <span className="text-muted-foreground">Facing:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.facingMode}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.focusMode && (
+                            <div>
+                              <span className="text-muted-foreground">Focus:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.focusMode}</span>
+                            </div>
+                          )}
+                        </div>
+                        <details className="mt-3">
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Settings JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto">
+                            {JSON.stringify(demo17ConstraintsData.cameraSettings, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {demo17ConstraintsData.cameraCapabilities && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Camera Capabilities</div>
+                      <div className="rounded bg-muted p-3">
+                        <details>
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Capabilities JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto" data-testid="text-demo17-capabilities">
+                            {JSON.stringify(demo17ConstraintsData.cameraCapabilities, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optimal Constraints */}
             {demo17ConstraintsData?.constraints ? (
-              <div className="rounded-lg bg-muted p-4">
-                <div className="text-xs text-muted-foreground mb-2">PDF417 Optimal Constraints:</div>
-                <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-demo17-constraints">
-                  {JSON.stringify(demo17ConstraintsData.constraints, null, 2)}
-                </pre>
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">⚙️</span> Optimal PDF417 Constraints
+                </h3>
+                <div className="rounded bg-muted p-3">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-demo17-constraints">
+                    {JSON.stringify(demo17ConstraintsData.constraints, null, 2)}
+                  </pre>
+                </div>
+                {demo17ConstraintsData?.timestamp && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Generated: {new Date(demo17ConstraintsData.timestamp).toLocaleString()}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
-                <p className="text-sm text-destructive">No optimal constraints found</p>
+                <p className="text-sm text-destructive font-semibold">⚠️ No saved camera configuration found</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  Run Device Configuration to generate optimal constraints
+                  Run <strong>Device Configuration</strong> first to generate optimal camera constraints for this device.
                 </p>
               </div>
-            )}
-            
-            {demo17ConstraintsData?.timestamp && (
-              <p className="text-xs text-muted-foreground">
-                Generated: {new Date(demo17ConstraintsData.timestamp).toLocaleString()}
-              </p>
             )}
           </div>
 
