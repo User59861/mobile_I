@@ -1821,12 +1821,21 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                   <SelectContent>
                     {platformsData.platforms.map((platform) => (
                       <SelectItem key={platform.id} value={platform.id.toString()}>
-                        <div className="flex flex-col gap-1">
-                          <div className="font-medium">
-                            {platform.deviceModelFriendly || platform.deviceModel} - {platform.browserName} {platform.browserVersion}
+                        <div className="flex flex-col gap-1 py-1">
+                          <div className="font-semibold text-sm">
+                            {platform.displayName}
+                          </div>
+                          <div className="text-xs">
+                            <span className="font-medium">Device:</span> {platform.deviceModelFriendly || platform.deviceModel} ({platform.deviceMake})
+                          </div>
+                          <div className="text-xs">
+                            <span className="font-medium">Browser:</span> {platform.browserName} {platform.browserVersion}
+                          </div>
+                          <div className="text-xs">
+                            <span className="font-medium">OS:</span> {platform.name} {platform.osVersion}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {platform.name} {platform.osVersion} | {platform.deviceMake}
+                            <span className="font-medium">Type:</span> {platform.deviceType}
                           </div>
                         </div>
                       </SelectItem>
