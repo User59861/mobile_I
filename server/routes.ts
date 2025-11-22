@@ -2150,6 +2150,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const device = await storage.upsertIndividualDevice(deviceData);
       
+      // Create platform and device type if platform is known
+      // This ensures platforms and device types are populated even if user doesn't visit scanner pages
+      if (detectedPlatform && detectedPlatform !== 'Unknown') {
+        try {
+          // Ensure platform exists
+          let platform = await storage.getPlatform(detectedPlatform);
+          if (!platform) {
+            console.log(`[Auth] Creating new platform: ${detectedPlatform}`);
+            platform = await storage.createPlatform({
+              name: detectedPlatform,
+              displayName: detectedPlatform,
+            });
+          }
+          
+          // Create/update device type with preliminary fingerprint
+          if (parsedUA.make && parsedUA.model) {
+            const trackedDevice = await storage.upsertDeviceType({
+              userAgent: userAgent || '',
+              deviceType: deviceType || 'unknown',
+              platform: detectedPlatform,
+              osVersion: parsedUA.osVersion || undefined,
+              make: parsedUA.make,
+              model: parsedUA.model,
+              commonName: parsedUA.commonName || undefined,
+              browserName: parsedUA.browserName,
+              browserVersion: parsedUA.browserVersion,
+              deviceTypeFingerprintHash,
+              cameraCount: cameraCount || undefined,
+              cameraCapabilities: null,
+              optimalConstraints: null,
+            });
+            
+            console.log(`[Auth] Created/updated device type ${trackedDevice.id} for ${parsedUA.make} ${parsedUA.model}`);
+            
+            // Update device with device type ID
+            if (trackedDevice.id !== deviceTypeId) {
+              await storage.upsertIndividualDevice({
+                ...deviceData,
+                deviceTypeId: trackedDevice.id,
+              });
+            }
+            
+            // Increment platform device type count
+            await storage.incrementPlatformDeviceTypeCount(detectedPlatform);
+          }
+        } catch (platformError) {
+          console.error("[Auth] Failed to create platform/device type:", platformError);
+          // Don't fail the request if platform creation fails
+        }
+      }
+      
       // Save authentication log to database for persistent test validation
       try {
         await storage.saveAuthenticationLog({
