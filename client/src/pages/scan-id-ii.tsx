@@ -544,13 +544,13 @@ export default function ScanIdII() {
         console.log(`[DeviceConfig] No camera capabilities to sanitize (cameraCount=${cameraCount})`);
       }
       
-      // IMPORTANT: Regenerate device type fingerprint WITH camera capabilities included
-      // This ensures devices with different camera capabilities get different device type IDs
-      const deviceTypeComponentsWithCaps = await collectDeviceTypeComponents(cameraCount);
-      deviceTypeComponentsWithCaps.cameraCapabilities = sanitizedCapabilities;
-      const updatedDeviceTypeFingerprintHash = await generateDeviceTypeFingerprint(deviceTypeComponentsWithCaps);
+      // IMPORTANT: Regenerate device type fingerprint with updated camera COUNT
+      // Device type is identified by: OS version, browser version, hardware specs, and camera count
+      // Camera capabilities are NOT included to prevent duplicates when permissions change
+      const deviceTypeComponents = await collectDeviceTypeComponents(cameraCount);
+      const updatedDeviceTypeFingerprintHash = await generateDeviceTypeFingerprint(deviceTypeComponents);
       
-      console.log(`[DeviceConfig] Regenerated device type fingerprint with capabilities`);
+      console.log(`[DeviceConfig] Regenerated device type fingerprint (OS, browser, hardware, camera count)`);
       console.log(`[DeviceConfig] Old fingerprint: ${deviceTypeFingerprintHash.substring(0, 16)}...`);
       console.log(`[DeviceConfig] New fingerprint: ${updatedDeviceTypeFingerprintHash.substring(0, 16)}...`);
       

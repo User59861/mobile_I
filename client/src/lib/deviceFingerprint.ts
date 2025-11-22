@@ -124,14 +124,19 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
 
 /**
  * Generate device TYPE fingerprint hash
- * This distinguishes device TYPES (e.g., iOS 16.3.1 with 2 cameras vs iOS 16.3.1 with 1 camera)
- * Unlike individual device fingerprint, this groups devices by shared hardware characteristics
- * Now includes sanitized camera capabilities (without deviceId/label) as part of uniqueness
+ * This distinguishes device TYPES by stable platform characteristics:
+ * - User Agent (OS version, browser, browser version)
+ * - Hardware specs (CPU cores, max touch points)
+ * - Camera count (number of cameras)
+ * 
+ * NOTE: Camera capabilities are NOT included because they can change when
+ * permissions change (denied → granted), causing duplicate device types.
+ * Camera capabilities belong to individual devices, not device types.
  */
 export async function generateDeviceTypeFingerprint(components: DeviceTypeComponents): Promise<string> {
   const parts: string[] = [];
   
-  // Always include userAgent (OS version)
+  // Always include userAgent (contains OS version, browser, browser version)
   parts.push(`ua:${components.userAgent}`);
   
   // Include camera count if available
@@ -149,18 +154,8 @@ export async function generateDeviceTypeFingerprint(components: DeviceTypeCompon
     parts.push(`touch:${components.maxTouchPoints}`);
   }
   
-  // Include sanitized camera capabilities (sorted JSON for stable hashing)
-  if (components.cameraCapabilities && Array.isArray(components.cameraCapabilities) && components.cameraCapabilities.length > 0) {
-    // Sort capabilities by a stable key if available, then stringify
-    const sortedCaps = components.cameraCapabilities.map((cap: any) => {
-      // Create a deterministic string representation
-      const keys = Object.keys(cap).sort();
-      const sorted: any = {};
-      keys.forEach(k => sorted[k] = cap[k]);
-      return sorted;
-    });
-    parts.push(`caps:${JSON.stringify(sortedCaps)}`);
-  }
+  // DO NOT include camera capabilities - they can change when permissions change
+  // This would create duplicate device types for the same physical device configuration
   
   const fingerprintString = parts.sort().join('|');
   

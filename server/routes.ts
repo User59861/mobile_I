@@ -668,8 +668,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const deviceData = insertDeviceInfoSchema.parse(req.body);
       
       // Use the device type fingerprint hash sent from frontend
-      // Frontend generates this hash INCLUDING sanitized camera capabilities
-      // This ensures devices with different camera capabilities get different device type IDs
+      // Frontend generates this hash based on stable platform characteristics:
+      // OS version, browser version, hardware specs, and camera count
+      // Camera capabilities are NOT included to prevent duplicates when permissions change
       const deviceTypeFingerprintHash = req.body.deviceTypeFingerprintHash || generateDeviceTypeFingerprint({
         userAgent: deviceData.userAgent,
         cameraCount: req.body.cameraCount,
