@@ -127,7 +127,43 @@ const testingData: MainTest[] = [
         deviceTests: [
           {
             id: "0.2.1",
-            name: "Chrome Browser Test",
+            name: "Chrome with Client Hints",
+            platformToTest: "Chrome",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              // Look for Chrome logs with Client Hints indicators
+              const chromeLogWithHints = logs.entries.find(e => 
+                e.browserName === "Chrome" && 
+                e.model && 
+                e.model !== "Unknown" && 
+                e.model !== "K" &&
+                !e.model.includes("Linux")
+              );
+              
+              if (chromeLogWithHints) {
+                return { 
+                  status: "pass", 
+                  message: "TRUE - Chrome with Client Hints", 
+                  details: `Browser: Chrome ${chromeLogWithHints.browserVersion}\nReal Model: ${chromeLogWithHints.model}\nReal OS: ${chromeLogWithHints.platform} ${chromeLogWithHints.osVersion}\nClient Hints API successfully bypassed UA spoofing` 
+                };
+              }
+              
+              // Check if Chrome exists but without Client Hints
+              const chromeLogs = logs.entries.filter(e => e.browserName === "Chrome");
+              if (chromeLogs.length > 0) {
+                return { status: "fail", message: "FALSE - Chrome found but no Client Hints", details: `Chrome detected but Client Hints API not used` };
+              }
+              
+              return { status: "warning", message: "NOT TESTED - No Chrome logs" };
+            }
+          },
+          {
+            id: "0.2.2",
+            name: "Chrome (Legacy Detection)",
             platformToTest: "Chrome",
             testFunction: (context: TestContext) => {
               const { logs } = context;
@@ -140,14 +176,14 @@ const testingData: MainTest[] = [
               }
               const detected = logEntry.browserName;
               if (detected === "Chrome") {
-                return { status: "pass", message: "TRUE - Chrome detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: "TRUE - Chrome detected (legacy)", details: `Version: ${logEntry.browserVersion}\nMethod: User-Agent string parsing\nLog: ${logEntry.rawLogLine}` };
               } else {
                 return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Chrome but found ${detected}` };
               }
             }
           },
           {
-            id: "0.2.2",
+            id: "0.2.3",
             name: "Safari Browser Test",
             platformToTest: "Safari",
             testFunction: (context: TestContext) => {
@@ -168,7 +204,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.2.3",
+            id: "0.2.4",
             name: "Firefox Browser Test",
             platformToTest: "Firefox",
             testFunction: (context: TestContext) => {
@@ -189,7 +225,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.2.4",
+            id: "0.2.5",
             name: "Edge Browser Test",
             platformToTest: "Edge",
             testFunction: (context: TestContext) => {
@@ -210,7 +246,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.2.5",
+            id: "0.2.6",
             name: "Other Browser Test",
             platformToTest: "Other",
             testFunction: (context: TestContext) => {
