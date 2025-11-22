@@ -1567,8 +1567,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openMainTests, setOpenMainTests] = useState<string[]>(["rule-0"]);
   const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
-  const [deviceTestResults, setDeviceTestResults] = useState<Record<string, TestResult>>({});
-  const [runningTests, setRunningTests] = useState<Set<string>>(new Set());
+  const [logCheckResults, setLogCheckResults] = useState<Record<string, TestResult>>({});
+  const [checkingLogs, setCheckingLogs] = useState<Set<string>>(new Set());
   const [lastDeviceConfigId, setLastDeviceConfigId] = useState<number | null>(null);
   
   // Fetch most recent device configuration using existing endpoint
@@ -1604,28 +1604,28 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
-  // Clear test results when device config changes (different device detected)
+  // Clear log check results when device config changes (different device detected)
   useEffect(() => {
     if (deviceConfig && deviceConfig.id !== lastDeviceConfigId) {
-      console.log(`[TestingHierarchy] Device changed from ${lastDeviceConfigId} to ${deviceConfig.id} - clearing cached test results`);
-      setDeviceTestResults({});
+      console.log(`[TestingHierarchy] Device changed from ${lastDeviceConfigId} to ${deviceConfig.id} - clearing cached log check results`);
+      setLogCheckResults({});
       setLastDeviceConfigId(deviceConfig.id);
     }
   }, [deviceConfig, lastDeviceConfigId]);
   
-  // Helper to render test result badge
-  const renderTestResult = (subTest: SubTest) => {
+  // Helper to render log check result badge
+  const renderLogCheckResult = (subTest: SubTest) => {
     if (isLoading) {
       return (
         <div className="flex items-center gap-1">
           <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">Testing...</span>
+          <span className="text-xs text-muted-foreground">Loading logs...</span>
         </div>
       );
     }
     
     if (!subTest.testFunction) {
-      return <span className="text-xs text-muted-foreground">Manual test</span>;
+      return <span className="text-xs text-muted-foreground">Manual check</span>;
     }
     
     const result = subTest.testFunction({
@@ -1864,8 +1864,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                           }
                         });
                         
-                        // Mark all as running
-                        setRunningTests(prev => {
+                        // Mark all as checking
+                        setCheckingLogs(prev => {
                           const next = new Set(prev);
                           allTestIds.forEach(id => next.add(id));
                           return next;
@@ -1874,11 +1874,11 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         // Refetch logs
                         await refetchLogs();
                         
-                        // Run all tests
+                        // Check all logs
                         setTimeout(() => {
                           const results: Record<string, TestResult> = {};
                           
-                          // Run device tests from 0.2, 0.3, 0.4
+                          // Check device logs from 0.2, 0.3, 0.4
                           mainTest.subTests.forEach(subTest => {
                             if (subTest.deviceTests && (subTest.id === "0.2" || subTest.id === "0.3" || subTest.id === "0.4")) {
                               subTest.deviceTests.forEach(deviceTest => {
@@ -1891,29 +1891,29 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                             }
                           });
                           
-                          setDeviceTestResults(prev => ({
+                          setLogCheckResults(prev => ({
                             ...prev,
                             ...results
                           }));
                           
-                          setRunningTests(prev => {
+                          setCheckingLogs(prev => {
                             const next = new Set(prev);
                             allTestIds.forEach(id => next.delete(id));
                             return next;
                           });
                         }, 300);
                       }}
-                      disabled={Array.from(runningTests).some(id => id.startsWith("0."))}
-                      data-testid="button-run-all-foundation-tests"
+                      disabled={Array.from(checkingLogs).some(id => id.startsWith("0."))}
+                      data-testid="button-check-all-foundation-logs"
                       className="w-full"
                     >
-                      {Array.from(runningTests).some(id => id.startsWith("0.")) ? (
+                      {Array.from(checkingLogs).some(id => id.startsWith("0.")) ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Running All Foundation Tests...
+                          Checking All Foundation Logs...
                         </>
                       ) : (
-                        "Run All Foundation Tests (Browser, Device Type, OS Version)"
+                        "Check All Foundation Logs (Browser, Device Type, OS Version)"
                       )}
                     </Button>
                   </div>
@@ -1939,7 +1939,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                               <div className="flex-1 space-y-1">
                                 <div className="font-semibold text-sm">{subTest.name}</div>
                                 <div className="text-xs text-muted-foreground">{subTest.description}</div>
-                                <div>{renderTestResult(subTest)}</div>
+                                <div>{renderLogCheckResult(subTest)}</div>
                               </div>
                             </div>
                             <div className="flex gap-1 ml-2">
@@ -2066,9 +2066,9 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                       size="sm"
                                       variant="default"
                                       onClick={async () => {
-                                        // Mark all tests as running
+                                        // Mark all as checking
                                         const allTestIds = subTest.deviceTests!.map(t => t.id);
-                                        setRunningTests(prev => {
+                                        setCheckingLogs(prev => {
                                           const next = new Set(prev);
                                           allTestIds.forEach(id => next.add(id));
                                           return next;
@@ -2077,7 +2077,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                         // Refetch logs
                                         await refetchLogs();
                                         
-                                        // Run all tests
+                                        // Check all logs
                                         setTimeout(() => {
                                           const results: Record<string, TestResult> = {};
                                           subTest.deviceTests!.forEach(deviceTest => {
@@ -2088,47 +2088,47 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                             });
                                           });
                                           
-                                          setDeviceTestResults(prev => ({
+                                          setLogCheckResults(prev => ({
                                             ...prev,
                                             ...results
                                           }));
                                           
-                                          setRunningTests(prev => {
+                                          setCheckingLogs(prev => {
                                             const next = new Set(prev);
                                             allTestIds.forEach(id => next.delete(id));
                                             return next;
                                           });
                                         }, 300);
                                       }}
-                                      disabled={Array.from(runningTests).some(id => id.startsWith(subTest.id + "."))}
-                                      data-testid={`button-run-all-${subTest.id}-tests`}
+                                      disabled={Array.from(checkingLogs).some(id => id.startsWith(subTest.id + "."))}
+                                      data-testid={`button-check-all-${subTest.id}-logs`}
                                       className="h-7 text-xs"
                                     >
-                                      {Array.from(runningTests).some(id => id.startsWith(subTest.id + ".")) ? (
+                                      {Array.from(checkingLogs).some(id => id.startsWith(subTest.id + ".")) ? (
                                         <>
                                           <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                          Running All Tests...
+                                          Checking All Logs...
                                         </>
                                       ) : (
-                                        subTest.id === "0.2" ? "Run All Browser Tests" : 
-                                        subTest.id === "0.3" ? "Run All Device Type Tests" :
-                                        subTest.id === "0.4" ? "Run All OS Version Tests" :
-                                        "Run All Tests"
+                                        subTest.id === "0.2" ? "Check All Browser Logs" : 
+                                        subTest.id === "0.3" ? "Check All Device Type Logs" :
+                                        subTest.id === "0.4" ? "Check All OS Version Logs" :
+                                        "Check All Logs"
                                       )}
                                     </Button>
                                   )}
                                 </div>
                                 {subTest.deviceTests.map((deviceTest) => {
-                                  const isRunning = runningTests.has(deviceTest.id);
-                                  const result = deviceTestResults[deviceTest.id];
+                                  const isChecking = checkingLogs.has(deviceTest.id);
+                                  const result = logCheckResults[deviceTest.id];
                                   
-                                  const handleRunTest = async () => {
-                                    setRunningTests(prev => new Set(prev).add(deviceTest.id));
+                                  const handleCheckLog = async () => {
+                                    setCheckingLogs(prev => new Set(prev).add(deviceTest.id));
                                     
                                     // Refetch logs to get latest data
                                     await refetchLogs();
                                     
-                                    // Run the test after a brief delay to ensure logs are fetched
+                                    // Check the log after a brief delay to ensure logs are fetched
                                     setTimeout(() => {
                                       const testResult = deviceTest.testFunction({
                                         deviceConfig,
@@ -2136,12 +2136,12 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                         baseline: baselineData?.deviceConfig || null
                                       });
                                       
-                                      setDeviceTestResults(prev => ({
+                                      setLogCheckResults(prev => ({
                                         ...prev,
                                         [deviceTest.id]: testResult
                                       }));
                                       
-                                      setRunningTests(prev => {
+                                      setCheckingLogs(prev => {
                                         const next = new Set(prev);
                                         next.delete(deviceTest.id);
                                         return next;
@@ -2160,18 +2160,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                           <Button 
                                             size="sm" 
                                             variant="outline"
-                                            onClick={handleRunTest}
-                                            disabled={isRunning}
-                                            data-testid={`button-run-test-${deviceTest.id}`}
+                                            onClick={handleCheckLog}
+                                            disabled={isChecking}
+                                            data-testid={`button-check-log-${deviceTest.id}`}
                                             className="h-7 text-xs"
                                           >
-                                            {isRunning ? (
+                                            {isChecking ? (
                                               <>
                                                 <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                                Running...
+                                                Checking...
                                               </>
                                             ) : (
-                                              "Run Test"
+                                              "Check Log"
                                             )}
                                           </Button>
                                           {result && (
@@ -2192,6 +2192,12 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                                 <>
                                                   <AlertCircle className="w-4 h-4 text-yellow-600" />
                                                   <span className="text-xs text-yellow-600 font-bold">{result.message}</span>
+                                                </>
+                                              )}
+                                              {result.status === "info" && (
+                                                <>
+                                                  <AlertCircle className="w-4 h-4 text-blue-600" />
+                                                  <span className="text-xs text-blue-600 font-bold">{result.message}</span>
                                                 </>
                                               )}
                                             </>
