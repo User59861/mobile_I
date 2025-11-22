@@ -2519,11 +2519,14 @@ export default function Admin() {
                     <Table>
                       <TableHeader>
                         <TableRow>
+                          <TableHead>OS</TableHead>
+                          <TableHead>Browser</TableHead>
                           <TableHead>Device Type</TableHead>
-                          <TableHead>Browser Version</TableHead>
+                          <TableHead>Device Model</TableHead>
+                          <TableHead>OS Version</TableHead>
+                          <TableHead>Count</TableHead>
                           <TableHead>Discovery Strategy</TableHead>
                           <TableHead>Camera Ordering</TableHead>
-                          <TableHead>Device Types</TableHead>
                           <TableHead>Total Scans</TableHead>
                           <TableHead>Details</TableHead>
                         </TableRow>
@@ -2541,7 +2544,29 @@ export default function Admin() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <span className="text-sm text-muted-foreground">—</span>
+                              <div>
+                                <div className="font-medium">{platform.browserName || '—'}</div>
+                                <code className="text-xs text-muted-foreground">{platform.browserVersion || ''}</code>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">{platform.deviceType || '—'}</span>
+                            </TableCell>
+                            <TableCell>
+                              <div>
+                                <div className="font-medium">{platform.deviceModelFriendly || platform.deviceModel || '—'}</div>
+                                {platform.deviceModelFriendly && platform.deviceModel && (
+                                  <code className="text-xs text-muted-foreground">{platform.deviceModel}</code>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm">{platform.osVersion || '—'}</span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {platform.deviceTypeCount}
+                              </Badge>
                             </TableCell>
                             <TableCell className="max-w-md">
                                   <div className="space-y-2">

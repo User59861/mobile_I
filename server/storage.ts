@@ -513,27 +513,65 @@ export class DbStorage implements IStorage {
   }
   
   async upsertPlatform(platform: InsertPlatform): Promise<Platform> {
-    // Use ON CONFLICT DO NOTHING to safely handle concurrent platform creations
+    // Use ON CONFLICT DO UPDATE to safely handle concurrent platform creations
+    // Platform is uniquely identified by: name + browserName + browserVersion + deviceType + deviceMake + deviceModel + osVersion
     const [result] = await db
       .insert(platforms)
       .values(platform)
-      .onConflictDoNothing({ target: platforms.name })
+      .onConflictDoUpdate({
+        target: [
+          platforms.name,
+          platforms.browserName,
+          platforms.browserVersion,
+          platforms.deviceType,
+          platforms.deviceMake,
+          platforms.deviceModel,
+          platforms.osVersion
+        ],
+        set: {
+          updatedAt: sql`NOW()`,
+          displayName: platform.displayName,
+          deviceModelFriendly: platform.deviceModelFriendly,
+          discoveryStrategy: platform.discoveryStrategy,
+          requiresPermissionFirst: platform.requiresPermissionFirst,
+          prioritizeCamera0: platform.prioritizeCamera0,
+          defaultCameraFacing: platform.defaultCameraFacing,
+          cameraOrderingStrategy: platform.cameraOrderingStrategy,
+          expectedCameraLabelPattern: platform.expectedCameraLabelPattern,
+          platformNotes: platform.platformNotes,
+          webkitIssues: platform.webkitIssues,
+        }
+      })
       .returning();
-    
-    // If conflict occurred (no result), fetch the existing platform
-    if (!result) {
-      const existing = await this.getPlatform(platform.name);
-      if (!existing) {
-        throw new Error(`Platform ${platform.name} should exist after upsert but was not found`);
-      }
-      return existing;
-    }
     
     return result;
   }
   
   async getPlatform(name: string): Promise<Platform | undefined> {
     const [platform] = await db.select().from(platforms).where(eq(platforms.name, name));
+    return platform;
+  }
+  
+  async getPlatformByComposite(
+    name: string,
+    browserName: string,
+    browserVersion: string,
+    deviceType: string,
+    deviceMake: string,
+    deviceModel: string,
+    osVersion: string
+  ): Promise<Platform | undefined> {
+    const [platform] = await db.select().from(platforms).where(
+      and(
+        eq(platforms.name, name),
+        eq(platforms.browserName, browserName),
+        eq(platforms.browserVersion, browserVersion),
+        eq(platforms.deviceType, deviceType),
+        eq(platforms.deviceMake, deviceMake),
+        eq(platforms.deviceModel, deviceModel),
+        eq(platforms.osVersion, osVersion)
+      )
+    );
     return platform;
   }
   

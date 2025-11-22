@@ -2154,19 +2154,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const device = await storage.upsertIndividualDevice(deviceData);
       
       // Create platform and device type if platform is known
+      // Platform = Browser Type + Browser Version + Device Type + Device Model + OS Version
       // This ensures platforms and device types are populated even if user doesn't visit scanner pages
       // Uses upsert with ON CONFLICT handling to safely manage concurrent authentications
       if (detectedPlatform && detectedPlatform !== 'Unknown') {
         try {
-          // Get platform metadata (camera discovery strategies) if available
-          const platformMetadata = PLATFORM_METADATA[detectedPlatform] || {
+          // Get base platform metadata (camera discovery strategies) if available
+          const baseMetadata = PLATFORM_METADATA[detectedPlatform] || {
             name: detectedPlatform,
             displayName: detectedPlatform,
           };
           
-          // Upsert platform with full camera metadata (safe for concurrent authentications)
+          // Create full platform metadata with device-specific information
+          // All required fields must have values (use "Unknown" as fallback)
+          const platformMetadata = {
+            ...baseMetadata,
+            browserName: parsedUA.browserName || 'Unknown',
+            browserVersion: parsedUA.browserVersion || 'Unknown',
+            deviceType: deviceType || 'Unknown',
+            deviceMake: parsedUA.make || 'Unknown',
+            deviceModel: parsedUA.model || 'Unknown',
+            deviceModelFriendly: parsedUA.commonName || null,
+            osVersion: parsedUA.osVersion || 'Unknown',
+          };
+          
+          // Upsert platform with full device metadata (safe for concurrent authentications)
           const platform = await storage.upsertPlatform(platformMetadata);
-          console.log(`[Auth] Platform ${platform.name} ensured with camera metadata (id: ${platform.id})`);
+          console.log(`[Auth] Platform ${platform.name} ensured with device metadata (id: ${platform.id}, browser: ${parsedUA.browserName} ${parsedUA.browserVersion}, device: ${parsedUA.model})`);
           
           // Create/update device type with preliminary fingerprint
           if (parsedUA.make && parsedUA.model) {

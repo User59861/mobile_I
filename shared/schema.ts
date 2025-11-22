@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb, unique } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -391,11 +391,21 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
 export type InsertIndividualDevice = z.infer<typeof insertIndividualDeviceSchema>;
 export type IndividualDevice = typeof individualDevices.$inferSelect;
 
-// Platforms table - tracks supported operating system platforms and their camera discovery strategies
+// Platforms table - tracks specific device platforms defined as:
+// Browser Type + Browser Version + Device Type + Device Model + OS Version
 export const platforms = pgTable("platforms", {
   id: serial("id").primaryKey(),
-  name: varchar("name", { length: 50 }).notNull().unique(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
+  name: varchar("name", { length: 50 }).notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
   displayName: varchar("display_name", { length: 100 }).notNull(), // 'Apple iOS', 'Google Android', etc.
+  
+  // Platform identification (defines unique platform combination)
+  browserName: varchar("browser_name", { length: 50 }).notNull(), // Browser name (e.g., "Safari", "Chrome", "Firefox")
+  browserVersion: varchar("browser_version", { length: 50 }).notNull(), // Browser version (e.g., "16.3", "119.0.0.0")
+  deviceType: varchar("device_type", { length: 50 }).notNull(), // Device type (e.g., "mobile", "tablet", "desktop")
+  deviceMake: varchar("device_make", { length: 100 }).notNull(), // Device manufacturer (e.g., "Apple", "Samsung")
+  deviceModel: varchar("device_model", { length: 150 }).notNull(), // Technical model (e.g., "iPhone15,3", "SM-F936U1")
+  deviceModelFriendly: varchar("device_model_friendly", { length: 150 }), // Friendly name (e.g., "iPhone 14 Pro", "Galaxy Z Fold 4")
+  osVersion: varchar("os_version", { length: 50 }).notNull(), // Operating system version (e.g., "17.1", "13")
   
   // Discovery strategy metadata
   discoveryStrategy: text("discovery_strategy"), // Description of camera enumeration approach
@@ -418,7 +428,18 @@ export const platforms = pgTable("platforms", {
   // Timestamps
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => ({
+  // Composite unique constraint on platform-defining fields
+  platformUnique: uniqueIndex("platform_unique_idx").on(
+    table.name,
+    table.browserName,
+    table.browserVersion,
+    table.deviceType,
+    table.deviceMake,
+    table.deviceModel,
+    table.osVersion
+  ),
+}));
 
 // Insert schema for platforms
 export const insertPlatformSchema = createInsertSchema(platforms).omit({
@@ -428,6 +449,7 @@ export const insertPlatformSchema = createInsertSchema(platforms).omit({
   createdAt: true,
   updatedAt: true,
 }).extend({
+  deviceModelFriendly: z.string().optional().nullable(),
   discoveryStrategy: z.string().optional().nullable(),
   defaultCameraFacing: z.string().optional().nullable(),
   cameraOrderingStrategy: z.string().optional().nullable(),
