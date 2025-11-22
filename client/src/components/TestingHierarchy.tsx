@@ -400,6 +400,131 @@ const testingData: MainTest[] = [
       },
       {
         id: "0.4",
+        name: "OS Version Detection",
+        description: "Test detection of operating system version from authentication logs",
+        influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Step 1: Fetch Logs",
+            description: "Retrieve authentication logs from server",
+            code: `GET /api/logs?lines=100`
+          },
+          {
+            type: "Step 2: Extract OS Version",
+            description: "Parse OS version from log entries",
+            code: `[Auth] Device parsed: ... Platform {platform}, OS Version {version} ...`
+          }
+        ],
+        deviceTests: [
+          {
+            id: "0.4.1",
+            name: "Android OS Version Test",
+            platformToTest: "Android",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.platform === "Android" && e.osVersion);
+              if (!logEntry || !logEntry.osVersion) {
+                return { status: "warning", message: "NOT TESTED - No Android OS version in logs" };
+              }
+              const osVersion = logEntry.osVersion;
+              if (osVersion && osVersion !== "Unknown") {
+                return { status: "pass", message: `TRUE - Android ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Android version but found: ${osVersion}` };
+              }
+            }
+          },
+          {
+            id: "0.4.2",
+            name: "iOS OS Version Test",
+            platformToTest: "iOS",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.platform === "iOS" && e.osVersion);
+              if (!logEntry || !logEntry.osVersion) {
+                return { status: "warning", message: "NOT TESTED - No iOS OS version in logs" };
+              }
+              const osVersion = logEntry.osVersion;
+              if (osVersion && osVersion !== "Unknown") {
+                return { status: "pass", message: `TRUE - iOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected iOS version but found: ${osVersion}` };
+              }
+            }
+          },
+          {
+            id: "0.4.3",
+            name: "Windows OS Version Test",
+            platformToTest: "Windows",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.platform === "Windows" && e.osVersion);
+              if (!logEntry || !logEntry.osVersion) {
+                return { status: "warning", message: "NOT TESTED - No Windows OS version in logs" };
+              }
+              const osVersion = logEntry.osVersion;
+              if (osVersion && osVersion !== "Unknown") {
+                return { status: "pass", message: `TRUE - Windows ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Windows version but found: ${osVersion}` };
+              }
+            }
+          },
+          {
+            id: "0.4.4",
+            name: "Linux OS Version Test",
+            platformToTest: "Linux",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.platform === "Linux" && e.osVersion);
+              if (!logEntry || !logEntry.osVersion) {
+                return { status: "warning", message: "NOT TESTED - No Linux OS version in logs" };
+              }
+              const osVersion = logEntry.osVersion;
+              if (osVersion && osVersion !== "Unknown") {
+                return { status: "pass", message: `TRUE - Linux ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected Linux version but found: ${osVersion}` };
+              }
+            }
+          },
+          {
+            id: "0.4.5",
+            name: "macOS OS Version Test",
+            platformToTest: "macOS",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.platform === "macOS" && e.osVersion);
+              if (!logEntry || !logEntry.osVersion) {
+                return { status: "warning", message: "NOT TESTED - No macOS OS version in logs" };
+              }
+              const osVersion = logEntry.osVersion;
+              if (osVersion && osVersion !== "Unknown") {
+                return { status: "pass", message: `TRUE - macOS ${osVersion}`, details: `OS Version: ${osVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Unknown version`, details: `Expected macOS version but found: ${osVersion}` };
+              }
+            }
+          }
+        ]
+      },
+      {
+        id: "0.5",
         name: "Browser Version Detection (Legacy)",
         description: "Verify browser name and version extracted (Chrome, Safari, Firefox, Edge) before capability collection",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -484,7 +609,7 @@ const testingData: MainTest[] = [
         }
       },
       {
-        id: "0.5",
+        id: "0.6",
         name: "Detection Drives Collection Strategy",
         description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -507,7 +632,7 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.6",
+        id: "0.7",
         name: "Detection Stored First",
         description: "Verify browserName, browserVersion, and platform populated BEFORE other data in database records",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -525,7 +650,7 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.7",
+        id: "0.8",
         name: "Diagnostic Dialog Display",
         description: "Verify diagnostic dialog shows platform and browser detection BEFORE camera access",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -1108,10 +1233,11 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                 <div className="flex items-center justify-between px-2 mb-2">
                                   <div className="text-xs font-semibold text-muted-foreground">
                                     {subTest.id === "0.2" ? "Browser Tests:" : 
-                                     subTest.id === "0.3" ? "Device Type Tests:" : 
+                                     subTest.id === "0.3" ? "Device Type Tests:" :
+                                     subTest.id === "0.4" ? "OS Version Tests:" :
                                      "Tests:"}
                                   </div>
-                                  {(subTest.id === "0.2" || subTest.id === "0.3") && (
+                                  {(subTest.id === "0.2" || subTest.id === "0.3" || subTest.id === "0.4") && (
                                     <Button
                                       size="sm"
                                       variant="default"
@@ -1159,7 +1285,10 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                           Running All Tests...
                                         </>
                                       ) : (
-                                        subTest.id === "0.2" ? "Run All Browser Tests" : "Run All Device Type Tests"
+                                        subTest.id === "0.2" ? "Run All Browser Tests" : 
+                                        subTest.id === "0.3" ? "Run All Device Type Tests" :
+                                        subTest.id === "0.4" ? "Run All OS Version Tests" :
+                                        "Run All Tests"
                                       )}
                                     </Button>
                                   )}
