@@ -47,6 +47,7 @@ interface TestResult {
 interface TestContext {
   deviceConfig: DeviceConfiguration | null;
   logs: LogResponse | null;
+  baseline: DeviceConfiguration | null;
 }
 
 interface SubTest {
@@ -1136,7 +1137,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     
     const result = subTest.testFunction({
       deviceConfig,
-      logs: logsData || null
+      logs: logsData || null,
+      baseline: baselineData?.deviceConfig || null
     });
     
     switch (result.status) {
@@ -1281,7 +1283,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                               subTest.deviceTests.forEach(deviceTest => {
                                 results[deviceTest.id] = deviceTest.testFunction({
                                   deviceConfig,
-                                  logs: logsData || null
+                                  logs: logsData || null,
+                                  baseline: baselineData?.deviceConfig || null
                                 });
                               });
                             }
@@ -1467,7 +1470,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                           subTest.deviceTests!.forEach(deviceTest => {
                                             results[deviceTest.id] = deviceTest.testFunction({
                                               deviceConfig,
-                                              logs: logsData || null
+                                              logs: logsData || null,
+                                              baseline: baselineData?.deviceConfig || null
                                             });
                                           });
                                           
@@ -1515,7 +1519,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                     setTimeout(() => {
                                       const testResult = deviceTest.testFunction({
                                         deviceConfig,
-                                        logs: logsData || null
+                                        logs: logsData || null,
+                                        baseline: baselineData?.deviceConfig || null
                                       });
                                       
                                       setDeviceTestResults(prev => ({
