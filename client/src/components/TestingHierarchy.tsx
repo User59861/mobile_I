@@ -574,91 +574,6 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.5",
-        name: "Browser Version Detection (Legacy)",
-        description: "Verify browser name and version extracted (Chrome, Safari, Firefox, Edge) before capability collection",
-        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
-        verificationSteps: [
-          {
-            type: "Client Hints API (Chrome 90+)",
-            description: "Check that User-Agent Client Hints API is used for accurate version data",
-            code: `const hints = await navigator.userAgentData?.getHighEntropyValues([\n  'platform', 'platformVersion', 'model', 'brands', 'uaFullVersion'\n]);\nconsole.log("Client Hints data:", hints);`
-          },
-          {
-            type: "Fallback Parser",
-            description: "For Firefox, Safari, older Chrome - verify parser extracts from navigator.userAgent",
-            code: `console.log(navigator.userAgent);\n// Parser should extract browser name and version from this string`
-          },
-          {
-            type: "Database Verification",
-            description: "Verify browserVersion stored separately from user agent string",
-            code: `SELECT browser_name, browser_version\nFROM tracked_device_types\nWHERE id = <device_type_id>;`
-          }
-        ],
-        testFunction: (context: TestContext) => {
-          const { deviceConfig, logs } = context;
-          
-          if (!deviceConfig) {
-            return { status: "not_run", message: "No device configuration found" };
-          }
-          
-          const validBrowsers = ["Chrome", "Safari", "Firefox", "Edge", "Opera"];
-          const dbBrowserName = deviceConfig.browserName || "Unknown";
-          const dbBrowserVersion = deviceConfig.browserVersion || "Unknown";
-          
-          if (!logs || logs.entries.length === 0) {
-            // No logs available, fallback to DB-only validation
-            if (dbBrowserName === "Unknown" || !deviceConfig.browserName) {
-              return { status: "fail", message: `Browser: ${dbBrowserName}` };
-            }
-            if (dbBrowserVersion === "Unknown" || !deviceConfig.browserVersion) {
-              return { status: "warning", message: `${dbBrowserName} (no version)` };
-            }
-            return { status: "pass", message: `${dbBrowserName} ${dbBrowserVersion} (no logs)` };
-          }
-          
-          // Find log entry with browser data
-          const logEntry = logs.entries.find(e => e.browserName);
-          if (!logEntry) {
-            // No browser data in logs - this is a FAILURE because we need log-based validation
-            return { 
-              status: "fail", 
-              message: "No browser data in logs", 
-              details: `DB shows ${dbBrowserName} ${dbBrowserVersion} but cannot validate from logs`
-            };
-          }
-          
-          // Compare log vs database
-          const logBrowserName = logEntry.browserName;
-          const logBrowserVersion = logEntry.browserVersion;
-          
-          const nameMatch = logBrowserName === dbBrowserName;
-          const versionMatch = logBrowserVersion === dbBrowserVersion;
-          
-          if (!nameMatch || !versionMatch) {
-            return {
-              status: "fail",
-              message: "Browser data mismatch",
-              details: `Log: ${logBrowserName || "?"} ${logBrowserVersion || "?"} ≠ DB: ${dbBrowserName} ${dbBrowserVersion}`
-            };
-          }
-          
-          if (dbBrowserName === "Unknown" || !deviceConfig.browserName) {
-            return { status: "fail", message: `Browser: ${dbBrowserName}` };
-          }
-          
-          if (dbBrowserVersion === "Unknown" || !deviceConfig.browserVersion) {
-            return { status: "warning", message: `${dbBrowserName} (no version)` };
-          }
-          
-          if (validBrowsers.includes(dbBrowserName)) {
-            return { status: "pass", message: `✓ Log & DB match: ${dbBrowserName} ${dbBrowserVersion}` };
-          }
-          
-          return { status: "warning", message: `${dbBrowserName} ${dbBrowserVersion}` };
-        }
-      },
-      {
         id: "0.6",
         name: "Detection Drives Collection Strategy",
         description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
@@ -1209,10 +1124,10 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                       onClick={async (e) => {
                         e.stopPropagation();
                         
-                        // Expand all relevant test sections (0.2, 0.3, 0.4, 0.5)
+                        // Expand all relevant test sections (0.2, 0.3, 0.4)
                         setOpenSubTests(prev => {
                           const next = [...prev];
-                          ["0.2", "0.3", "0.4", "0.5"].forEach(id => {
+                          ["0.2", "0.3", "0.4"].forEach(id => {
                             if (!next.includes(id)) {
                               next.push(id);
                             }
@@ -1227,9 +1142,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                             subTest.deviceTests.forEach(dt => allTestIds.push(dt.id));
                           }
                         });
-                        
-                        // Add test 0.5 manually
-                        allTestIds.push("0.5");
                         
                         // Mark all as running
                         setRunningTests(prev => {
@@ -1256,15 +1168,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                               });
                             }
                           });
-                          
-                          // Run test 0.5 (Browser Version Detection Legacy)
-                          const test05 = mainTest.subTests.find(st => st.id === "0.5");
-                          if (test05 && test05.testFunction) {
-                            results["0.5"] = test05.testFunction({
-                              deviceConfig,
-                              logs: logsData || null
-                            });
-                          }
                           
                           setDeviceTestResults(prev => ({
                             ...prev,
