@@ -1140,24 +1140,6 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.5",
-        name: "Baseline Device Selection",
-        description: "See the Device Setup section at the top to select a baseline device or detect a new device",
-        influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
-        verificationSteps: [
-          {
-            type: "Device Setup Section",
-            description: "Use the Device Setup section at the top of the page to manage baseline devices",
-            code: `Device Setup Section Features:
-• Dropdown: Select from existing baseline device configurations
-• "Detect New Device": Switch to detection mode to identify current device
-• "Save as Baseline": Save detected devices with friendly names
-• Comparison Mode: Tests 0.2-0.4 compare against selected baseline
-• Detection Mode: Tests 0.2-0.4 show detected values without comparison`
-          }
-        ]
-      },
-      {
         id: "0.6",
         name: "Detection Drives Collection Strategy",
         description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
