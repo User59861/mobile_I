@@ -20,9 +20,15 @@ import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { uploadScanImage } from "@/lib/imageUpload";
 import type { CapturedResultReceiver } from "dynamsoft-barcode-reader-bundle";
+import { DeviceDiagnosticDialog } from "@/components/DeviceDiagnosticDialog";
 
 export default function ScanIdII() {
   const { toast } = useToast();
+  
+  // Device Diagnostic Dialog state
+  const [showDiagnostic, setShowDiagnostic] = useState(false);
+  const [pendingDemo, setPendingDemo] = useState<string | null>(null);
+  
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authSuccess, setAuthSuccess] = useState(false);
@@ -1017,11 +1023,92 @@ export default function ScanIdII() {
     };
   }, [showHelloWorldDemo, toast]);
 
+  // Helper function to show diagnostic dialog before starting any demo
+  const showDiagnosticBeforeDemo = (demoName: string) => {
+    setPendingDemo(demoName);
+    setShowDiagnostic(true);
+  };
+  
+  // Handle diagnostic dialog continue - start the actual demo
+  const handleDiagnosticContinue = () => {
+    setShowDiagnostic(false);
+    
+    // Start the actual demo based on pendingDemo
+    switch (pendingDemo) {
+      case 'demo1':
+        setShowHelloWorldDemo(true);
+        setDemoError("");
+        setDemoCountdown(3);
+        setShowFlash(false);
+        break;
+      case 'demo2':
+        setShowDemo2(true);
+        setDemo2Error("");
+        break;
+      case 'demo3':
+        setShowDemo3(true);
+        setDemo3Error("");
+        break;
+      case 'demo4':
+        setShowDemo4(true);
+        setDemo4Error("");
+        break;
+      case 'demo5':
+        setShowDemo5(true);
+        setDemo5Error("");
+        break;
+      case 'demo6':
+        setShowDemo6(true);
+        setDemo6Error("");
+        break;
+      case 'demo10':
+        setShowDemo10(true);
+        setDemo10Error("");
+        break;
+      case 'demo11':
+        setShowDemo11(true);
+        setDemo11Error("");
+        break;
+      case 'demo12':
+        setShowDemo12(true);
+        setDemo12Error("");
+        break;
+      case 'demo13':
+        setShowDemo13(true);
+        setDemo13Error("");
+        break;
+      case 'demo14':
+        setShowDemo14(true);
+        setDemo14Error("");
+        break;
+      case 'demo15':
+        setShowDemo15(true);
+        setDemo15Error("");
+        break;
+      case 'demo16':
+        setShowDemo16(true);
+        setDemo16Error("");
+        break;
+      case 'demo17':
+        setShowDemo17(true);
+        setDemo17Error("");
+        break;
+    }
+    
+    setPendingDemo(null);
+  };
+
   const toggleHelloWorldDemo = () => {
-    setShowHelloWorldDemo(!showHelloWorldDemo);
-    setDemoError("");
-    setDemoCountdown(3);
-    setShowFlash(false);
+    if (showHelloWorldDemo) {
+      // If already showing, just close it
+      setShowHelloWorldDemo(false);
+      setDemoError("");
+      setDemoCountdown(3);
+      setShowFlash(false);
+    } else {
+      // If opening, show diagnostic first
+      showDiagnosticBeforeDemo('demo1');
+    }
   };
 
   // Handle Hello World Demo 2 initialization and cleanup - Dynamsoft II
@@ -1151,7 +1238,14 @@ export default function ScanIdII() {
     };
   }, [showDemo2, toast]);
 
-  const toggleDemo2 = () => { setShowDemo2(!showDemo2); setDemo2Error(""); };
+  const toggleDemo2 = () => {
+    if (showDemo2) {
+      setShowDemo2(false);
+      setDemo2Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo2');
+    }
+  };
 
   // Handle Hello World Demo 3 initialization and cleanup
   useEffect(() => {
@@ -1222,7 +1316,14 @@ export default function ScanIdII() {
     };
   }, [showDemo3, toast]);
 
-  const toggleDemo3 = () => { setShowDemo3(!showDemo3); setDemo3Error(""); };
+  const toggleDemo3 = () => {
+    if (showDemo3) {
+      setShowDemo3(false);
+      setDemo3Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo3');
+    }
+  };
 
   // Handle Hello World Demo 4 initialization and cleanup
   useEffect(() => {
@@ -1280,7 +1381,14 @@ export default function ScanIdII() {
     };
   }, [showDemo4, toast]);
 
-  const toggleDemo4 = () => { setShowDemo4(!showDemo4); setDemo4Error(""); };
+  const toggleDemo4 = () => {
+    if (showDemo4) {
+      setShowDemo4(false);
+      setDemo4Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo4');
+    }
+  };
 
   // Handle Hello World Demo 5 initialization and cleanup
   useEffect(() => {
@@ -1338,7 +1446,14 @@ export default function ScanIdII() {
     };
   }, [showDemo5, toast]);
 
-  const toggleDemo5 = () => { setShowDemo5(!showDemo5); setDemo5Error(""); };
+  const toggleDemo5 = () => {
+    if (showDemo5) {
+      setShowDemo5(false);
+      setDemo5Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo5');
+    }
+  };
 
   // Handle Hello World Demo 6 initialization and cleanup
   useEffect(() => {
@@ -1396,7 +1511,14 @@ export default function ScanIdII() {
     };
   }, [showDemo6, toast]);
 
-  const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6Error(""); };
+  const toggleDemo6 = () => {
+    if (showDemo6) {
+      setShowDemo6(false);
+      setDemo6Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo6');
+    }
+  };
 
   // Handle Hello World Demo 10 cleanup
   useEffect(() => {
@@ -4007,17 +4129,32 @@ export default function ScanIdII() {
     }
   };
 
-  const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
-
-  const toggleDemo12 = () => { 
-    setShowDemo12(!showDemo12); 
-    setDemo12Error(""); 
-    setDemo12Countdown(3);
+  const toggleDemo11 = () => {
+    if (showDemo11) {
+      setShowDemo11(false);
+      setDemo11Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo11');
+    }
   };
 
-  const toggleDemo13 = () => { 
-    setShowDemo13(!showDemo13); 
-    setDemo13Error(""); 
+  const toggleDemo12 = () => {
+    if (showDemo12) {
+      setShowDemo12(false);
+      setDemo12Error("");
+      setDemo12Countdown(3);
+    } else {
+      showDiagnosticBeforeDemo('demo12');
+    }
+  };
+
+  const toggleDemo13 = () => {
+    if (showDemo13) {
+      setShowDemo13(false);
+      setDemo13Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo13');
+    }
   };
 
   // Save Demo 13 results
@@ -4069,9 +4206,13 @@ export default function ScanIdII() {
     setShowDemo13(false);
   };
 
-  const toggleDemo14 = () => { 
-    setShowDemo14(!showDemo14); 
-    setDemo14Error(""); 
+  const toggleDemo14 = () => {
+    if (showDemo14) {
+      setShowDemo14(false);
+      setDemo14Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo14');
+    }
   };
 
   // Save Demo 14 results
@@ -4123,9 +4264,13 @@ export default function ScanIdII() {
     setShowDemo14(false);
   };
 
-  const toggleDemo15 = () => { 
-    setShowDemo15(!showDemo15); 
-    setDemo15Error(""); 
+  const toggleDemo15 = () => {
+    if (showDemo15) {
+      setShowDemo15(false);
+      setDemo15Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo15');
+    }
   };
 
   // Save Demo 15 results
@@ -4177,9 +4322,13 @@ export default function ScanIdII() {
     setShowDemo15(false);
   };
 
-  const toggleDemo16 = () => { 
-    setShowDemo16(!showDemo16); 
-    setDemo16Error(""); 
+  const toggleDemo16 = () => {
+    if (showDemo16) {
+      setShowDemo16(false);
+      setDemo16Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo16');
+    }
   };
 
   // Save Demo 16 results
@@ -4231,9 +4380,13 @@ export default function ScanIdII() {
     setShowDemo16(false);
   };
 
-  const toggleDemo17 = () => { 
-    setShowDemo17(!showDemo17); 
-    setDemo17Error(""); 
+  const toggleDemo17 = () => {
+    if (showDemo17) {
+      setShowDemo17(false);
+      setDemo17Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo17');
+    }
   };
 
   // Save Demo 17 results
@@ -4340,6 +4493,12 @@ export default function ScanIdII() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      {/* Device Diagnostic Dialog - Shows before each scan */}
+      <DeviceDiagnosticDialog 
+        open={showDiagnostic}
+        onContinue={handleDiagnosticContinue}
+      />
+      
       <header className="border-b border-border bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
