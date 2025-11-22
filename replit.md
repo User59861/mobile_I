@@ -10,6 +10,10 @@ Preferred communication style: Simple, everyday language.
 
 **Terminology**: When user says "Zebra Crossing", they mean **ZXing PDF417** (the open-source driver's license scanner at `/zxing-pdf417`), NOT the multi-format scanner at `/zebra-crossing`.
 
+## Recent Changes
+
+**2025-11-22**: Fixed dual camera ID collection and storage bug where enumeratedIds were collected but not persisted to database. Frontend now extracts both `cameraDeviceIds` (truthIds from track.getSettings().deviceId) and `cameraEnumeratedIds` (from enumerateDevices()) as separate arrays and sends them in /api/individual-device/update-capabilities payload. Backend prioritizes these direct arrays, with fallback extraction from cameraCapabilities for backward compatibility. Merging logic preserves historical IDs using Set deduplication.
+
 ## System Architecture
 
 ### Frontend Architecture
@@ -21,7 +25,7 @@ Preferred communication style: Simple, everyday language.
 **PDF417 Confirmation Workflow**: Post-scan review interface with parsed data, image, and telemetry, requiring explicit user actions.
 **Camera Configuration System**: Database-driven, storing and reusing optimal camera constraints per device and use case. It employs a dual-storage approach for sanitized device type capabilities and full individual device capabilities for fraud detection. When multiple cameras are detected on Android, the system selects the "Back" camera with the lowest number after the first word in the label (e.g., "Back Camera 0" over "Back Camera 1") for saving to cookies/localStorage; if no "Back" camera is found, defaults to the first camera.
 **Device Authentication System**: Encrypted token-based identification (AES-256-CBC + HMAC-SHA256), collects comprehensive device fingerprints, stores data in PostgreSQL, and verifies hardware changes. Device type fingerprints are based on stable platform characteristics (OS version, browser version, hardware specs, camera count) and do NOT include camera capabilities to prevent duplicates when permissions change. Individual devices retain full camera capabilities (including deviceId) for fraud detection.
-**Camera Capability Sanitization**: The `sanitizeCameraCapabilities` function strips ALL device-specific data from camera capabilities before storing them in the database. Removed fields include: deviceId, label, groupId, enumeratedId, truthId, and nested deviceIds in rawSettings/rawCapabilities. Note: Camera capabilities are stored in the database for reference but are NOT included in device type fingerprints to prevent duplicates when camera permissions change. Device types are uniquely identified by stable platform characteristics only.
+**Camera Capability Sanitization**: The `sanitizeCameraCapabilities` function strips device-specific identifiers before storing to device TYPE records. Removed fields: deviceId (truthId), label, rawSettings, rawCapabilities. **Preserved fields**: enumeratedId (needed for individual device tracking). Individual device records store FULL camera capabilities including both deviceId (truthId from track.getSettings()) and enumeratedId (from enumerateDevices()) for fraud detection and camera identification.
 **Camera Configuration Cookies**: Encrypted HTTP-only cookies (`camera_capabilities`, `optimal_constraints`) store camera data for performance, with 7-day expiration, Secure, and SameSite=Strict flags.
 **iOS Optimizations**: Features iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows, and Vision API fallback for failed PDF417 scans.
 **Device-Specific Camera Handling**: Device Type 422 uses DynamSoft Barcode Reader SDK (CaptureVisionRouter + CameraEnhancer + CameraView) to address iOS WebKit issues, while other devices use standard getUserMedia with canvas overlays and ZXing.
