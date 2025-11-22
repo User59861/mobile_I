@@ -38,7 +38,7 @@ import {
   type DeviceInfo, 
   type InsertDeviceInfo 
 } from "@shared/schema";
-import { desc, eq, sql, and } from "drizzle-orm";
+import { desc, eq, sql, and, or } from "drizzle-orm";
 
 /**
  * Startup migration: Ensure partial unique index exists for device type fingerprint
