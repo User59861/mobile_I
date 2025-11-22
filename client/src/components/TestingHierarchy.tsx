@@ -525,10 +525,11 @@ const testingData: MainTest[] = [
               // Detection mode: no baseline comparison
               if (!baseline || !baseline.platform) {
                 if (detected === "iOS") {
+                  const modelInfo = currentDevice.model || "Unknown";
                   return { 
                     status: "info", 
-                    message: `DETECTED: iOS ${currentDevice.osVersion || "Unknown"}`, 
-                    details: `Platform: iOS\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                    message: `DETECTED: iOS ${modelInfo}`, 
+                    details: `Platform: iOS\nModel: ${modelInfo}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
                   };
                 } else {
                   return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not iOS` };
@@ -576,10 +577,11 @@ const testingData: MainTest[] = [
               // Detection mode: no baseline comparison
               if (!baseline || !baseline.platform) {
                 if (detected === "Android") {
+                  const modelInfo = currentDevice.model || "Unknown";
                   return { 
                     status: "info", 
-                    message: `DETECTED: Android ${currentDevice.osVersion || "Unknown"}`, 
-                    details: `Platform: Android\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                    message: `DETECTED: Android ${modelInfo}`, 
+                    details: `Platform: Android\nModel: ${modelInfo}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
                   };
                 } else {
                   return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Android` };
@@ -627,10 +629,11 @@ const testingData: MainTest[] = [
               // Detection mode: no baseline comparison
               if (!baseline || !baseline.platform) {
                 if (detected === "Windows") {
+                  const modelInfo = currentDevice.model || "Unknown";
                   return { 
                     status: "info", 
-                    message: `DETECTED: Windows ${currentDevice.osVersion || "Unknown"}`, 
-                    details: `Platform: Windows\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                    message: `DETECTED: Windows ${modelInfo}`, 
+                    details: `Platform: Windows\nModel: ${modelInfo}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
                   };
                 } else {
                   return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Windows` };
@@ -678,10 +681,11 @@ const testingData: MainTest[] = [
               // Detection mode: no baseline comparison
               if (!baseline || !baseline.platform) {
                 if (detected === "Linux") {
+                  const modelInfo = currentDevice.model || "Unknown";
                   return { 
                     status: "info", 
-                    message: `DETECTED: Linux ${currentDevice.osVersion || "Unknown"}`, 
-                    details: `Platform: Linux\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                    message: `DETECTED: Linux ${modelInfo}`, 
+                    details: `Platform: Linux\nModel: ${modelInfo}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
                   };
                 } else {
                   return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Linux` };
@@ -729,10 +733,11 @@ const testingData: MainTest[] = [
               // Detection mode: no baseline comparison
               if (!baseline || !baseline.platform) {
                 if (detected === "macOS") {
+                  const modelInfo = currentDevice.model || "Unknown";
                   return { 
                     status: "info", 
-                    message: `DETECTED: macOS ${currentDevice.osVersion || "Unknown"}`, 
-                    details: `Platform: macOS\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                    message: `DETECTED: macOS ${modelInfo}`, 
+                    details: `Platform: macOS\nModel: ${modelInfo}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
                   };
                 } else {
                   return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not macOS` };
