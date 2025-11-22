@@ -1662,7 +1662,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Look up platform by name to get platformId
-      const platform = await storage.getPlatformByName(deviceInfo.platform);
+      const platform = await storage.getPlatform(deviceInfo.platform);
       
       if (!platform) {
         return res.status(400).json({ 
@@ -2095,7 +2095,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use parsed platform (Android, iOS, etc.) instead of raw platform string
       const detectedPlatform = (parsedUA.platform && parsedUA.platform !== 'Unknown') 
         ? parsedUA.platform 
-        : platform;
+        : 'Unknown';
       
       // Log parsed device information for testing validation (will be added to remoteLogs after device creation)
       const authLogMessage = `[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}`;
