@@ -1901,7 +1901,40 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     Click the button below to discover your current device capabilities.
                   </p>
                 </div>
-                
+            ) : (
+              <>
+                {/* Show selected baseline device details */}
+                {baselineData?.baseline && (
+                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-baseline-mode">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Smartphone className="w-4 h-4 text-green-600" />
+                      <span className="font-semibold text-green-700 dark:text-green-400">Baseline Device Selected</span>
+                    </div>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Device:</span>
+                        <span className="font-medium">{baselineData.baseline.commonName || baselineData.baseline.model}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Browser:</span>
+                        <span className="font-medium">{baselineData.baseline.browserName} {baselineData.baseline.browserVersion}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Device Type:</span>
+                        <span className="font-medium">{baselineData.baseline.platform}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
+                        <span className="font-medium">{baselineData.baseline.osVersion}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            
+            {getCurrentDeviceMode() === "detect-new" ? (
+              <>
                 {/* Discover Device Button */}
                 <Button
                   onClick={async () => {
