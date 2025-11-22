@@ -1,0 +1,685 @@
+import { useState } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Badge } from "@/components/ui/badge";
+import { ChevronDown, ChevronRight, CheckCircle } from "lucide-react";
+
+interface VerificationStep {
+  type: string;
+  description: string;
+  code?: string;
+}
+
+interface SubTest {
+  id: string;
+  name: string;
+  description: string;
+  influences: {
+    deviceConfig: boolean;
+    individualDevices: boolean;
+    deviceTypes: boolean;
+    platforms: boolean;
+  };
+  verificationSteps: VerificationStep[];
+}
+
+interface MainTest {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  subTests: SubTest[];
+}
+
+const testingData: MainTest[] = [
+  {
+    id: "rule-0",
+    name: "Rule 0: Foundation - Device Type & Browser Recognition",
+    description: "Device configuration MUST begin by correctly identifying device type and browser version before any other data collection",
+    color: "blue",
+    subTests: [
+      {
+        id: "0.1",
+        name: "Device Type Recognition",
+        description: "Verify platform identified (iOS, Android, Windows, Linux, macOS) BEFORE camera enumeration",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        verificationSteps: [
+          {
+            type: "Console Verification",
+            description: "Check browser console logs show platform detection FIRST, then camera enumeration",
+            code: `console.log("Platform detected: Android");  // Appears early\nconsole.log("Starting camera enumeration...");  // Appears after`
+          },
+          {
+            type: "Network Request Check",
+            description: "Verify /api/auth/device or device configuration payload includes platform FIRST",
+            code: `{\n  platform: "Android",\n  browserName: "Chrome",\n  browserVersion: "142.0.0.0"\n  // ... then other data\n}`
+          },
+          {
+            type: "Database Verification",
+            description: "Verify browser_name and browser_version populated in database",
+            code: `SELECT id, browser_name, browser_version, device_type_id\nFROM individual_devices\nWHERE id = <device_id>;`
+          }
+        ]
+      },
+      {
+        id: "0.2",
+        name: "Browser Version Detection",
+        description: "Verify browser name and version extracted (Chrome, Safari, Firefox, Edge) before capability collection",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        verificationSteps: [
+          {
+            type: "Client Hints API (Chrome 90+)",
+            description: "Check that User-Agent Client Hints API is used for accurate version data",
+            code: `const hints = await navigator.userAgentData?.getHighEntropyValues([\n  'platform', 'platformVersion', 'model', 'brands', 'uaFullVersion'\n]);\nconsole.log("Client Hints data:", hints);`
+          },
+          {
+            type: "Fallback Parser",
+            description: "For Firefox, Safari, older Chrome - verify parser extracts from navigator.userAgent",
+            code: `console.log(navigator.userAgent);\n// Parser should extract browser name and version from this string`
+          },
+          {
+            type: "Database Verification",
+            description: "Verify browserVersion stored separately from user agent string",
+            code: `SELECT browser_name, browser_version\nFROM tracked_device_types\nWHERE id = <device_type_id>;`
+          }
+        ]
+      },
+      {
+        id: "0.3",
+        name: "Detection Drives Collection Strategy",
+        description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        verificationSteps: [
+          {
+            type: "Console Log Verification",
+            description: "Check logs show detection-driven strategy selection",
+            code: `console.log("[Device Config] Platform: Android, Browser: Chrome 142");\nconsole.log("[Camera Config] Using Android multi-camera strategy");\nconsole.log("[Camera Config] Prioritizing Back Camera 0");`
+          },
+          {
+            type: "iOS Strategy Check",
+            description: "If iOS detected, verify iOS-specific camera requirements",
+            code: `If platform = "iOS" and browser = "Safari":\n  → Require camera permission BEFORE enumerateDevices()\n  → Use iOS camera label patterns ("Back Camera", "Front Camera")\n  → Apply WebKit-specific workarounds`
+          },
+          {
+            type: "Android Strategy Check",
+            description: "If Android detected, verify Android-specific multi-camera handling",
+            code: `If platform = "Android" and browser = "Chrome":\n  → Can enumerate cameras without permission first\n  → Handle multiple cameras (4+ common)\n  → Select "Back Camera 0" or lowest numbered rear camera`
+          }
+        ]
+      },
+      {
+        id: "0.4",
+        name: "Detection Stored First",
+        description: "Verify browserName, browserVersion, and platform populated BEFORE other data in database records",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        verificationSteps: [
+          {
+            type: "Device Type Record Check",
+            description: "Verify browser info populated first in tracked_device_types table",
+            code: `SELECT id, device_type as platform, browser_name, browser_version, make, model\nFROM tracked_device_types\nWHERE id = <device_type_id>;\n-- browser_name and device_type must NOT be NULL`
+          },
+          {
+            type: "Individual Device Link Check",
+            description: "Verify individual device properly links to device type with browser info",
+            code: `SELECT id.id, id.browser_name, id.browser_version, dt.device_type as platform\nFROM individual_devices id\nJOIN tracked_device_types dt ON id.device_type_id = dt.id\nWHERE id.id = <individual_device_id>;`
+          }
+        ]
+      },
+      {
+        id: "0.5",
+        name: "Diagnostic Dialog Display",
+        description: "Verify diagnostic dialog shows platform and browser detection BEFORE camera access",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        verificationSteps: [
+          {
+            type: "UI Flow Verification",
+            description: "Check diagnostic dialog appears before camera permission request",
+            code: `1. Navigate to /scan-id-ii\n2. Click "Start Demo" on any demo\n3. Diagnostic dialog appears IMMEDIATELY\n4. Check displayed information matches device\n5. Click "Continue to Scan"\n6. Camera access happens AFTER dialog dismissed`
+          },
+          {
+            type: "Detection Accuracy Check",
+            description: "Verify displayed platform and browser information is accurate (not spoofed)",
+            code: `Dialog should show:\n- Platform: Should match your device (e.g., "Android 16")\n- Browser: Should match your browser (e.g., "Google Chrome 142.0.0.0")\n- Versions: Should be real (not reduced UA spoofed values)`
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "rule-1",
+    name: "Rule 1: Dual Camera ID Collection",
+    description: "Individual devices MUST store camera IDs in TWO separate arrays (truthIds and enumeratedIds) with proper merging",
+    color: "green",
+    subTests: [
+      {
+        id: "1.1",
+        name: "Dual Array Collection",
+        description: "Verify cameraDeviceIds (truthIds) and cameraEnumeratedIds collected as separate arrays",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Frontend Extraction Check",
+            description: "Verify frontend extracts both arrays from different sources",
+            code: `// truthIds from track.getSettings().deviceId\nconst truthIds = tracks.map(t => t.getSettings().deviceId);\n\n// enumeratedIds from enumerateDevices()\nconst devices = await navigator.mediaDevices.enumerateDevices();\nconst enumeratedIds = devices.filter(d => d.kind === 'videoinput').map(d => d.deviceId);`
+          },
+          {
+            type: "Network Payload Check",
+            description: "Verify both arrays sent in update-capabilities request",
+            code: `POST /api/individual-device/update-capabilities\n{\n  cameraDeviceIds: ["id1", "id2", "id3", "id4"],\n  cameraEnumeratedIds: ["enum1", "enum2", "enum3", "enum4"],\n  // ... other fields\n}`
+          },
+          {
+            type: "Database Verification",
+            description: "Verify both arrays stored in separate columns with matching lengths",
+            code: `SELECT\n  id,\n  camera_device_ids,\n  camera_enumerated_ids,\n  array_length(camera_device_ids, 1) as truth_count,\n  array_length(camera_enumerated_ids, 1) as enum_count\nFROM individual_devices\nWHERE id = <device_id>;`
+          }
+        ]
+      },
+      {
+        id: "1.2",
+        name: "Backend Prioritization",
+        description: "Verify backend uses direct arrays from request (not extracted from capabilities)",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Server Log Check",
+            description: "Check backend logs show direct array usage",
+            code: `[Individual Device] Using 4 truthIds from request body\n[Individual Device] Using 4 enumeratedIds from request body`
+          },
+          {
+            type: "Code Path Verification",
+            description: "Verify backend prioritizes direct arrays over capability extraction",
+            code: `// Backend should use this path:\nconst truthIds = req.body.cameraDeviceIds || extractFromCapabilities();\nconst enumIds = req.body.cameraEnumeratedIds || extractFromCapabilities();`
+          }
+        ]
+      },
+      {
+        id: "1.3",
+        name: "Fallback Extraction",
+        description: "Verify backward compatibility - extract IDs from capabilities when direct arrays missing",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Old Request Handling",
+            description: "Test with legacy request format (no direct arrays)",
+            code: `POST /api/individual-device/update-capabilities\n{\n  cameraCapabilities: [\n    { deviceId: "id1", enumeratedId: "enum1", ... },\n    { deviceId: "id2", enumeratedId: "enum2", ... }\n  ]\n  // No cameraDeviceIds or cameraEnumeratedIds\n}`
+          },
+          {
+            type: "Extraction Verification",
+            description: "Verify backend extracts IDs from capabilities as fallback",
+            code: `// Backend extracts:\ntruthIds = capabilities.map(c => c.deviceId);\nenumIds = capabilities.map(c => c.enumeratedId);`
+          }
+        ]
+      },
+      {
+        id: "1.4",
+        name: "Historical ID Merging",
+        description: "Verify Set deduplication preserves historical camera IDs across multiple scans",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Before Update Query",
+            description: "Check current camera IDs before update",
+            code: `SELECT camera_device_ids, camera_enumerated_ids\nFROM individual_devices\nWHERE id = <device_id>;\n-- Example: ["id1", "id2"], ["enum1", "enum2"]`
+          },
+          {
+            type: "Perform Scan Update",
+            description: "Scan with new camera configuration",
+            code: `// New scan sends: ["id2", "id3"], ["enum2", "enum3"]\n// (Different camera selected or permissions changed)`
+          },
+          {
+            type: "After Update Verification",
+            description: "Verify merged arrays contain union of old and new IDs",
+            code: `SELECT camera_device_ids, camera_enumerated_ids\nFROM individual_devices\nWHERE id = <device_id>;\n-- Should be: ["id1", "id2", "id3"], ["enum1", "enum2", "enum3"]`
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "rule-2",
+    name: "Rule 2: Full Camera Capabilities Storage",
+    description: "Individual devices MUST store complete camera capabilities including device-specific identifiers (unlike Device Types)",
+    color: "gray",
+    subTests: [
+      {
+        id: "2.1",
+        name: "Full Capability Storage",
+        description: "Verify deviceId, enumeratedId, label, rawSettings, rawCapabilities stored (NO sanitization)",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Database Field Check",
+            description: "Verify all camera capability fields present in individual device record",
+            code: `SELECT\n  camera_capabilities->0->>'deviceId' as truth_id,\n  camera_capabilities->0->>'enumeratedId' as enum_id,\n  camera_capabilities->0->>'label' as label,\n  camera_capabilities->0->'rawSettings' as raw_settings,\n  camera_capabilities->0->'rawCapabilities' as raw_capabilities\nFROM individual_devices\nWHERE id = <device_id>;\n-- All fields should be present (NOT NULL)`
+          },
+          {
+            type: "Capability Count Check",
+            description: "Verify camera capabilities array has correct length",
+            code: `SELECT\n  id,\n  jsonb_array_length(camera_capabilities) as cam_count,\n  camera_capabilities\nFROM individual_devices\nWHERE id = <device_id>;`
+          }
+        ]
+      },
+      {
+        id: "2.2",
+        name: "Sanitization Contrast",
+        description: "Verify Individual Device has full data while Device Type has sanitized capabilities",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: true, platforms: false },
+        verificationSteps: [
+          {
+            type: "Individual Device Query",
+            description: "Check full capabilities stored in individual_devices table",
+            code: `SELECT camera_capabilities\nFROM individual_devices\nWHERE id = <individual_device_id>;\n-- Should contain: deviceId, label, rawSettings, rawCapabilities`
+          },
+          {
+            type: "Device Type Query",
+            description: "Check sanitized capabilities stored in tracked_device_types table",
+            code: `SELECT camera_capabilities\nFROM tracked_device_types\nWHERE id = <device_type_id>;\n-- Should NOT contain: deviceId, label, rawSettings, rawCapabilities\n-- Should preserve: enumeratedId (for linking)`
+          },
+          {
+            type: "Comparison Verification",
+            description: "Verify individual device has MORE fields than device type",
+            code: `-- Individual capabilities (FULL):\n{\n  "deviceId": "abc123",\n  "enumeratedId": "xyz789",\n  "label": "Back Camera 0",\n  "rawSettings": {...},\n  "rawCapabilities": {...}\n}\n\n-- Device Type capabilities (SANITIZED):\n{\n  "enumeratedId": "xyz789"\n  // deviceId, label, rawSettings removed\n}`
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "rule-3",
+    name: "Rule 3: Device Type Linking",
+    description: "Every individual device MUST be properly linked to a Device Type via foreign key with no orphans",
+    color: "purple",
+    subTests: [
+      {
+        id: "3.1",
+        name: "Type Linking on Creation",
+        description: "Verify deviceTypeId and deviceTypeFingerprintHash populated when device created",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: false },
+        verificationSteps: [
+          {
+            type: "Foreign Key Check",
+            description: "Verify individual device has deviceTypeId populated",
+            code: `SELECT\n  id.id as individual_id,\n  id.device_type_id,\n  id.device_type_fingerprint_hash,\n  dt.id as device_type_id,\n  dt.device_type_fingerprint_hash as type_hash\nFROM individual_devices id\nLEFT JOIN tracked_device_types dt ON id.device_type_id = dt.id\nWHERE id.id = <device_id>;\n-- device_type_id should NOT be NULL`
+          },
+          {
+            type: "Hash Match Verification",
+            description: "Verify fingerprint hashes match between tables",
+            code: `-- Individual device hash should equal Device Type hash\n-- This ensures correct linking`
+          }
+        ]
+      },
+      {
+        id: "3.2",
+        name: "No Orphaned Devices",
+        description: "Verify all individual devices have valid deviceTypeId (no orphans or broken foreign keys)",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: true, platforms: false },
+        verificationSteps: [
+          {
+            type: "Orphan Count Query",
+            description: "Check for devices missing deviceTypeId",
+            code: `SELECT COUNT(*) as orphan_count\nFROM individual_devices\nWHERE device_type_id IS NULL;\n-- Should return 0`
+          },
+          {
+            type: "Broken Foreign Key Check",
+            description: "Check for devices with invalid deviceTypeId references",
+            code: `SELECT COUNT(*) as broken_fk_count\nFROM individual_devices id\nLEFT JOIN tracked_device_types dt ON id.device_type_id = dt.id\nWHERE id.device_type_id IS NOT NULL AND dt.id IS NULL;\n-- Should return 0`
+          }
+        ]
+      },
+      {
+        id: "3.3",
+        name: "Orphan Repair Function",
+        description: "Verify Admin Panel repair function creates device types and links orphaned devices",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: true, platforms: false },
+        verificationSteps: [
+          {
+            type: "Before Repair Count",
+            description: "Count orphaned devices before repair",
+            code: `SELECT COUNT(*) FROM individual_devices WHERE device_type_id IS NULL;`
+          },
+          {
+            type: "Run Repair Function",
+            description: "Execute orphan repair via Admin Panel",
+            code: `POST /api/individual-devices/repair-orphaned\n// Button in Admin Panel Individual Devices tab`
+          },
+          {
+            type: "After Repair Verification",
+            description: "Verify all orphans linked after repair",
+            code: `SELECT COUNT(*) FROM individual_devices WHERE device_type_id IS NULL;\n-- Should be 0\n\n// Check repair response:\n{\n  "success": true,\n  "results": {\n    "deviceTypesCreated": 2,\n    "devicesLinked": 5\n  }\n}`
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "rule-4",
+    name: "Rule 4: Fraud Detection Data Requirements",
+    description: "Individual devices MUST store sufficient data for fraud detection analysis (camera fingerprints, IP tracking, risk scoring)",
+    color: "red",
+    subTests: [
+      {
+        id: "4.1",
+        name: "Camera Fingerprint Data",
+        description: "Verify historical camera IDs and full capabilities stored for fraud detection",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Historical ID Verification",
+            description: "Check camera ID arrays grow with device usage",
+            code: `SELECT\n  id,\n  device_fingerprint_hash,\n  camera_device_ids,\n  camera_enumerated_ids,\n  camera_capabilities,\n  scan_count\nFROM individual_devices\nWHERE scan_count > 1;\n-- Camera ID arrays should preserve history`
+          },
+          {
+            type: "Anomaly Detection Check",
+            description: "Verify system can detect camera hardware changes",
+            code: `// If camera IDs suddenly change completely:\n// Old: ["id1", "id2", "id3", "id4"]\n// New: ["id5", "id6", "id7", "id8"]\n// Should trigger fraud detection flag`
+          }
+        ]
+      },
+      {
+        id: "4.2",
+        name: "IP Address Tracking",
+        description: "Verify currentIpAddress and ipAddressesSeen array track all locations",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "IP History Query",
+            description: "Check IP address tracking across multiple scans",
+            code: `SELECT\n  id,\n  current_ip_address,\n  ip_addresses_seen,\n  ip_city,\n  ip_region,\n  ip_country,\n  scan_count\nFROM individual_devices\nWHERE array_length(ip_addresses_seen, 1) > 1;`
+          },
+          {
+            type: "Deduplication Verification",
+            description: "Verify no duplicate IPs in history array",
+            code: `-- ipAddressesSeen should use Set deduplication\n-- Same IP scanned multiple times should only appear once in array`
+          }
+        ]
+      },
+      {
+        id: "4.3",
+        name: "Risk Scoring",
+        description: "Verify riskScore calculated, isFlagged set, and flagReason populated for suspicious behavior",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Flagged Devices Query",
+            description: "Check devices flagged for review",
+            code: `SELECT\n  id,\n  device_fingerprint_hash,\n  risk_score,\n  is_flagged,\n  flag_reason,\n  scan_count\nFROM individual_devices\nWHERE is_flagged = true\nORDER BY risk_score DESC;`
+          },
+          {
+            type: "Risk Score Range Check",
+            description: "Verify risk scores within valid range (0-100)",
+            code: `SELECT MIN(risk_score), MAX(risk_score), AVG(risk_score)\nFROM individual_devices\nWHERE risk_score IS NOT NULL;`
+          },
+          {
+            type: "Admin Panel Review",
+            description: "Verify flagged devices visible in Fraud Detection tab",
+            code: `// Navigate to Admin Panel → Fraud Detection tab\n// Flagged devices should appear with risk scores and reasons`
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: "rule-5",
+    name: "Rule 5: Device Authentication & Token Management",
+    description: "Individual devices MUST have secure encrypted tokens (AES-256-CBC + HMAC) for device recognition across sessions",
+    color: "yellow",
+    subTests: [
+      {
+        id: "5.1",
+        name: "Token Generation",
+        description: "Verify AES-256-CBC encrypted token created and stored in HTTP-only cookie on first visit",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Cookie Verification",
+            description: "Check device token cookie in browser DevTools",
+            code: `// Browser DevTools → Application → Cookies\n// Look for device token cookie:\n// - HttpOnly: true\n// - Secure: true\n// - SameSite: Strict\n// - Contains encrypted token`
+          },
+          {
+            type: "Database Token Check",
+            description: "Verify token stored in individual_devices table",
+            code: `SELECT\n  id,\n  device_fingerprint_hash,\n  current_token,\n  token_created_at,\n  first_seen\nFROM individual_devices\nWHERE id = <device_id>;\n-- current_token should be populated (encrypted string)`
+          },
+          {
+            type: "Encryption Verification",
+            description: "Verify token uses AES-256-CBC + HMAC-SHA256",
+            code: `// Server-side: Token should be encrypted with:\n// - Algorithm: AES-256-CBC\n// - HMAC: SHA-256 signature\n// - Key: From SESSION_SECRET environment variable`
+          }
+        ]
+      },
+      {
+        id: "5.2",
+        name: "Token Reuse",
+        description: "Verify existing device retrieved on return visit (no duplicate created)",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Before Return Visit",
+            description: "Record device state before return",
+            code: `SELECT id, scan_count, last_seen\nFROM individual_devices\nWHERE device_fingerprint_hash = '<hash>';`
+          },
+          {
+            type: "Return Visit Action",
+            description: "Perform scan on same device after clearing cache (but keep cookies)",
+            code: `// Keep cookies intact, clear other browser data\n// Initiate new scan`
+          },
+          {
+            type: "After Return Verification",
+            description: "Verify same device record updated (not duplicated)",
+            code: `SELECT id, scan_count, last_seen\nFROM individual_devices\nWHERE device_fingerprint_hash = '<hash>';\n-- Same id, scan_count +1, last_seen updated`
+          }
+        ]
+      },
+      {
+        id: "5.3",
+        name: "Token Validation Failure",
+        description: "Verify corrupted tokens handled gracefully with new token generation",
+        influences: { deviceConfig: true, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Corrupt Token Test",
+            description: "Manually corrupt token cookie value",
+            code: `// Browser DevTools → Application → Cookies\n// Edit device token cookie to invalid value\n// Example: Change last few characters`
+          },
+          {
+            type: "Graceful Handling Check",
+            description: "Verify system doesn't crash on invalid token",
+            code: `// Initiate scan with corrupted token\n// Should:\n// 1. Detect validation failure\n// 2. Generate new token\n// 3. Continue normally (may create new device if fingerprint doesn't match)`
+          },
+          {
+            type: "Server Log Verification",
+            description: "Check server logs show token validation error handling",
+            code: `[Device Auth] Token decryption error: ...\n[Device Auth] Generating new device token\n[Device Auth] New device token created`
+          }
+        ]
+      }
+    ]
+  }
+];
+
+interface TestingHierarchyProps {
+  className?: string;
+}
+
+export function TestingHierarchy({ className }: TestingHierarchyProps) {
+  const [openMainTests, setOpenMainTests] = useState<string[]>(["rule-0"]);
+  const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
+  const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
+
+  const toggleMainTest = (id: string) => {
+    setOpenMainTests(prev =>
+      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSubTest = (id: string) => {
+    setOpenSubTests(prev =>
+      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
+    );
+  };
+
+  const toggleVerification = (id: string) => {
+    setOpenVerifications(prev =>
+      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
+    );
+  };
+
+  const getColorClass = (color: string) => {
+    switch (color) {
+      case "blue": return "bg-blue-500/10 border-blue-500/30";
+      case "green": return "bg-green-500/10 border-green-500/30";
+      case "purple": return "bg-purple-500/10 border-purple-500/30";
+      case "red": return "bg-red-500/10 border-red-500/30";
+      case "yellow": return "bg-yellow-500/10 border-yellow-500/30";
+      default: return "bg-gray-500/10 border-gray-500/30";
+    }
+  };
+
+  return (
+    <div className={className}>
+      <div className="space-y-3">
+        {testingData.map((mainTest) => (
+          <Collapsible
+            key={mainTest.id}
+            open={openMainTests.includes(mainTest.id)}
+            onOpenChange={() => toggleMainTest(mainTest.id)}
+          >
+            <div className={`rounded-lg border-2 ${getColorClass(mainTest.color)} overflow-hidden`}>
+              <CollapsibleTrigger className="w-full" data-testid={`main-test-${mainTest.id}`}>
+                <div className="flex items-center justify-between p-4 hover-elevate cursor-pointer">
+                  <div className="flex items-center gap-3 text-left">
+                    {openMainTests.includes(mainTest.id) ? (
+                      <ChevronDown className="w-5 h-5 flex-shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-5 h-5 flex-shrink-0" />
+                    )}
+                    <div>
+                      <h3 className="font-semibold text-lg">{mainTest.name}</h3>
+                      <p className="text-sm text-muted-foreground mt-1">{mainTest.description}</p>
+                    </div>
+                  </div>
+                  <Badge variant="secondary">{mainTest.subTests.length} tests</Badge>
+                </div>
+              </CollapsibleTrigger>
+              
+              <CollapsibleContent>
+                <div className="p-4 pt-0 space-y-2">
+                  {mainTest.subTests.map((subTest, subIdx) => (
+                    <Collapsible
+                      key={subTest.id}
+                      open={openSubTests.includes(subTest.id)}
+                      onOpenChange={() => toggleSubTest(subTest.id)}
+                    >
+                      <div className="rounded-lg border bg-card">
+                        <CollapsibleTrigger className="w-full" data-testid={`sub-test-${subTest.id}`}>
+                          <div className="flex items-center justify-between p-3 hover-elevate cursor-pointer">
+                            <div className="flex items-center gap-3 text-left flex-1">
+                              {openSubTests.includes(subTest.id) ? (
+                                <ChevronDown className="w-4 h-4 flex-shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4 flex-shrink-0" />
+                              )}
+                              <Badge variant="outline" className="font-mono text-xs">{subTest.id}</Badge>
+                              <div className="flex-1">
+                                <div className="font-semibold text-sm">{subTest.name}</div>
+                                <div className="text-xs text-muted-foreground mt-1">{subTest.description}</div>
+                              </div>
+                            </div>
+                            <div className="flex gap-1 ml-2">
+                              {subTest.influences.deviceConfig && (
+                                <div className="w-2 h-2 rounded-full bg-blue-500" title="Device Config" />
+                              )}
+                              {subTest.influences.individualDevices && (
+                                <div className="w-2 h-2 rounded-full bg-green-500" title="Individual Devices" />
+                              )}
+                              {subTest.influences.deviceTypes && (
+                                <div className="w-2 h-2 rounded-full bg-purple-500" title="Device Types" />
+                              )}
+                              {subTest.influences.platforms && (
+                                <div className="w-2 h-2 rounded-full bg-orange-500" title="Platforms" />
+                              )}
+                            </div>
+                          </div>
+                        </CollapsibleTrigger>
+                        
+                        <CollapsibleContent>
+                          <div className="px-3 pb-3 space-y-2">
+                            {subTest.verificationSteps.map((step, stepIdx) => {
+                              const verificationId = `${subTest.id}-${stepIdx}`;
+                              return (
+                                <Collapsible
+                                  key={verificationId}
+                                  open={openVerifications.includes(verificationId)}
+                                  onOpenChange={() => toggleVerification(verificationId)}
+                                >
+                                  <div className="rounded border bg-muted/30">
+                                    <CollapsibleTrigger className="w-full" data-testid={`verification-${verificationId}`}>
+                                      <div className="flex items-center gap-2 p-2 hover-elevate cursor-pointer text-left">
+                                        {openVerifications.includes(verificationId) ? (
+                                          <ChevronDown className="w-3 h-3 flex-shrink-0" />
+                                        ) : (
+                                          <ChevronRight className="w-3 h-3 flex-shrink-0" />
+                                        )}
+                                        <Badge variant="secondary" className="text-xs">{step.type}</Badge>
+                                        <span className="text-xs text-muted-foreground flex-1">{step.description}</span>
+                                      </div>
+                                    </CollapsibleTrigger>
+                                    
+                                    <CollapsibleContent>
+                                      {step.code && (
+                                        <div className="px-2 pb-2">
+                                          <pre className="text-xs bg-black/5 dark:bg-white/5 p-2 rounded overflow-x-auto">
+                                            {step.code}
+                                          </pre>
+                                        </div>
+                                      )}
+                                    </CollapsibleContent>
+                                  </div>
+                                </Collapsible>
+                              );
+                            })}
+                          </div>
+                        </CollapsibleContent>
+                      </div>
+                    </Collapsible>
+                  ))}
+                </div>
+              </CollapsibleContent>
+            </div>
+          </Collapsible>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 mt-6">
+        <div className="rounded-lg border p-4">
+          <h3 className="font-semibold mb-2 text-sm">Influence Indicators</h3>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-blue-500" />
+              <span>Device Configuration</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-green-500" />
+              <span>Individual Devices</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-purple-500" />
+              <span>Device Types</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-orange-500" />
+              <span>Platforms</span>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-lg border p-4">
+          <h3 className="font-semibold mb-2 text-sm">Testing Hierarchy</h3>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <div>Level 1: Main Rules (6 rules)</div>
+            <div>Level 2: Sub Tests (23 tests)</div>
+            <div>Level 3: Verification Steps (60+ methods)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
