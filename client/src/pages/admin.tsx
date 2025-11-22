@@ -3154,44 +3154,93 @@ export default function Admin() {
                 )}
 
                 {/* Camera Configurations */}
-                {selectedIndividualDevice.cameraDeviceIds && selectedIndividualDevice.cameraDeviceIds.length > 0 ? (
-                  <div>
-                    <h3 className="font-semibold mb-3">
-                      Camera Unique Identifiers
-                      <Badge variant="outline" className="ml-2">{selectedIndividualDevice.cameraDeviceIds.length} physical {selectedIndividualDevice.cameraDeviceIds.length === 1 ? 'camera' : 'cameras'}</Badge>
-                    </h3>
-                    <p className="text-xs text-muted-foreground mb-3">
-                      Stable device IDs that uniquely identify this device's physical cameras
-                    </p>
-                    <div className="space-y-3">
-                      {selectedIndividualDevice.cameraDeviceIds.map((deviceId: string, idx: number) => (
-                        <Card key={idx}>
-                          <CardHeader className="pb-3">
-                            <CardTitle className="text-sm flex items-center gap-2">
-                              <Camera className="w-4 h-4" />
-                              Camera {idx + 1}
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent className="space-y-2 text-sm">
-                            <div className="flex items-start justify-between py-1">
-                              <span className="text-muted-foreground">Device ID:</span>
-                              <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs">
-                                {deviceId || <span className="text-muted-foreground italic">Not available</span>}
-                              </code>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                {(() => {
+                  // Combine camera data from multiple sources
+                  const cameraCapabilities = selectedIndividualDevice.cameraCapabilities as any[] || [];
+                  const truthIds = selectedIndividualDevice.cameraDeviceIds || [];
+                  const enumeratedIds = selectedIndividualDevice.cameraEnumeratedIds || [];
+                  
+                  // Determine the number of cameras from the maximum length
+                  const cameraCount = Math.max(
+                    cameraCapabilities.length,
+                    truthIds.length,
+                    enumeratedIds.length
+                  );
+                  
+                  if (cameraCount === 0) {
+                    return (
+                      <div>
+                        <h3 className="font-semibold mb-3">Camera Unique Identifiers</h3>
+                        <p className="text-sm text-muted-foreground italic">
+                          No camera identifiers captured yet for this device
+                        </p>
+                      </div>
+                    );
+                  }
+                  
+                  return (
+                    <div>
+                      <h3 className="font-semibold mb-3">
+                        Camera Unique Identifiers
+                        <Badge variant="outline" className="ml-2">{cameraCount} physical {cameraCount === 1 ? 'camera' : 'cameras'}</Badge>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mb-3">
+                        All device IDs and labels that uniquely identify this device's physical cameras
+                      </p>
+                      <div className="space-y-3">
+                        {Array.from({ length: cameraCount }).map((_, idx) => {
+                          const capabilities = cameraCapabilities[idx] || {};
+                          const truthId = truthIds[idx] || capabilities.deviceId;
+                          const enumeratedId = enumeratedIds[idx] || capabilities.enumeratedId;
+                          const label = capabilities.label;
+                          
+                          return (
+                            <Card key={idx} data-testid={`card-camera-${idx}`}>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="text-sm flex items-center gap-2">
+                                  <Camera className="w-4 h-4" />
+                                  Camera {idx + 1}
+                                  {label && <Badge variant="secondary" className="ml-2 text-xs">{label}</Badge>}
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent className="space-y-2 text-sm">
+                                {label && (
+                                  <div className="flex items-start justify-between py-1 border-b">
+                                    <span className="text-muted-foreground">Label:</span>
+                                    <span className="text-xs font-medium max-w-xs text-right">
+                                      {label}
+                                    </span>
+                                  </div>
+                                )}
+                                {truthId && (
+                                  <div className="flex items-start justify-between py-1 border-b">
+                                    <span className="text-muted-foreground">Truth ID:</span>
+                                    <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-truth-id-${idx}`}>
+                                      {truthId}
+                                    </code>
+                                  </div>
+                                )}
+                                {enumeratedId && (
+                                  <div className="flex items-start justify-between py-1 border-b">
+                                    <span className="text-muted-foreground">Enumerated ID:</span>
+                                    <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-enumerated-id-${idx}`}>
+                                      {enumeratedId}
+                                    </code>
+                                  </div>
+                                )}
+                                {!truthId && !enumeratedId && !label && (
+                                  <div className="py-1 text-muted-foreground italic text-xs">
+                                    No identifier data available for this camera
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div>
-                    <h3 className="font-semibold mb-3">Camera Unique Identifiers</h3>
-                    <p className="text-sm text-muted-foreground italic">
-                      No camera identifiers captured yet for this device
-                    </p>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Camera Capabilities (from device type) */}
                 {selectedIndividualDevice.cameraCapabilities && (
