@@ -640,8 +640,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fall back to frontend platform only if parser couldn't determine it
       const detectedPlatform = (parsedUA.platform && parsedUA.platform !== 'Unknown') 
         ? parsedUA.platform 
-        : deviceData.platform;
+        : (deviceData.platform || 'Unknown');
       
+      // Skip device type creation if platform is unknown
+      if (!detectedPlatform || detectedPlatform === 'Unknown') {
+        return res.status(400).json({ 
+          error: "Could not determine device platform. Please ensure device information is provided correctly." 
+        });
+      }
+      
+      // Ensure platform exists before creating device type
+      let platform = await storage.getPlatform(detectedPlatform);
+      if (!platform) {
+        console.log(`[Platform] Creating new platform: ${detectedPlatform}`);
+        platform = await storage.createPlatform({
+          name: detectedPlatform,
+          displayName: detectedPlatform, // Use same as name for now
+        });
+      }
+
       // Upsert into tracked_device_types table with fingerprint
       // Camera capabilities and optimal constraints are sanitized (no deviceId)
       const trackedDevice = await storage.upsertDeviceType({
@@ -667,9 +684,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Log structured telemetry for linkage success monitoring
       console.log(`[Device Type Linking] Device type ${trackedDevice.id} created/updated, ${linkedCount} individual device(s) linked (fingerprint: ${deviceTypeFingerprintHash.substring(0, 8)}...)`);
       
+      // Increment platform device type count
+      await storage.incrementPlatformDeviceTypeCount(detectedPlatform);
+      
       // ANDROID COMPREHENSIVE DATA: Auto-populate device_configurations table
       // This stores the definitive ground truth configuration for this specific device combination
-      if (parsedUA.make && parsedUA.model && parsedUA.browserVersion && parsedUA.osVersion && detectedPlatform) {
+      if (parsedUA.make && parsedUA.model && parsedUA.browserVersion && parsedUA.osVersion && detectedPlatform && platform) {
         try {
           const deviceConfig = await storage.upsertDeviceConfiguration({
             make: parsedUA.make as string,
@@ -679,6 +699,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             browserVersion: parsedUA.browserVersion as string,
             osVersion: parsedUA.osVersion as string,
             browserName: parsedUA.browserName || undefined,
+            platformId: platform.id, // Link to platform record
             optimalConstraints: sanitizedOptimalConstraints,
             needsManualReview: parsedUA.needsManualReview || false,
           });
