@@ -1105,7 +1105,65 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                             {/* Render device tests if they exist */}
                             {subTest.deviceTests && subTest.deviceTests.length > 0 && (
                               <div className="mt-4 space-y-2">
-                                <div className="text-xs font-semibold text-muted-foreground px-2">Device Type Tests:</div>
+                                <div className="flex items-center justify-between px-2 mb-2">
+                                  <div className="text-xs font-semibold text-muted-foreground">
+                                    {subTest.id === "0.2" ? "Browser Tests:" : 
+                                     subTest.id === "0.3" ? "Device Type Tests:" : 
+                                     "Tests:"}
+                                  </div>
+                                  {(subTest.id === "0.2" || subTest.id === "0.3") && (
+                                    <Button
+                                      size="sm"
+                                      variant="default"
+                                      onClick={async () => {
+                                        // Mark all tests as running
+                                        const allTestIds = subTest.deviceTests!.map(t => t.id);
+                                        setRunningTests(prev => {
+                                          const next = new Set(prev);
+                                          allTestIds.forEach(id => next.add(id));
+                                          return next;
+                                        });
+                                        
+                                        // Refetch logs
+                                        await refetchLogs();
+                                        
+                                        // Run all tests
+                                        setTimeout(() => {
+                                          const results: Record<string, TestResult> = {};
+                                          subTest.deviceTests!.forEach(deviceTest => {
+                                            results[deviceTest.id] = deviceTest.testFunction({
+                                              deviceConfig,
+                                              logs: logsData || null
+                                            });
+                                          });
+                                          
+                                          setDeviceTestResults(prev => ({
+                                            ...prev,
+                                            ...results
+                                          }));
+                                          
+                                          setRunningTests(prev => {
+                                            const next = new Set(prev);
+                                            allTestIds.forEach(id => next.delete(id));
+                                            return next;
+                                          });
+                                        }, 300);
+                                      }}
+                                      disabled={Array.from(runningTests).some(id => id.startsWith(subTest.id + "."))}
+                                      data-testid={`button-run-all-${subTest.id}-tests`}
+                                      className="h-7 text-xs"
+                                    >
+                                      {Array.from(runningTests).some(id => id.startsWith(subTest.id + ".")) ? (
+                                        <>
+                                          <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                          Running All Tests...
+                                        </>
+                                      ) : (
+                                        subTest.id === "0.2" ? "Run All Browser Tests" : "Run All Device Type Tests"
+                                      )}
+                                    </Button>
+                                  )}
+                                </div>
                                 {subTest.deviceTests.map((deviceTest) => {
                                   const isRunning = runningTests.has(deviceTest.id);
                                   const result = deviceTestResults[deviceTest.id];
