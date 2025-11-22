@@ -2358,9 +2358,11 @@ export default function Admin() {
           <TabsContent value="platforms" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Supported Platforms ({platforms.length})</CardTitle>
+                <CardTitle>Supported Platforms ({
+                  platforms.reduce((sum, p) => sum + ((p as any).actualOsVersions?.length || 1), 0)
+                } unique platform-OS combinations)</CardTitle>
                 <CardDescription>
-                  Camera discovery strategies and platform-specific configurations
+                  Each OS version shown as a unique component
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -2378,7 +2380,7 @@ export default function Admin() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Platform</TableHead>
-                          <TableHead>OS Versions</TableHead>
+                          <TableHead>OS Version</TableHead>
                           <TableHead>Discovery Strategy</TableHead>
                           <TableHead>Camera Ordering</TableHead>
                           <TableHead>Device Types</TableHead>
@@ -2387,282 +2389,546 @@ export default function Admin() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {platforms.map((platform) => (
-                          <TableRow key={platform.id} data-testid={`platform-row-${platform.name}`}>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                {getDeviceIcon(platform.name)}
-                                <div>
-                                  <div className="font-semibold">{platform.displayName}</div>
-                                  <code className="text-xs text-muted-foreground">{platform.name}</code>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              {(platform as any).actualOsVersions && (platform as any).actualOsVersions.length > 0 ? (
-                                <div className="flex flex-wrap gap-1">
-                                  {(platform as any).actualOsVersions.slice(0, 3).map((version: string, idx: number) => (
-                                    <Badge key={idx} variant="outline" className="font-mono text-xs">
-                                      {version}
-                                    </Badge>
-                                  ))}
-                                  {(platform as any).actualOsVersions.length > 3 && (
-                                    <Badge variant="secondary" className="text-xs">
-                                      +{(platform as any).actualOsVersions.length - 3} more
-                                    </Badge>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-muted-foreground text-xs">No versions tracked yet</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="max-w-md">
-                              <div className="space-y-2">
-                                {platform.requiresPermissionFirst && (
-                                  <Badge variant="outline" className="text-xs">
-                                    Permission First
-                                  </Badge>
-                                )}
-                                {platform.prioritizeCamera0 && (
-                                  <Badge variant="outline" className="text-xs">
-                                    Prioritize Camera 0
-                                  </Badge>
-                                )}
-                                <p className="text-sm text-muted-foreground">
-                                  {platform.discoveryStrategy?.substring(0, 80)}
-                                  {platform.discoveryStrategy && platform.discoveryStrategy.length > 80 ? '...' : ''}
-                                </p>
-                              </div>
-                            </TableCell>
-                            <TableCell className="max-w-xs">
-                              <p className="text-sm text-muted-foreground">
-                                {platform.cameraOrderingStrategy?.substring(0, 60)}
-                                {platform.cameraOrderingStrategy && platform.cameraOrderingStrategy.length > 60 ? '...' : ''}
-                              </p>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {platform.deviceTypeCount}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {platform.totalScans}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-2">
-                                <Dialog>
-                                  <DialogTrigger asChild>
-                                    <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
-                                      <Eye className="w-4 h-4 mr-1" />
-                                      View Details
-                                    </Button>
-                                  </DialogTrigger>
-                                <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
-                                  <DialogHeader>
-                                    <DialogTitle className="flex items-center gap-2">
-                                      {getDeviceIcon(platform.name)}
-                                      {platform.displayName} Platform Details
-                                    </DialogTitle>
-                                    <DialogDescription>
-                                      Camera discovery strategy and platform-specific configurations
-                                    </DialogDescription>
-                                  </DialogHeader>
-                                  
-                                  <div className="space-y-6">
-                                    {/* Platform Overview */}
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <Card>
-                                        <CardHeader className="pb-2">
-                                          <CardDescription>Device Types</CardDescription>
-                                          <CardTitle className="text-3xl">{platform.deviceTypeCount}</CardTitle>
-                                        </CardHeader>
-                                      </Card>
-                                      <Card>
-                                        <CardHeader className="pb-2">
-                                          <CardDescription>Total Scans</CardDescription>
-                                          <CardTitle className="text-3xl">{platform.totalScans}</CardTitle>
-                                        </CardHeader>
-                                      </Card>
-                                    </div>
-
-                                    {/* OS Version Coverage */}
+                        {platforms.flatMap((platform) => {
+                          const osVersions = (platform as any).actualOsVersions || [];
+                          
+                          if (osVersions.length === 0) {
+                            // No OS versions tracked yet - show a single row for the platform
+                            return [(
+                              <TableRow key={`${platform.id}-no-version`} data-testid={`platform-row-${platform.name}`}>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    {getDeviceIcon(platform.name)}
                                     <div>
-                                      <h3 className="font-semibold mb-3">Operating System Versions</h3>
-                                      <div className="bg-muted p-4 rounded-lg">
-                                        <div className="space-y-3">
-                                          {/* Actual tracked versions */}
-                                          {(platform as any).actualOsVersions && (platform as any).actualOsVersions.length > 0 ? (
-                                            <div>
-                                              <span className="text-sm font-medium">Actual Tracked Versions ({(platform as any).actualOsVersions.length}):</span>
-                                              <div className="flex flex-wrap gap-1 mt-2">
-                                                {(platform as any).actualOsVersions.map((version: string, idx: number) => (
-                                                  <Badge key={idx} variant="outline" className="font-mono text-xs">
-                                                    {version}
-                                                  </Badge>
-                                                ))}
-                                              </div>
-                                            </div>
-                                          ) : (
-                                            <div>
-                                              <span className="text-sm font-medium">Actual Tracked Versions:</span>
-                                              <p className="text-sm text-muted-foreground mt-1">No specific versions tracked yet</p>
-                                            </div>
-                                          )}
-                                          
-                                          {/* Supported range */}
-                                          {platform.osVersions && (
-                                            <div className="pt-3 border-t">
-                                              <span className="text-sm font-medium">Supported Range:</span>
-                                              <p className="text-sm mt-1">{platform.osVersions}</p>
-                                              <div className="grid grid-cols-2 gap-3 mt-2">
-                                                {platform.minOsVersion && (
-                                                  <div>
-                                                    <span className="text-xs text-muted-foreground">Minimum:</span>
-                                                    <Badge variant="secondary" className="ml-2">
-                                                      {platform.minOsVersion}+
-                                                    </Badge>
-                                                  </div>
-                                                )}
-                                                {platform.maxOsVersion && (
-                                                  <div>
-                                                    <span className="text-xs text-muted-foreground">Maximum:</span>
-                                                    <Badge variant="secondary" className="ml-2">
-                                                      {platform.maxOsVersion}
-                                                    </Badge>
-                                                  </div>
-                                                )}
-                                              </div>
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* Discovery Strategy */}
-                                    <div>
-                                      <h3 className="font-semibold mb-3 flex items-center gap-2">
-                                        <Camera className="w-4 h-4" />
-                                        Discovery Strategy
-                                      </h3>
-                                      <div className="space-y-3">
-                                        <div className="flex gap-2">
-                                          {platform.requiresPermissionFirst && (
-                                            <Badge variant="outline">
-                                              Permission Required First
-                                            </Badge>
-                                          )}
-                                          {platform.prioritizeCamera0 && (
-                                            <Badge variant="outline">
-                                              Prioritize Camera 0
-                                            </Badge>
-                                          )}
-                                          {platform.defaultCameraFacing && (
-                                            <Badge variant="secondary">
-                                              Default: {platform.defaultCameraFacing}
-                                            </Badge>
-                                          )}
-                                        </div>
-                                        <div className="bg-muted p-4 rounded-lg">
-                                          <p className="text-sm">{platform.discoveryStrategy}</p>
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* Camera Ordering */}
-                                    {platform.cameraOrderingStrategy && (
-                                      <div>
-                                        <h3 className="font-semibold mb-3">Camera Ordering Strategy</h3>
-                                        <div className="bg-muted p-4 rounded-lg">
-                                          <p className="text-sm">{platform.cameraOrderingStrategy}</p>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* Expected Patterns */}
-                                    {platform.expectedCameraLabelPattern && (
-                                      <div>
-                                        <h3 className="font-semibold mb-3">Expected Camera Labels</h3>
-                                        <div className="bg-muted p-4 rounded-lg">
-                                          <code className="text-sm">{platform.expectedCameraLabelPattern}</code>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* Platform Notes */}
-                                    {platform.platformNotes && (
-                                      <div>
-                                        <h3 className="font-semibold mb-3">Platform Notes</h3>
-                                        <div className="bg-muted p-4 rounded-lg">
-                                          <p className="text-sm">{platform.platformNotes}</p>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* WebKit Issues */}
-                                    {platform.webkitIssues && (
-                                      <div>
-                                        <h3 className="font-semibold mb-3 flex items-center gap-2">
-                                          <AlertTriangle className="w-4 h-4 text-yellow-500" />
-                                          WebKit-Specific Issues
-                                        </h3>
-                                        <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-900 p-4 rounded-lg">
-                                          <p className="text-sm">{platform.webkitIssues}</p>
-                                        </div>
-                                      </div>
-                                    )}
-
-                                    {/* Metadata */}
-                                    <div>
-                                      <h3 className="font-semibold mb-3">Metadata</h3>
-                                      <div className="grid grid-cols-2 gap-3 text-sm">
-                                        <div>
-                                          <div className="text-muted-foreground">Created</div>
-                                          <div>{new Date(platform.createdAt).toLocaleDateString()}</div>
-                                        </div>
-                                        <div>
-                                          <div className="text-muted-foreground">Last Updated</div>
-                                          <div>{new Date(platform.updatedAt).toLocaleDateString()}</div>
-                                        </div>
-                                      </div>
+                                      <div className="font-semibold">{platform.displayName}</div>
+                                      <code className="text-xs text-muted-foreground">{platform.name}</code>
                                     </div>
                                   </div>
-                                </DialogContent>
-                              </Dialog>
-                              
-                              <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
-                              
-                              <Button 
-                                size="sm" 
-                                variant="destructive" 
-                                data-testid={`button-delete-platform-${platform.id}`}
-                                onClick={async () => {
-                                  if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
-                                    try {
-                                      await apiRequest('DELETE', `/api/platforms/${platform.id}`);
-                                      toast({
-                                        title: "Platform deleted",
-                                        description: `${platform.displayName} has been deleted successfully`,
-                                      });
-                                      queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
-                                    } catch (error) {
-                                      toast({
-                                        title: "Error",
-                                        description: "Failed to delete platform",
-                                        variant: "destructive",
-                                      });
-                                    }
-                                  }
-                                }}
-                              >
-                                <Trash2 className="w-4 h-4 mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                                </TableCell>
+                                <TableCell>
+                                  <span className="text-muted-foreground text-xs">No versions tracked yet</span>
+                                </TableCell>
+                                <TableCell className="max-w-md">
+                                  <div className="space-y-2">
+                                    {platform.requiresPermissionFirst && (
+                                      <Badge variant="outline" className="text-xs">
+                                        Permission First
+                                      </Badge>
+                                    )}
+                                    {platform.prioritizeCamera0 && (
+                                      <Badge variant="outline" className="text-xs">
+                                        Prioritize Camera 0
+                                      </Badge>
+                                    )}
+                                    <p className="text-sm text-muted-foreground">
+                                      {platform.discoveryStrategy?.substring(0, 80)}
+                                      {platform.discoveryStrategy && platform.discoveryStrategy.length > 80 ? '...' : ''}
+                                    </p>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="max-w-xs">
+                                  <p className="text-sm text-muted-foreground">
+                                    {platform.cameraOrderingStrategy?.substring(0, 60)}
+                                    {platform.cameraOrderingStrategy && platform.cameraOrderingStrategy.length > 60 ? '...' : ''}
+                                  </p>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="secondary">
+                                    {platform.deviceTypeCount}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="secondary">
+                                    {platform.totalScans}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex gap-2">
+                                    <Dialog>
+                                      <DialogTrigger asChild>
+                                        <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}`}>
+                                          <Eye className="w-4 h-4 mr-1" />
+                                          View Details
+                                        </Button>
+                                      </DialogTrigger>
+                                      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                                        <DialogHeader>
+                                          <DialogTitle className="flex items-center gap-2">
+                                            {getDeviceIcon(platform.name)}
+                                            {platform.displayName} Platform Details
+                                          </DialogTitle>
+                                          <DialogDescription>
+                                            Camera discovery strategy and platform-specific configurations
+                                          </DialogDescription>
+                                        </DialogHeader>
+                                        
+                                        <div className="space-y-6">
+                                          {/* Platform Overview */}
+                                          <div className="grid grid-cols-2 gap-4">
+                                            <Card>
+                                              <CardHeader className="pb-2">
+                                                <CardDescription>Device Types</CardDescription>
+                                                <CardTitle className="text-3xl">{platform.deviceTypeCount}</CardTitle>
+                                              </CardHeader>
+                                            </Card>
+                                            <Card>
+                                              <CardHeader className="pb-2">
+                                                <CardDescription>Total Scans</CardDescription>
+                                                <CardTitle className="text-3xl">{platform.totalScans}</CardTitle>
+                                              </CardHeader>
+                                            </Card>
+                                          </div>
+
+                                          {/* OS Version Coverage */}
+                                          <div>
+                                            <h3 className="font-semibold mb-3">Operating System Versions</h3>
+                                            <div className="bg-muted p-4 rounded-lg">
+                                              <div className="space-y-3">
+                                                {/* Actual tracked versions */}
+                                                {(platform as any).actualOsVersions && (platform as any).actualOsVersions.length > 0 ? (
+                                                  <div>
+                                                    <span className="text-sm font-medium">Actual Tracked Versions ({(platform as any).actualOsVersions.length}):</span>
+                                                    <div className="flex flex-wrap gap-1 mt-2">
+                                                      {(platform as any).actualOsVersions.map((version: string, idx: number) => (
+                                                        <Badge key={idx} variant="outline" className="font-mono text-xs">
+                                                          {version}
+                                                        </Badge>
+                                                      ))}
+                                                    </div>
+                                                  </div>
+                                                ) : (
+                                                  <div>
+                                                    <span className="text-sm font-medium">Actual Tracked Versions:</span>
+                                                    <p className="text-sm text-muted-foreground mt-1">No specific versions tracked yet</p>
+                                                  </div>
+                                                )}
+                                                
+                                                {/* Supported range */}
+                                                {platform.osVersions && (
+                                                  <div className="pt-3 border-t">
+                                                    <span className="text-sm font-medium">Supported Range:</span>
+                                                    <p className="text-sm mt-1">{platform.osVersions}</p>
+                                                    <div className="grid grid-cols-2 gap-3 mt-2">
+                                                      {platform.minOsVersion && (
+                                                        <div>
+                                                          <span className="text-xs text-muted-foreground">Minimum:</span>
+                                                          <Badge variant="secondary" className="ml-2">
+                                                            {platform.minOsVersion}+
+                                                          </Badge>
+                                                        </div>
+                                                      )}
+                                                      {platform.maxOsVersion && (
+                                                        <div>
+                                                          <span className="text-xs text-muted-foreground">Maximum:</span>
+                                                          <Badge variant="secondary" className="ml-2">
+                                                            {platform.maxOsVersion}
+                                                          </Badge>
+                                                        </div>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          {/* Discovery Strategy */}
+                                          <div>
+                                            <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                              <Camera className="w-4 h-4" />
+                                              Discovery Strategy
+                                            </h3>
+                                            <div className="space-y-3">
+                                              <div className="flex gap-2">
+                                                {platform.requiresPermissionFirst && (
+                                                  <Badge variant="outline">
+                                                    Permission Required First
+                                                  </Badge>
+                                                )}
+                                                {platform.prioritizeCamera0 && (
+                                                  <Badge variant="outline">
+                                                    Prioritize Camera 0
+                                                  </Badge>
+                                                )}
+                                                {platform.defaultCameraFacing && (
+                                                  <Badge variant="secondary">
+                                                    Default: {platform.defaultCameraFacing}
+                                                  </Badge>
+                                                )}
+                                              </div>
+                                              <div className="bg-muted p-4 rounded-lg">
+                                                <p className="text-sm">{platform.discoveryStrategy}</p>
+                                              </div>
+                                            </div>
+                                          </div>
+
+                                          {/* Camera Ordering */}
+                                          {platform.cameraOrderingStrategy && (
+                                            <div>
+                                              <h3 className="font-semibold mb-3">Camera Ordering Strategy</h3>
+                                              <div className="bg-muted p-4 rounded-lg">
+                                                <p className="text-sm">{platform.cameraOrderingStrategy}</p>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Expected Patterns */}
+                                          {platform.expectedCameraLabelPattern && (
+                                            <div>
+                                              <h3 className="font-semibold mb-3">Expected Camera Labels</h3>
+                                              <div className="bg-muted p-4 rounded-lg">
+                                                <code className="text-sm">{platform.expectedCameraLabelPattern}</code>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Platform Notes */}
+                                          {platform.platformNotes && (
+                                            <div>
+                                              <h3 className="font-semibold mb-3">Platform Notes</h3>
+                                              <div className="bg-muted p-4 rounded-lg">
+                                                <p className="text-sm">{platform.platformNotes}</p>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* WebKit Issues */}
+                                          {platform.webkitIssues && (
+                                            <div>
+                                              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                                <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                                                WebKit-Specific Issues
+                                              </h3>
+                                              <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-900 p-4 rounded-lg">
+                                                <p className="text-sm">{platform.webkitIssues}</p>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Metadata */}
+                                          <div>
+                                            <h3 className="font-semibold mb-3">Metadata</h3>
+                                            <div className="grid grid-cols-2 gap-3 text-sm">
+                                              <div>
+                                                <div className="text-muted-foreground">Created</div>
+                                                <div>{new Date(platform.createdAt).toLocaleDateString()}</div>
+                                              </div>
+                                              <div>
+                                                <div className="text-muted-foreground">Last Updated</div>
+                                                <div>{new Date(platform.updatedAt).toLocaleDateString()}</div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </DialogContent>
+                                    </Dialog>
+                                    
+                                    <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
+                                    
+                                    <Button 
+                                      size="sm" 
+                                      variant="destructive" 
+                                      data-testid={`button-delete-platform-${platform.id}`}
+                                      onClick={async () => {
+                                        if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
+                                          try {
+                                            await apiRequest('DELETE', `/api/platforms/${platform.id}`);
+                                            toast({
+                                              title: "Platform deleted",
+                                              description: `${platform.displayName} has been deleted successfully`,
+                                            });
+                                            queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+                                          } catch (error) {
+                                            toast({
+                                              title: "Error",
+                                              description: "Failed to delete platform",
+                                              variant: "destructive",
+                                            });
+                                          }
+                                        }
+                                      }}
+                                    >
+                                      <Trash2 className="w-4 h-4 mr-1" />
+                                      Delete
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )];
+                          }
+                          
+                          // Create a separate row for each OS version
+                          return osVersions.map((osVersion: string, idx: number) => (
+                            <TableRow key={`${platform.id}-${osVersion}`} data-testid={`platform-row-${platform.name}-${osVersion}`}>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  {getDeviceIcon(platform.name)}
+                                  <div>
+                                    <div className="font-semibold">{platform.displayName}</div>
+                                    <code className="text-xs text-muted-foreground">{platform.name}</code>
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="font-mono text-xs">
+                                  {osVersion}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="max-w-md">
+                                <div className="space-y-2">
+                                  {platform.requiresPermissionFirst && (
+                                    <Badge variant="outline" className="text-xs">
+                                      Permission First
+                                    </Badge>
+                                  )}
+                                  {platform.prioritizeCamera0 && (
+                                    <Badge variant="outline" className="text-xs">
+                                      Prioritize Camera 0
+                                    </Badge>
+                                  )}
+                                  <p className="text-sm text-muted-foreground">
+                                    {platform.discoveryStrategy?.substring(0, 80)}
+                                    {platform.discoveryStrategy && platform.discoveryStrategy.length > 80 ? '...' : ''}
+                                  </p>
+                                </div>
+                              </TableCell>
+                              <TableCell className="max-w-xs">
+                                <p className="text-sm text-muted-foreground">
+                                  {platform.cameraOrderingStrategy?.substring(0, 60)}
+                                  {platform.cameraOrderingStrategy && platform.cameraOrderingStrategy.length > 60 ? '...' : ''}
+                                </p>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="secondary">
+                                  {platform.deviceTypeCount}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="secondary">
+                                  {platform.totalScans}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-2">
+                                  <Dialog>
+                                    <DialogTrigger asChild>
+                                      <Button size="sm" variant="outline" data-testid={`button-view-platform-${platform.name}-${osVersion}`}>
+                                        <Eye className="w-4 h-4 mr-1" />
+                                        View Details
+                                      </Button>
+                                    </DialogTrigger>
+                                    <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                                      <DialogHeader>
+                                        <DialogTitle className="flex items-center gap-2">
+                                          {getDeviceIcon(platform.name)}
+                                          {platform.displayName} {osVersion} Platform Details
+                                        </DialogTitle>
+                                        <DialogDescription>
+                                          Camera discovery strategy and platform-specific configurations
+                                        </DialogDescription>
+                                      </DialogHeader>
+                                      
+                                      <div className="space-y-6">
+                                        {/* Platform Overview */}
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <Card>
+                                            <CardHeader className="pb-2">
+                                              <CardDescription>Device Types</CardDescription>
+                                              <CardTitle className="text-3xl">{platform.deviceTypeCount}</CardTitle>
+                                            </CardHeader>
+                                          </Card>
+                                          <Card>
+                                            <CardHeader className="pb-2">
+                                              <CardDescription>Total Scans</CardDescription>
+                                              <CardTitle className="text-3xl">{platform.totalScans}</CardTitle>
+                                            </CardHeader>
+                                          </Card>
+                                        </div>
+
+                                        {/* OS Version Coverage */}
+                                        <div>
+                                          <h3 className="font-semibold mb-3">Operating System Versions</h3>
+                                          <div className="bg-muted p-4 rounded-lg">
+                                            <div className="space-y-3">
+                                              {/* Current version being viewed */}
+                                              <div>
+                                                <span className="text-sm font-medium">Current Version:</span>
+                                                <Badge variant="default" className="ml-2 font-mono">
+                                                  {osVersion}
+                                                </Badge>
+                                              </div>
+                                              
+                                              {/* All tracked versions */}
+                                              {osVersions.length > 1 && (
+                                                <div className="pt-3 border-t">
+                                                  <span className="text-sm font-medium">All Tracked Versions ({osVersions.length}):</span>
+                                                  <div className="flex flex-wrap gap-1 mt-2">
+                                                    {osVersions.map((version: string, idx: number) => (
+                                                      <Badge 
+                                                        key={idx} 
+                                                        variant={version === osVersion ? "default" : "outline"} 
+                                                        className="font-mono text-xs"
+                                                      >
+                                                        {version}
+                                                      </Badge>
+                                                    ))}
+                                                  </div>
+                                                </div>
+                                              )}
+                                              
+                                              {/* Supported range */}
+                                              {platform.osVersions && (
+                                                <div className="pt-3 border-t">
+                                                  <span className="text-sm font-medium">Supported Range:</span>
+                                                  <p className="text-sm mt-1">{platform.osVersions}</p>
+                                                  <div className="grid grid-cols-2 gap-3 mt-2">
+                                                    {platform.minOsVersion && (
+                                                      <div>
+                                                        <span className="text-xs text-muted-foreground">Minimum:</span>
+                                                        <Badge variant="secondary" className="ml-2">
+                                                          {platform.minOsVersion}+
+                                                        </Badge>
+                                                      </div>
+                                                    )}
+                                                    {platform.maxOsVersion && (
+                                                      <div>
+                                                        <span className="text-xs text-muted-foreground">Maximum:</span>
+                                                        <Badge variant="secondary" className="ml-2">
+                                                          {platform.maxOsVersion}
+                                                        </Badge>
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* Discovery Strategy */}
+                                        <div>
+                                          <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                            <Camera className="w-4 h-4" />
+                                            Discovery Strategy
+                                          </h3>
+                                          <div className="space-y-3">
+                                            <div className="flex gap-2">
+                                              {platform.requiresPermissionFirst && (
+                                                <Badge variant="outline">
+                                                  Permission Required First
+                                                </Badge>
+                                              )}
+                                              {platform.prioritizeCamera0 && (
+                                                <Badge variant="outline">
+                                                  Prioritize Camera 0
+                                                </Badge>
+                                              )}
+                                              {platform.defaultCameraFacing && (
+                                                <Badge variant="secondary">
+                                                  Default: {platform.defaultCameraFacing}
+                                                </Badge>
+                                              )}
+                                            </div>
+                                            <div className="bg-muted p-4 rounded-lg">
+                                              <p className="text-sm">{platform.discoveryStrategy}</p>
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* Camera Ordering */}
+                                        {platform.cameraOrderingStrategy && (
+                                          <div>
+                                            <h3 className="font-semibold mb-3">Camera Ordering Strategy</h3>
+                                            <div className="bg-muted p-4 rounded-lg">
+                                              <p className="text-sm">{platform.cameraOrderingStrategy}</p>
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {/* Expected Patterns */}
+                                        {platform.expectedCameraLabelPattern && (
+                                          <div>
+                                            <h3 className="font-semibold mb-3">Expected Camera Labels</h3>
+                                            <div className="bg-muted p-4 rounded-lg">
+                                              <code className="text-sm">{platform.expectedCameraLabelPattern}</code>
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {/* Platform Notes */}
+                                        {platform.platformNotes && (
+                                          <div>
+                                            <h3 className="font-semibold mb-3">Platform Notes</h3>
+                                            <div className="bg-muted p-4 rounded-lg">
+                                              <p className="text-sm">{platform.platformNotes}</p>
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {/* WebKit Issues */}
+                                        {platform.webkitIssues && (
+                                          <div>
+                                            <h3 className="font-semibold mb-3 flex items-center gap-2">
+                                              <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                                              WebKit-Specific Issues
+                                            </h3>
+                                            <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-900 p-4 rounded-lg">
+                                              <p className="text-sm">{platform.webkitIssues}</p>
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {/* Metadata */}
+                                        <div>
+                                          <h3 className="font-semibold mb-3">Metadata</h3>
+                                          <div className="grid grid-cols-2 gap-3 text-sm">
+                                            <div>
+                                              <div className="text-muted-foreground">Created</div>
+                                              <div>{new Date(platform.createdAt).toLocaleDateString()}</div>
+                                            </div>
+                                            <div>
+                                              <div className="text-muted-foreground">Last Updated</div>
+                                              <div>{new Date(platform.updatedAt).toLocaleDateString()}</div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </DialogContent>
+                                  </Dialog>
+                                  
+                                  <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
+                                  
+                                  <Button 
+                                    size="sm" 
+                                    variant="destructive" 
+                                    data-testid={`button-delete-platform-${platform.id}`}
+                                    onClick={async () => {
+                                      if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
+                                        try {
+                                          await apiRequest('DELETE', `/api/platforms/${platform.id}`);
+                                          toast({
+                                            title: "Platform deleted",
+                                            description: `${platform.displayName} has been deleted successfully`,
+                                          });
+                                          queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+                                        } catch (error) {
+                                          toast({
+                                            title: "Error",
+                                            description: "Failed to delete platform",
+                                            variant: "destructive",
+                                          });
+                                        }
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="w-4 h-4 mr-1" />
+                                    Delete
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ));
+                        })}
                       </TableBody>
                     </Table>
                   </div>
