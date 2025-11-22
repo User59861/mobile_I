@@ -1126,9 +1126,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           name: "iOS",
           displayName: "Apple iOS",
-          osVersions: "iOS 15.0 and later",
-          minOsVersion: "15.0",
-          maxOsVersion: null,
           discoveryStrategy: "getUserMedia() BEFORE enumerateDevices() to get proper camera labels. iOS Safari requires camera permission before device enumeration.",
           requiresPermissionFirst: true,
           prioritizeCamera0: false,
@@ -1141,9 +1138,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           name: "Android",
           displayName: "Google Android",
-          osVersions: "Android 11.0 and later",
-          minOsVersion: "11.0",
-          maxOsVersion: null,
           discoveryStrategy: "Standard enumerateDevices() works reliably. Reorder camera list to prioritize 'Camera 0' (main rear camera).",
           requiresPermissionFirst: false,
           prioritizeCamera0: true,
@@ -1156,9 +1150,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           name: "Windows",
           displayName: "Microsoft Windows",
-          osVersions: "Windows 10 and later",
-          minOsVersion: "10",
-          maxOsVersion: null,
           discoveryStrategy: "Standard enumerateDevices() provides detailed camera labels. Usually includes manufacturer names.",
           requiresPermissionFirst: false,
           prioritizeCamera0: false,
@@ -1171,9 +1162,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           name: "macOS",
           displayName: "Apple macOS",
-          osVersions: "macOS 11.0 (Big Sur) and later",
-          minOsVersion: "11.0",
-          maxOsVersion: null,
           discoveryStrategy: "Standard enumerateDevices() works reliably. Safari and Chrome both provide good camera access.",
           requiresPermissionFirst: false,
           prioritizeCamera0: false,
@@ -1186,9 +1174,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         {
           name: "Linux",
           displayName: "Linux",
-          osVersions: "All modern distributions",
-          minOsVersion: null,
-          maxOsVersion: null,
           discoveryStrategy: "Standard enumerateDevices() provides camera access. Device labels vary by distribution.",
           requiresPermissionFirst: false,
           prioritizeCamera0: false,
