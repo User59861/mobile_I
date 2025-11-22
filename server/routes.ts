@@ -1912,6 +1912,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const device = await storage.upsertIndividualDevice(deviceData);
       
+      // Save authentication log to database for persistent test validation
+      try {
+        await storage.saveAuthenticationLog({
+          individualDeviceId: device.id,
+          browserName: parsedUA.browserName || null,
+          browserVersion: parsedUA.browserVersion || null,
+          platform: detectedPlatform || null,
+          model: parsedUA.model || null,
+          make: parsedUA.make || null,
+          osVersion: parsedUA.osVersion || null,
+          ipAddress: currentIp || null,
+          userAgent: userAgent || null,
+          isNewDevice: isNewDevice,
+          rawLogMessage: authLogMessage,
+        });
+        console.log(`[Auth] Saved authentication log to database for device ${device.id}`);
+      } catch (logError) {
+        console.error("[Auth] Failed to save authentication log:", logError);
+        // Don't fail the request if log saving fails
+      }
+      
       // Add parsed device information to remote logs for test validation
       remoteLogs.push({
         timestamp: new Date().toISOString(),
@@ -2407,21 +2428,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(recentLogs);
       }
       
-      // Otherwise, parse device logs from remoteLogs array (now contains auth logs)
+      // Fetch authentication logs from database instead of in-memory array
       const limit = req.query.lines ? parseInt(req.query.lines as string) : 500;
-      const recentLogs = remoteLogs.slice(-Math.min(limit, remoteLogs.length));
+      const authLogs = await storage.getRecentAuthenticationLogs(limit);
       
-      // Convert remote logs to log content string for parsing
-      const logContent = recentLogs.map(log => log.message).join('\n');
+      // Convert database logs to the format expected by frontend
+      const deviceEntries = authLogs.map(log => ({
+        timestamp: log.timestamp.toISOString(),
+        browserName: log.browserName || null,
+        browserVersion: log.browserVersion || null,
+        platform: log.platform || null,
+        model: log.model || null,
+        make: log.make || null,
+        osVersion: log.osVersion || null,
+        rawLogLine: log.rawLogMessage || '',
+        deviceId: log.individualDeviceId,
+      }));
       
-      // Parse device events from logs
-      const deviceEntries = parseDeviceLogs(logContent);
+      // Create log content string for compatibility
+      const logContent = authLogs.map(log => log.rawLogMessage).join('\n');
       
       res.json({
         logs: logContent,
         entries: deviceEntries,
-        totalLines: remoteLogs.length,
-        returnedLines: recentLogs.length
+        totalLines: authLogs.length,
+        returnedLines: authLogs.length
       });
     } catch (error) {
       console.error("Error reading logs:", error);

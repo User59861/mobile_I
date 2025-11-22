@@ -58,6 +58,14 @@ interface SubTest {
   };
   verificationSteps: VerificationStep[];
   testFunction?: (context: TestContext) => TestResult;
+  deviceTests?: DeviceTest[];
+}
+
+interface DeviceTest {
+  id: string;
+  name: string;
+  platformToTest: string;
+  testFunction: (context: TestContext) => TestResult;
 }
 
 interface MainTest {
@@ -71,64 +79,179 @@ interface MainTest {
 const testingData: MainTest[] = [
   {
     id: "rule-0",
-    name: "Device Configuration - Log Inspection",
-    description: "Inspect server logs to view detected device browser information from authentication events",
+    name: "Rule 0: Foundation - Device Configuration",
+    description: "Device configuration data collection from authentication logs",
     color: "blue",
     subTests: [
       {
         id: "0.1",
-        name: "Browser Detection from Logs",
-        description: "Poll device browser type and browser version from authentication logs",
+        name: "Device Type Recognition",
+        description: "Test detection of different device platforms from authentication logs",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
             type: "Step 1: Fetch Logs",
-            description: "Retrieve recent authentication logs from server",
+            description: "Retrieve authentication logs from server",
             code: `GET /api/logs?lines=100`
           },
           {
-            type: "Step 2: Parse Authentication Events",
-            description: "Extract browser data from authentication log entries",
-            code: `[Auth] Device parsed: Browser {name} {version}, Platform {platform}, Model {model}`
+            type: "Step 2: Extract Platform",
+            description: "Parse platform information from log entries",
+            code: `[Auth] Device parsed: ... Platform {platform} ...`
           },
           {
-            type: "Step 3: Display Results",
-            description: "Show detected browser type and version",
-            code: `Browser Type: Chrome\nBrowser Version: 142.0.0.0`
+            type: "Step 3: Test Results",
+            description: "Compare detected platform against each device type test",
+            code: `iOS: TRUE/FALSE/NOT TESTED\nAndroid: TRUE/FALSE/NOT TESTED\nWindows: TRUE/FALSE/NOT TESTED\nLinux: TRUE/FALSE/NOT TESTED\nmacOS: TRUE/FALSE/NOT TESTED\nOther: TRUE/FALSE/NOT TESTED`
           }
         ],
-        testFunction: (context: TestContext) => {
-          const { logs } = context;
-          
-          // Step 1: Check if logs are available
-          if (!logs || logs.entries.length === 0) {
-            return { 
-              status: "warning", 
-              message: "No authentication logs found",
-              details: "To generate logs:\n1. Navigate to any scan page\n2. The device will authenticate automatically\n3. Return here and run the test again"
-            };
+        deviceTests: [
+          {
+            id: "0.1.1",
+            name: "iOS Device Type Test",
+            platformToTest: "iOS",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              if (detected === "iOS") {
+                return { status: "pass", message: "TRUE - iOS detected", details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected iOS but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.1.2",
+            name: "Android Device Type Test",
+            platformToTest: "Android",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              if (detected === "Android") {
+                return { status: "pass", message: "TRUE - Android detected", details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Android but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.1.3",
+            name: "Windows Device Type Test",
+            platformToTest: "Windows",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              if (detected === "Windows") {
+                return { status: "pass", message: "TRUE - Windows detected", details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Windows but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.1.4",
+            name: "Linux Device Type Test",
+            platformToTest: "Linux",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              if (detected === "Linux") {
+                return { status: "pass", message: "TRUE - Linux detected", details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Linux but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.1.5",
+            name: "macOS Device Type Test",
+            platformToTest: "macOS",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              if (detected === "macOS") {
+                return { status: "pass", message: "TRUE - macOS detected", details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected macOS but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.1.6",
+            name: "Other Device Type Test",
+            platformToTest: "Other",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              
+              const logEntry = logs.entries.find(e => e.platform);
+              if (!logEntry || !logEntry.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in logs" };
+              }
+              
+              const detected = logEntry.platform;
+              const knownPlatforms = ["iOS", "Android", "Windows", "Linux", "macOS"];
+              if (!knownPlatforms.includes(detected)) {
+                return { status: "pass", message: `TRUE - Other detected (${detected})`, details: `Log: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Other/Unknown but found ${detected}` };
+              }
+            }
           }
-          
-          // Step 2: Find log entry with browser data
-          const logEntry = logs.entries.find(e => e.browserName);
-          if (!logEntry) {
-            return { 
-              status: "warning", 
-              message: `Found ${logs.entries.length} log entries, but none contain browser data`,
-              details: "Logs exist but don't contain browser detection information"
-            };
-          }
-          
-          // Step 3: Display the detected browser information
-          const browserType = logEntry.browserName || "Not detected";
-          const browserVersion = logEntry.browserVersion || "Not detected";
-          
-          return { 
-            status: "pass", 
-            message: `Device Browser Type: ${browserType}`,
-            details: `Browser Version: ${browserVersion}\n\nTimestamp: ${logEntry.timestamp}\n\nRaw Log Entry:\n${logEntry.rawLogLine}`
-          };
-        }
+        ]
       },
       {
         id: "0.2",
@@ -831,6 +954,61 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                 </Collapsible>
                               );
                             })}
+                            
+                            {/* Render device tests if they exist */}
+                            {subTest.deviceTests && subTest.deviceTests.length > 0 && (
+                              <div className="mt-4 space-y-2">
+                                <div className="text-xs font-semibold text-muted-foreground px-2">Device Type Tests:</div>
+                                {subTest.deviceTests.map((deviceTest) => {
+                                  const result = isLoading ? { status: "loading" as TestStatus, message: "Loading..." } : deviceTest.testFunction({
+                                    deviceConfig,
+                                    logs: logsData || null
+                                  });
+                                  
+                                  return (
+                                    <div key={deviceTest.id} className="rounded border bg-muted/50 p-3" data-testid={`device-test-${deviceTest.id}`}>
+                                      <div className="flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2 flex-1">
+                                          <Badge variant="outline" className="font-mono text-xs">{deviceTest.id}</Badge>
+                                          <span className="text-sm font-medium">{deviceTest.name}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          {result.status === "pass" && (
+                                            <>
+                                              <CheckCircle className="w-4 h-4 text-green-600" />
+                                              <span className="text-xs text-green-600 font-bold">{result.message}</span>
+                                            </>
+                                          )}
+                                          {result.status === "fail" && (
+                                            <>
+                                              <XCircle className="w-4 h-4 text-red-600" />
+                                              <span className="text-xs text-red-600 font-bold">{result.message}</span>
+                                            </>
+                                          )}
+                                          {result.status === "warning" && (
+                                            <>
+                                              <AlertCircle className="w-4 h-4 text-yellow-600" />
+                                              <span className="text-xs text-yellow-600 font-bold">{result.message}</span>
+                                            </>
+                                          )}
+                                          {result.status === "loading" && (
+                                            <>
+                                              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                                              <span className="text-xs text-muted-foreground">Testing...</span>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                      {result.details && (
+                                        <div className="mt-2 text-xs text-muted-foreground pl-2 border-l-2 border-muted">
+                                          {result.details}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         </CollapsibleContent>
                       </div>

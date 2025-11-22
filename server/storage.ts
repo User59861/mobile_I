@@ -8,6 +8,7 @@ import {
   testCases,
   testRuns,
   testResults,
+  authenticationLogs,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -24,6 +25,8 @@ import {
   type InsertTestRun,
   type TestResult,
   type InsertTestResult,
+  type AuthenticationLog,
+  type InsertAuthenticationLog,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -125,6 +128,10 @@ export interface IStorage {
   createTestResult(testResult: InsertTestResult): Promise<TestResult>;
   getTestResultsByRun(testRunId: number): Promise<TestResult[]>;
   updateTestResult(id: number, updates: Partial<InsertTestResult>): Promise<TestResult | undefined>;
+  
+  // Authentication logs
+  saveAuthenticationLog(log: InsertAuthenticationLog): Promise<AuthenticationLog>;
+  getRecentAuthenticationLogs(limit: number): Promise<AuthenticationLog[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -715,6 +722,19 @@ export class DbStorage implements IStorage {
       .where(eq(testResults.id, id))
       .returning();
     return result;
+  }
+  
+  // Authentication logs operations
+  async saveAuthenticationLog(log: InsertAuthenticationLog): Promise<AuthenticationLog> {
+    const [savedLog] = await db.insert(authenticationLogs).values(log).returning();
+    return savedLog;
+  }
+  
+  async getRecentAuthenticationLogs(limit: number): Promise<AuthenticationLog[]> {
+    return db.select()
+      .from(authenticationLogs)
+      .orderBy(desc(authenticationLogs.timestamp))
+      .limit(limit);
   }
 }
 

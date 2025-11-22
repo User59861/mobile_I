@@ -518,6 +518,31 @@ export const insertDeviceConfigurationSchema = createInsertSchema(deviceConfigur
 export type InsertDeviceConfiguration = z.infer<typeof insertDeviceConfigurationSchema>;
 export type DeviceConfiguration = typeof deviceConfigurations.$inferSelect;
 
+// Authentication logs table - stores all device authentication events
+export const authenticationLogs = pgTable("authentication_logs", {
+  id: serial("id").primaryKey(),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  individualDeviceId: integer("individual_device_id"), // FK to individual_devices
+  browserName: varchar("browser_name"),
+  browserVersion: varchar("browser_version"),
+  platform: varchar("platform"),
+  model: varchar("model"),
+  make: varchar("make"),
+  osVersion: varchar("os_version"),
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  isNewDevice: boolean("is_new_device").default(false),
+  rawLogMessage: text("raw_log_message"), // Full authentication log message
+});
+
+export const insertAuthenticationLogSchema = createInsertSchema(authenticationLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type InsertAuthenticationLog = z.infer<typeof insertAuthenticationLogSchema>;
+export type AuthenticationLog = typeof authenticationLogs.$inferSelect;
+
 // Test Cases table - stores individual test procedures from INDIVIDUAL_DEVICE_TESTING_RULES.md
 export const testCases = pgTable("test_cases", {
   id: serial("id").primaryKey(),
