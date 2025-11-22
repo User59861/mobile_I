@@ -1,12 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, ChevronRight, CheckCircle } from "lucide-react";
+import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { DeviceConfiguration } from "@shared/schema";
 
 interface VerificationStep {
   type: string;
   description: string;
   code?: string;
+}
+
+type TestStatus = "pass" | "fail" | "warning" | "loading" | "not_run";
+
+interface TestResult {
+  status: TestStatus;
+  message: string;
 }
 
 interface SubTest {
@@ -20,6 +29,7 @@ interface SubTest {
     platforms: boolean;
   };
   verificationSteps: VerificationStep[];
+  testFunction?: (deviceConfig: DeviceConfiguration | null) => TestResult;
 }
 
 interface MainTest {
@@ -58,7 +68,23 @@ const testingData: MainTest[] = [
             description: "Verify browser_name and browser_version populated in database",
             code: `SELECT id, browser_name, browser_version, device_type_id\nFROM individual_devices\nWHERE id = <device_id>;`
           }
-        ]
+        ],
+        testFunction: (deviceConfig) => {
+          if (!deviceConfig) {
+            return { status: "not_run", message: "No device configuration found" };
+          }
+          
+          const validPlatforms = ["iOS", "Android", "Windows", "Linux", "macOS", "ChromeOS"];
+          if (!deviceConfig.platform || deviceConfig.platform === "Unknown" || deviceConfig.platform === "Other") {
+            return { status: "fail", message: `Platform: ${deviceConfig.platform || "NULL"}` };
+          }
+          
+          if (validPlatforms.includes(deviceConfig.platform)) {
+            return { status: "pass", message: `Platform: ${deviceConfig.platform}` };
+          }
+          
+          return { status: "warning", message: `Unknown platform: ${deviceConfig.platform}` };
+        }
       },
       {
         id: "0.2",
@@ -81,7 +107,30 @@ const testingData: MainTest[] = [
             description: "Verify browserVersion stored separately from user agent string",
             code: `SELECT browser_name, browser_version\nFROM tracked_device_types\nWHERE id = <device_type_id>;`
           }
-        ]
+        ],
+        testFunction: (deviceConfig) => {
+          if (!deviceConfig) {
+            return { status: "not_run", message: "No device configuration found" };
+          }
+          
+          const validBrowsers = ["Chrome", "Safari", "Firefox", "Edge", "Opera"];
+          const browserName = deviceConfig.browserName || "Unknown";
+          const browserVersion = deviceConfig.browserVersion || "Unknown";
+          
+          if (browserName === "Unknown" || !deviceConfig.browserName) {
+            return { status: "fail", message: `Browser: ${browserName}` };
+          }
+          
+          if (browserVersion === "Unknown" || !deviceConfig.browserVersion) {
+            return { status: "warning", message: `${browserName} (no version)` };
+          }
+          
+          if (validBrowsers.includes(browserName)) {
+            return { status: "pass", message: `${browserName} ${browserVersion}` };
+          }
+          
+          return { status: "warning", message: `${browserName} ${browserVersion}` };
+        }
       },
       {
         id: "0.3",
@@ -504,6 +553,55 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openMainTests, setOpenMainTests] = useState<string[]>(["rule-0"]);
   const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
+  
+  // Fetch most recent device configuration
+  const { data: deviceConfig, isLoading } = useQuery<DeviceConfiguration>({
+    queryKey: ["/api/device-configurations/recent"],
+  });
+  
+  // Helper to render test result badge
+  const renderTestResult = (subTest: SubTest) => {
+    if (isLoading) {
+      return (
+        <div className="flex items-center gap-1">
+          <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
+          <span className="text-xs text-muted-foreground">Testing...</span>
+        </div>
+      );
+    }
+    
+    if (!subTest.testFunction) {
+      return <span className="text-xs text-muted-foreground">Manual test</span>;
+    }
+    
+    const result = subTest.testFunction(deviceConfig || null);
+    
+    switch (result.status) {
+      case "pass":
+        return (
+          <div className="flex items-center gap-1" data-testid={`test-result-${subTest.id}`}>
+            <CheckCircle className="w-3 h-3 text-green-600" />
+            <span className="text-xs text-green-600 font-medium">{result.message}</span>
+          </div>
+        );
+      case "fail":
+        return (
+          <div className="flex items-center gap-1" data-testid={`test-result-${subTest.id}`}>
+            <XCircle className="w-3 h-3 text-red-600" />
+            <span className="text-xs text-red-600 font-medium">{result.message}</span>
+          </div>
+        );
+      case "warning":
+        return (
+          <div className="flex items-center gap-1" data-testid={`test-result-${subTest.id}`}>
+            <AlertCircle className="w-3 h-3 text-yellow-600" />
+            <span className="text-xs text-yellow-600 font-medium">{result.message}</span>
+          </div>
+        );
+      default:
+        return <span className="text-xs text-muted-foreground">{result.message}</span>;
+    }
+  };
 
   const toggleMainTest = (id: string) => {
     setOpenMainTests(prev =>
@@ -579,9 +677,10 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                 <ChevronRight className="w-4 h-4 flex-shrink-0" />
                               )}
                               <Badge variant="outline" className="font-mono text-xs">{subTest.id}</Badge>
-                              <div className="flex-1">
+                              <div className="flex-1 space-y-1">
                                 <div className="font-semibold text-sm">{subTest.name}</div>
-                                <div className="text-xs text-muted-foreground mt-1">{subTest.description}</div>
+                                <div className="text-xs text-muted-foreground">{subTest.description}</div>
+                                <div>{renderTestResult(subTest)}</div>
                               </div>
                             </div>
                             <div className="flex gap-1 ml-2">

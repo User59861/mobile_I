@@ -1410,6 +1410,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Get most recent device configuration
+  app.get("/api/device-configurations/recent", async (req, res) => {
+    try {
+      const configurations = await storage.getAllDeviceConfigurations();
+      
+      if (configurations.length === 0) {
+        return res.status(404).json({ error: "No device configurations found" });
+      }
+      
+      // Sort by lastSeen descending and return the first one
+      const mostRecent = configurations.sort((a, b) => 
+        new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+      )[0];
+      
+      res.json(mostRecent);
+    } catch (error) {
+      console.error("Error fetching recent device configuration:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch recent device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
   // Get device configuration by ID
   app.get("/api/device-configurations/:id", async (req, res) => {
     try {
