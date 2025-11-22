@@ -86,6 +86,155 @@ const testingData: MainTest[] = [
     subTests: [
       {
         id: "0.1",
+        name: "Authentication Log Collection",
+        description: "Verify system automatically collects device authentication data",
+        influences: { deviceConfig: false, individualDevices: true, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Step 1: Trigger Authentication",
+            description: "Navigate to any scan page to trigger device authentication",
+            code: `Visit /scan-id-ii or any demo page\nSystem automatically authenticates device`
+          },
+          {
+            type: "Step 2: Check Database",
+            description: "Verify log entry was saved to authenticationLogs table",
+            code: `SELECT * FROM authentication_logs ORDER BY timestamp DESC LIMIT 1`
+          },
+          {
+            type: "Step 3: Verify Data Captured",
+            description: "Confirm all foundation fields were collected without permissions",
+            code: `Expected fields:\n- browserName\n- browserVersion\n- platform\n- osVersion\n- model\n- make`
+          }
+        ]
+      },
+      {
+        id: "0.2",
+        name: "Browser Detection",
+        description: "Test detection of browser name and version from authentication logs",
+        influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Step 1: Fetch Logs",
+            description: "Retrieve authentication logs from server",
+            code: `GET /api/logs?lines=100`
+          },
+          {
+            type: "Step 2: Extract Browser Data",
+            description: "Parse browser name and version from log entries",
+            code: `[Auth] Device parsed: Browser {name} {version} ...`
+          }
+        ],
+        deviceTests: [
+          {
+            id: "0.2.1",
+            name: "Chrome Browser Test",
+            platformToTest: "Chrome",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.browserName);
+              if (!logEntry || !logEntry.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              }
+              const detected = logEntry.browserName;
+              if (detected === "Chrome") {
+                return { status: "pass", message: "TRUE - Chrome detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Chrome but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.2.2",
+            name: "Safari Browser Test",
+            platformToTest: "Safari",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.browserName);
+              if (!logEntry || !logEntry.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              }
+              const detected = logEntry.browserName;
+              if (detected === "Safari") {
+                return { status: "pass", message: "TRUE - Safari detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Safari but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.2.3",
+            name: "Firefox Browser Test",
+            platformToTest: "Firefox",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.browserName);
+              if (!logEntry || !logEntry.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              }
+              const detected = logEntry.browserName;
+              if (detected === "Firefox") {
+                return { status: "pass", message: "TRUE - Firefox detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Firefox but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.2.4",
+            name: "Edge Browser Test",
+            platformToTest: "Edge",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.browserName);
+              if (!logEntry || !logEntry.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              }
+              const detected = logEntry.browserName;
+              if (detected === "Edge") {
+                return { status: "pass", message: "TRUE - Edge detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Edge but found ${detected}` };
+              }
+            }
+          },
+          {
+            id: "0.2.5",
+            name: "Other Browser Test",
+            platformToTest: "Other",
+            testFunction: (context: TestContext) => {
+              const { logs } = context;
+              if (!logs || logs.entries.length === 0) {
+                return { status: "warning", message: "NOT TESTED - No logs available" };
+              }
+              const logEntry = logs.entries.find(e => e.browserName);
+              if (!logEntry || !logEntry.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              }
+              const detected = logEntry.browserName;
+              const knownBrowsers = ["Chrome", "Safari", "Firefox", "Edge"];
+              if (!knownBrowsers.includes(detected)) {
+                return { status: "pass", message: `TRUE - Other detected (${detected})`, details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+              } else {
+                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Other/Unknown but found ${detected}` };
+              }
+            }
+          }
+        ]
+      },
+      {
+        id: "0.3",
         name: "Device Type Recognition",
         description: "Test detection of different device platforms from authentication logs",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
@@ -99,16 +248,11 @@ const testingData: MainTest[] = [
             type: "Step 2: Extract Platform",
             description: "Parse platform information from log entries",
             code: `[Auth] Device parsed: ... Platform {platform} ...`
-          },
-          {
-            type: "Step 3: Test Results",
-            description: "Compare detected platform against each device type test",
-            code: `iOS: TRUE/FALSE/NOT TESTED\nAndroid: TRUE/FALSE/NOT TESTED\nWindows: TRUE/FALSE/NOT TESTED\nLinux: TRUE/FALSE/NOT TESTED\nmacOS: TRUE/FALSE/NOT TESTED\nOther: TRUE/FALSE/NOT TESTED`
           }
         ],
         deviceTests: [
           {
-            id: "0.1.1",
+            id: "0.3.1",
             name: "iOS Device Type Test",
             platformToTest: "iOS",
             testFunction: (context: TestContext) => {
@@ -132,7 +276,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.1.2",
+            id: "0.3.2",
             name: "Android Device Type Test",
             platformToTest: "Android",
             testFunction: (context: TestContext) => {
@@ -156,7 +300,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.1.3",
+            id: "0.3.3",
             name: "Windows Device Type Test",
             platformToTest: "Windows",
             testFunction: (context: TestContext) => {
@@ -180,7 +324,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.1.4",
+            id: "0.3.4",
             name: "Linux Device Type Test",
             platformToTest: "Linux",
             testFunction: (context: TestContext) => {
@@ -204,7 +348,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.1.5",
+            id: "0.3.5",
             name: "macOS Device Type Test",
             platformToTest: "macOS",
             testFunction: (context: TestContext) => {
@@ -228,7 +372,7 @@ const testingData: MainTest[] = [
             }
           },
           {
-            id: "0.1.6",
+            id: "0.3.6",
             name: "Other Device Type Test",
             platformToTest: "Other",
             testFunction: (context: TestContext) => {
@@ -255,8 +399,8 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.2",
-        name: "Browser Version Detection",
+        id: "0.4",
+        name: "Browser Version Detection (Legacy)",
         description: "Verify browser name and version extracted (Chrome, Safari, Firefox, Edge) before capability collection",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
         verificationSteps: [
@@ -340,7 +484,7 @@ const testingData: MainTest[] = [
         }
       },
       {
-        id: "0.3",
+        id: "0.5",
         name: "Detection Drives Collection Strategy",
         description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -363,7 +507,7 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.4",
+        id: "0.6",
         name: "Detection Stored First",
         description: "Verify browserName, browserVersion, and platform populated BEFORE other data in database records",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
@@ -381,7 +525,7 @@ const testingData: MainTest[] = [
         ]
       },
       {
-        id: "0.5",
+        id: "0.7",
         name: "Diagnostic Dialog Display",
         description: "Verify diagnostic dialog shows platform and browser detection BEFORE camera access",
         influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
