@@ -1969,6 +1969,7 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>ID</TableHead>
                       <TableHead>Device Type</TableHead>
+                      <TableHead>Browser</TableHead>
                       <TableHead>Platform</TableHead>
                       <TableHead>OS Version</TableHead>
                       <TableHead>Cameras</TableHead>
@@ -1992,6 +1993,16 @@ export default function Admin() {
                               {getDeviceIcon(device.deviceType)}
                             </div>
                             <span className="font-medium">{device.deviceType}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="space-y-1">
+                            <div className="font-medium">{device.browserName || <span className="text-muted-foreground">Unknown</span>}</div>
+                            {device.browserVersion && (
+                              <Badge variant="outline" className="text-xs font-mono">
+                                {device.browserVersion}
+                              </Badge>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -2069,6 +2080,7 @@ export default function Admin() {
                         <TableRow>
                           <TableHead>ID</TableHead>
                           <TableHead>Device Type</TableHead>
+                          <TableHead>Browser</TableHead>
                           <TableHead>Platform</TableHead>
                           <TableHead>OS Version</TableHead>
                           <TableHead>Cameras</TableHead>
@@ -2091,6 +2103,16 @@ export default function Admin() {
                                   {getDeviceIcon(device.deviceType)}
                                 </div>
                                 <span className="font-medium">{device.deviceType || 'Unknown'}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1">
+                                <div className="font-medium">{device.browserName || <span className="text-muted-foreground">Unknown</span>}</div>
+                                {device.browserVersion && (
+                                  <Badge variant="outline" className="text-xs font-mono">
+                                    {device.browserVersion}
+                                  </Badge>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>
