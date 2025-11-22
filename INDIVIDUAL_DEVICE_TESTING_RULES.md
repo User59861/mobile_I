@@ -1,5 +1,16 @@
 # Individual Device Testing Rules
 
+## Testing Philosophy: Configuration Starts with Recognition
+
+**CRITICAL**: Device configuration testing begins with a two-step foundation:
+
+1. **FIRST**: Recognize the device type and browser version
+2. **THEN**: Collect device information based on those two data elements
+
+All subsequent data collection depends on correctly identifying these two foundational pieces of information.
+
+---
+
 ## Critical Distinction: Device TYPES vs Individual DEVICES
 
 This testing guide focuses on the **Individual Devices** tracking system, which is separate from Device Types tracking.
@@ -18,6 +29,228 @@ This testing guide focuses on the **Individual Devices** tracking system, which 
 - Maintains TWO separate camera ID arrays: `cameraDeviceIds` (truthIds) and `cameraEnumeratedIds`
 - Used for fraud detection and camera identification
 - Links to Device Type via `deviceTypeId` foreign key
+
+---
+
+## Rule 0: Device Type & Browser Version Recognition (FOUNDATION)
+
+### What to Test
+Device configuration MUST begin by correctly identifying the device type and browser version. All subsequent data collection is based on these two foundational data elements.
+
+### Implementation Requirements
+- **Device Type Detection**: Identify platform (iOS, Android, Windows, Linux, macOS)
+- **Browser Version Detection**: Identify browser name and version
+- **User-Agent Client Hints**: Prioritize Chrome 90+ Client Hints API for accurate data
+- **Fallback Parsing**: Use regex parsing when Client Hints unavailable
+- **Detection Before Collection**: Device type and browser version must be known before collecting camera/hardware data
+
+### Test 0.1: Verify Device Type Recognition
+```
+Given: Device visits application
+When: Device authentication/configuration starts
+Then:
+  ✓ Platform identified (iOS, Android, Windows, Linux, macOS, or Other)
+  ✓ Platform detection happens BEFORE camera enumeration
+  ✓ Detection method logged (Client Hints vs fallback parsing)
+  ✓ Platform stored in device record
+```
+
+**How to Verify:**
+```javascript
+// Check browser console logs - should show detection FIRST
+console.log("Platform detected: Android"); // Appears early
+console.log("Starting camera enumeration..."); // Appears after
+
+// Check network request to /api/auth/device or device configuration
+// Payload should include:
+{
+  platform: "Android",           // Detected device type
+  browserName: "Chrome",         // Detected browser
+  browserVersion: "142.0.0.0"    // Detected version
+  // ... then other data collected based on above
+}
+```
+
+**Database Verification:**
+```sql
+SELECT 
+  id,
+  browser_name,
+  browser_version,
+  device_type_id
+FROM individual_devices
+WHERE id = <device_id>;
+
+-- Verify browser_name and browser_version populated
+-- These must be present before other data
+```
+
+### Test 0.2: Verify Browser Version Detection
+```
+Given: Device using specific browser
+When: Device configuration collected
+Then:
+  ✓ Browser name identified (Chrome, Safari, Firefox, Edge, Other)
+  ✓ Browser version extracted (e.g., "142.0.0.0", "16.3")
+  ✓ Version stored separately from user agent string
+  ✓ Detection logged before capability collection
+```
+
+**How to Verify Chrome 90+ (Client Hints):**
+```javascript
+// Check that Client Hints API used
+const hints = await navigator.userAgentData?.getHighEntropyValues([
+  'platform',           // "Android", "Windows", etc.
+  'platformVersion',    // "16", "11", etc.
+  'model',             // "SM-F936U1", "iPhone14,3"
+  'brands',            // Browser brand info
+  'uaFullVersion'      // "142.0.0.0"
+]);
+
+console.log("Client Hints data:", hints);
+// This should be sent to backend and prioritized over UA parsing
+```
+
+**How to Verify Fallback Parsing:**
+```javascript
+// For Firefox, Safari, older Chrome
+// Check that parser extracts from navigator.userAgent
+console.log(navigator.userAgent);
+// Parser should extract browser name and version from this string
+```
+
+### Test 0.3: Verify Detection Drives Collection Strategy
+```
+Given: Device type and browser version identified as "Android" + "Chrome 142"
+When: System proceeds to collect device data
+Then:
+  ✓ Android-specific camera enumeration strategy used
+  ✓ Multi-camera handling enabled (Android feature)
+  ✓ Camera ordering uses Android algorithm (prioritize "Back Camera 0")
+  ✓ Client Hints API used (Chrome 90+ feature)
+  ✓ Optimal constraints selected based on Android + Chrome capabilities
+```
+
+**Platform-Specific Collection Strategies:**
+
+**iOS Detection → iOS-Specific Collection:**
+```
+If platform = "iOS" and browser = "Safari":
+  → Require camera permission BEFORE enumerateDevices()
+  → Use iOS camera label patterns ("Back Camera", "Front Camera")
+  → Apply WebKit-specific workarounds
+  → May use Dynamsoft SDK for certain device types
+  → Expect fewer cameras (typically 1-2)
+```
+
+**Android Detection → Android-Specific Collection:**
+```
+If platform = "Android" and browser = "Chrome":
+  → Can enumerate cameras without permission first
+  → Handle multiple cameras (4+ common)
+  → Select "Back Camera 0" or lowest numbered rear camera
+  → Use Client Hints for accurate model/version
+  → Apply Android camera ordering algorithm
+```
+
+**Windows Detection → Desktop-Specific Collection:**
+```
+If platform = "Windows" and browser = "Chrome":
+  → Expect 1-2 webcams typically
+  → No special camera ordering needed
+  → Standard getUserMedia flow
+  → Client Hints provide accurate Windows version
+```
+
+**How to Verify:**
+```javascript
+// Check console logs show detection-driven strategy selection
+console.log("[Device Config] Platform: Android, Browser: Chrome 142");
+console.log("[Camera Config] Using Android multi-camera strategy");
+console.log("[Camera Config] Prioritizing Back Camera 0");
+console.log("[Client Hints] Using high-entropy API for accurate data");
+```
+
+### Test 0.4: Verify Detection Stored Before Other Data
+```
+Given: New device being configured
+When: Database records created
+Then:
+  Device Type Record (TrackedDeviceTypes):
+    ✓ browserName populated first
+    ✓ browserVersion populated first
+    ✓ platform/deviceType populated first
+    ✓ These fields NOT NULL
+  
+  Individual Device Record:
+    ✓ browserName populated
+    ✓ browserVersion populated
+    ✓ Links to Device Type (which has platform info)
+    ✓ Camera data collected AFTER these are known
+```
+
+**Database Verification:**
+```sql
+-- Check Device Type has browser info
+SELECT 
+  id,
+  device_type as platform,
+  browser_name,
+  browser_version,
+  make,
+  model,
+  camera_count
+FROM tracked_device_types
+WHERE id = <device_type_id>;
+
+-- browser_name and device_type must NOT be NULL
+-- These are foundational - collected first
+
+-- Check Individual Device links properly
+SELECT 
+  id.id,
+  id.browser_name,
+  id.browser_version,
+  dt.device_type as platform,
+  dt.browser_name as type_browser
+FROM individual_devices id
+JOIN tracked_device_types dt ON id.device_type_id = dt.id
+WHERE id.id = <individual_device_id>;
+
+-- Verify consistency between individual device and device type
+```
+
+### Test 0.5: Verify Diagnostic Dialog Shows Detection
+```
+Given: Device starts any scan
+When: Diagnostic dialog appears
+Then:
+  ✓ Dialog displays BEFORE camera access requested
+  ✓ Platform shown (Android, iOS, Windows, Linux, Other)
+  ✓ Platform details shown (e.g., "Android 16")
+  ✓ Browser shown (Chrome, Safari, Firefox, Edge, Other)
+  ✓ Browser details shown (e.g., "Google Chrome 142.0.0.0")
+  ✓ User can verify detection is correct
+```
+
+**How to Verify:**
+```
+1. Navigate to /scan-id-ii
+2. Click "Start Demo" on any demo
+3. Diagnostic dialog appears IMMEDIATELY
+4. Check displayed information:
+   - Platform: Should match your device
+   - Browser: Should match your browser
+   - Versions: Should be accurate (not spoofed)
+5. Click "Continue to Scan"
+6. Camera access happens AFTER dialog dismissed
+```
+
+**Frontend Detection Code Location:**
+```
+client/src/lib/deviceDetection.ts - Detection logic
+client/src/components/DeviceDiagnosticDialog.tsx - Display component
+```
 
 ---
 
