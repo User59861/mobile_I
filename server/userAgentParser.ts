@@ -13,11 +13,96 @@ export interface UserAgentClientHints {
 export interface ParsedUserAgent {
   make: string;
   model: string;
+  commonName: string;
   platform: string;
   browserName: string;
   browserVersion: string;
   osVersion: string;
   needsManualReview: boolean;
+}
+
+/**
+ * Map technical model names to common/marketing names
+ */
+export function getCommonName(make: string, model: string): string {
+  // Samsung Galaxy models
+  const samsungModels: Record<string, string> = {
+    'SM-F936U1': 'Galaxy Z Fold 4',
+    'SM-F936U': 'Galaxy Z Fold 4',
+    'SM-F936B': 'Galaxy Z Fold 4',
+    'SM-F936N': 'Galaxy Z Fold 4',
+    'SM-F946U': 'Galaxy Z Fold 5',
+    'SM-F946B': 'Galaxy Z Fold 5',
+    'SM-S918U': 'Galaxy S23 Ultra',
+    'SM-S918B': 'Galaxy S23 Ultra',
+    'SM-S911U': 'Galaxy S23',
+    'SM-S911B': 'Galaxy S23',
+    'SM-S916U': 'Galaxy S23+',
+    'SM-S916B': 'Galaxy S23+',
+    'SM-S928U': 'Galaxy S24 Ultra',
+    'SM-S928B': 'Galaxy S24 Ultra',
+    'SM-A546U': 'Galaxy A54 5G',
+    'SM-A536U': 'Galaxy A53 5G',
+  };
+  
+  // Google Pixel models
+  const googleModels: Record<string, string> = {
+    'Pixel 8 Pro': 'Pixel 8 Pro',
+    'Pixel 8': 'Pixel 8',
+    'Pixel 7 Pro': 'Pixel 7 Pro',
+    'Pixel 7': 'Pixel 7',
+    'Pixel 6 Pro': 'Pixel 6 Pro',
+    'Pixel 6': 'Pixel 6',
+    'Pixel 5': 'Pixel 5',
+  };
+  
+  // Apple iPhone models (technical identifiers)
+  const appleModels: Record<string, string> = {
+    'iPhone15,2': 'iPhone 14 Pro',
+    'iPhone15,3': 'iPhone 14 Pro Max',
+    'iPhone14,7': 'iPhone 14',
+    'iPhone14,8': 'iPhone 14 Plus',
+    'iPhone16,1': 'iPhone 15 Pro',
+    'iPhone16,2': 'iPhone 15 Pro Max',
+    'iPhone15,4': 'iPhone 15',
+    'iPhone15,5': 'iPhone 15 Plus',
+  };
+  
+  // Check Samsung models (handle both "SM-F936U1" and "Galaxy SM-F936U1" patterns)
+  if (make === 'Samsung') {
+    // Try exact match first
+    if (samsungModels[model]) {
+      return samsungModels[model];
+    }
+    // Try without "Galaxy " prefix
+    const modelWithoutGalaxy = model.replace(/^Galaxy\s+/i, '');
+    if (samsungModels[modelWithoutGalaxy]) {
+      return samsungModels[modelWithoutGalaxy];
+    }
+  }
+  
+  // Check Google models
+  if (make === 'Google' && googleModels[model]) {
+    return googleModels[model];
+  }
+  
+  // Check Apple models
+  if (make === 'Apple' && appleModels[model]) {
+    return appleModels[model];
+  }
+  
+  // Check if model already contains "iPhone" or "iPad"
+  if (make === 'Apple' && (model.includes('iPhone') || model.includes('iPad'))) {
+    return model;
+  }
+  
+  // Check if model already looks like a common name (contains spaces or common keywords)
+  if (model.includes('Galaxy') || model.includes('Pixel') || model.includes('iPhone') || model.includes('iPad')) {
+    return model;
+  }
+  
+  // Return empty string if no mapping found (will be shown as "Not set" in UI)
+  return '';
 }
 
 /**
@@ -345,9 +430,13 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
     }
   }
 
+  // Generate common name from make and model
+  const commonName = getCommonName(make, model);
+  
   return {
     make,
     model,
+    commonName,
     platform,
     browserName,
     browserVersion,

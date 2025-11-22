@@ -256,7 +256,8 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   
   // Device identification (parsed from user agent)
   make: varchar("make"), // Device manufacturer (e.g., "Apple", "Samsung", "Google", "Unknown")
-  model: varchar("model"), // Device model (e.g., "iPhone 14 Pro", "Pixel 7", "Unknown")
+  model: varchar("model"), // Technical model name (e.g., "SM-F936U1", "iPhone15,3", "Pixel 7", "Unknown")
+  commonName: varchar("common_name"), // Common/marketing name (e.g., "Samsung Galaxy Z Fold 4", "iPhone 14 Pro")
   browserName: varchar("browser_name"), // Browser name (e.g., "Safari", "Chrome", "Firefox")
   browserVersion: varchar("browser_version"), // Browser version (e.g., "16.0", "119.0.0.0")
   
@@ -446,7 +447,8 @@ export const deviceConfigurations = pgTable("device_configurations", {
   
   // Composite unique identifier components
   make: varchar("make", { length: 100 }).notNull(), // Device manufacturer (e.g., "Apple", "Samsung", "Google", "Unknown")
-  model: varchar("model", { length: 100 }).notNull(), // Device model (e.g., "iPhone 14 Pro", "Pixel 7", "Unknown")
+  model: varchar("model", { length: 100 }).notNull(), // Technical model name (e.g., "SM-F936U1", "iPhone15,3", "Pixel 7", "Unknown")
+  commonName: varchar("common_name", { length: 150 }), // Common/marketing name (e.g., "Samsung Galaxy Z Fold 4", "iPhone 14 Pro")
   platform: varchar("platform", { length: 50 }).notNull(), // Platform/OS (e.g., "iOS", "Android", "Windows")
   browserVersion: varchar("browser_version", { length: 50 }).notNull(), // Browser version (e.g., "16.0", "119.0.0.0")
   osVersion: varchar("os_version", { length: 50 }).notNull(), // Operating system version (e.g., "17.1", "13")

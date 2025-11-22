@@ -1587,7 +1587,8 @@ function PlatformDeviceTypesDialog({ platformName, platformDisplayName }: { plat
               <TableHeader>
                 <TableRow>
                   <TableHead>Make</TableHead>
-                  <TableHead>Model</TableHead>
+                  <TableHead>Technical Model</TableHead>
+                  <TableHead>Common Name</TableHead>
                   <TableHead>Platform</TableHead>
                   <TableHead>OS Version</TableHead>
                   <TableHead>Browser</TableHead>
@@ -1603,7 +1604,14 @@ function PlatformDeviceTypesDialog({ platformName, platformDisplayName }: { plat
                       {deviceType.make || <span className="text-muted-foreground">Unknown</span>}
                     </TableCell>
                     <TableCell>
-                      {deviceType.model || <span className="text-muted-foreground">Unknown</span>}
+                      <div className="font-mono text-xs text-muted-foreground">
+                        {deviceType.model || <span className="text-muted-foreground">Unknown</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium">
+                        {deviceType.commonName || <span className="text-muted-foreground italic">Not set</span>}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">
@@ -2725,7 +2733,8 @@ export default function Admin() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Make</TableHead>
-                          <TableHead>Model</TableHead>
+                          <TableHead>Technical Model</TableHead>
+                          <TableHead>Common Name</TableHead>
                           <TableHead>Platform</TableHead>
                           <TableHead>Browser</TableHead>
                           <TableHead>OS Version</TableHead>
@@ -2742,7 +2751,10 @@ export default function Admin() {
                               <div className="font-semibold">{config.make}</div>
                             </TableCell>
                             <TableCell>
-                              <div className="font-medium">{config.model}</div>
+                              <div className="font-mono text-xs text-muted-foreground">{config.model}</div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="font-medium">{config.commonName || <span className="text-muted-foreground italic">Not set</span>}</div>
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">

@@ -247,6 +247,11 @@ export class DbStorage implements IStorage {
     
     if (device.platform !== undefined) updateFields.platform = device.platform;
     if (device.osVersion !== undefined) updateFields.osVersion = device.osVersion;
+    if (device.make !== undefined) updateFields.make = device.make;
+    if (device.model !== undefined) updateFields.model = device.model;
+    if (device.commonName !== undefined) updateFields.commonName = device.commonName;
+    if (device.browserName !== undefined) updateFields.browserName = device.browserName;
+    if (device.browserVersion !== undefined) updateFields.browserVersion = device.browserVersion;
     if (device.instructionText !== undefined) updateFields.instructionText = device.instructionText;
     if (device.deviceTypeFingerprintHash !== undefined) updateFields.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
     if (device.deviceTypeFingerprint !== undefined) updateFields.deviceTypeFingerprint = device.deviceTypeFingerprint;

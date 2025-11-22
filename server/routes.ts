@@ -8,7 +8,7 @@ import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerprintHash, generateDeviceTypeFingerprint } from "./fraudDetection";
 import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "crypto";
 import { getIpGeolocation } from "./geolocation";
-import { parseUserAgent } from "./userAgentParser";
+import { parseUserAgent, getCommonName } from "./userAgentParser";
 
 interface RemoteLog {
   timestamp: string;
@@ -647,6 +647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         osVersion: parsedUA.osVersion || undefined,
         make: parsedUA.make,
         model: parsedUA.model,
+        commonName: parsedUA.commonName || undefined,
         browserName: parsedUA.browserName,
         browserVersion: parsedUA.browserVersion,
         deviceTypeFingerprintHash,
@@ -669,6 +670,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const deviceConfig = await storage.upsertDeviceConfiguration({
             make: parsedUA.make as string,
             model: parsedUA.model as string,
+            commonName: parsedUA.commonName || undefined,
             platform: detectedPlatform, // Use detected platform (Android/iOS) for consistency
             browserVersion: parsedUA.browserVersion as string,
             osVersion: parsedUA.osVersion as string,
@@ -956,6 +958,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Backfill common names for existing device types and configurations
+  app.post("/api/device-types/backfill-common-names", async (req, res) => {
+    try {
+      console.log("[Backfill Common Names] Starting backfill of common names...");
+      
+      const results = {
+        deviceTypesUpdated: 0,
+        deviceConfigsUpdated: 0,
+        errors: 0,
+      };
+      
+      // Get all device types
+      const deviceTypes = await storage.getAllDeviceTypes(1000);
+      
+      for (const deviceType of deviceTypes) {
+        try {
+          // Parse to get common name
+          const commonName = getCommonName(deviceType.make || '', deviceType.model || '');
+          
+          // Only update if we found a common name and it's not already set
+          if (commonName && !deviceType.commonName) {
+            // Upsert with commonName field (all other fields remain unchanged)
+            await storage.upsertDeviceType({
+              userAgent: deviceType.userAgent,
+              deviceType: deviceType.deviceType,
+              platform: deviceType.platform,
+              osVersion: deviceType.osVersion,
+              make: deviceType.make,
+              model: deviceType.model,
+              commonName, // Add common name
+              browserName: deviceType.browserName,
+              browserVersion: deviceType.browserVersion,
+              deviceTypeFingerprintHash: deviceType.deviceTypeFingerprintHash,
+              cameraCount: deviceType.cameraCount,
+              deviceTypeFingerprint: deviceType.deviceTypeFingerprint,
+              cameraCapabilities: deviceType.cameraCapabilities,
+              optimalConstraints: deviceType.optimalConstraints,
+              instructionText: deviceType.instructionText,
+            });
+            
+            results.deviceTypesUpdated++;
+            console.log(`[Backfill] Updated device type ${deviceType.id}: ${deviceType.make} ${deviceType.model} → ${commonName}`);
+          }
+        } catch (error) {
+          results.errors++;
+          console.error(`[Backfill] Error updating device type ${deviceType.id}:`, error);
+        }
+      }
+      
+      // Get all device configurations
+      const deviceConfigs = await storage.getAllDeviceConfigurations(1000);
+      
+      for (const config of deviceConfigs) {
+        try {
+          // Parse to get common name
+          const commonName = getCommonName(config.make || '', config.model || '');
+          
+          // Only update if we found a common name and it's not already set
+          if (commonName && !config.commonName) {
+            await storage.updateDeviceConfiguration(config.id, { commonName });
+            
+            results.deviceConfigsUpdated++;
+            console.log(`[Backfill] Updated device config ${config.id}: ${config.make} ${config.model} → ${commonName}`);
+          }
+        } catch (error) {
+          results.errors++;
+          console.error(`[Backfill] Error updating device config ${config.id}:`, error);
+        }
+      }
+      
+      console.log("[Backfill Common Names] Complete:", results);
+      
+      res.json({ 
+        success: true, 
+        results,
+        message: "Backfill completed successfully"
+      });
+    } catch (error) {
+      console.error("[Backfill Common Names] Fatal error:", error);
+      res.status(500).json({ 
+        error: "Backfill failed",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Repair orphaned individual devices (create missing device types)
   app.post("/api/individual-devices/repair-orphaned", async (req, res) => {
     try {
@@ -1031,6 +1119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               osVersion: parsedUA.osVersion || undefined,
               make: parsedUA.make,
               model: parsedUA.model,
+              commonName: parsedUA.commonName || undefined,
               browserName: device.browserName || parsedUA.browserName,
               browserVersion: device.browserVersion || parsedUA.browserVersion,
               deviceTypeFingerprint: {
@@ -1417,6 +1506,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const config = await storage.upsertDeviceConfiguration({
             make: parsedUA.make,
             model: parsedUA.model,
+            commonName: parsedUA.commonName || undefined,
             platform: parsedUA.platform,
             browserVersion: parsedUA.browserVersion,
             osVersion: parsedUA.osVersion || deviceType.osVersion || 'Unknown',
