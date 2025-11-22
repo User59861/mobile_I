@@ -1589,7 +1589,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const sessionId = sessionData?.session?.sessionId;
   const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery<LogResponse>({
     queryKey: sessionId ? [`/api/logs?sessionId=${sessionId}`] : ["/api/logs?lines=100"],
-    enabled: !!deviceConfig, // Only fetch logs when we have a device config
+    // Always fetch logs - needed for both detection mode and comparison mode
   });
   
   // Fetch all device configurations for baseline selector
