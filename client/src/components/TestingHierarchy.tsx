@@ -1630,6 +1630,21 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   }, [deviceConfig, lastDeviceConfigId]);
   
+  // Default to "Detect New Device" mode on component mount
+  useEffect(() => {
+    const clearBaseline = async () => {
+      if (baselineData?.baseline) {
+        try {
+          await apiRequest("DELETE", "/api/baseline-device");
+          queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
+        } catch (error) {
+          console.error("Failed to clear baseline on mount:", error);
+        }
+      }
+    };
+    clearBaseline();
+  }, []); // Empty dependency array = run once on mount
+  
   // Helper to render log check result badge
   const renderLogCheckResult = (subTest: SubTest) => {
     if (isLoading) {
@@ -1889,7 +1904,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               </Select>
             </div>
             
-            {/* Status Display */}
+            {/* Status Display and Actions */}
             {getCurrentDeviceMode() === "detect-new" ? (
               <>
                 <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
@@ -1901,40 +1916,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     Click the button below to discover your current device capabilities.
                   </p>
                 </div>
-            ) : (
-              <>
-                {/* Show selected baseline device details */}
-                {baselineData?.baseline && (
-                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-baseline-mode">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Smartphone className="w-4 h-4 text-green-600" />
-                      <span className="font-semibold text-green-700 dark:text-green-400">Baseline Device Selected</span>
-                    </div>
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Device:</span>
-                        <span className="font-medium">{baselineData.baseline.commonName || baselineData.baseline.model}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Browser:</span>
-                        <span className="font-medium">{baselineData.baseline.browserName} {baselineData.baseline.browserVersion}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Device Type:</span>
-                        <span className="font-medium">{baselineData.baseline.platform}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
-                        <span className="font-medium">{baselineData.baseline.osVersion}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
             
-            {getCurrentDeviceMode() === "detect-new" ? (
-              <>
+              
                 {/* Discover Device Button */}
                 <Button
                   onClick={async () => {
@@ -2082,16 +2065,36 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                   </Button>
                 )}
               </>
-            ) : baselineData?.deviceConfig && (
-              <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-comparison-mode">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600" />
-                  <span className="font-semibold text-green-700 dark:text-green-400">Comparison Mode Active</span>
-                </div>
-                <p className="text-green-600 dark:text-green-300 text-xs mt-1">
-                  Comparing against: <span className="font-medium">{baselineData.deviceConfig.commonName || baselineData.deviceConfig.model}</span> - {baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion} ({baselineData.deviceConfig.platform} {baselineData.deviceConfig.osVersion})
-                </p>
-              </div>
+            ) : (
+              <>
+                {/* Show selected baseline device details */}
+                {baselineData?.baseline && (
+                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-baseline-mode">
+                    <div className="flex items-center gap-2 mb-2">
+                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <span className="font-semibold text-green-700 dark:text-green-400">Baseline Device Selected</span>
+                    </div>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Device:</span>
+                        <span className="font-medium">{baselineData.baseline.commonName || baselineData.baseline.model}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Browser:</span>
+                        <span className="font-medium">{baselineData.baseline.browserName} {baselineData.baseline.browserVersion}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">Device Type:</span>
+                        <span className="font-medium">{baselineData.baseline.platform}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
+                        <span className="font-medium">{baselineData.baseline.osVersion}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
