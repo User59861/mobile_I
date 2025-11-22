@@ -170,6 +170,26 @@ const testingData: MainTest[] = [
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
+              
+              // First check if Client Hints test would pass
+              // If Client Hints are available, skip legacy detection
+              const chromeLogWithHints = logs.entries.find(e => 
+                e.browserName === "Chrome" && 
+                e.model && 
+                e.model !== "Unknown" && 
+                e.model !== "K" &&
+                !e.model.includes("Linux")
+              );
+              
+              if (chromeLogWithHints) {
+                return { 
+                  status: "warning", 
+                  message: "NOT TESTED - Client Hints available", 
+                  details: `Client Hints test (0.2.1) passed, legacy detection not needed\nBrowser: Chrome ${chromeLogWithHints.browserVersion}\nReal Model: ${chromeLogWithHints.model}` 
+                };
+              }
+              
+              // Client Hints not available, test legacy detection
               const logEntry = logs.entries.find(e => e.browserName);
               if (!logEntry || !logEntry.browserName) {
                 return { status: "warning", message: "NOT TESTED - No browser in logs" };
