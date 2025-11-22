@@ -1676,10 +1676,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Save detected device as baseline with friendly name
+  // Save detected platform as baseline
   app.post("/api/baseline-device/save-current", async (req, res) => {
     try {
-      const { deviceInfo, friendlyName } = req.body;
+      const { deviceInfo } = req.body;
       
       if (!deviceInfo || !deviceInfo.platform) {
         return res.status(400).json({ error: "deviceInfo with platform is required" });
