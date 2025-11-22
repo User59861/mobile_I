@@ -554,10 +554,13 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
   
-  // Fetch most recent device configuration
-  const { data: deviceConfig, isLoading } = useQuery<DeviceConfiguration>({
-    queryKey: ["/api/device-configurations/recent"],
+  // Fetch most recent device configuration using existing endpoint
+  const { data: deviceConfigData, isLoading } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
+    queryKey: ["/api/device-configurations", { limit: 1 }],
   });
+  
+  // Extract the first (most recent) configuration
+  const deviceConfig = deviceConfigData?.configurations?.[0] || null;
   
   // Helper to render test result badge
   const renderTestResult = (subTest: SubTest) => {
