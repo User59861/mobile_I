@@ -1389,71 +1389,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Platform metadata with camera discovery strategies (shared constant)
+  const PLATFORM_METADATA: Record<string, any> = {
+    "iOS": {
+      name: "iOS",
+      displayName: "Apple iOS",
+      discoveryStrategy: "getUserMedia() BEFORE enumerateDevices() to get proper camera labels. iOS Safari requires camera permission before device enumeration.",
+      requiresPermissionFirst: true,
+      prioritizeCamera0: false,
+      defaultCameraFacing: "environment",
+      cameraOrderingStrategy: "Use standard enumeration order. Back camera typically appears first.",
+      expectedCameraLabelPattern: "Back Camera, Front Camera",
+      platformNotes: "iOS Safari has strict privacy controls. Camera access requires user permission. WebKit-based browser.",
+      webkitIssues: "WebKit getUserMedia() API may not properly initialize cameras without permission. Device Type 422 uses DynamSoft SDK to address initialization issues. Active autofocus re-triggering required for optimal focus.",
+    },
+    "Android": {
+      name: "Android",
+      displayName: "Google Android",
+      discoveryStrategy: "Standard enumerateDevices() works reliably. Reorder camera list to prioritize 'Camera 0' (main rear camera).",
+      requiresPermissionFirst: false,
+      prioritizeCamera0: true,
+      defaultCameraFacing: "environment",
+      cameraOrderingStrategy: "Move 'Camera 0' to front of list as it's typically the main rear camera with best quality.",
+      expectedCameraLabelPattern: "Camera 0, Camera 1, camera2 0 facing back",
+      platformNotes: "Android Chrome provides reliable camera access. Multiple camera labels possible depending on manufacturer.",
+      webkitIssues: null,
+    },
+    "Windows": {
+      name: "Windows",
+      displayName: "Microsoft Windows",
+      discoveryStrategy: "Standard enumerateDevices() provides detailed camera labels. Usually includes manufacturer names.",
+      requiresPermissionFirst: false,
+      prioritizeCamera0: false,
+      defaultCameraFacing: "user",
+      cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
+      expectedCameraLabelPattern: "Integrated Camera, USB Camera, Logitech HD Pro Webcam",
+      platformNotes: "Windows provides detailed device labels. Multiple cameras common (built-in + external).",
+      webkitIssues: null,
+    },
+    "macOS": {
+      name: "macOS",
+      displayName: "Apple macOS",
+      discoveryStrategy: "Standard enumerateDevices() works reliably. Safari and Chrome both provide good camera access.",
+      requiresPermissionFirst: false,
+      prioritizeCamera0: false,
+      defaultCameraFacing: "user",
+      cameraOrderingStrategy: "Use standard enumeration order. FaceTime cameras typically appear first.",
+      expectedCameraLabelPattern: "FaceTime HD Camera, FaceTime Camera",
+      platformNotes: "macOS Safari and Chrome provide reliable camera access. System permissions required.",
+      webkitIssues: null,
+    },
+    "Linux": {
+      name: "Linux",
+      displayName: "Linux",
+      discoveryStrategy: "Standard enumerateDevices() provides camera access. Device labels vary by distribution.",
+      requiresPermissionFirst: false,
+      prioritizeCamera0: false,
+      defaultCameraFacing: "user",
+      cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
+      expectedCameraLabelPattern: "Integrated Webcam, USB Camera, /dev/video0",
+      platformNotes: "Linux camera support varies by distribution and hardware. Chrome/Firefox provide good WebRTC support.",
+      webkitIssues: null,
+    },
+  };
+  
   // Seed initial platform data
   app.post("/api/platforms/seed", async (req, res) => {
     try {
-      const platformsData = [
-        {
-          name: "iOS",
-          displayName: "Apple iOS",
-          discoveryStrategy: "getUserMedia() BEFORE enumerateDevices() to get proper camera labels. iOS Safari requires camera permission before device enumeration.",
-          requiresPermissionFirst: true,
-          prioritizeCamera0: false,
-          defaultCameraFacing: "environment",
-          cameraOrderingStrategy: "Use standard enumeration order. Back camera typically appears first.",
-          expectedCameraLabelPattern: "Back Camera, Front Camera",
-          platformNotes: "iOS Safari has strict privacy controls. Camera access requires user permission. WebKit-based browser.",
-          webkitIssues: "WebKit getUserMedia() API may not properly initialize cameras without permission. Device Type 422 uses DynamSoft SDK to address initialization issues. Active autofocus re-triggering required for optimal focus.",
-        },
-        {
-          name: "Android",
-          displayName: "Google Android",
-          discoveryStrategy: "Standard enumerateDevices() works reliably. Reorder camera list to prioritize 'Camera 0' (main rear camera).",
-          requiresPermissionFirst: false,
-          prioritizeCamera0: true,
-          defaultCameraFacing: "environment",
-          cameraOrderingStrategy: "Move 'Camera 0' to front of list as it's typically the main rear camera with best quality.",
-          expectedCameraLabelPattern: "Camera 0, Camera 1, camera2 0 facing back",
-          platformNotes: "Android Chrome provides reliable camera access. Multiple camera labels possible depending on manufacturer.",
-          webkitIssues: null,
-        },
-        {
-          name: "Windows",
-          displayName: "Microsoft Windows",
-          discoveryStrategy: "Standard enumerateDevices() provides detailed camera labels. Usually includes manufacturer names.",
-          requiresPermissionFirst: false,
-          prioritizeCamera0: false,
-          defaultCameraFacing: "user",
-          cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
-          expectedCameraLabelPattern: "Integrated Camera, USB Camera, Logitech HD Pro Webcam",
-          platformNotes: "Windows provides detailed device labels. Multiple cameras common (built-in + external).",
-          webkitIssues: null,
-        },
-        {
-          name: "macOS",
-          displayName: "Apple macOS",
-          discoveryStrategy: "Standard enumerateDevices() works reliably. Safari and Chrome both provide good camera access.",
-          requiresPermissionFirst: false,
-          prioritizeCamera0: false,
-          defaultCameraFacing: "user",
-          cameraOrderingStrategy: "Use standard enumeration order. FaceTime cameras typically appear first.",
-          expectedCameraLabelPattern: "FaceTime HD Camera, FaceTime Camera",
-          platformNotes: "macOS Safari and Chrome provide reliable camera access. System permissions required.",
-          webkitIssues: null,
-        },
-        {
-          name: "Linux",
-          displayName: "Linux",
-          discoveryStrategy: "Standard enumerateDevices() provides camera access. Device labels vary by distribution.",
-          requiresPermissionFirst: false,
-          prioritizeCamera0: false,
-          defaultCameraFacing: "user",
-          cameraOrderingStrategy: "Use standard enumeration order. Built-in webcams typically appear first.",
-          expectedCameraLabelPattern: "Integrated Webcam, USB Camera, /dev/video0",
-          platformNotes: "Linux camera support varies by distribution and hardware. Chrome/Firefox provide good WebRTC support.",
-          webkitIssues: null,
-        },
-      ];
+      const platformsData = Object.values(PLATFORM_METADATA);
       
       const createdPlatforms = [];
       for (const platformData of platformsData) {
@@ -2155,12 +2158,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Uses upsert with ON CONFLICT handling to safely manage concurrent authentications
       if (detectedPlatform && detectedPlatform !== 'Unknown') {
         try {
-          // Upsert platform (safe for concurrent authentications)
-          const platform = await storage.upsertPlatform({
+          // Get platform metadata (camera discovery strategies) if available
+          const platformMetadata = PLATFORM_METADATA[detectedPlatform] || {
             name: detectedPlatform,
             displayName: detectedPlatform,
-          });
-          console.log(`[Auth] Platform ${platform.name} ensured (id: ${platform.id})`);
+          };
+          
+          // Upsert platform with full camera metadata (safe for concurrent authentications)
+          const platform = await storage.upsertPlatform(platformMetadata);
+          console.log(`[Auth] Platform ${platform.name} ensured with camera metadata (id: ${platform.id})`);
           
           // Create/update device type with preliminary fingerprint
           if (parsedUA.make && parsedUA.model) {
