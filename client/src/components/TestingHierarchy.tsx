@@ -1159,6 +1159,17 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                       onClick={async (e) => {
                         e.stopPropagation();
                         
+                        // Expand all relevant test sections (0.2, 0.3, 0.4, 0.5)
+                        setOpenSubTests(prev => {
+                          const next = [...prev];
+                          ["0.2", "0.3", "0.4", "0.5"].forEach(id => {
+                            if (!next.includes(id)) {
+                              next.push(id);
+                            }
+                          });
+                          return next;
+                        });
+                        
                         // Collect all device test IDs from tests 0.2, 0.3, 0.4
                         const allTestIds: string[] = [];
                         mainTest.subTests.forEach(subTest => {
