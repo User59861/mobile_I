@@ -1567,6 +1567,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
+  const [comparisonMode, setComparisonMode] = useState(false);
   const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
@@ -1616,25 +1617,16 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   }, [deviceConfig, lastDeviceConfigId]);
   
-  // Default to "Detect New Device" mode - clear baseline once on initial load
+  // Sync comparisonMode with baseline state
   useEffect(() => {
-    const clearBaseline = async () => {
-      if (!hasInitialized && baselineData?.baseline) {
-        console.log("[TestingHierarchy] Clearing baseline to default to 'Detect New Device' mode");
-        setHasInitialized(true);
-        try {
-          await apiRequest("DELETE", "/api/baseline-device");
-          queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
-        } catch (error) {
-          console.error("Failed to clear baseline on mount:", error);
-        }
-      } else if (!hasInitialized && baselineData !== undefined) {
-        // Baseline data has loaded and there's no baseline - mark as initialized
-        setHasInitialized(true);
+    if (!hasInitialized && baselineData !== undefined) {
+      // Baseline data has loaded - set comparison mode if baseline exists
+      if (baselineData?.baseline) {
+        setComparisonMode(true);
       }
-    };
-    clearBaseline();
-  }, [baselineData, hasInitialized]); // Run when baseline data loads or changes
+      setHasInitialized(true);
+    }
+  }, [baselineData, hasInitialized]);
   
   // Helper to render log check result badge
   const renderLogCheckResult = (subTest: SubTest) => {
@@ -1770,8 +1762,11 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             {/* Action Buttons */}
             <div className="grid grid-cols-2 gap-3">
               <Button
-                variant={getCurrentDeviceMode() === "detect-new" ? "default" : "outline"}
-                onClick={() => handleDeviceModeChange("detect-new")}
+                variant={!comparisonMode ? "default" : "outline"}
+                onClick={() => {
+                  setComparisonMode(false);
+                  handleDeviceModeChange("detect-new");
+                }}
                 data-testid="button-measure-independently"
                 className="h-auto py-3 flex flex-col items-center gap-2"
               >
@@ -1783,17 +1778,20 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               </Button>
               
               <Button
-                variant={getCurrentDeviceMode() !== "detect-new" ? "default" : "outline"}
+                variant={comparisonMode ? "default" : "outline"}
                 onClick={() => {
-                  // If there are platforms, select the first one, otherwise stay in detection mode
-                  if (platformsData?.platforms && platformsData.platforms.length > 0) {
-                    handleDeviceModeChange(platformsData.platforms[0].id.toString());
-                  } else {
+                  if (!platformsData?.platforms || platformsData.platforms.length === 0) {
                     toast({
                       title: "No platforms available",
                       description: "You need at least one platform record to use platform comparison.",
                       variant: "destructive",
                     });
+                    return;
+                  }
+                  setComparisonMode(true);
+                  // Set the first platform as default if no baseline is set
+                  if (!baselineData?.baseline) {
+                    handleDeviceModeChange(platformsData.platforms[0].id.toString());
                   }
                 }}
                 disabled={!platformsData?.platforms || platformsData.platforms.length === 0}
@@ -1802,23 +1800,23 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               >
                 <CheckCircle className="w-5 h-5" />
                 <div className="text-center">
-                  <div className="font-semibold">Measure Against Current Platform</div>
+                  <div className="font-semibold">Measure Against Platform</div>
                   <div className="text-xs opacity-80 font-normal">Compare to platform</div>
                 </div>
               </Button>
             </div>
 
-            {/* Platform Selector (only show when in comparison mode) */}
-            {getCurrentDeviceMode() !== "detect-new" && platformsData?.platforms && platformsData.platforms.length > 0 && (
+            {/* Platform Selector (show when in comparison mode) */}
+            {comparisonMode && platformsData?.platforms && platformsData.platforms.length > 0 && (
               <div className="flex items-center gap-3">
                 <label className="text-sm font-medium min-w-[120px]">Select Platform:</label>
                 <Select
-                  value={getCurrentDeviceMode()}
+                  value={baselineData?.baseline?.platformId?.toString() || ""}
                   onValueChange={handleDeviceModeChange}
                   data-testid="platform-selector"
                 >
                   <SelectTrigger className="flex-1">
-                    <SelectValue />
+                    <SelectValue placeholder="Choose a platform to compare against" />
                   </SelectTrigger>
                   <SelectContent>
                     {platformsData.platforms.map((platform) => (
@@ -1839,7 +1837,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             )}
             
             {/* Status Display and Actions */}
-            {getCurrentDeviceMode() === "detect-new" ? (
+            {!comparisonMode ? (
               <>
                 <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
                   <div className="flex items-center gap-2">
