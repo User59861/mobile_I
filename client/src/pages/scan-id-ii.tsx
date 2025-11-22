@@ -2663,11 +2663,11 @@ export default function ScanIdII() {
             console.log('[Demo16] Using stored camera settings:', settings);
             console.log('[Demo16] Camera label from cookie:', label);
             
-            // CRITICAL: Lock to the specific camera deviceId (matches HTML reference)
-            // This is typically "Camera 0" - the first back camera configured during Device Configuration
+            // Prefer the specific camera deviceId from stored settings
+            // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
             if (settings && settings.deviceId) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
-              console.log('[Demo16] Locked to camera:', label, '(deviceId:', settings.deviceId, ')');
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo16] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
             }
             
             // Build constraints from stored capabilities
@@ -3205,11 +3205,11 @@ export default function ScanIdII() {
             console.log('[Demo17] Using stored camera settings:', settings);
             console.log('[Demo17] Camera label from cookie:', label);
             
-            // CRITICAL: Lock to the specific camera deviceId (matches HTML reference)
-            // This is typically "Camera 0" - the first back camera configured during Device Configuration
+            // Prefer the specific camera deviceId from stored settings
+            // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
             if (settings && settings.deviceId) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
-              console.log('[Demo17] Locked to camera:', label, '(deviceId:', settings.deviceId, ')');
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo17] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
             }
             
             // Build constraints from stored capabilities
