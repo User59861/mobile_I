@@ -135,30 +135,31 @@ const testingData: MainTest[] = [
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
-              // Look for Chrome logs with Client Hints indicators
-              const chromeLogWithHints = logs.entries.find(e => 
-                e.browserName === "Chrome" && 
-                e.model && 
-                e.model !== "Unknown" && 
-                e.model !== "K" &&
-                !e.model.includes("Linux")
-              );
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
+              }
               
-              if (chromeLogWithHints) {
+              // Check if current device is Chrome with Client Hints
+              if (currentDevice.browserName === "Chrome" && 
+                  currentDevice.model && 
+                  currentDevice.model !== "Unknown" && 
+                  currentDevice.model !== "K" &&
+                  !currentDevice.model.includes("Linux")) {
                 return { 
                   status: "pass", 
                   message: "TRUE - Chrome with Client Hints", 
-                  details: `Browser: Chrome ${chromeLogWithHints.browserVersion}\nReal Model: ${chromeLogWithHints.model}\nReal OS: ${chromeLogWithHints.platform} ${chromeLogWithHints.osVersion}\nClient Hints API successfully bypassed UA spoofing` 
+                  details: `Browser: Chrome ${currentDevice.browserVersion}\nReal Model: ${currentDevice.model}\nReal OS: ${currentDevice.platform} ${currentDevice.osVersion}\nClient Hints API successfully bypassed UA spoofing` 
                 };
               }
               
-              // Check if Chrome exists but without Client Hints
-              const chromeLogs = logs.entries.filter(e => e.browserName === "Chrome");
-              if (chromeLogs.length > 0) {
+              // Current device is not Chrome with Client Hints
+              if (currentDevice.browserName === "Chrome") {
                 return { status: "fail", message: "FALSE - Chrome found but no Client Hints", details: `Chrome detected but Client Hints API not used` };
               }
               
-              return { status: "warning", message: "NOT TESTED - No Chrome logs" };
+              return { status: "warning", message: "NOT TESTED - Current device is not Chrome" };
             }
           },
           {
@@ -171,34 +172,32 @@ const testingData: MainTest[] = [
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
-              // First check if Client Hints test would pass
-              // If Client Hints are available, skip legacy detection
-              const chromeLogWithHints = logs.entries.find(e => 
-                e.browserName === "Chrome" && 
-                e.model && 
-                e.model !== "Unknown" && 
-                e.model !== "K" &&
-                !e.model.includes("Linux")
-              );
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
+              }
               
-              if (chromeLogWithHints) {
+              // First check if Client Hints are available on current device
+              // If Client Hints are available, skip legacy detection
+              if (currentDevice.browserName === "Chrome" && 
+                  currentDevice.model && 
+                  currentDevice.model !== "Unknown" && 
+                  currentDevice.model !== "K" &&
+                  !currentDevice.model.includes("Linux")) {
                 return { 
                   status: "warning", 
                   message: "NOT TESTED - Client Hints available", 
-                  details: `Client Hints test (0.2.1) passed, legacy detection not needed\nBrowser: Chrome ${chromeLogWithHints.browserVersion}\nReal Model: ${chromeLogWithHints.model}` 
+                  details: `Client Hints test (0.2.1) passed, legacy detection not needed\nBrowser: Chrome ${currentDevice.browserVersion}\nReal Model: ${currentDevice.model}` 
                 };
               }
               
-              // Client Hints not available, test legacy detection
-              const logEntry = logs.entries.find(e => e.browserName);
-              if (!logEntry || !logEntry.browserName) {
-                return { status: "warning", message: "NOT TESTED - No browser in logs" };
-              }
-              const detected = logEntry.browserName;
+              // Client Hints not available, test legacy detection on current device
+              const detected = currentDevice.browserName;
               if (detected === "Chrome") {
-                return { status: "pass", message: "TRUE - Chrome detected (legacy)", details: `Version: ${logEntry.browserVersion}\nMethod: User-Agent string parsing\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: "TRUE - Chrome detected (legacy)", details: `Version: ${currentDevice.browserVersion}\nMethod: User-Agent string parsing\nLog: ${currentDevice.rawLogLine}` };
               } else {
-                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Chrome but found ${detected}` };
+                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, not Chrome` };
               }
             }
           },
@@ -211,15 +210,16 @@ const testingData: MainTest[] = [
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.browserName);
-              if (!logEntry || !logEntry.browserName) {
-                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
               }
-              const detected = logEntry.browserName;
+              const detected = currentDevice.browserName;
               if (detected === "Safari") {
-                return { status: "pass", message: "TRUE - Safari detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: "TRUE - Safari detected", details: `Version: ${currentDevice.browserVersion}\nLog: ${currentDevice.rawLogLine}` };
               } else {
-                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Safari but found ${detected}` };
+                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, not Safari` };
               }
             }
           },
@@ -232,15 +232,16 @@ const testingData: MainTest[] = [
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.browserName);
-              if (!logEntry || !logEntry.browserName) {
-                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
               }
-              const detected = logEntry.browserName;
+              const detected = currentDevice.browserName;
               if (detected === "Firefox") {
-                return { status: "pass", message: "TRUE - Firefox detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: "TRUE - Firefox detected", details: `Version: ${currentDevice.browserVersion}\nLog: ${currentDevice.rawLogLine}` };
               } else {
-                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Firefox but found ${detected}` };
+                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, not Firefox` };
               }
             }
           },
@@ -253,15 +254,16 @@ const testingData: MainTest[] = [
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.browserName);
-              if (!logEntry || !logEntry.browserName) {
-                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
               }
-              const detected = logEntry.browserName;
+              const detected = currentDevice.browserName;
               if (detected === "Edge") {
-                return { status: "pass", message: "TRUE - Edge detected", details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: "TRUE - Edge detected", details: `Version: ${currentDevice.browserVersion}\nLog: ${currentDevice.rawLogLine}` };
               } else {
-                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Edge but found ${detected}` };
+                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, not Edge` };
               }
             }
           },
@@ -274,16 +276,17 @@ const testingData: MainTest[] = [
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
-              const logEntry = logs.entries.find(e => e.browserName);
-              if (!logEntry || !logEntry.browserName) {
-                return { status: "warning", message: "NOT TESTED - No browser in logs" };
+              // Check ONLY the most recent log entry (current device)
+              const currentDevice = logs.entries[0];
+              if (!currentDevice || !currentDevice.browserName) {
+                return { status: "warning", message: "NOT TESTED - No browser in current log" };
               }
-              const detected = logEntry.browserName;
+              const detected = currentDevice.browserName;
               const knownBrowsers = ["Chrome", "Safari", "Firefox", "Edge"];
               if (!knownBrowsers.includes(detected)) {
-                return { status: "pass", message: `TRUE - Other detected (${detected})`, details: `Version: ${logEntry.browserVersion}\nLog: ${logEntry.rawLogLine}` };
+                return { status: "pass", message: `TRUE - Other detected (${detected})`, details: `Version: ${currentDevice.browserVersion}\nLog: ${currentDevice.rawLogLine}` };
               } else {
-                return { status: "fail", message: `FALSE - Detected: ${detected}`, details: `Expected Other/Unknown but found ${detected}` };
+                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, not Other` };
               }
             }
           }
