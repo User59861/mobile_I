@@ -1585,6 +1585,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [showSaveBaselineDialog, setShowSaveBaselineDialog] = useState(false);
   const [friendlyName, setFriendlyName] = useState("");
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
+  const [isDiscovering, setIsDiscovering] = useState(false);
   const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
@@ -1897,13 +1898,148 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
                   </div>
                   <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
-                    Foundation tests will detect and display your current device capabilities without comparison.
+                    Click the button below to discover your current device capabilities.
                   </p>
                 </div>
+                
+                {/* Discover Device Button */}
+                <Button
+                  onClick={async () => {
+                    // STATE MACHINE: Unified discovery handler with validation gates and guaranteed cleanup
+                    
+                    // GATE 1: Prevent concurrent executions
+                    if (isDiscovering) {
+                      return;
+                    }
+                    
+                    // GATE 2: Validate test data structure (before ANY state mutation)
+                    const rule0 = testingData.find(t => t.id === "rule-0");
+                    if (!rule0 || !rule0.subTests) {
+                      toast({
+                        title: "Configuration error",
+                        description: "Foundation test structure not found. Please refresh the page.",
+                        variant: "destructive",
+                      });
+                      return;  // Exit clean - no state mutated
+                    }
+                    
+                    // GATE 3: Derive and validate test IDs (before ANY state mutation)
+                    const allTestIds = rule0.subTests
+                      .filter(st => ["0.2", "0.3", "0.4"].includes(st.id))
+                      .flatMap(st => st.deviceTests?.map(dt => dt.id) || []);
+                    
+                    if (allTestIds.length === 0) {
+                      toast({
+                        title: "Configuration error",
+                        description: "No foundation tests found. Please refresh the page.",
+                        variant: "destructive",
+                      });
+                      return;  // Exit clean - no state mutated
+                    }
+                    
+                    // ENTER GUARDED BLOCK: Lock button and show loading (validation passed)
+                    setIsDiscovering(true);
+                    setCheckingLogs(prev => {
+                      const next = new Set(prev);
+                      allTestIds.forEach(id => next.add(id));
+                      return next;
+                    });
+                    
+                    // Cleanup helper: clears loading state (used in all exit paths)
+                    const clearLoading = () => setCheckingLogs(new Set());
+                    
+                    try {
+                      // Fetch fresh logs
+                      const { data: freshLogs } = await refetchLogs();
+                      
+                      // Validate fresh logs before proceeding
+                      if (!freshLogs || !freshLogs.entries || freshLogs.entries.length === 0) {
+                        clearLoading();
+                        toast({
+                          title: "No device logs found",
+                          description: "Please authenticate with a device first. Go to a demo page (e.g., ZXing PDF417) to authenticate.",
+                          variant: "destructive",
+                        });
+                        return;  // Early exit with cleanup
+                      }
+                      
+                      // Expand UI for test display
+                      if (!openMainTests.includes("rule-0")) {
+                        setOpenMainTests(prev => [...prev, "rule-0"]);
+                      }
+                      
+                      const foundationTests = ["0.2", "0.3", "0.4"];
+                      setOpenSubTests(prev => {
+                        const next = [...prev];
+                        foundationTests.forEach(id => {
+                          if (!next.includes(id)) next.push(id);
+                        });
+                        return next;
+                      });
+                      
+                      // Build fresh test results (pure computation)
+                      const newResults: Record<string, TestResult> = {};
+                      
+                      rule0.subTests
+                        .filter(st => foundationTests.includes(st.id))
+                        .forEach(subTest => {
+                          subTest.deviceTests?.forEach(deviceTest => {
+                            newResults[deviceTest.id] = deviceTest.testFunction({
+                              deviceConfig: null,
+                              logs: freshLogs,  // Only fresh data
+                              baseline: null
+                            });
+                          });
+                        });
+                      
+                      // ATOMIC UPDATE: Clone prev, delete old IDs, merge fresh results
+                      setLogCheckResults(prev => {
+                        const nextResults = { ...prev };
+                        allTestIds.forEach(id => delete nextResults[id]);  // Remove stale
+                        return { ...nextResults, ...newResults };  // Insert fresh
+                      });
+                      
+                      // SUCCESS PATH: Clear loading after results are set
+                      clearLoading();
+                      
+                    } catch (error) {
+                      // ERROR PATH: Clear loading and show error
+                      clearLoading();
+                      console.error("Failed to discover device:", error);
+                      const errorMsg = error instanceof Error ? error.message : "Unknown error";
+                      toast({
+                        title: "Discovery failed",
+                        description: `Failed to fetch device logs: ${errorMsg}. Please try again.`,
+                        variant: "destructive",
+                      });
+                    } finally {
+                      // ALWAYS: Unlock button (loading already cleared in try/catch paths)
+                      setIsDiscovering(false);
+                    }
+                  }}
+                  variant="default"
+                  size="default"
+                  className="w-full"
+                  disabled={isDiscovering}
+                  data-testid="button-discover-device"
+                >
+                  {isDiscovering ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Discovering Device...
+                    </>
+                  ) : (
+                    <>
+                      <Smartphone className="w-4 h-4 mr-2" />
+                      Discover This Device
+                    </>
+                  )}
+                </Button>
+                
                 {logsData && logsData.entries.length > 0 && (
                   <Button
                     onClick={() => setShowSaveBaselineDialog(true)}
-                    variant="default"
+                    variant="outline"
                     size="default"
                     className="w-full"
                     data-testid="button-save-as-baseline"
