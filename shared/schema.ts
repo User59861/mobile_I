@@ -320,6 +320,10 @@ export const individualDevices = pgTable("individual_devices", {
   deviceTypeId: integer("device_type_id").references(() => trackedDeviceTypes.id),
   deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }), // Hash of device type for linking
   
+  // Browser information
+  browserName: varchar("browser_name"), // Browser name (e.g., "Safari", "Chrome", "Firefox")
+  browserVersion: varchar("browser_version"), // Browser version (e.g., "16.0", "119.0.0.0")
+  
   // Individual device fingerprint - unique identifiers that distinguish this physical device
   individualFingerprint: jsonb("individual_fingerprint"), // {
     // cameraDeviceIds: ["abc123", "def456"],
@@ -367,6 +371,8 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
 }).extend({
   deviceTypeId: z.number().optional().nullable(),
   deviceTypeFingerprintHash: z.string().optional().nullable(),
+  browserName: z.string().optional().nullable(),
+  browserVersion: z.string().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
   cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
