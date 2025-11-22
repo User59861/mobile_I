@@ -1150,6 +1150,89 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               </CollapsibleTrigger>
               
               <CollapsibleContent>
+                {/* Run All Foundation Tests Button for Rule 0 */}
+                {mainTest.id === "rule-0" && (
+                  <div className="px-4 pb-2 pt-4">
+                    <Button
+                      size="default"
+                      variant="default"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        
+                        // Collect all device test IDs from tests 0.2, 0.3, 0.4
+                        const allTestIds: string[] = [];
+                        mainTest.subTests.forEach(subTest => {
+                          if (subTest.deviceTests && (subTest.id === "0.2" || subTest.id === "0.3" || subTest.id === "0.4")) {
+                            subTest.deviceTests.forEach(dt => allTestIds.push(dt.id));
+                          }
+                        });
+                        
+                        // Add test 0.5 manually
+                        allTestIds.push("0.5");
+                        
+                        // Mark all as running
+                        setRunningTests(prev => {
+                          const next = new Set(prev);
+                          allTestIds.forEach(id => next.add(id));
+                          return next;
+                        });
+                        
+                        // Refetch logs
+                        await refetchLogs();
+                        
+                        // Run all tests
+                        setTimeout(() => {
+                          const results: Record<string, TestResult> = {};
+                          
+                          // Run device tests from 0.2, 0.3, 0.4
+                          mainTest.subTests.forEach(subTest => {
+                            if (subTest.deviceTests && (subTest.id === "0.2" || subTest.id === "0.3" || subTest.id === "0.4")) {
+                              subTest.deviceTests.forEach(deviceTest => {
+                                results[deviceTest.id] = deviceTest.testFunction({
+                                  deviceConfig,
+                                  logs: logsData || null
+                                });
+                              });
+                            }
+                          });
+                          
+                          // Run test 0.5 (Browser Version Detection Legacy)
+                          const test05 = mainTest.subTests.find(st => st.id === "0.5");
+                          if (test05 && test05.testFunction) {
+                            results["0.5"] = test05.testFunction({
+                              deviceConfig,
+                              logs: logsData || null
+                            });
+                          }
+                          
+                          setDeviceTestResults(prev => ({
+                            ...prev,
+                            ...results
+                          }));
+                          
+                          setRunningTests(prev => {
+                            const next = new Set(prev);
+                            allTestIds.forEach(id => next.delete(id));
+                            return next;
+                          });
+                        }, 300);
+                      }}
+                      disabled={Array.from(runningTests).some(id => id.startsWith("0."))}
+                      data-testid="button-run-all-foundation-tests"
+                      className="w-full"
+                    >
+                      {Array.from(runningTests).some(id => id.startsWith("0.")) ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Running All Foundation Tests...
+                        </>
+                      ) : (
+                        "Run All Foundation Tests (Browser, Device Type, OS Version)"
+                      )}
+                    </Button>
+                  </div>
+                )}
+                
                 <div className="p-4 pt-0 space-y-2">
                   {mainTest.subTests.map((subTest, subIdx) => (
                     <Collapsible
