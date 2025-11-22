@@ -1582,9 +1582,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [logCheckResults, setLogCheckResults] = useState<Record<string, TestResult>>({});
   const [checkingLogs, setCheckingLogs] = useState<Set<string>>(new Set());
   const [lastDeviceConfigId, setLastDeviceConfigId] = useState<number | null>(null);
-  const [showSaveBaselineDialog, setShowSaveBaselineDialog] = useState(false);
-  const [friendlyName, setFriendlyName] = useState("");
-  const [isSavingBaseline, setIsSavingBaseline] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const { toast } = useToast();
@@ -1767,94 +1764,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     return baselineData.baseline.deviceConfigId.toString();
   };
 
-  const handleSaveAsBaseline = async () => {
-    if (!logsData || logsData.entries.length === 0) {
-      toast({
-        title: "No device detected",
-        description: "Please wait for device detection to complete before saving.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const detectedDevice = logsData.entries[0];
-    setIsSavingBaseline(true);
-    try {
-      // Call API to save detected device with friendly name and set as baseline
-      const response = await apiRequest("POST", "/api/baseline-device/save-current", {
-        deviceInfo: {
-          make: detectedDevice.make,
-          model: detectedDevice.model,
-          platform: detectedDevice.platform,
-          browserName: detectedDevice.browserName,
-          browserVersion: detectedDevice.browserVersion,
-          osVersion: detectedDevice.osVersion,
-        },
-        friendlyName: friendlyName.trim() || null,
-      });
-
-      const displayName = friendlyName.trim() || detectedDevice.model || "Unknown Device";
-      toast({
-        title: "Baseline saved",
-        description: `Device saved as "${displayName}" and set as baseline.`,
-      });
-
-      // Refresh data
-      queryClient.invalidateQueries({ queryKey: ["/api/device-configurations"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
-
-      // Close dialog and reset
-      setShowSaveBaselineDialog(false);
-      setFriendlyName("");
-    } catch (error) {
-      console.error("Failed to save baseline:", error);
-      
-      // Extract error message from apiRequest error format: "status: jsonString"
-      let errorMessage = "An error occurred";
-      let isMissingPlatform = false;
-      
-      if (error instanceof Error) {
-        errorMessage = error.message;
-        
-        // Try to parse JSON error from response (format: "400: {\"error\":\"...\"}")
-        const jsonMatch = errorMessage.match(/\d+:\s*(\{.*\})/);
-        if (jsonMatch) {
-          try {
-            const errorObj = JSON.parse(jsonMatch[1]);
-            if (errorObj.error) {
-              errorMessage = errorObj.error;
-            }
-          } catch (e) {
-            // Keep original error message if JSON parse fails
-          }
-        }
-        
-        isMissingPlatform = errorMessage.includes("not found in platform catalog");
-      }
-      
-      toast({
-        title: "Failed to save baseline",
-        description: isMissingPlatform 
-          ? errorMessage
-          : errorMessage,
-        variant: "destructive",
-        action: isMissingPlatform ? (
-          <ToastAction 
-            altText="Go to Admin Panel" 
-            onClick={() => {
-              setShowSaveBaselineDialog(false);
-              setLocation("/admin");
-            }}
-          >
-            Go to Admin Panel
-          </ToastAction>
-        ) : undefined,
-      });
-    } finally {
-      setIsSavingBaseline(false);
-    }
-  };
-
   return (
     <div className={className}>
       {/* Device Setup Section */}
@@ -1865,50 +1774,81 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             Device Setup
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Choose to detect a new device or compare against a saved baseline configuration
+            Choose your testing mode: measure your device independently or compare against a baseline
           </p>
         </div>
         <div className="p-4">
           <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <label className="text-sm font-medium min-w-[120px]">Device Mode:</label>
-              <Select
-                value={getCurrentDeviceMode()}
-                onValueChange={handleDeviceModeChange}
-                data-testid="device-mode-selector"
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                variant={getCurrentDeviceMode() === "detect-new" ? "default" : "outline"}
+                onClick={() => handleDeviceModeChange("detect-new")}
+                data-testid="button-measure-independently"
+                className="h-auto py-3 flex flex-col items-center gap-2"
               >
-                <SelectTrigger className="flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="detect-new">
-                    <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4" />
-                      <span className="font-medium">Detect New Device</span>
-                    </div>
-                  </SelectItem>
-                  {allConfigsData?.configurations && allConfigsData.configurations.length > 0 && (
-                    <>
-                      <div className="px-2 py-1 text-xs font-semibold text-muted-foreground border-t mt-1 pt-2">
-                        Saved Configurations:
-                      </div>
-                      {allConfigsData.configurations.map((config) => (
-                        <SelectItem key={config.id} value={config.id.toString()}>
-                          <div className="flex flex-col gap-1">
-                            <div className="font-medium">
-                              {config.commonName || config.model} - {config.browserName} {config.browserVersion}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {config.platform} {config.osVersion} | {config.make}
-                            </div>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
+                <Smartphone className="w-5 h-5" />
+                <div className="text-center">
+                  <div className="font-semibold">Measure Independently</div>
+                  <div className="text-xs opacity-80 font-normal">Detect device capabilities</div>
+                </div>
+              </Button>
+              
+              <Button
+                variant={getCurrentDeviceMode() !== "detect-new" ? "default" : "outline"}
+                onClick={() => {
+                  // If there are saved configurations, select the first one, otherwise stay in detection mode
+                  if (allConfigsData?.configurations && allConfigsData.configurations.length > 0) {
+                    handleDeviceModeChange(allConfigsData.configurations[0].id.toString());
+                  } else {
+                    toast({
+                      title: "No saved configurations",
+                      description: "You need at least one saved device configuration to use baseline comparison.",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+                disabled={!allConfigsData?.configurations || allConfigsData.configurations.length === 0}
+                data-testid="button-measure-against-baseline"
+                className="h-auto py-3 flex flex-col items-center gap-2"
+              >
+                <CheckCircle className="w-5 h-5" />
+                <div className="text-center">
+                  <div className="font-semibold">Measure Against Baseline</div>
+                  <div className="text-xs opacity-80 font-normal">Compare to saved config</div>
+                </div>
+              </Button>
             </div>
+
+            {/* Baseline Selector (only show when in comparison mode) */}
+            {getCurrentDeviceMode() !== "detect-new" && allConfigsData?.configurations && allConfigsData.configurations.length > 0 && (
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-medium min-w-[120px]">Select Baseline:</label>
+                <Select
+                  value={getCurrentDeviceMode()}
+                  onValueChange={handleDeviceModeChange}
+                  data-testid="baseline-selector"
+                >
+                  <SelectTrigger className="flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allConfigsData.configurations.map((config) => (
+                      <SelectItem key={config.id} value={config.id.toString()}>
+                        <div className="flex flex-col gap-1">
+                          <div className="font-medium">
+                            {config.commonName || config.model} - {config.browserName} {config.browserVersion}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {config.platform} {config.osVersion} | {config.make}
+                          </div>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             
             {/* Status Display and Actions */}
             {getCurrentDeviceMode() === "detect-new" ? (
@@ -2057,19 +1997,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     </>
                   )}
                 </Button>
-                
-                {logsData && logsData.entries.length > 0 && (
-                  <Button
-                    onClick={() => setShowSaveBaselineDialog(true)}
-                    variant="outline"
-                    size="default"
-                    className="w-full"
-                    data-testid="button-save-as-baseline"
-                  >
-                    <Save className="w-4 h-4 mr-2" />
-                    Save Detected Device as Baseline
-                  </Button>
-                )}
               </>
             ) : (
               <>
@@ -2499,72 +2426,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
         </div>
       </div>
 
-      {/* Save as Baseline Dialog */}
-      <Dialog open={showSaveBaselineDialog} onOpenChange={setShowSaveBaselineDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Save Device as Baseline</DialogTitle>
-            <DialogDescription>
-              Give this device configuration a friendly name to help identify it later. This will be set as your baseline for comparison tests.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="friendly-name">Friendly Name (Optional)</Label>
-              <Input
-                id="friendly-name"
-                placeholder={logsData?.entries[0] ? `e.g., "My ${logsData.entries[0].make} ${logsData.entries[0].model}" or "Test Device"` : "e.g., My Device or Test Phone"}
-                value={friendlyName}
-                onChange={(e) => setFriendlyName(e.target.value)}
-                data-testid="input-friendly-name"
-              />
-              <p className="text-xs text-muted-foreground">
-                If left blank, will use: {logsData?.entries[0]?.model || "Unknown"}
-              </p>
-            </div>
-            {logsData?.entries[0] && (
-              <div className="rounded border p-3 bg-muted/30 space-y-1 text-sm">
-                <div className="font-semibold">Device Details:</div>
-                <div className="text-xs space-y-0.5">
-                  <div><span className="text-muted-foreground">Platform:</span> {logsData.entries[0].platform}</div>
-                  <div><span className="text-muted-foreground">Model:</span> {logsData.entries[0].model}</div>
-                  <div><span className="text-muted-foreground">Browser:</span> {logsData.entries[0].browserName} {logsData.entries[0].browserVersion}</div>
-                  <div><span className="text-muted-foreground">OS Version:</span> {logsData.entries[0].osVersion}</div>
-                </div>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowSaveBaselineDialog(false);
-                setFriendlyName("");
-              }}
-              disabled={isSavingBaseline}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSaveAsBaseline}
-              disabled={isSavingBaseline}
-              data-testid="button-confirm-save-baseline"
-            >
-              {isSavingBaseline ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 mr-2" />
-                  Save as Baseline
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
