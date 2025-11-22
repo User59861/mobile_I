@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone } from "lucide-react";
+import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone, Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { DeviceConfiguration } from "@shared/schema";
@@ -36,7 +36,7 @@ interface VerificationStep {
   code?: string;
 }
 
-type TestStatus = "pass" | "fail" | "warning" | "loading" | "not_run";
+type TestStatus = "pass" | "fail" | "info" | "warning" | "loading" | "not_run";
 
 interface TestResult {
   status: TestStatus;
@@ -135,10 +135,6 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
               
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
-              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
@@ -149,6 +145,30 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
+              
+              // DETECTION MODE: No baseline - just show detected values
+              if (!baseline || !baseline.browserName) {
+                if (detected === "Chrome") {
+                  const hasClientHints = currentDevice.model && 
+                      currentDevice.model !== "Unknown" && 
+                      currentDevice.model !== "K" &&
+                      !currentDevice.model.includes("Linux");
+                  
+                  if (hasClientHints) {
+                    return { 
+                      status: "info", 
+                      message: `DETECTED: Chrome ${currentDevice.browserVersion || "Unknown"} (Client Hints)`, 
+                      details: `Browser: Chrome ${currentDevice.browserVersion || "Unknown"}\nReal Model: ${currentDevice.model || "Unknown"}\nClient Hints API detected` 
+                    };
+                  } else {
+                    return { status: "warning", message: "NOT TESTED - Chrome detected but no Client Hints (legacy test applies)" };
+                  }
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, not Chrome` };
+                }
+              }
+              
+              // COMPARISON MODE: Baseline exists - compare values
               const expected = baseline.browserName || "Unknown";
               
               // First check baseline match
@@ -188,10 +208,6 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
               
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
-              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
@@ -202,6 +218,36 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
+              
+              // Check if Client Hints are available on current device
+              const hasClientHints = currentDevice.browserName === "Chrome" && 
+                  currentDevice.model && 
+                  currentDevice.model !== "Unknown" && 
+                  currentDevice.model !== "K" &&
+                  !currentDevice.model.includes("Linux");
+              
+              // DETECTION MODE: No baseline - just show detected values
+              if (!baseline || !baseline.browserName) {
+                if (detected === "Chrome") {
+                  if (hasClientHints) {
+                    return { 
+                      status: "warning", 
+                      message: "NOT TESTED - Client Hints available (test 0.2.1 applies)", 
+                      details: `Client Hints test (0.2.1) applies, legacy detection not needed\nBrowser: Chrome ${currentDevice.browserVersion || "Unknown"}\nReal Model: ${currentDevice.model || "Unknown"}` 
+                    };
+                  } else {
+                    return { 
+                      status: "info", 
+                      message: `DETECTED: Chrome ${currentDevice.browserVersion || "Unknown"} (Legacy UA)`, 
+                      details: `Browser: Chrome ${currentDevice.browserVersion || "Unknown"}\nMethod: User-Agent string parsing` 
+                    };
+                  }
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, not Chrome` };
+                }
+              }
+              
+              // COMPARISON MODE: Baseline exists - compare values
               const expected = baseline.browserName || "Unknown";
               
               // First check baseline match
@@ -213,18 +259,11 @@ const testingData: MainTest[] = [
                 };
               }
               
-              // Check if Client Hints are available on current device
-              const hasClientHints = currentDevice.browserName === "Chrome" && 
-                  currentDevice.model && 
-                  currentDevice.model !== "Unknown" && 
-                  currentDevice.model !== "K" &&
-                  !currentDevice.model.includes("Linux");
-              
               if (hasClientHints) {
                 return { 
                   status: "warning", 
                   message: "NOT TESTED - Client Hints available", 
-                  details: `Client Hints test (0.2.1) applies, legacy detection not needed\nBrowser: Chrome ${currentDevice.browserVersion}\nReal Model: ${currentDevice.model}` 
+                  details: `Client Hints test (0.2.1) applies, legacy detection not needed\nBrowser: Chrome ${currentDevice.browserVersion || "Unknown"}\nReal Model: ${currentDevice.model || "Unknown"}` 
                 };
               }
               
@@ -1443,6 +1482,13 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
           <div className="flex items-center gap-1" data-testid={`test-result-${subTest.id}`}>
             <XCircle className="w-3 h-3 text-red-600" />
             <span className="text-xs text-red-600 font-medium">{result.message}</span>
+          </div>
+        );
+      case "info":
+        return (
+          <div className="flex items-center gap-1" data-testid={`test-result-${subTest.id}`}>
+            <Info className="w-3 h-3 text-blue-600" />
+            <span className="text-xs text-blue-600 font-medium">{result.message}</span>
           </div>
         );
       case "warning":
