@@ -286,10 +286,6 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
               
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
-              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
@@ -300,6 +296,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.browserName) {
+                if (detected === "Safari") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Safari ${currentDevice.browserVersion || "Unknown"}`, 
+                    details: `Browser: Safari ${currentDevice.browserVersion || "Unknown"}\nMethod: User-Agent string parsing` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, not Safari` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.browserName || "Unknown";
               
               if (detected === expected && expected === "Safari") {
@@ -315,7 +326,7 @@ const testingData: MainTest[] = [
                   details: `Current browser: ${detected} ${currentDevice.browserVersion || "Unknown"}\nExpected (baseline): ${expected} ${baseline.browserVersion || "Unknown"}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -325,10 +336,6 @@ const testingData: MainTest[] = [
             platformToTest: "Firefox",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -340,6 +347,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.browserName) {
+                if (detected === "Firefox") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Firefox ${currentDevice.browserVersion || "Unknown"}`, 
+                    details: `Browser: Firefox ${currentDevice.browserVersion || "Unknown"}\nMethod: User-Agent string parsing` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, not Firefox` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.browserName || "Unknown";
               
               if (detected === expected && expected === "Firefox") {
@@ -355,7 +377,7 @@ const testingData: MainTest[] = [
                   details: `Current browser: ${detected} ${currentDevice.browserVersion || "Unknown"}\nExpected (baseline): ${expected} ${baseline.browserVersion || "Unknown"}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -365,10 +387,6 @@ const testingData: MainTest[] = [
             platformToTest: "Edge",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -380,6 +398,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.browserName) {
+                if (detected === "Edge") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Edge ${currentDevice.browserVersion || "Unknown"}`, 
+                    details: `Browser: Edge ${currentDevice.browserVersion || "Unknown"}\nMethod: User-Agent string parsing` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, not Edge` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.browserName || "Unknown";
               
               if (detected === expected && expected === "Edge") {
@@ -395,7 +428,7 @@ const testingData: MainTest[] = [
                   details: `Current browser: ${detected} ${currentDevice.browserVersion || "Unknown"}\nExpected (baseline): ${expected} ${baseline.browserVersion || "Unknown"}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -405,10 +438,6 @@ const testingData: MainTest[] = [
             platformToTest: "Other",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.browserName) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing browser" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -420,8 +449,23 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.browserName;
-              const expected = baseline.browserName || "Unknown";
               const knownBrowsers = ["Chrome", "Safari", "Firefox", "Edge"];
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.browserName) {
+                if (!knownBrowsers.includes(detected)) {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: ${detected} ${currentDevice.browserVersion || "Unknown"}`, 
+                    details: `Browser: ${detected} ${currentDevice.browserVersion || "Unknown"}\nMethod: User-Agent string parsing` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, handled by specific test` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
+              const expected = baseline.browserName || "Unknown";
               
               if (detected === expected && !knownBrowsers.includes(expected)) {
                 return { 
@@ -436,7 +480,7 @@ const testingData: MainTest[] = [
                   details: `Current browser: ${detected} ${currentDevice.browserVersion || "Unknown"}\nExpected (baseline): ${expected} ${baseline.browserVersion || "Unknown"}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current browser is ${detected}, baseline is ${expected}` };
               }
             }
           }
@@ -467,10 +511,6 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
               
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
-              
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
@@ -481,6 +521,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (detected === "iOS") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: iOS ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: iOS\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not iOS` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.platform || "Unknown";
               
               if (detected === expected && expected === "iOS") {
@@ -496,7 +551,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -506,10 +561,6 @@ const testingData: MainTest[] = [
             platformToTest: "Android",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -521,6 +572,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (detected === "Android") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Android ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: Android\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Android` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.platform || "Unknown";
               
               if (detected === expected && expected === "Android") {
@@ -536,7 +602,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -546,10 +612,6 @@ const testingData: MainTest[] = [
             platformToTest: "Windows",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -561,6 +623,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (detected === "Windows") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Windows ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: Windows\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Windows` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.platform || "Unknown";
               
               if (detected === expected && expected === "Windows") {
@@ -576,7 +653,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -586,10 +663,6 @@ const testingData: MainTest[] = [
             platformToTest: "Linux",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -601,6 +674,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (detected === "Linux") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: Linux ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: Linux\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not Linux` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.platform || "Unknown";
               
               if (detected === expected && expected === "Linux") {
@@ -616,7 +704,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -626,10 +714,6 @@ const testingData: MainTest[] = [
             platformToTest: "macOS",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -641,6 +725,21 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (detected === "macOS") {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: macOS ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: macOS\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, not macOS` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
               const expected = baseline.platform || "Unknown";
               
               if (detected === expected && expected === "macOS") {
@@ -656,7 +755,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           },
@@ -666,10 +765,6 @@ const testingData: MainTest[] = [
             platformToTest: "Other",
             testFunction: (context: TestContext) => {
               const { logs, baseline } = context;
-              
-              if (!baseline || !baseline.platform) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform" };
-              }
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
@@ -681,8 +776,23 @@ const testingData: MainTest[] = [
               }
               
               const detected = currentDevice.platform;
-              const expected = baseline.platform || "Unknown";
               const knownPlatforms = ["iOS", "Android", "Windows", "Linux", "macOS"];
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform) {
+                if (!knownPlatforms.includes(detected)) {
+                  return { 
+                    status: "info", 
+                    message: `DETECTED: ${detected} ${currentDevice.osVersion || "Unknown"}`, 
+                    details: `Platform: ${detected}\nOS Version: ${currentDevice.osVersion || "Unknown"}` 
+                  };
+                } else {
+                  return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, handled by specific test` };
+                }
+              }
+              
+              // Comparison mode: baseline exists
+              const expected = baseline.platform || "Unknown";
               
               if (detected === expected && !knownPlatforms.includes(expected)) {
                 return { 
@@ -697,7 +807,7 @@ const testingData: MainTest[] = [
                   details: `Current platform: ${detected}\nExpected (baseline): ${expected}` 
                 };
               } else {
-                return { status: "warning", message: `NOT TESTED - Current device is ${detected}, baseline is ${expected}` };
+                return { status: "warning", message: `NOT TESTED - Current platform is ${detected}, baseline is ${expected}` };
               }
             }
           }
@@ -728,18 +838,9 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { deviceConfig, logs, baseline } = context;
               
-              if (!baseline || !baseline.platform || !baseline.osVersion) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform/OS version" };
-              }
-              
               // First check if current device is Android
               if (!deviceConfig || deviceConfig.platform !== "Android") {
                 return { status: "warning", message: "NOT TESTED - Current device is not Android" };
-              }
-              
-              // Check if baseline is also Android
-              if (baseline.platform !== "Android") {
-                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Android` };
               }
               
               if (!logs || logs.entries.length === 0) {
@@ -752,6 +853,22 @@ const testingData: MainTest[] = [
               }
               
               const currentVersion = currentDevice.osVersion;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform || !baseline.osVersion) {
+                return { 
+                  status: "info", 
+                  message: `DETECTED: Android ${currentVersion}`, 
+                  details: `Platform: Android\nOS Version: ${currentVersion}` 
+                };
+              }
+              
+              // Comparison mode: baseline exists
+              // Check if baseline is also Android
+              if (baseline.platform !== "Android") {
+                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Android` };
+              }
+              
               const baselineVersion = baseline.osVersion || "Unknown";
               
               if (currentVersion === baselineVersion) {
@@ -776,18 +893,9 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { deviceConfig, logs, baseline } = context;
               
-              if (!baseline || !baseline.platform || !baseline.osVersion) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform/OS version" };
-              }
-              
               // First check if current device is iOS
               if (!deviceConfig || deviceConfig.platform !== "iOS") {
                 return { status: "warning", message: "NOT TESTED - Current device is not iOS" };
-              }
-              
-              // Check if baseline is also iOS
-              if (baseline.platform !== "iOS") {
-                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not iOS` };
               }
               
               if (!logs || logs.entries.length === 0) {
@@ -800,6 +908,22 @@ const testingData: MainTest[] = [
               }
               
               const currentVersion = currentDevice.osVersion;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform || !baseline.osVersion) {
+                return { 
+                  status: "info", 
+                  message: `DETECTED: iOS ${currentVersion}`, 
+                  details: `Platform: iOS\nOS Version: ${currentVersion}` 
+                };
+              }
+              
+              // Comparison mode: baseline exists
+              // Check if baseline is also iOS
+              if (baseline.platform !== "iOS") {
+                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not iOS` };
+              }
+              
               const baselineVersion = baseline.osVersion || "Unknown";
               
               if (currentVersion === baselineVersion) {
@@ -824,18 +948,9 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { deviceConfig, logs, baseline } = context;
               
-              if (!baseline || !baseline.platform || !baseline.osVersion) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform/OS version" };
-              }
-              
               // First check if current device is Windows
               if (!deviceConfig || deviceConfig.platform !== "Windows") {
                 return { status: "warning", message: "NOT TESTED - Current device is not Windows" };
-              }
-              
-              // Check if baseline is also Windows
-              if (baseline.platform !== "Windows") {
-                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Windows` };
               }
               
               if (!logs || logs.entries.length === 0) {
@@ -848,6 +963,22 @@ const testingData: MainTest[] = [
               }
               
               const currentVersion = currentDevice.osVersion;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform || !baseline.osVersion) {
+                return { 
+                  status: "info", 
+                  message: `DETECTED: Windows ${currentVersion}`, 
+                  details: `Platform: Windows\nOS Version: ${currentVersion}` 
+                };
+              }
+              
+              // Comparison mode: baseline exists
+              // Check if baseline is also Windows
+              if (baseline.platform !== "Windows") {
+                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Windows` };
+              }
+              
               const baselineVersion = baseline.osVersion || "Unknown";
               
               if (currentVersion === baselineVersion) {
@@ -872,18 +1003,9 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { deviceConfig, logs, baseline } = context;
               
-              if (!baseline || !baseline.platform || !baseline.osVersion) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform/OS version" };
-              }
-              
               // First check if current device is Linux
               if (!deviceConfig || deviceConfig.platform !== "Linux") {
                 return { status: "warning", message: "NOT TESTED - Current device is not Linux" };
-              }
-              
-              // Check if baseline is also Linux
-              if (baseline.platform !== "Linux") {
-                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Linux` };
               }
               
               if (!logs || logs.entries.length === 0) {
@@ -896,6 +1018,22 @@ const testingData: MainTest[] = [
               }
               
               const currentVersion = currentDevice.osVersion;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform || !baseline.osVersion) {
+                return { 
+                  status: "info", 
+                  message: `DETECTED: Linux ${currentVersion}`, 
+                  details: `Platform: Linux\nOS Version: ${currentVersion}` 
+                };
+              }
+              
+              // Comparison mode: baseline exists
+              // Check if baseline is also Linux
+              if (baseline.platform !== "Linux") {
+                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not Linux` };
+              }
+              
               const baselineVersion = baseline.osVersion || "Unknown";
               
               if (currentVersion === baselineVersion) {
@@ -920,18 +1058,9 @@ const testingData: MainTest[] = [
             testFunction: (context: TestContext) => {
               const { deviceConfig, logs, baseline } = context;
               
-              if (!baseline || !baseline.platform || !baseline.osVersion) {
-                return { status: "warning", message: "NOT TESTED - No baseline device selected or baseline missing platform/OS version" };
-              }
-              
               // First check if current device is macOS
               if (!deviceConfig || deviceConfig.platform !== "macOS") {
                 return { status: "warning", message: "NOT TESTED - Current device is not macOS" };
-              }
-              
-              // Check if baseline is also macOS
-              if (baseline.platform !== "macOS") {
-                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not macOS` };
               }
               
               if (!logs || logs.entries.length === 0) {
@@ -944,6 +1073,22 @@ const testingData: MainTest[] = [
               }
               
               const currentVersion = currentDevice.osVersion;
+              
+              // Detection mode: no baseline comparison
+              if (!baseline || !baseline.platform || !baseline.osVersion) {
+                return { 
+                  status: "info", 
+                  message: `DETECTED: macOS ${currentVersion}`, 
+                  details: `Platform: macOS\nOS Version: ${currentVersion}` 
+                };
+              }
+              
+              // Comparison mode: baseline exists
+              // Check if baseline is also macOS
+              if (baseline.platform !== "macOS") {
+                return { status: "warning", message: `NOT TESTED - Baseline is ${baseline.platform}, not macOS` };
+              }
+              
               const baselineVersion = baseline.osVersion || "Unknown";
               
               if (currentVersion === baselineVersion) {
