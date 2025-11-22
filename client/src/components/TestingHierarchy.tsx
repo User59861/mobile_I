@@ -836,19 +836,23 @@ const testingData: MainTest[] = [
             name: "Android OS Version Test",
             platformToTest: "Android",
             testFunction: (context: TestContext) => {
-              const { deviceConfig, logs, baseline } = context;
-              
-              // First check if current device is Android
-              if (!deviceConfig || deviceConfig.platform !== "Android") {
-                return { status: "warning", message: "NOT TESTED - Current device is not Android" };
-              }
+              const { logs, baseline } = context;
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
               const currentDevice = logs.entries[0];
-              if (!currentDevice || !currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
+              if (!currentDevice || !currentDevice.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in current log" };
+              }
+              
+              // Check if current device is Android
+              if (currentDevice.platform !== "Android") {
+                return { status: "warning", message: `NOT TESTED - Current device is ${currentDevice.platform}, not Android` };
+              }
+              
+              if (!currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
                 return { status: "warning", message: "NOT TESTED - No Android OS version in current log" };
               }
               
@@ -891,19 +895,23 @@ const testingData: MainTest[] = [
             name: "iOS OS Version Test",
             platformToTest: "iOS",
             testFunction: (context: TestContext) => {
-              const { deviceConfig, logs, baseline } = context;
-              
-              // First check if current device is iOS
-              if (!deviceConfig || deviceConfig.platform !== "iOS") {
-                return { status: "warning", message: "NOT TESTED - Current device is not iOS" };
-              }
+              const { logs, baseline } = context;
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
               const currentDevice = logs.entries[0];
-              if (!currentDevice || !currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
+              if (!currentDevice || !currentDevice.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in current log" };
+              }
+              
+              // Check if current device is iOS
+              if (currentDevice.platform !== "iOS") {
+                return { status: "warning", message: `NOT TESTED - Current device is ${currentDevice.platform}, not iOS` };
+              }
+              
+              if (!currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
                 return { status: "warning", message: "NOT TESTED - No iOS OS version in current log" };
               }
               
@@ -946,19 +954,23 @@ const testingData: MainTest[] = [
             name: "Windows OS Version Test",
             platformToTest: "Windows",
             testFunction: (context: TestContext) => {
-              const { deviceConfig, logs, baseline } = context;
-              
-              // First check if current device is Windows
-              if (!deviceConfig || deviceConfig.platform !== "Windows") {
-                return { status: "warning", message: "NOT TESTED - Current device is not Windows" };
-              }
+              const { logs, baseline } = context;
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
               const currentDevice = logs.entries[0];
-              if (!currentDevice || !currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
+              if (!currentDevice || !currentDevice.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in current log" };
+              }
+              
+              // Check if current device is Windows
+              if (currentDevice.platform !== "Windows") {
+                return { status: "warning", message: `NOT TESTED - Current device is ${currentDevice.platform}, not Windows` };
+              }
+              
+              if (!currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
                 return { status: "warning", message: "NOT TESTED - No Windows OS version in current log" };
               }
               
@@ -1001,19 +1013,23 @@ const testingData: MainTest[] = [
             name: "Linux OS Version Test",
             platformToTest: "Linux",
             testFunction: (context: TestContext) => {
-              const { deviceConfig, logs, baseline } = context;
-              
-              // First check if current device is Linux
-              if (!deviceConfig || deviceConfig.platform !== "Linux") {
-                return { status: "warning", message: "NOT TESTED - Current device is not Linux" };
-              }
+              const { logs, baseline } = context;
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
               const currentDevice = logs.entries[0];
-              if (!currentDevice || !currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
+              if (!currentDevice || !currentDevice.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in current log" };
+              }
+              
+              // Check if current device is Linux
+              if (currentDevice.platform !== "Linux") {
+                return { status: "warning", message: `NOT TESTED - Current device is ${currentDevice.platform}, not Linux` };
+              }
+              
+              if (!currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
                 return { status: "warning", message: "NOT TESTED - No Linux OS version in current log" };
               }
               
@@ -1056,19 +1072,23 @@ const testingData: MainTest[] = [
             name: "macOS OS Version Test",
             platformToTest: "macOS",
             testFunction: (context: TestContext) => {
-              const { deviceConfig, logs, baseline } = context;
-              
-              // First check if current device is macOS
-              if (!deviceConfig || deviceConfig.platform !== "macOS") {
-                return { status: "warning", message: "NOT TESTED - Current device is not macOS" };
-              }
+              const { logs, baseline } = context;
               
               if (!logs || logs.entries.length === 0) {
                 return { status: "warning", message: "NOT TESTED - No logs available" };
               }
               
               const currentDevice = logs.entries[0];
-              if (!currentDevice || !currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
+              if (!currentDevice || !currentDevice.platform) {
+                return { status: "warning", message: "NOT TESTED - No platform in current log" };
+              }
+              
+              // Check if current device is macOS
+              if (currentDevice.platform !== "macOS") {
+                return { status: "warning", message: `NOT TESTED - Current device is ${currentDevice.platform}, not macOS` };
+              }
+              
+              if (!currentDevice.osVersion || currentDevice.osVersion === "Unknown") {
                 return { status: "warning", message: "NOT TESTED - No macOS OS version in current log" };
               }
               
