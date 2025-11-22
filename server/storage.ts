@@ -368,6 +368,9 @@ export class DbStorage implements IStorage {
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
       setClause.cameraDeviceIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraDeviceIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
     }
+    if (device.cameraEnumeratedIds && device.cameraEnumeratedIds.length > 0) {
+      setClause.cameraEnumeratedIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraEnumeratedIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraEnumeratedIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
+    }
     if (device.ipAddressesSeen && device.ipAddressesSeen.length > 0) {
       setClause.ipAddressesSeen = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ARRAY[${sql.join(device.ipAddressesSeen.map(id => sql`${id}`), sql`, `)}]::text[])))`;
     }
