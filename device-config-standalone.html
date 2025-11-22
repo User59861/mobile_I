@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Device Configuration - Camera Testing</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #1a1a1a;
+      color: #fff;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #999;
+      text-align: center;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    .section {
+      background: #2a2a2a;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #00ff00;
+    }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+
+    .scan-region {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      top: 35%;
+      bottom: 39.76%;
+      border: 2px solid #00ff00;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00ff00, transparent);
+      animation: scan 2s linear infinite;
+    }
+
+    @keyframes scan {
+      0%, 100% { top: 0; }
+      50% { top: calc(100% - 2px); }
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .status-text {
+      font-size: 14px;
+      color: #999;
+    }
+
+    .countdown {
+      font-size: 18px;
+      font-weight: bold;
+      color: #00ff00;
+      background: rgba(0, 255, 0, 0.1);
+      padding: 4px 12px;
+      border-radius: 4px;
+    }
+
+    .countdown.warning {
+      color: #ff9500;
+      background: rgba(255, 149, 0, 0.1);
+    }
+
+    .countdown.critical {
+      color: #ff3b30;
+      background: rgba(255, 59, 48, 0.1);
+    }
+
+    .stability-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .stability-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff3b30;
+    }
+
+    .stability-dot.stable {
+      background: #00ff00;
+    }
+
+    .info-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .info-item {
+      background: #1a1a1a;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .info-label {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 4px;
+    }
+
+    .info-value {
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      color: #00ff00;
+      word-break: break-all;
+    }
+
+    .json-display {
+      background: #000;
+      padding: 12px;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #00ff00;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .error {
+      background: rgba(255, 59, 48, 0.1);
+      border: 1px solid #ff3b30;
+      color: #ff3b30;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .success {
+      background: rgba(0, 255, 0, 0.1);
+      border: 1px solid #00ff00;
+      color: #00ff00;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 8px;
+    }
+
+    .btn-primary {
+      background: #00ff00;
+      color: #000;
+    }
+
+    .btn-primary:hover {
+      background: #00cc00;
+    }
+
+    .btn-secondary {
+      background: #3a3a3a;
+      color: #fff;
+    }
+
+    .btn-secondary:hover {
+      background: #4a4a4a;
+    }
+
+    .btn-danger {
+      background: rgba(255, 59, 48, 0.2);
+      color: #ff3b30;
+      border: 1px solid #ff3b30;
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 59, 48, 0.3);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .device-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-right: 8px;
+      margin-bottom: 4px;
+    }
+
+    .badge-android {
+      background: rgba(0, 255, 0, 0.2);
+      color: #00ff00;
+    }
+
+    .badge-ios {
+      background: rgba(0, 122, 255, 0.2);
+      color: #007aff;
+    }
+
+    .badge-other {
+      background: rgba(255, 149, 0, 0.2);
+      color: #ff9500;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Device Configuration</h1>
+    <p class="subtitle">Camera Testing & Configuration Tool</p>
+
+    <div id="error-container" class="error hidden"></div>
+    <div id="success-container" class="success hidden"></div>
+
+    <!-- Device Information Section -->
+    <div class="section" id="device-info-section">
+      <h2 class="section-title">📱 Device Information</h2>
+      <div class="device-info">
+        <div class="info-item">
+          <div class="info-label">User Agent</div>
+          <div class="info-value" id="user-agent"></div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Platform</div>
+          <div class="info-value" id="platform"></div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Screen Size</div>
+          <div class="info-value" id="screen-size"></div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Device Pixel Ratio</div>
+          <div class="info-value" id="pixel-ratio"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scanner Section -->
+    <div class="section">
+      <h2 class="section-title">📷 Camera Scanner</h2>
+      
+      <div class="video-container" id="video-section">
+        <video id="video" playsinline autoplay></video>
+        <canvas id="canvas"></canvas>
+        <div class="overlay">
+          <div class="scan-region">
+            <div class="scan-line"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <span id="status-text" class="status-text">Ready to start</span>
+        <span id="countdown" class="countdown">10</span>
+      </div>
+
+      <div class="stability-indicator">
+        <div id="stability-dot" class="stability-dot"></div>
+        <span id="stability-text">Not scanning</span>
+      </div>
+
+      <button id="start-btn" class="btn-primary">Start Camera Test</button>
+      <button id="stop-btn" class="btn-secondary hidden">Stop Scanning</button>
+    </div>
+
+    <!-- Camera Information Section -->
+    <div class="section" id="camera-info-section" class="hidden">
+      <h2 class="section-title">📹 Camera Information</h2>
+      
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">Camera Label</div>
+          <div class="info-value" id="camera-label">Not available</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Device ID</div>
+          <div class="info-value" id="camera-device-id">Not available</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Resolution</div>
+          <div class="info-value" id="camera-resolution">Not available</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Frame Rate</div>
+          <div class="info-value" id="camera-framerate">Not available</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Facing Mode</div>
+          <div class="info-value" id="camera-facing">Not available</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Focus Mode</div>
+          <div class="info-value" id="camera-focus">Not available</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <div class="info-label">Camera Settings (Full JSON)</div>
+        <div class="json-display" id="camera-settings"></div>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <div class="info-label">Camera Capabilities (Full JSON)</div>
+        <div class="json-display" id="camera-capabilities"></div>
+      </div>
+    </div>
+
+    <!-- Saved Configuration Section -->
+    <div class="section">
+      <h2 class="section-title">💾 Configuration Management</h2>
+      
+      <button id="save-config-btn" class="btn-primary" disabled>Save Configuration to localStorage</button>
+      <button id="load-config-btn" class="btn-secondary">Load Saved Configuration</button>
+      <button id="clear-config-btn" class="btn-danger">Clear Saved Configuration</button>
+
+      <div style="margin-top: 16px;" id="saved-config-section" class="hidden">
+        <div class="info-label">Saved Configuration</div>
+        <div class="json-display" id="saved-config"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { BrowserPDF417Reader } from 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
+
+    // DOM elements
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const statusText = document.getElementById('status-text');
+    const countdownEl = document.getElementById('countdown');
+    const stabilityDot = document.getElementById('stability-dot');
+    const stabilityText = document.getElementById('stability-text');
+    const errorContainer = document.getElementById('error-container');
+    const successContainer = document.getElementById('success-container');
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const saveConfigBtn = document.getElementById('save-config-btn');
+    const loadConfigBtn = document.getElementById('load-config-btn');
+    const clearConfigBtn = document.getElementById('clear-config-btn');
+    const cameraInfoSection = document.getElementById('camera-info-section');
+    const savedConfigSection = document.getElementById('saved-config-section');
+
+    // State
+    let stream = null;
+    let scanning = false;
+    let stopped = false;
+    let countdownInterval = null;
+    let lastSample = null;
+    let lastUnstableTime = performance.now();
+    let isStable = false;
+    let cameraTrack = null;
+    let currentCapabilities = null;
+    let currentSettings = null;
+
+    // Constants
+    const STABLE_THRESHOLD = 5;
+    const SETTLE_DELAY_MS = 500;
+    const STABLE_HOLD_MS = 500;
+    const SCAN_REGION = {
+      xMarginFrac: 0.05,
+      yTopFrac: 0.35,
+      yBottomFrac: 0.6024
+    };
+
+    // Detect platform
+    const userAgent = navigator.userAgent;
+    const isAndroid = /Android/i.test(userAgent);
+    const isIOS = /iPhone|iPad|iPod/i.test(userAgent);
+
+    // Display device info
+    document.getElementById('user-agent').textContent = userAgent;
+    document.getElementById('platform').innerHTML = isAndroid 
+      ? '<span class="badge badge-android">Android</span>' 
+      : isIOS 
+        ? '<span class="badge badge-ios">iOS</span>' 
+        : '<span class="badge badge-other">' + navigator.platform + '</span>';
+    document.getElementById('screen-size').textContent = `${window.screen.width} × ${window.screen.height}`;
+    document.getElementById('pixel-ratio').textContent = window.devicePixelRatio;
+
+    // Show message
+    function showMessage(message, isError = false) {
+      if (isError) {
+        errorContainer.textContent = message;
+        errorContainer.classList.remove('hidden');
+        successContainer.classList.add('hidden');
+      } else {
+        successContainer.textContent = message;
+        successContainer.classList.remove('hidden');
+        errorContainer.classList.add('hidden');
+      }
+    }
+
+    function hideMessages() {
+      errorContainer.classList.add('hidden');
+      successContainer.classList.add('hidden');
+    }
+
+    // Frame stability checker
+    function isFrameStable(imageData) {
+      const data = imageData.data;
+      const step = 16;
+      const count = Math.floor(data.length / (4 * step));
+
+      if (!lastSample || lastSample.length !== count) {
+        lastSample = new Float32Array(count);
+        let idx = 0;
+        for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+          lastSample[idx] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+        return false;
+      }
+
+      let diff = 0;
+      let idx = 0;
+      for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+        const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        diff += Math.abs(gray - lastSample[idx]);
+        lastSample[idx] = gray;
+      }
+
+      return (diff / count) < STABLE_THRESHOLD;
+    }
+
+    // Update stability UI
+    function updateStability(stable) {
+      isStable = stable;
+      if (stable) {
+        stabilityDot.classList.add('stable');
+        stabilityText.textContent = 'Frame stable ✓';
+      } else {
+        stabilityDot.classList.remove('stable');
+        stabilityText.textContent = 'Detecting stability...';
+      }
+    }
+
+    // Display camera info
+    function displayCameraInfo(track) {
+      cameraTrack = track;
+      currentSettings = track.getSettings();
+      currentCapabilities = track.getCapabilities ? track.getCapabilities() : null;
+
+      document.getElementById('camera-label').textContent = currentSettings.deviceId || 'N/A';
+      document.getElementById('camera-device-id').textContent = currentSettings.deviceId || 'N/A';
+      document.getElementById('camera-resolution').textContent = 
+        `${currentSettings.width || '?'} × ${currentSettings.height || '?'}`;
+      document.getElementById('camera-framerate').textContent = 
+        currentSettings.frameRate ? `${currentSettings.frameRate} fps` : 'N/A';
+      document.getElementById('camera-facing').textContent = currentSettings.facingMode || 'N/A';
+      document.getElementById('camera-focus').textContent = currentSettings.focusMode || 'N/A';
+
+      document.getElementById('camera-settings').textContent = 
+        JSON.stringify(currentSettings, null, 2);
+      document.getElementById('camera-capabilities').textContent = 
+        currentCapabilities ? JSON.stringify(currentCapabilities, null, 2) : 'Not supported by this browser';
+
+      cameraInfoSection.classList.remove('hidden');
+      saveConfigBtn.disabled = false;
+    }
+
+    // Android camera enhancements
+    async function enhanceAndroidCamera(track) {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities();
+      console.log('Android camera capabilities:', caps);
+
+      const advanced = [];
+
+      if (caps.zoom && caps.zoom.max >= 1.5) {
+        advanced.push({ zoom: 1.5 });
+        console.log('Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      }
+
+      if (advanced.length > 0) {
+        try {
+          await track.applyConstraints({ advanced });
+          console.log('Applied Android enhancements:', advanced);
+        } catch (e) {
+          console.warn('Failed to apply constraints:', e);
+        }
+      }
+    }
+
+    // Start scanning
+    async function startScanning() {
+      try {
+        scanning = true;
+        stopped = false;
+        lastSample = null;
+        lastUnstableTime = performance.now();
+        updateStability(false);
+        hideMessages();
+
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+
+        statusText.textContent = isAndroid ? 'Requesting camera access (Android)...' : 'Requesting camera access...';
+        stabilityText.textContent = 'Initializing...';
+
+        const constraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: 'environment' }
+          }
+        };
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          console.warn('Failed with optimal constraints, using fallback:', err);
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          });
+        }
+
+        const [track] = stream.getVideoTracks();
+        displayCameraInfo(track);
+
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+          // Refresh settings after enhancement
+          currentSettings = track.getSettings();
+          document.getElementById('camera-settings').textContent = 
+            JSON.stringify(currentSettings, null, 2);
+        }
+
+        video.srcObject = stream;
+        await video.play();
+
+        statusText.textContent = isAndroid ? 'Scanning (Android optimized)...' : 'Scanning for PDF417 barcode...';
+
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+
+        let countdown = 10;
+        countdownEl.textContent = countdown;
+        countdownInterval = setInterval(() => {
+          if (!scanning) {
+            clearInterval(countdownInterval);
+            return;
+          }
+
+          countdown--;
+          countdownEl.textContent = countdown;
+          
+          countdownEl.classList.remove('warning', 'critical');
+          if (countdown <= 3) {
+            countdownEl.classList.add('critical');
+          } else if (countdown <= 5) {
+            countdownEl.classList.add('warning');
+          }
+
+          if (countdown === 0) {
+            clearInterval(countdownInterval);
+            stopScanning();
+            showMessage('Test completed - 10 seconds elapsed', false);
+          }
+        }, 1000);
+
+        const scanLoop = async () => {
+          if (stopped || !scanning) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+
+              canvas.width = rw;
+              canvas.height = rh;
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+
+              const now = performance.now();
+
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+
+                if (!stable) {
+                  lastUnstableTime = now;
+                  updateStability(false);
+                } else if (now - lastUnstableTime > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  updateStability(true);
+                }
+              } catch {
+                // Ignore getImageData exceptions
+              }
+
+              if (!stopped && scanning) {
+                try {
+                  const dataUrl = canvas.toDataURL('image/png');
+                  const result = await reader.decodeFromImageUrl(dataUrl);
+
+                  if (result && result.getText) {
+                    const barcodeText = result.getText();
+                    console.log('PDF417 decoded:', barcodeText);
+                    stopScanning();
+                    showMessage('✓ Barcode successfully decoded!', false);
+                    return;
+                  }
+                } catch (e) {
+                  // ZXing throws when no barcode found - continue
+                }
+              }
+            }
+          }
+
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error) {
+        console.error('Scanning error:', error);
+        showMessage(error?.message || 'Failed to start scanning', true);
+        startBtn.classList.remove('hidden');
+        stopBtn.classList.add('hidden');
+      }
+    }
+
+    // Stop scanning
+    function stopScanning() {
+      stopped = true;
+      scanning = false;
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+
+      startBtn.classList.remove('hidden');
+      stopBtn.classList.add('hidden');
+      statusText.textContent = 'Ready to start';
+      stabilityText.textContent = 'Not scanning';
+      stabilityDot.classList.remove('stable');
+    }
+
+    // Save configuration
+    function saveConfiguration() {
+      if (!currentSettings || !currentCapabilities) {
+        showMessage('No camera data available to save', true);
+        return;
+      }
+
+      const config = {
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        settings: currentSettings,
+        capabilities: currentCapabilities
+      };
+
+      localStorage.setItem('deviceCameraConfig', JSON.stringify(config));
+      showMessage('✓ Configuration saved to localStorage', false);
+      loadConfiguration();
+    }
+
+    // Load configuration
+    function loadConfiguration() {
+      const saved = localStorage.getItem('deviceCameraConfig');
+      if (saved) {
+        savedConfigSection.classList.remove('hidden');
+        document.getElementById('saved-config').textContent = 
+          JSON.stringify(JSON.parse(saved), null, 2);
+      } else {
+        savedConfigSection.classList.add('hidden');
+      }
+    }
+
+    // Clear configuration
+    function clearConfiguration() {
+      if (confirm('Are you sure you want to clear the saved configuration?')) {
+        localStorage.removeItem('deviceCameraConfig');
+        savedConfigSection.classList.add('hidden');
+        showMessage('✓ Configuration cleared', false);
+      }
+    }
+
+    // Event listeners
+    startBtn.addEventListener('click', startScanning);
+    stopBtn.addEventListener('click', stopScanning);
+    saveConfigBtn.addEventListener('click', saveConfiguration);
+    loadConfigBtn.addEventListener('click', loadConfiguration);
+    clearConfigBtn.addEventListener('click', clearConfiguration);
+
+    // Load saved config on page load
+    loadConfiguration();
+  </script>
+</body>
+</html>
