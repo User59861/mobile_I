@@ -3,6 +3,18 @@
  * Mirrors server/fraudDetection.ts generateIndividualDeviceFingerprintHash logic
  */
 
+export interface UserAgentClientHints {
+  brands?: { brand: string; version: string }[];
+  mobile?: boolean;
+  platform?: string; // e.g., "Android", "Windows"
+  platformVersion?: string; // e.g., "13.0.0" (real version from Chrome)
+  architecture?: string; // e.g., "arm", "x86"
+  bitness?: string; // e.g., "64"
+  model?: string; // e.g., "SM-G988U" (real model from Chrome)
+  uaFullVersion?: string; // Full browser version
+  fullVersionList?: { brand: string; version: string }[];
+}
+
 export interface FingerprintComponents {
   userAgent?: string;
   webglRenderer?: string;
@@ -11,6 +23,7 @@ export interface FingerprintComponents {
   maxTouchPoints?: number;
   cameraDeviceIds?: string[]; // truthIds from track.getSettings().deviceId (Android)
   cameraEnumeratedIds?: string[]; // enumeratedIds from enumerateDevices()
+  clientHints?: UserAgentClientHints; // Modern User-Agent Client Hints from Chrome
 }
 
 export interface DeviceTypeComponents {
@@ -96,6 +109,52 @@ export async function getCurrentDeviceId(fingerprintHash: string): Promise<numbe
   }
 }
 
+/**
+ * Collect User-Agent Client Hints from modern browsers (Chrome 90+, Edge 90+)
+ * Returns enhanced device information including real OS version and model
+ * Falls back gracefully for browsers that don't support the API
+ */
+export async function collectUserAgentClientHints(): Promise<UserAgentClientHints | null> {
+  try {
+    // Check if User-Agent Client Hints API is available (Chrome 90+, Edge 90+)
+    if ('userAgentData' in navigator && (navigator as any).userAgentData) {
+      const uaData = (navigator as any).userAgentData;
+      
+      // Request high entropy values (requires user permission in some cases)
+      // These provide the REAL device information that Chrome hides from the standard user agent
+      const hints = await uaData.getHighEntropyValues([
+        'platform',
+        'platformVersion', // Real OS version (e.g., "13.0.0" instead of "10")
+        'architecture',
+        'model', // Real device model (e.g., "SM-G988U" instead of "K")
+        'uaFullVersion',
+        'bitness',
+        'fullVersionList',
+      ]);
+      
+      console.log('[ClientHints] Successfully collected User-Agent Client Hints:', hints);
+      
+      return {
+        brands: uaData.brands,
+        mobile: uaData.mobile,
+        platform: hints.platform,
+        platformVersion: hints.platformVersion,
+        architecture: hints.architecture,
+        bitness: hints.bitness,
+        model: hints.model,
+        uaFullVersion: hints.uaFullVersion,
+        fullVersionList: hints.fullVersionList,
+      };
+    } else {
+      console.log('[ClientHints] User-Agent Client Hints API not available (older browser)');
+      return null;
+    }
+  } catch (error) {
+    console.warn('[ClientHints] Failed to collect User-Agent Client Hints:', error);
+    return null;
+  }
+}
+
 export async function collectFingerprintComponents(): Promise<FingerprintComponents> {
   const components: FingerprintComponents = {
     userAgent: navigator.userAgent,
@@ -116,6 +175,16 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
     }
   } catch (e) {
     console.warn("Could not get WebGL info:", e);
+  }
+  
+  // Get User-Agent Client Hints (Chrome 90+) for real device information
+  try {
+    const clientHints = await collectUserAgentClientHints();
+    if (clientHints) {
+      components.clientHints = clientHints;
+    }
+  } catch (e) {
+    console.warn("Could not get User-Agent Client Hints:", e);
   }
   
   // Get camera enumerated device IDs (from enumerateDevices)

@@ -690,7 +690,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Parse user agent to extract make, model, browser info, OS version, and platform
-      const parsedUA = parseUserAgent(deviceData.userAgent);
+      // Use Client Hints if available (Chrome 90+) for real device information
+      const clientHints = req.body.clientHints || null;
+      const parsedUA = parseUserAgent(deviceData.userAgent, clientHints);
       
       // Use parsed platform (Android, iOS, etc.) instead of navigator.platform (Linux armv8l, etc.)
       // Fall back to frontend platform only if parser couldn't determine it
@@ -1702,7 +1704,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Parse user agent to extract browser information
-      const parsedUA = parseUserAgent(userAgent || '');
+      // Use Client Hints if available (Chrome 90+) for real device information
+      const clientHints = req.body.clientHints || null;
+      const parsedUA = parseUserAgent(userAgent || '', clientHints);
       
       // Create or update device with token and device type fingerprint for linking
       // Only include geolocation if successfully fetched to preserve existing location data

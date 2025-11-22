@@ -346,11 +346,13 @@ export default function ScanIdII() {
             webglRenderer: fingerprintComponents.webglRenderer,
             webglVendor: fingerprintComponents.webglVendor,
             cameraDeviceIds: fingerprintComponents.cameraDeviceIds,
+            clientHints: fingerprintComponents.clientHints, // Include client hints for real device info
           },
           deviceTypeData,
           deviceType, // Send detected device type
           cameraDeviceIds: fingerprintComponents.cameraDeviceIds || [],
           userAgent: navigator.userAgent,
+          clientHints: fingerprintComponents.clientHints, // Include at top level for easy access
           cameraCount,
           hardwareConcurrency: navigator.hardwareConcurrency,
           maxTouchPoints: navigator.maxTouchPoints,
@@ -393,6 +395,9 @@ export default function ScanIdII() {
   const collectAndSendCameraCapabilities = async (cameraCount: number, deviceTypeFingerprintHash: string, deviceFingerprintHash: string) => {
     try {
       console.log("[DeviceConfig] Starting camera capabilities collection");
+      
+      // Collect client hints for real device info (Chrome 90+)
+      const clientHintsData = await collectUserAgentClientHints();
       
       // Detect device type
       const userAgent = navigator.userAgent;
@@ -569,6 +574,7 @@ export default function ScanIdII() {
           deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Use NEW fingerprint with capabilities
           cameraCapabilities: sanitizedCapabilities, // Send sanitized capabilities (no deviceId)
           optimalConstraints: sanitizedOptimalConstraints, // Send sanitized constraints (no deviceId)
+          clientHints: clientHintsData, // Include Client Hints for real device info (Chrome 90+)
         }),
       });
       

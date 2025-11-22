@@ -1,3 +1,15 @@
+export interface UserAgentClientHints {
+  brands?: { brand: string; version: string }[];
+  mobile?: boolean;
+  platform?: string;
+  platformVersion?: string;
+  architecture?: string;
+  bitness?: string;
+  model?: string;
+  uaFullVersion?: string;
+  fullVersionList?: { brand: string; version: string }[];
+}
+
 export interface ParsedUserAgent {
   make: string;
   model: string;
@@ -8,7 +20,13 @@ export interface ParsedUserAgent {
   needsManualReview: boolean;
 }
 
-export function parseUserAgent(userAgent: string): ParsedUserAgent {
+/**
+ * Parse user agent string with support for User-Agent Client Hints
+ * @param userAgent - Standard user agent string
+ * @param clientHints - Optional User-Agent Client Hints from Chrome 90+ (provides REAL device info)
+ * @returns Parsed device information with prioritization of client hints over user agent string
+ */
+export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientHints | null): ParsedUserAgent {
   const ua = userAgent.toLowerCase();
   
   let make = "Unknown";
@@ -19,11 +37,84 @@ export function parseUserAgent(userAgent: string): ParsedUserAgent {
   let osVersion = "Unknown";
   let needsManualReview = false;
 
-  // Platform and OS Version detection
-  if (ua.includes("iphone")) {
-    platform = "iOS";
-    make = "Apple";
+  // PRIORITY 1: Use Client Hints if available (Chrome 90+, provides REAL device info)
+  if (clientHints) {
+    console.log('[UserAgentParser] Using Client Hints for enhanced device detection');
     
+    // Extract OS Version from platformVersion (e.g., "13.0.0" instead of fake "10")
+    if (clientHints.platformVersion) {
+      osVersion = clientHints.platformVersion.split('.')[0]; // Get major version
+      console.log(`[UserAgentParser] Real OS version from client hints: ${osVersion}`);
+    }
+    
+    // Extract Platform (e.g., "Android", "Windows", "macOS")
+    if (clientHints.platform) {
+      platform = clientHints.platform;
+      console.log(`[UserAgentParser] Platform from client hints: ${platform}`);
+    }
+    
+    // Extract Real Device Model (e.g., "SM-G988U" instead of fake "K")
+    if (clientHints.model && clientHints.model.trim() !== '' && clientHints.model !== 'K') {
+      model = clientHints.model;
+      console.log(`[UserAgentParser] Real model from client hints: ${model}`);
+      
+      // Determine make from model for Samsung devices
+      if (model.startsWith('SM-')) {
+        make = 'Samsung';
+        // Convert model code to friendly name (e.g., SM-G988U -> Galaxy S20 Ultra)
+        model = `Galaxy ${model}`;
+      } else if (model.toLowerCase().includes('pixel')) {
+        make = 'Google';
+      }
+    }
+    
+    // Extract Browser Info from fullVersionList or brands
+    if (clientHints.fullVersionList && clientHints.fullVersionList.length > 0) {
+      for (const item of clientHints.fullVersionList) {
+        const brand = item.brand.toLowerCase();
+        if (brand.includes('chrome') && !brand.includes('chromium')) {
+          browserName = 'Chrome';
+          browserVersion = item.version;
+          break;
+        } else if (brand.includes('edge')) {
+          browserName = 'Edge';
+          browserVersion = item.version;
+          break;
+        }
+      }
+    } else if (clientHints.brands && clientHints.brands.length > 0) {
+      for (const item of clientHints.brands) {
+        const brand = item.brand.toLowerCase();
+        if (brand.includes('chrome') && !brand.includes('chromium')) {
+          browserName = 'Chrome';
+          browserVersion = item.version;
+          break;
+        } else if (brand.includes('edge')) {
+          browserName = 'Edge';
+          browserVersion = item.version;
+          break;
+        }
+      }
+    }
+    
+    // Use uaFullVersion if available
+    if (clientHints.uaFullVersion && !browserVersion) {
+      browserVersion = clientHints.uaFullVersion;
+    }
+  }
+
+  // PRIORITY 2: Fall back to standard User Agent parsing ONLY for fields not provided by Client Hints
+  // Only parse from user agent if Client Hints didn't already populate the field
+  // Platform and OS Version detection
+  if (platform === "Unknown" && ua.includes("iphone")) {
+    platform = "iOS";
+  }
+  
+  if (make === "Unknown" && ua.includes("iphone")) {
+    make = "Apple";
+  }
+  
+  if (model === "Unknown" && ua.includes("iphone")) {
     const iphoneMatch = userAgent.match(/iPhone(\d+[,\d]*)?/);
     if (iphoneMatch) {
       const modelNumber = iphoneMatch[1]?.replace(',', '.');
@@ -32,84 +123,136 @@ export function parseUserAgent(userAgent: string): ParsedUserAgent {
       model = "iPhone";
       needsManualReview = true;
     }
-    
+  }
+  
+  if (osVersion === "Unknown" && ua.includes("iphone")) {
     const iosVersionMatch = userAgent.match(/OS (\d+[_\d]*)/);
     if (iosVersionMatch) {
       osVersion = iosVersionMatch[1].replace(/_/g, '.');
     }
-  } else if (ua.includes("ipad")) {
+  }
+  
+  // iPad fallback
+  if (platform === "Unknown" && ua.includes("ipad")) {
     platform = "iOS";
+  }
+  
+  if (make === "Unknown" && ua.includes("ipad")) {
     make = "Apple";
+  }
+  
+  if (model === "Unknown" && ua.includes("ipad")) {
     model = "iPad";
-    
+  }
+  
+  if (osVersion === "Unknown" && ua.includes("ipad")) {
     const iosVersionMatch = userAgent.match(/OS (\d+[_\d]*)/);
     if (iosVersionMatch) {
       osVersion = iosVersionMatch[1].replace(/_/g, '.');
     }
-  } else if (ua.includes("android")) {
+  }
+  
+  // Android fallback
+  if (platform === "Unknown" && ua.includes("android")) {
     platform = "Android";
-    
+  }
+  
+  if (osVersion === "Unknown" && ua.includes("android")) {
     const androidVersionMatch = userAgent.match(/Android (\d+\.?\d*\.?\d*)/);
     if (androidVersionMatch) {
       osVersion = androidVersionMatch[1];
     }
-    
-    // Try to detect make and model
+  }
+  
+  // Only try to detect make and model from UA if Client Hints didn't provide them
+  if ((make === "Unknown" || model === "Unknown") && ua.includes("android")) {
     // Samsung patterns
     if (ua.includes("samsung") || /sm-[a-z0-9]+/.test(ua)) {
-      make = "Samsung";
-      const modelMatch = userAgent.match(/SM-([A-Z0-9]+)/i);
-      if (modelMatch) {
-        model = `Galaxy ${modelMatch[1]}`;
-      } else {
-        model = "Galaxy";
-        needsManualReview = true;
+      if (make === "Unknown") {
+        make = "Samsung";
+      }
+      if (model === "Unknown") {
+        const modelMatch = userAgent.match(/SM-([A-Z0-9]+)/i);
+        if (modelMatch) {
+          model = `Galaxy ${modelMatch[1]}`;
+        } else {
+          model = "Galaxy";
+          needsManualReview = true;
+        }
       }
     }
     // Google Pixel patterns
     else if (ua.includes("pixel")) {
-      make = "Google";
-      const pixelMatch = userAgent.match(/Pixel (\d+[a-z\s]*)/i);
-      if (pixelMatch) {
-        model = `Pixel ${pixelMatch[1]}`;
-      } else {
-        model = "Pixel";
-        needsManualReview = true;
+      if (make === "Unknown") {
+        make = "Google";
+      }
+      if (model === "Unknown") {
+        const pixelMatch = userAgent.match(/Pixel (\d+[a-z\s]*)/i);
+        if (pixelMatch) {
+          model = `Pixel ${pixelMatch[1]}`;
+        } else {
+          model = "Pixel";
+          needsManualReview = true;
+        }
       }
     }
     // OnePlus patterns
     else if (ua.includes("oneplus")) {
-      make = "OnePlus";
-      const onePlusMatch = userAgent.match(/ONEPLUS ([A-Z0-9]+)/i);
-      if (onePlusMatch) {
-        model = onePlusMatch[1];
-      } else {
-        model = "Unknown";
-        needsManualReview = true;
+      if (make === "Unknown") {
+        make = "OnePlus";
+      }
+      if (model === "Unknown") {
+        const onePlusMatch = userAgent.match(/ONEPLUS ([A-Z0-9]+)/i);
+        if (onePlusMatch) {
+          model = onePlusMatch[1];
+        } else {
+          model = "Unknown";
+          needsManualReview = true;
+        }
       }
     }
     // Motorola patterns
     else if (ua.includes("moto")) {
-      make = "Motorola";
-      const motoMatch = userAgent.match(/moto ([a-z0-9\s]+)/i);
-      if (motoMatch) {
-        model = motoMatch[1].trim();
-      } else {
-        model = "Unknown";
-        needsManualReview = true;
+      if (make === "Unknown") {
+        make = "Motorola";
+      }
+      if (model === "Unknown") {
+        const motoMatch = userAgent.match(/moto ([a-z0-9\s]+)/i);
+        if (motoMatch) {
+          model = motoMatch[1].trim();
+        } else {
+          model = "Unknown";
+          needsManualReview = true;
+        }
       }
     }
     // Generic Android
     else {
-      make = "Unknown";
-      model = "Unknown";
-      needsManualReview = true;
+      if (make === "Unknown") {
+        make = "Unknown";
+        needsManualReview = true;
+      }
+      if (model === "Unknown") {
+        model = "Unknown";
+        needsManualReview = true;
+      }
     }
-  } else if (ua.includes("windows")) {
+  }
+  
+  // Windows fallback
+  if (platform === "Unknown" && ua.includes("windows")) {
     platform = "Windows";
+  }
+  
+  if (make === "Unknown" && ua.includes("windows")) {
     make = "PC";
+  }
+  
+  if (model === "Unknown" && ua.includes("windows")) {
     model = "Desktop";
-    
+  }
+  
+  if (osVersion === "Unknown" && ua.includes("windows")) {
     if (ua.includes("windows nt 10.0")) {
       osVersion = "10";
     } else if (ua.includes("windows nt 11.0")) {
@@ -121,54 +264,84 @@ export function parseUserAgent(userAgent: string): ParsedUserAgent {
     } else if (ua.includes("windows nt 6.1")) {
       osVersion = "7";
     }
-  } else if (ua.includes("mac os x") || ua.includes("macintosh")) {
+  }
+  
+  // macOS fallback
+  if (platform === "Unknown" && (ua.includes("mac os x") || ua.includes("macintosh"))) {
     platform = "macOS";
+  }
+  
+  if (make === "Unknown" && (ua.includes("mac os x") || ua.includes("macintosh"))) {
     make = "Apple";
+  }
+  
+  if (model === "Unknown" && (ua.includes("mac os x") || ua.includes("macintosh"))) {
     model = "Mac";
-    
+  }
+  
+  if (osVersion === "Unknown" && (ua.includes("mac os x") || ua.includes("macintosh"))) {
     const macVersionMatch = userAgent.match(/Mac OS X (\d+[_\d]*)/);
     if (macVersionMatch) {
       osVersion = macVersionMatch[1].replace(/_/g, '.');
     }
-  } else if (ua.includes("linux") && !ua.includes("android")) {
+  }
+  
+  // Linux fallback
+  if (platform === "Unknown" && ua.includes("linux") && !ua.includes("android")) {
     platform = "Linux";
+  }
+  
+  if (make === "Unknown" && ua.includes("linux") && !ua.includes("android")) {
     make = "PC";
+  }
+  
+  if (model === "Unknown" && ua.includes("linux") && !ua.includes("android")) {
     model = "Desktop";
-    
-    // Try to detect distribution from user agent (usually not available)
     needsManualReview = true;
   }
 
-  // Browser detection
-  if (ua.includes("edg/")) {
-    browserName = "Edge";
-    const edgeMatch = userAgent.match(/Edg\/(\d+\.?\d*\.?\d*\.?\d*)/);
-    if (edgeMatch) {
-      browserVersion = edgeMatch[1];
-    }
-  } else if (ua.includes("chrome/") && !ua.includes("edg")) {
-    browserName = "Chrome";
-    const chromeMatch = userAgent.match(/Chrome\/(\d+\.?\d*\.?\d*\.?\d*)/);
-    if (chromeMatch) {
-      browserVersion = chromeMatch[1];
-    }
-  } else if (ua.includes("safari/") && !ua.includes("chrome")) {
-    browserName = "Safari";
-    const safariMatch = userAgent.match(/Version\/(\d+\.?\d*\.?\d*)/);
-    if (safariMatch) {
-      browserVersion = safariMatch[1];
-    }
-  } else if (ua.includes("firefox/")) {
-    browserName = "Firefox";
-    const firefoxMatch = userAgent.match(/Firefox\/(\d+\.?\d*\.?\d*)/);
-    if (firefoxMatch) {
-      browserVersion = firefoxMatch[1];
-    }
-  } else if (ua.includes("opera/") || ua.includes("opr/")) {
-    browserName = "Opera";
-    const operaMatch = userAgent.match(/(?:Opera|OPR)\/(\d+\.?\d*\.?\d*\.?\d*)/);
-    if (operaMatch) {
-      browserVersion = operaMatch[1];
+  // Browser detection - only if not already detected from Client Hints
+  if (browserName === "Unknown" || browserVersion === "Unknown") {
+    if (ua.includes("edg/")) {
+      if (browserName === "Unknown") browserName = "Edge";
+      if (browserVersion === "Unknown") {
+        const edgeMatch = userAgent.match(/Edg\/(\d+\.?\d*\.?\d*\.?\d*)/);
+        if (edgeMatch) {
+          browserVersion = edgeMatch[1];
+        }
+      }
+    } else if (ua.includes("chrome/") && !ua.includes("edg")) {
+      if (browserName === "Unknown") browserName = "Chrome";
+      if (browserVersion === "Unknown") {
+        const chromeMatch = userAgent.match(/Chrome\/(\d+\.?\d*\.?\d*\.?\d*)/);
+        if (chromeMatch) {
+          browserVersion = chromeMatch[1];
+        }
+      }
+    } else if (ua.includes("safari/") && !ua.includes("chrome")) {
+      if (browserName === "Unknown") browserName = "Safari";
+      if (browserVersion === "Unknown") {
+        const safariMatch = userAgent.match(/Version\/(\d+\.?\d*\.?\d*)/);
+        if (safariMatch) {
+          browserVersion = safariMatch[1];
+        }
+      }
+    } else if (ua.includes("firefox/")) {
+      if (browserName === "Unknown") browserName = "Firefox";
+      if (browserVersion === "Unknown") {
+        const firefoxMatch = userAgent.match(/Firefox\/(\d+\.?\d*\.?\d*)/);
+        if (firefoxMatch) {
+          browserVersion = firefoxMatch[1];
+        }
+      }
+    } else if (ua.includes("opera/") || ua.includes("opr/")) {
+      if (browserName === "Unknown") browserName = "Opera";
+      if (browserVersion === "Unknown") {
+        const operaMatch = userAgent.match(/(?:Opera|OPR)\/(\d+\.?\d*\.?\d*\.?\d*)/);
+        if (operaMatch) {
+          browserVersion = operaMatch[1];
+        }
+      }
     }
   }
 
