@@ -1786,7 +1786,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update individual device camera capabilities and optimal constraints
   app.patch("/api/individual-device/update-capabilities", async (req, res) => {
     try {
-      const { deviceFingerprintHash, deviceTypeFingerprintHash, cameraCapabilities, optimalConstraints } = req.body;
+      const { 
+        deviceFingerprintHash, 
+        deviceTypeFingerprintHash, 
+        cameraCapabilities, 
+        optimalConstraints,
+        cameraDeviceIds, // Array of truthIds from frontend
+        cameraEnumeratedIds // Array of enumeratedIds from frontend
+      } = req.body;
       
       if (!deviceFingerprintHash) {
         return res.status(400).json({ error: "Device fingerprint hash required" });
@@ -1815,17 +1822,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Extract camera IDs from capabilities (both truthIds and enumeratedIds)
-      const newCameraTruthIds: string[] = [];
-      const newCameraEnumeratedIds: string[] = [];
+      // Prefer direct arrays from request body (more reliable), fallback to extracting from capabilities
+      let newCameraTruthIds: string[] = [];
+      let newCameraEnumeratedIds: string[] = [];
       
-      if (Array.isArray(cameraCapabilities)) {
-        for (const cap of cameraCapabilities) {
-          if (cap.deviceId) {
-            newCameraTruthIds.push(cap.deviceId); // truthId from track.getSettings().deviceId
-          }
-          if (cap.enumeratedId) {
-            newCameraEnumeratedIds.push(cap.enumeratedId); // enumeratedId from enumerateDevices()
+      // Option 1: Use arrays directly from request body if provided
+      if (Array.isArray(cameraDeviceIds) && cameraDeviceIds.length > 0) {
+        newCameraTruthIds = cameraDeviceIds;
+        console.log(`[Individual Device] Using ${cameraDeviceIds.length} truthIds from request body`);
+      }
+      
+      if (Array.isArray(cameraEnumeratedIds) && cameraEnumeratedIds.length > 0) {
+        newCameraEnumeratedIds = cameraEnumeratedIds;
+        console.log(`[Individual Device] Using ${cameraEnumeratedIds.length} enumeratedIds from request body`);
+      }
+      
+      // Option 2: Fallback to extracting from capabilities (backward compatibility)
+      if (newCameraTruthIds.length === 0 || newCameraEnumeratedIds.length === 0) {
+        console.log('[Individual Device] Extracting IDs from cameraCapabilities (fallback)');
+        if (Array.isArray(cameraCapabilities)) {
+          for (const cap of cameraCapabilities) {
+            // Always push ALL IDs from capabilities (don't check length inside loop)
+            if (cap.deviceId) {
+              newCameraTruthIds.push(cap.deviceId); // truthId from track.getSettings().deviceId
+            }
+            if (cap.enumeratedId) {
+              newCameraEnumeratedIds.push(cap.enumeratedId); // enumeratedId from enumerateDevices()
+            }
           }
         }
       }

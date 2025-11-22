@@ -581,6 +581,13 @@ export default function ScanIdII() {
       // ALSO send FULL camera capabilities (including deviceId) to individual device (if any cameras were found)
       if (allCameraCapabilities.length > 0) {
         console.log("[DeviceConfig] Sending full camera capabilities to individual device");
+        
+        // Extract camera IDs for storage
+        const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId).filter(Boolean) as string[];
+        const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId).filter(Boolean) as string[];
+        
+        console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs`);
+        
         const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -589,6 +596,8 @@ export default function ScanIdII() {
             deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
             cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
             optimalConstraints,
+            cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
+            cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
           }),
         });
         
