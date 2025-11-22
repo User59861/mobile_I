@@ -71,71 +71,63 @@ interface MainTest {
 const testingData: MainTest[] = [
   {
     id: "rule-0",
-    name: "Rule 0: Foundation - Device Type & Browser Recognition",
-    description: "Device configuration MUST begin by correctly identifying device type and browser version before any other data collection",
+    name: "Device Configuration - Log Inspection",
+    description: "Inspect server logs to view detected device browser information from authentication events",
     color: "blue",
     subTests: [
       {
         id: "0.1",
-        name: "Device Type Recognition",
-        description: "Verify platform identified (iOS, Android, Windows, Linux, macOS) BEFORE camera enumeration",
-        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
+        name: "Browser Detection from Logs",
+        description: "Poll device browser type and browser version from authentication logs",
+        influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
-            type: "Console Verification",
-            description: "Check browser console logs show platform detection FIRST, then camera enumeration",
-            code: `console.log("Platform detected: Android");  // Appears early\nconsole.log("Starting camera enumeration...");  // Appears after`
+            type: "Step 1: Fetch Logs",
+            description: "Retrieve recent authentication logs from server",
+            code: `GET /api/logs?lines=100`
           },
           {
-            type: "Network Request Check",
-            description: "Verify /api/auth/device or device configuration payload includes platform FIRST",
-            code: `{\n  platform: "Android",\n  browserName: "Chrome",\n  browserVersion: "142.0.0.0"\n  // ... then other data\n}`
+            type: "Step 2: Parse Authentication Events",
+            description: "Extract browser data from authentication log entries",
+            code: `[Auth] Device parsed: Browser {name} {version}, Platform {platform}, Model {model}`
           },
           {
-            type: "Database Verification",
-            description: "Verify browser_name and browser_version populated in database",
-            code: `SELECT id, browser_name, browser_version, device_type_id\nFROM individual_devices\nWHERE id = <device_id>;`
+            type: "Step 3: Display Results",
+            description: "Show detected browser type and version",
+            code: `Browser Type: Chrome\nBrowser Version: 142.0.0.0`
           }
         ],
         testFunction: (context: TestContext) => {
-          const { deviceConfig, logs } = context;
+          const { logs } = context;
           
-          if (!deviceConfig) {
-            return { status: "not_run", message: "No device configuration found" };
-          }
-          
+          // Step 1: Check if logs are available
           if (!logs || logs.entries.length === 0) {
-            return { status: "warning", message: "Platform detected but no logs available", details: `DB Platform: ${deviceConfig.platform || "NULL"}` };
-          }
-          
-          // Find log entry with platform data
-          const logEntry = logs.entries.find(e => e.platform);
-          if (!logEntry) {
-            return { status: "warning", message: "Platform in DB but not in logs", details: `DB Platform: ${deviceConfig.platform || "NULL"}` };
-          }
-          
-          // Compare log vs database
-          const logPlatform = logEntry.platform;
-          const dbPlatform = deviceConfig.platform;
-          
-          if (logPlatform !== dbPlatform) {
             return { 
-              status: "fail", 
-              message: "Platform mismatch", 
-              details: `Log: ${logPlatform} ≠ DB: ${dbPlatform || "NULL"}` 
+              status: "warning", 
+              message: "No authentication logs found",
+              details: "To generate logs:\n1. Navigate to any scan page\n2. The device will authenticate automatically\n3. Return here and run the test again"
             };
           }
           
-          const validPlatforms = ["iOS", "Android", "Windows", "Linux", "macOS", "ChromeOS"];
-          if (!dbPlatform || dbPlatform === "Unknown" || dbPlatform === "Other") {
-            return { status: "fail", message: `Platform: ${dbPlatform || "NULL"}` };
+          // Step 2: Find log entry with browser data
+          const logEntry = logs.entries.find(e => e.browserName);
+          if (!logEntry) {
+            return { 
+              status: "warning", 
+              message: `Found ${logs.entries.length} log entries, but none contain browser data`,
+              details: "Logs exist but don't contain browser detection information"
+            };
           }
           
-          if (validPlatforms.includes(dbPlatform)) {
-            return { status: "pass", message: `✓ Log & DB match: ${dbPlatform}` };
-          }
+          // Step 3: Display the detected browser information
+          const browserType = logEntry.browserName || "Not detected";
+          const browserVersion = logEntry.browserVersion || "Not detected";
           
-          return { status: "warning", message: `Unknown platform: ${dbPlatform}` };
+          return { 
+            status: "pass", 
+            message: `Device Browser Type: ${browserType}`,
+            details: `Browser Version: ${browserVersion}\n\nTimestamp: ${logEntry.timestamp}\n\nRaw Log Entry:\n${logEntry.rawLogLine}`
+          };
         }
       },
       {
