@@ -597,22 +597,66 @@ export default function ScanIdII() {
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
-            // Reuse capabilities from the first camera (Camera 0 on Android)
+            // Select the camera with "Back" in the label with the lowest number after the first word
             // This avoids a redundant getUserMedia call
             let caps: any = {};
             let settings: any = {};
             let label = 'Unknown Camera';
             
-            if (allCameraCapabilities.length > 0 && firstCameraLabel) {
-              console.log('[DeviceConfig] Reusing capabilities from first camera:', firstCameraLabel);
+            if (allCameraCapabilities.length > 0) {
+              console.log('[DeviceConfig] Selecting camera from', allCameraCapabilities.length, 'available cameras');
               
-              // Use the raw capabilities and settings we already collected
-              const firstCameraCaps = allCameraCapabilities[0];
-              caps = firstCameraCaps.rawCapabilities || {};
-              settings = firstCameraCaps.rawSettings || {};
-              label = firstCameraCaps.label || firstCameraLabel || 'Unknown Camera';
+              // Helper function to extract number from label
+              const extractNumberFromLabel = (cameraLabel: string): number | null => {
+                // Examples: "Back Camera 0" -> 0, "Back Camera 1" -> 1, "camera2, facing back" -> 2
+                // Split on whitespace and look for first token containing a digit
+                const tokens = cameraLabel.split(/\s+/);
+                for (const token of tokens) {
+                  // Strip punctuation and look for digits
+                  const cleaned = token.replace(/[^\w]/g, '');
+                  const match = cleaned.match(/\d+/);
+                  if (match) {
+                    return parseInt(match[0], 10);
+                  }
+                }
+                return null;
+              };
               
-              console.log('[DeviceConfig] Camera label being saved to cookie:', label);
+              // Filter cameras with "Back" in the label
+              const backCameras = allCameraCapabilities.filter(cam => 
+                cam.label && cam.label.toLowerCase().includes('back')
+              );
+              
+              let selectedCamera;
+              if (backCameras.length > 0) {
+                console.log('[DeviceConfig] Found', backCameras.length, 'back-facing cameras:', 
+                  backCameras.map(c => c.label).join(', '));
+                
+                // Among back cameras, find the one with the lowest number
+                selectedCamera = backCameras.reduce((best, current) => {
+                  const bestNum = extractNumberFromLabel(best.label || '');
+                  const currentNum = extractNumberFromLabel(current.label || '');
+                  
+                  // If current has a number and (best doesn't OR current's number is lower)
+                  if (currentNum !== null && (bestNum === null || currentNum < bestNum)) {
+                    return current;
+                  }
+                  return best;
+                });
+                
+                console.log('[DeviceConfig] Selected back camera with lowest number:', selectedCamera.label);
+              } else {
+                // Fallback: no "Back" camera found, use first camera
+                selectedCamera = allCameraCapabilities[0];
+                console.log('[DeviceConfig] No "Back" camera found, using first camera:', selectedCamera.label);
+              }
+              
+              // Use the selected camera's capabilities
+              caps = selectedCamera.rawCapabilities || {};
+              settings = selectedCamera.rawSettings || {};
+              label = selectedCamera.label || 'Unknown Camera';
+              
+              console.log('[DeviceConfig] Camera label being saved to cookie/localStorage:', label);
             } else {
               console.warn('[DeviceConfig] No cameras available, cannot save capabilities to cookie');
             }
