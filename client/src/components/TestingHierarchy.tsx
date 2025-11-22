@@ -556,7 +556,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   
   // Fetch most recent device configuration using existing endpoint
   const { data: deviceConfigData, isLoading } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
-    queryKey: ["/api/device-configurations", { limit: 1 }],
+    queryKey: ["/api/device-configurations?limit=1"],
   });
   
   // Extract the first (most recent) configuration
