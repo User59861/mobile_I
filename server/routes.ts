@@ -1701,6 +1701,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`[Auth] Fetched geolocation for ${currentIp}:`, geolocation);
       }
       
+      // Parse user agent to extract browser information
+      const parsedUA = parseUserAgent(userAgent || '');
+      
       // Create or update device with token and device type fingerprint for linking
       // Only include geolocation if successfully fetched to preserve existing location data
       const deviceData: any = {
@@ -1709,6 +1712,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeFingerprintHash,
         individualFingerprint,
         cameraDeviceIds: cameraDeviceIds || [],
+        browserName: parsedUA.browserName,
+        browserVersion: parsedUA.browserVersion,
         currentIpAddress: currentIp,
         ipAddressesSeen: currentIp ? [currentIp] : [],
         currentToken: token,
