@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { DeviceConfiguration } from "@shared/schema";
@@ -759,6 +760,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openMainTests, setOpenMainTests] = useState<string[]>(["rule-0"]);
   const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
+  const [deviceTestResults, setDeviceTestResults] = useState<Record<string, TestResult>>({});
+  const [runningTests, setRunningTests] = useState<Set<string>>(new Set());
   
   // Fetch most recent device configuration using existing endpoint
   const { data: deviceConfigData, isLoading: isLoadingConfig } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
@@ -766,7 +769,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   });
   
   // Fetch server logs for validation
-  const { data: logsData, isLoading: isLoadingLogs } = useQuery<LogResponse>({
+  const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery<LogResponse>({
     queryKey: ["/api/logs?lines=500"],
   });
   
@@ -960,10 +963,34 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                               <div className="mt-4 space-y-2">
                                 <div className="text-xs font-semibold text-muted-foreground px-2">Device Type Tests:</div>
                                 {subTest.deviceTests.map((deviceTest) => {
-                                  const result = isLoading ? { status: "loading" as TestStatus, message: "Loading..." } : deviceTest.testFunction({
-                                    deviceConfig,
-                                    logs: logsData || null
-                                  });
+                                  const isRunning = runningTests.has(deviceTest.id);
+                                  const result = deviceTestResults[deviceTest.id];
+                                  
+                                  const handleRunTest = async () => {
+                                    setRunningTests(prev => new Set(prev).add(deviceTest.id));
+                                    
+                                    // Refetch logs to get latest data
+                                    await refetchLogs();
+                                    
+                                    // Run the test after a brief delay to ensure logs are fetched
+                                    setTimeout(() => {
+                                      const testResult = deviceTest.testFunction({
+                                        deviceConfig,
+                                        logs: logsData || null
+                                      });
+                                      
+                                      setDeviceTestResults(prev => ({
+                                        ...prev,
+                                        [deviceTest.id]: testResult
+                                      }));
+                                      
+                                      setRunningTests(prev => {
+                                        const next = new Set(prev);
+                                        next.delete(deviceTest.id);
+                                        return next;
+                                      });
+                                    }, 300);
+                                  };
                                   
                                   return (
                                     <div key={deviceTest.id} className="rounded border bg-muted/50 p-3" data-testid={`device-test-${deviceTest.id}`}>
@@ -973,33 +1000,48 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                                           <span className="text-sm font-medium">{deviceTest.name}</span>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                          {result.status === "pass" && (
+                                          <Button 
+                                            size="sm" 
+                                            variant="outline"
+                                            onClick={handleRunTest}
+                                            disabled={isRunning}
+                                            data-testid={`button-run-test-${deviceTest.id}`}
+                                            className="h-7 text-xs"
+                                          >
+                                            {isRunning ? (
+                                              <>
+                                                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                                Running...
+                                              </>
+                                            ) : (
+                                              "Run Test"
+                                            )}
+                                          </Button>
+                                          {result && (
                                             <>
-                                              <CheckCircle className="w-4 h-4 text-green-600" />
-                                              <span className="text-xs text-green-600 font-bold">{result.message}</span>
-                                            </>
-                                          )}
-                                          {result.status === "fail" && (
-                                            <>
-                                              <XCircle className="w-4 h-4 text-red-600" />
-                                              <span className="text-xs text-red-600 font-bold">{result.message}</span>
-                                            </>
-                                          )}
-                                          {result.status === "warning" && (
-                                            <>
-                                              <AlertCircle className="w-4 h-4 text-yellow-600" />
-                                              <span className="text-xs text-yellow-600 font-bold">{result.message}</span>
-                                            </>
-                                          )}
-                                          {result.status === "loading" && (
-                                            <>
-                                              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                                              <span className="text-xs text-muted-foreground">Testing...</span>
+                                              {result.status === "pass" && (
+                                                <>
+                                                  <CheckCircle className="w-4 h-4 text-green-600" />
+                                                  <span className="text-xs text-green-600 font-bold">{result.message}</span>
+                                                </>
+                                              )}
+                                              {result.status === "fail" && (
+                                                <>
+                                                  <XCircle className="w-4 h-4 text-red-600" />
+                                                  <span className="text-xs text-red-600 font-bold">{result.message}</span>
+                                                </>
+                                              )}
+                                              {result.status === "warning" && (
+                                                <>
+                                                  <AlertCircle className="w-4 h-4 text-yellow-600" />
+                                                  <span className="text-xs text-yellow-600 font-bold">{result.message}</span>
+                                                </>
+                                              )}
                                             </>
                                           )}
                                         </div>
                                       </div>
-                                      {result.details && (
+                                      {result?.details && (
                                         <div className="mt-2 text-xs text-muted-foreground pl-2 border-l-2 border-muted">
                                           {result.details}
                                         </div>
