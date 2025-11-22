@@ -956,6 +956,156 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Repair orphaned individual devices (create missing device types)
+  app.post("/api/individual-devices/repair-orphaned", async (req, res) => {
+    try {
+      console.log("[Repair] Starting repair of orphaned individual devices...");
+      
+      // Get all individual devices
+      const allDevices = await storage.getAllIndividualDevices(1000);
+      
+      const results = {
+        totalDevices: allDevices.length,
+        processed: 0,
+        deviceTypesCreated: 0,
+        devicesLinked: 0,
+        skipped: 0,
+        errors: 0,
+        failedDevices: [] as number[],
+      };
+      
+      for (const device of allDevices) {
+        try {
+          results.processed++;
+          
+          // Skip if already has device_type_id
+          if (device.deviceTypeId) {
+            results.skipped++;
+            continue;
+          }
+          
+          // Skip if missing required data
+          const fingerprint = device.individualFingerprint as any;
+          if (!fingerprint || !fingerprint.userAgent) {
+            results.skipped++;
+            console.log(`[Repair] Skipped device ${device.id} - missing user agent`);
+            continue;
+          }
+          
+          const userAgent = fingerprint.userAgent;
+          const clientHints = fingerprint.clientHints || null;
+          const cameraCount = device.cameraDeviceIds?.length || 0;
+          const hardwareConcurrency = fingerprint.hardwareConcurrency || null;
+          const maxTouchPoints = fingerprint.maxTouchPoints || null;
+          
+          // Parse user agent with client hints
+          const parsedUA = parseUserAgent(userAgent, clientHints);
+          
+          // Determine device type from platform
+          let detectedDeviceType = 'Mobile'; // Default
+          if (parsedUA.platform === 'Windows' || parsedUA.platform === 'macOS' || parsedUA.platform === 'Linux') {
+            detectedDeviceType = 'Desktop';
+          } else if (parsedUA.model?.includes('iPad') || fingerprint.webglRenderer?.includes('iPad')) {
+            detectedDeviceType = 'Tablet';
+          }
+          
+          // Generate device type fingerprint (matches frontend logic)
+          const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+            userAgent,
+            cameraCount,
+            hardwareConcurrency,
+            maxTouchPoints,
+          });
+          
+          // Check if device type already exists
+          let deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
+          
+          if (!deviceType) {
+            // Create new device type
+            console.log(`[Repair] Creating device type for device ${device.id}: ${parsedUA.make} ${parsedUA.model}`);
+            
+            deviceType = await storage.upsertDeviceType({
+              userAgent,
+              deviceType: detectedDeviceType,
+              platform: parsedUA.platform,
+              osVersion: parsedUA.osVersion || undefined,
+              make: parsedUA.make,
+              model: parsedUA.model,
+              browserName: device.browserName || parsedUA.browserName,
+              browserVersion: device.browserVersion || parsedUA.browserVersion,
+              deviceTypeFingerprint: {
+                userAgent,
+                cameraCount,
+                hardwareConcurrency,
+                maxTouchPoints,
+              },
+              deviceTypeFingerprintHash,
+              cameraCount,
+            });
+            
+            results.deviceTypesCreated++;
+          }
+          
+          // Link device to device type by upserting with deviceTypeId and hash
+          await storage.upsertIndividualDevice({
+            deviceFingerprintHash: device.deviceFingerprintHash,
+            individualFingerprint: device.individualFingerprint,
+            cameraDeviceIds: device.cameraDeviceIds || [],
+            cameraEnumeratedIds: device.cameraEnumeratedIds || [],
+            deviceTypeId: deviceType.id,
+            deviceTypeFingerprintHash,
+            browserName: device.browserName,
+            browserVersion: device.browserVersion,
+            currentIpAddress: device.currentIpAddress,
+            ipAddressesSeen: device.ipAddressesSeen || [],
+            ipCity: device.ipCity,
+            ipRegion: device.ipRegion,
+            ipCountry: device.ipCountry,
+            riskScore: device.riskScore || 0,
+            isFlagged: device.isFlagged || false,
+            flagReason: device.flagReason,
+            cameraCapabilities: device.cameraCapabilities,
+            optimalConstraints: device.optimalConstraints,
+          });
+          
+          results.devicesLinked++;
+          console.log(`[Repair] Linked device ${device.id} to device type ${deviceType.id}`);
+          
+          if (results.processed % 10 === 0) {
+            console.log(`[Repair] Progress: ${results.processed}/${results.totalDevices} devices processed`);
+          }
+        } catch (deviceError) {
+          results.errors++;
+          results.failedDevices.push(device.id);
+          console.error(`[Repair] Error processing device ${device.id}:`, deviceError);
+        }
+      }
+      
+      console.log("[Repair] Complete:", results);
+      
+      if (results.errors > 0) {
+        return res.status(500).json({ 
+          success: false,
+          error: `Repair failed with ${results.errors} errors`,
+          results,
+          failedDevices: results.failedDevices
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        results,
+        message: "Repair completed successfully"
+      });
+    } catch (error) {
+      console.error("[Repair] Fatal error:", error);
+      res.status(500).json({ 
+        error: "Repair failed",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Delete individual device
   app.delete("/api/individual-devices/:id", async (req, res) => {
     try {

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan, Platform, DeviceConfiguration } from "@shared/schema";
@@ -2050,10 +2050,54 @@ export default function Admin() {
           <TabsContent value="individual-devices" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Individual Devices ({individualDevicesData?.count || 0})</CardTitle>
-                <CardDescription>
-                  Unique physical devices tracked by camera fingerprints and device identifiers
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Individual Devices ({individualDevicesData?.count || 0})</CardTitle>
+                    <CardDescription>
+                      Unique physical devices tracked by camera fingerprints and device identifiers
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        setIsLoadingAction(true);
+                        const response = await apiRequest('/api/individual-devices/repair-orphaned', {
+                          method: 'POST',
+                        });
+                        
+                        if (response.success) {
+                          toast({
+                            title: "Repair Complete",
+                            description: `Created ${response.results.deviceTypesCreated} device types and linked ${response.results.devicesLinked} devices`,
+                          });
+                          queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+                          queryClient.invalidateQueries({ queryKey: ['/api/device-types'] });
+                        } else {
+                          toast({
+                            title: "Repair Failed",
+                            description: response.error || "Unknown error occurred",
+                            variant: "destructive",
+                          });
+                        }
+                      } catch (error) {
+                        toast({
+                          title: "Error",
+                          description: error instanceof Error ? error.message : "Failed to repair orphaned devices",
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setIsLoadingAction(false);
+                      }
+                    }}
+                    disabled={isLoadingAction}
+                    data-testid="button-repair-orphaned-devices"
+                  >
+                    <Wrench className="w-4 h-4 mr-2" />
+                    {isLoadingAction ? "Repairing..." : "Repair Orphaned Devices"}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 {individualDevicesLoading ? (
