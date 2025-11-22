@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { DeviceConfiguration } from "@shared/schema";
@@ -1496,8 +1496,109 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   };
 
+  const handleDeviceModeChange = async (value: string) => {
+    if (value === "detect-new") {
+      // Clear baseline - detection mode
+      try {
+        await apiRequest("DELETE", "/api/baseline-device");
+        queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
+      } catch (error) {
+        console.error("Failed to clear baseline device:", error);
+      }
+    } else {
+      // Set baseline - comparison mode
+      await handleBaselineChange(value);
+    }
+  };
+
+  const getCurrentDeviceMode = () => {
+    if (!baselineData?.baseline) {
+      return "detect-new";
+    }
+    return baselineData.baseline.deviceConfigId.toString();
+  };
+
   return (
     <div className={className}>
+      {/* Device Setup Section */}
+      <div className="mb-6 rounded-lg border-2 border-primary/30 bg-primary/5 overflow-hidden">
+        <div className="p-4 bg-primary/10 border-b border-primary/20">
+          <h2 className="font-semibold text-lg flex items-center gap-2">
+            <Settings className="w-5 h-5" />
+            Device Setup
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Choose to detect a new device or compare against a saved baseline configuration
+          </p>
+        </div>
+        <div className="p-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <label className="text-sm font-medium min-w-[120px]">Device Mode:</label>
+              <Select
+                value={getCurrentDeviceMode()}
+                onValueChange={handleDeviceModeChange}
+                data-testid="device-mode-selector"
+              >
+                <SelectTrigger className="flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="detect-new">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4" />
+                      <span className="font-medium">Detect New Device</span>
+                    </div>
+                  </SelectItem>
+                  {allConfigsData?.configurations && allConfigsData.configurations.length > 0 && (
+                    <>
+                      <div className="px-2 py-1 text-xs font-semibold text-muted-foreground border-t mt-1 pt-2">
+                        Saved Configurations:
+                      </div>
+                      {allConfigsData.configurations.map((config) => (
+                        <SelectItem key={config.id} value={config.id.toString()}>
+                          <div className="flex flex-col gap-1">
+                            <div className="font-medium">
+                              {config.commonName || config.model} - {config.browserName} {config.browserVersion}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {config.platform} {config.osVersion} | {config.make}
+                            </div>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Status Display */}
+            {getCurrentDeviceMode() === "detect-new" ? (
+              <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
+                </div>
+                <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
+                  Foundation tests will detect and display your current device capabilities without comparison.
+                </p>
+              </div>
+            ) : baselineData?.deviceConfig && (
+              <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-comparison-mode">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-green-600" />
+                  <span className="font-semibold text-green-700 dark:text-green-400">Comparison Mode Active</span>
+                </div>
+                <p className="text-green-600 dark:text-green-300 text-xs mt-1">
+                  Comparing against: <span className="font-medium">{baselineData.deviceConfig.commonName || baselineData.deviceConfig.model}</span> - {baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion} ({baselineData.deviceConfig.platform} {baselineData.deviceConfig.osVersion})
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="space-y-3">
         {testingData.map((mainTest) => (
           <Collapsible

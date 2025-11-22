@@ -152,6 +152,7 @@ export interface IStorage {
   // Baseline Test Device operations
   getBaselineTestDevice(): Promise<BaselineTestDevice | undefined>;
   setBaselineTestDevice(deviceConfigId: number): Promise<BaselineTestDevice>;
+  clearBaselineTestDevice(): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -945,6 +946,12 @@ export class DbStorage implements IStorage {
     
     console.log(`[Baseline] Set baseline test device to device config ${deviceConfigId}`);
     return baseline;
+  }
+  
+  async clearBaselineTestDevice(): Promise<void> {
+    // Delete all baseline records (singleton table)
+    await db.delete(baselineTestDevice);
+    console.log(`[Baseline] Cleared baseline test device - detection mode active`);
   }
 }
 

@@ -1634,6 +1634,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Clear baseline test device (detection mode)
+  app.delete("/api/baseline-device", async (req, res) => {
+    try {
+      await storage.clearBaselineTestDevice();
+      
+      res.json({ 
+        success: true,
+        message: "Baseline cleared - detection mode active"
+      });
+    } catch (error) {
+      console.error("Error clearing baseline test device:", error);
+      res.status(500).json({ 
+        error: "Failed to clear baseline test device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
   // Backfill device configurations from tracked device types
   app.post("/api/device-configurations/backfill", async (req, res) => {
     try {
