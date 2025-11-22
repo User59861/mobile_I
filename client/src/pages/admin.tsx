@@ -1653,7 +1653,7 @@ export default function Admin() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedIndividualDevice, setSelectedIndividualDevice] = useState<any | null>(null);
   const [individualDeviceDetailOpen, setIndividualDeviceDetailOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("scans");
+  const [activeTab, setActiveTab] = useState("individual-devices");
   const { toast } = useToast();
 
   const deleteIndividualDeviceMutation = useMutation({
@@ -1742,25 +1742,25 @@ export default function Admin() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="mb-6">
-            <TabsTrigger value="scans" className="gap-2">
-              <History className="w-4 h-4" />
-              Scan History
+            <TabsTrigger value="individual-devices" className="gap-2">
+              <Fingerprint className="w-4 h-4" />
+              Individual Devices
             </TabsTrigger>
             <TabsTrigger value="device-types" className="gap-2">
               <Database className="w-4 h-4" />
               Device Types
             </TabsTrigger>
-            <TabsTrigger value="individual-devices" className="gap-2">
-              <Fingerprint className="w-4 h-4" />
-              Individual Devices
+            <TabsTrigger value="platforms" className="gap-2">
+              <Camera className="w-4 h-4" />
+              Platforms
+            </TabsTrigger>
+            <TabsTrigger value="scans" className="gap-2">
+              <History className="w-4 h-4" />
+              Scan History
             </TabsTrigger>
             <TabsTrigger value="fraud" className="gap-2">
               <Shield className="w-4 h-4" />
               Fraud Detection
-            </TabsTrigger>
-            <TabsTrigger value="platforms" className="gap-2">
-              <Camera className="w-4 h-4" />
-              Platforms
             </TabsTrigger>
             <TabsTrigger value="device-configs" className="gap-2">
               <Database className="w-4 h-4" />
