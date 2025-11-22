@@ -152,7 +152,7 @@ export interface IStorage {
   
   // Baseline Test Device operations
   getBaselineTestDevice(): Promise<BaselineTestDevice | undefined>;
-  setBaselineTestDevice(deviceConfigId: number): Promise<BaselineTestDevice>;
+  setBaselineTestDevice(platformId: number): Promise<BaselineTestDevice>;
   clearBaselineTestDevice(): Promise<void>;
 }
 
@@ -993,18 +993,23 @@ export class DbStorage implements IStorage {
     return baseline;
   }
   
-  async setBaselineTestDevice(deviceConfigId: number): Promise<BaselineTestDevice> {
+  async setBaselineTestDevice(platformId: number): Promise<BaselineTestDevice> {
     // Delete any existing baseline (singleton table)
     await db.delete(baselineTestDevice);
     
     // Insert new baseline
     const [baseline] = await db
       .insert(baselineTestDevice)
-      .values({ deviceConfigId })
+      .values({ platformId })
       .returning();
     
-    console.log(`[Baseline] Set baseline test device to device config ${deviceConfigId}`);
+    console.log(`[Baseline] Set baseline test platform to platform ${platformId}`);
     return baseline;
+  }
+  
+  async getPlatformById(id: number): Promise<Platform | undefined> {
+    const [platform] = await db.select().from(platforms).where(eq(platforms.id, id));
+    return platform;
   }
   
   async clearBaselineTestDevice(): Promise<void> {

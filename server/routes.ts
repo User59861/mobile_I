@@ -1608,15 +1608,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const baseline = await storage.getBaselineTestDevice();
       
       if (!baseline) {
-        return res.json({ baseline: null });
+        return res.json({ baseline: null, platform: null });
       }
       
-      // Fetch the full device configuration details
-      const deviceConfig = await storage.getDeviceConfiguration(baseline.deviceConfigId);
+      // Fetch the full platform details
+      const platform = await storage.getPlatformById(baseline.platformId);
       
       res.json({ 
         baseline, 
-        deviceConfig 
+        platform 
       });
     } catch (error) {
       console.error("Error fetching baseline test device:", error);
@@ -1630,24 +1630,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Set baseline test device
   app.post("/api/baseline-device", async (req, res) => {
     try {
-      const { deviceConfigId } = req.body;
+      const { platformId } = req.body;
       
-      if (!deviceConfigId) {
-        return res.status(400).json({ error: "deviceConfigId is required" });
+      if (!platformId) {
+        return res.status(400).json({ error: "platformId is required" });
       }
       
-      // Verify device configuration exists
-      const deviceConfig = await storage.getDeviceConfiguration(deviceConfigId);
-      if (!deviceConfig) {
-        return res.status(404).json({ error: "Device configuration not found" });
+      // Verify platform exists
+      const platform = await storage.getPlatformById(platformId);
+      if (!platform) {
+        return res.status(404).json({ error: "Platform not found" });
       }
       
-      const baseline = await storage.setBaselineTestDevice(deviceConfigId);
+      const baseline = await storage.setBaselineTestDevice(platformId);
       
       res.json({ 
         success: true,
         baseline,
-        deviceConfig
+        platform
       });
     } catch (error) {
       console.error("Error setting baseline test device:", error);
@@ -1695,30 +1695,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Find or create device configuration
-      const deviceConfig = await storage.upsertDeviceConfiguration({
-        make: deviceInfo.make || "Unknown",
-        model: deviceInfo.model || "Unknown",
-        commonName: friendlyName || undefined,
-        platform: deviceInfo.platform,
-        browserVersion: deviceInfo.browserVersion || "Unknown",
-        osVersion: deviceInfo.osVersion || "Unknown",
-        browserName: deviceInfo.browserName || undefined,
-        platformId: platform.id,
-        needsManualReview: false,
-        optimalConstraints: null,
-        instructionText: null,
-      });
-
-      // Set as baseline
-      const baseline = await storage.setBaselineTestDevice(deviceConfig.id);
+      // Set platform as baseline
+      const baseline = await storage.setBaselineTestDevice(platform.id);
       
-      console.log(`[Baseline] Saved detected device as baseline: ${friendlyName || deviceConfig.model} (ID: ${deviceConfig.id})`);
+      console.log(`[Baseline] Saved detected platform as baseline: ${platform.name} (Platform ID: ${platform.id})`);
       
       res.json({ 
         success: true,
         baseline,
-        deviceConfig
+        platform
       });
     } catch (error) {
       console.error("Error saving detected device as baseline:", error);

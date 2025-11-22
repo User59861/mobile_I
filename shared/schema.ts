@@ -666,11 +666,11 @@ export type TestRun = typeof testRuns.$inferSelect;
 export type InsertTestResult = z.infer<typeof insertTestResultSchema>;
 export type TestResult = typeof testResults.$inferSelect;
 
-// Baseline Test Device table - stores the selected baseline device configuration for validation testing
-// Singleton table (one row) that tracks which device configuration is used as the expected baseline
+// Baseline Test Device table - stores the selected baseline platform for validation testing
+// Singleton table (one row) that tracks which platform is used as the expected baseline
 export const baselineTestDevice = pgTable("baseline_test_device", {
   id: serial("id").primaryKey(),
-  deviceConfigId: integer("device_config_id").notNull().references(() => deviceConfigurations.id), // FK to device_configurations
+  platformId: integer("platform_id").notNull().references(() => platforms.id), // FK to platforms
   selectedAt: timestamp("selected_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

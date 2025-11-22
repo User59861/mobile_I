@@ -12,7 +12,7 @@ import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, 
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { DeviceConfiguration } from "@shared/schema";
+import type { DeviceConfiguration, Platform } from "@shared/schema";
 
 interface DeviceLogEntry {
   timestamp: string;
@@ -1595,8 +1595,13 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   });
   
   // Fetch baseline test device
-  const { data: baselineData } = useQuery<{ baseline: { id: number, deviceConfigId: number } | null, deviceConfig: DeviceConfiguration | null }>({
+  const { data: baselineData } = useQuery<{ baseline: { id: number, platformId: number } | null, platform: Platform | null }>({
     queryKey: ["/api/baseline-device"],
+  });
+  
+  // Fetch platforms for platform selector dropdown
+  const { data: platformsData } = useQuery<{ platforms: Platform[]; count: number }>({
+    queryKey: ['/api/platforms'],
   });
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
@@ -1714,13 +1719,13 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   };
 
-  const handleBaselineChange = async (deviceConfigId: string) => {
+  const handleBaselineChange = async (platformId: string) => {
     try {
-      await apiRequest("POST", "/api/baseline-device", { deviceConfigId: parseInt(deviceConfigId) });
+      await apiRequest("POST", "/api/baseline-device", { platformId: parseInt(platformId) });
       // Invalidate queries to refetch baseline data
       queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
     } catch (error) {
-      console.error("Failed to set baseline device:", error);
+      console.error("Failed to set baseline platform:", error);
     }
   };
 
@@ -1743,7 +1748,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     if (!baselineData?.baseline) {
       return "detect-new";
     }
-    return baselineData.baseline.deviceConfigId.toString();
+    return baselineData.baseline.platformId.toString();
   };
 
   return (
@@ -1779,18 +1784,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               <Button
                 variant={getCurrentDeviceMode() !== "detect-new" ? "default" : "outline"}
                 onClick={() => {
-                  // If there are saved configurations, select the first one, otherwise stay in detection mode
-                  if (allConfigsData?.configurations && allConfigsData.configurations.length > 0) {
-                    handleDeviceModeChange(allConfigsData.configurations[0].id.toString());
+                  // If there are platforms, select the first one, otherwise stay in detection mode
+                  if (platformsData?.platforms && platformsData.platforms.length > 0) {
+                    handleDeviceModeChange(platformsData.platforms[0].id.toString());
                   } else {
                     toast({
                       title: "No platforms available",
-                      description: "You need at least one device configuration to use platform comparison.",
+                      description: "You need at least one platform record to use platform comparison.",
                       variant: "destructive",
                     });
                   }
                 }}
-                disabled={!allConfigsData?.configurations || allConfigsData.configurations.length === 0}
+                disabled={!platformsData?.platforms || platformsData.platforms.length === 0}
                 data-testid="button-measure-against-platform"
                 className="h-auto py-3 flex flex-col items-center gap-2"
               >
@@ -1803,7 +1808,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             </div>
 
             {/* Platform Selector (only show when in comparison mode) */}
-            {getCurrentDeviceMode() !== "detect-new" && allConfigsData?.configurations && allConfigsData.configurations.length > 0 && (
+            {getCurrentDeviceMode() !== "detect-new" && platformsData?.platforms && platformsData.platforms.length > 0 && (
               <div className="flex items-center gap-3">
                 <label className="text-sm font-medium min-w-[120px]">Select Platform:</label>
                 <Select
@@ -1815,14 +1820,14 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {allConfigsData.configurations.map((config) => (
-                      <SelectItem key={config.id} value={config.id.toString()}>
+                    {platformsData.platforms.map((platform) => (
+                      <SelectItem key={platform.id} value={platform.id.toString()}>
                         <div className="flex flex-col gap-1">
                           <div className="font-medium">
-                            {config.commonName || config.model} - {config.browserName} {config.browserVersion}
+                            {platform.deviceModelFriendly || platform.deviceModel} - {platform.browserName} {platform.browserVersion}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {config.platform} {config.osVersion} | {config.make}
+                            {platform.name} {platform.osVersion} | {platform.deviceMake}
                           </div>
                         </div>
                       </SelectItem>
@@ -1983,7 +1988,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             ) : (
               <>
                 {/* Show selected platform details */}
-                {baselineData?.deviceConfig && (
+                {baselineData?.platform && (
                   <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-platform-mode">
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle className="w-4 h-4 text-green-600" />
@@ -1992,19 +1997,19 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">Device:</span>
-                        <span className="font-medium">{baselineData.deviceConfig.commonName || baselineData.deviceConfig.model}</span>
+                        <span className="font-medium">{baselineData.platform.deviceModelFriendly || baselineData.platform.deviceModel}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">Browser:</span>
-                        <span className="font-medium">{baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion}</span>
+                        <span className="font-medium">{baselineData.platform.browserName} {baselineData.platform.browserVersion}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Device Type:</span>
-                        <span className="font-medium">{baselineData.deviceConfig.platform}</span>
+                        <span className="text-muted-foreground min-w-[100px]">Platform:</span>
+                        <span className="font-medium">{baselineData.platform.name}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
-                        <span className="font-medium">{baselineData.deviceConfig.osVersion}</span>
+                        <span className="font-medium">{baselineData.platform.osVersion}</span>
                       </div>
                     </div>
                   </div>
