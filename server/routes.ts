@@ -110,68 +110,6 @@ function decryptData(token: string): any {
   return JSON.parse(decrypted.toString('utf8'));
 }
 
-// Extract OS version from user agent string
-function extractOsVersion(userAgent: string | null): string | null {
-  if (!userAgent) return null;
-  
-  const ua = userAgent;
-  
-  // iOS
-  if (/iPad|iPhone|iPod/.test(ua)) {
-    const iosVersionMatch = ua.match(/(?:CPU iPad OS|CPU iPhone OS|OS) ([\d_]+)/);
-    if (iosVersionMatch) {
-      return iosVersionMatch[1].replace(/_/g, '.');
-    }
-    return 'iOS';
-  }
-  
-  // Android
-  if (/Android/.test(ua)) {
-    const androidVersionMatch = ua.match(/Android\s+([\d.]+)/);
-    return androidVersionMatch ? androidVersionMatch[1] : 'Android';
-  }
-  
-  // Windows
-  if (/Windows NT/.test(ua)) {
-    const windowsVersionMatch = ua.match(/Windows NT ([\d.]+)/);
-    if (windowsVersionMatch) {
-      const version = windowsVersionMatch[1];
-      const versionMap: Record<string, string> = {
-        '10.0': '10/11',
-        '6.3': '8.1',
-        '6.2': '8',
-        '6.1': '7',
-        '6.0': 'Vista',
-        '5.1': 'XP',
-      };
-      return versionMap[version] || version;
-    }
-    return 'Windows';
-  }
-  
-  // macOS
-  if (/Mac OS X/.test(ua)) {
-    const macVersionMatch = ua.match(/Mac OS X ([\d_]+)/);
-    if (macVersionMatch) {
-      return macVersionMatch[1].replace(/_/g, '.');
-    }
-    return 'macOS';
-  }
-  
-  // Linux
-  if (/Linux/.test(ua)) {
-    return 'Linux';
-  }
-  
-  // ChromeOS
-  if (/CrOS/.test(ua)) {
-    const crosVersionMatch = ua.match(/CrOS\s+[\w]+\s+([\d.]+)/);
-    return crosVersionMatch ? crosVersionMatch[1] : 'ChromeOS';
-  }
-  
-  return null;
-}
-
 export async function registerRoutes(app: Express): Promise<Server> {
   // Remote logging endpoint - receives logs from mobile devices
   app.post("/api/logs", (req, res) => {
