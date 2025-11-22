@@ -683,6 +683,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
             needsManualReview: parsedUA.needsManualReview || false,
           });
           console.log(`[DeviceConfig] ✓ Upserted device configuration ${deviceConfig.id} for ${parsedUA.make} ${parsedUA.model} (platform: ${detectedPlatform}, browser: ${parsedUA.browserVersion}, OS: ${parsedUA.osVersion})`);
+          
+          // Extract individual device ID from token for deterministic session linkage
+          let individualDeviceId: number | null = null;
+          try {
+            // Read device_token cookie to get individual device ID
+            if (req.headers.cookie) {
+              const cookies = req.headers.cookie.split(';');
+              for (const cookie of cookies) {
+                const trimmed = cookie.trim();
+                if (trimmed.startsWith('device_token=')) {
+                  const token = trimmed.substring('device_token='.length);
+                  try {
+                    const tokenData = decryptData(token);
+                    individualDeviceId = tokenData.deviceId; // This is the individual device ID
+                    console.log(`[Session] Extracted individual device ID ${individualDeviceId} from token`);
+                  } catch (decryptError) {
+                    console.warn("[Session] Failed to decrypt token:", decryptError);
+                  }
+                  break;
+                }
+              }
+            }
+          } catch (tokenError) {
+            console.warn("[Session] Failed to extract token:", tokenError);
+          }
+          
+          // Create or get active session for this device configuration
+          // This enables test isolation by tracking which logs belong to the current device session
+          if (individualDeviceId) {
+            try {
+              let session = await storage.getActiveSession(deviceConfig.id);
+              
+              // CRITICAL: Verify the active session belongs to the current individual device
+              // If it belongs to a different device, close it and create a new session
+              // This prevents cross-device log contamination when multiple devices share the same configuration
+              if (session && session.individualDeviceId !== individualDeviceId) {
+                console.log(`[Session] Active session ${session.sessionId} belongs to device ${session.individualDeviceId}, not current device ${individualDeviceId} - closing and creating new session`);
+                await storage.closeSession(session.sessionId);
+                session = null; // Force creation of new session
+              }
+              
+              if (!session) {
+                // Create new session with individual device ID for deterministic linkage
+                session = await storage.createSession(deviceConfig.id, individualDeviceId);
+                console.log(`[Session] Created session ${session.sessionId} for device config ${deviceConfig.id}, individual device ${individualDeviceId}`);
+              } else {
+                console.log(`[Session] Using existing active session ${session.sessionId} for device config ${deviceConfig.id}, individual device ${individualDeviceId}`);
+              }
+              
+              // Retroactively link recent authentication logs to this session and device config
+              // Uses individual device ID for deterministic linkage (prevents cross-device hijacking)
+              const linkedCount = await storage.linkAuthenticationLogsToSession(
+                session.sessionId,
+                deviceConfig.id,
+                individualDeviceId,
+                5 // 5 minutes
+              );
+              
+              if (linkedCount > 0) {
+                console.log(`[Session] Linked ${linkedCount} recent authentication log(s) to session ${session.sessionId}`);
+              }
+            } catch (sessionError) {
+              console.error("[Session] Failed to create/link session:", sessionError);
+              // Don't fail the request if session creation fails
+            }
+          } else {
+            console.warn("[Session] Could not extract individual device ID - session creation skipped. Device may need to re-authenticate.");
+          }
         } catch (configError) {
           console.error("[DeviceConfig] ✗ CRITICAL: Failed to persist device configuration:", {
             make: parsedUA.make,
@@ -1463,6 +1531,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error updating device configuration:", error);
       res.status(500).json({ 
         error: "Failed to update device configuration",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Get active session for a device configuration (for test isolation)
+  app.get("/api/device-configurations/:id/active-session", async (req, res) => {
+    try {
+      const deviceConfigId = parseInt(req.params.id);
+      const session = await storage.getActiveSession(deviceConfigId);
+      
+      if (!session) {
+        return res.json({ session: null });
+      }
+      
+      res.json({ session });
+    } catch (error) {
+      console.error("Error fetching active session:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch active session",
         details: error instanceof Error ? error.message : String(error)
       });
     }
@@ -2428,9 +2516,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(recentLogs);
       }
       
-      // Fetch authentication logs from database instead of in-memory array
-      const limit = req.query.lines ? parseInt(req.query.lines as string) : 500;
-      const authLogs = await storage.getRecentAuthenticationLogs(limit);
+      // Support session and device config filtering for test isolation
+      let authLogs;
+      
+      if (req.query.sessionId) {
+        // Filter by session ID (for test isolation)
+        const sessionId = req.query.sessionId as string;
+        authLogs = await storage.getAuthenticationLogsBySession(sessionId);
+        console.log(`[Logs API] Fetching logs for session ${sessionId}, found ${authLogs.length} entries`);
+      } else if (req.query.deviceConfigId) {
+        // Filter by device config ID (for test isolation)
+        const deviceConfigId = parseInt(req.query.deviceConfigId as string);
+        authLogs = await storage.getAuthenticationLogsByDeviceConfig(deviceConfigId);
+        console.log(`[Logs API] Fetching logs for device config ${deviceConfigId}, found ${authLogs.length} entries`);
+      } else {
+        // Fetch all recent authentication logs (default behavior)
+        const limit = req.query.lines ? parseInt(req.query.lines as string) : 500;
+        authLogs = await storage.getRecentAuthenticationLogs(limit);
+      }
       
       // Convert database logs to the format expected by frontend
       const deviceEntries = authLogs.map(log => ({

@@ -1039,14 +1039,23 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/device-configurations?limit=1"],
   });
   
-  // Fetch server logs for validation
-  const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery<LogResponse>({
-    queryKey: ["/api/logs?lines=500"],
-  });
-  
   // Extract the first (most recent) configuration
   const deviceConfig = deviceConfigData?.configurations?.[0] || null;
-  const isLoading = isLoadingConfig || isLoadingLogs;
+  
+  // Fetch active session for the current device configuration (for test isolation)
+  const { data: sessionData, isLoading: isLoadingSession } = useQuery<{ session: { sessionId: string, deviceConfigId: number } | null }>({
+    queryKey: ["/api/device-configurations", deviceConfig?.id, "active-session"],
+    enabled: !!deviceConfig?.id,
+  });
+  
+  // Fetch server logs for validation, filtered by session ID for test isolation
+  const sessionId = sessionData?.session?.sessionId;
+  const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery<LogResponse>({
+    queryKey: ["/api/logs", { sessionId }],
+    enabled: !!sessionId, // Only fetch logs when we have a session ID
+  });
+  
+  const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
   // Clear test results when device config changes (different device detected)
   useEffect(() => {

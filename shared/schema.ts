@@ -473,6 +473,9 @@ export const deviceConfigurations = pgTable("device_configurations", {
   // Data quality flags
   needsManualReview: boolean("needs_manual_review").notNull().default(false), // Make/model parsed but needs confirmation
   
+  // Session tracking
+  activeSessionId: varchar("active_session_id", { length: 36 }), // FK to device_config_sessions.sessionId (current active session)
+  
   // Statistics
   deviceCount: integer("device_count").notNull().default(0), // Number of individual devices with this configuration
   scanCount: integer("scan_count").notNull().default(0), // Total scans from this configuration
@@ -518,10 +521,37 @@ export const insertDeviceConfigurationSchema = createInsertSchema(deviceConfigur
 export type InsertDeviceConfiguration = z.infer<typeof insertDeviceConfigurationSchema>;
 export type DeviceConfiguration = typeof deviceConfigurations.$inferSelect;
 
+// Device Config Sessions table - tracks device configuration sessions for test isolation
+// Each session represents a period of activity for a specific device configuration
+export const deviceConfigSessions = pgTable("device_config_sessions", {
+  id: serial("id").primaryKey(),
+  sessionId: varchar("session_id", { length: 36 }).notNull().unique().default(sql`gen_random_uuid()`), // UUID for session tracking
+  deviceConfigId: integer("device_config_id").notNull().references(() => deviceConfigurations.id), // FK to device_configurations
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id), // FK to individual_devices (required for deterministic linkage)
+  isActive: boolean("is_active").notNull().default(true), // Only one active session per deviceConfigId
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  endedAt: timestamp("ended_at"), // Null while active, set when session closes
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceConfigSessionSchema = createInsertSchema(deviceConfigSessions).omit({
+  id: true,
+  sessionId: true,
+  startedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceConfigSession = z.infer<typeof insertDeviceConfigSessionSchema>;
+export type DeviceConfigSession = typeof deviceConfigSessions.$inferSelect;
+
 // Authentication logs table - stores all device authentication events
 export const authenticationLogs = pgTable("authentication_logs", {
   id: serial("id").primaryKey(),
   timestamp: timestamp("timestamp").notNull().defaultNow(),
+  sessionId: varchar("session_id", { length: 36 }), // FK to device_config_sessions (links logs to session)
+  deviceConfigId: integer("device_config_id"), // FK to device_configurations (direct link for filtering)
   individualDeviceId: integer("individual_device_id"), // FK to individual_devices
   browserName: varchar("browser_name"),
   browserVersion: varchar("browser_version"),

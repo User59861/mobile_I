@@ -5,6 +5,7 @@ import {
   individualDevices,
   platforms,
   deviceConfigurations,
+  deviceConfigSessions,
   testCases,
   testRuns,
   testResults,
@@ -19,6 +20,8 @@ import {
   type InsertPlatform,
   type DeviceConfiguration,
   type InsertDeviceConfiguration,
+  type DeviceConfigSession,
+  type InsertDeviceConfigSession,
   type TestCase,
   type InsertTestCase,
   type TestRun,
@@ -132,6 +135,16 @@ export interface IStorage {
   // Authentication logs
   saveAuthenticationLog(log: InsertAuthenticationLog): Promise<AuthenticationLog>;
   getRecentAuthenticationLogs(limit: number): Promise<AuthenticationLog[]>;
+  getAuthenticationLogsBySession(sessionId: string): Promise<AuthenticationLog[]>;
+  getAuthenticationLogsByDeviceConfig(deviceConfigId: number): Promise<AuthenticationLog[]>;
+  linkAuthenticationLogsToSession(sessionId: string, deviceConfigId: number, individualDeviceId: number, maxAgeMins?: number): Promise<number>;
+  
+  // Device Config Session operations
+  createSession(deviceConfigId: number, individualDeviceId: number): Promise<DeviceConfigSession>;
+  closeSession(sessionId: string): Promise<DeviceConfigSession | undefined>;
+  getActiveSession(deviceConfigId: number): Promise<DeviceConfigSession | undefined>;
+  getSessionById(sessionId: string): Promise<DeviceConfigSession | undefined>;
+  closeAllActiveSessions(deviceConfigId: number): Promise<number>;
 }
 
 export class DbStorage implements IStorage {
@@ -735,6 +748,171 @@ export class DbStorage implements IStorage {
       .from(authenticationLogs)
       .orderBy(desc(authenticationLogs.timestamp))
       .limit(limit);
+  }
+  
+  async getAuthenticationLogsBySession(sessionId: string): Promise<AuthenticationLog[]> {
+    return db.select()
+      .from(authenticationLogs)
+      .where(eq(authenticationLogs.sessionId, sessionId))
+      .orderBy(desc(authenticationLogs.timestamp));
+  }
+  
+  async getAuthenticationLogsByDeviceConfig(deviceConfigId: number): Promise<AuthenticationLog[]> {
+    return db.select()
+      .from(authenticationLogs)
+      .where(eq(authenticationLogs.deviceConfigId, deviceConfigId))
+      .orderBy(desc(authenticationLogs.timestamp));
+  }
+  
+  async linkAuthenticationLogsToSession(sessionId: string, deviceConfigId: number, individualDeviceId: number, maxAgeMins: number = 5): Promise<number> {
+    // Find recent logs without a session that match the time window
+    // CRITICAL: Only link logs that match BOTH the individualDeviceId AND deviceConfigId/NULL
+    // This provides deterministic linkage and prevents stealing logs from other devices
+    const cutoffTime = new Date(Date.now() - maxAgeMins * 60 * 1000);
+    
+    const result = await db
+      .update(authenticationLogs)
+      .set({ sessionId, deviceConfigId })
+      .where(
+        and(
+          sql`${authenticationLogs.sessionId} IS NULL`,
+          sql`${authenticationLogs.timestamp} > ${cutoffTime.toISOString()}`,
+          eq(authenticationLogs.individualDeviceId, individualDeviceId), // Match specific device
+          or(
+            sql`${authenticationLogs.deviceConfigId} IS NULL`,
+            eq(authenticationLogs.deviceConfigId, deviceConfigId)
+          )
+        )
+      );
+    
+    return result.rowCount || 0;
+  }
+  
+  // Device Config Session operations
+  async createSession(deviceConfigId: number, individualDeviceId: number): Promise<DeviceConfigSession> {
+    // First, close any existing active sessions for this deviceConfigId
+    await this.closeAllActiveSessions(deviceConfigId);
+    
+    // CRITICAL: Double-check for race condition
+    // After closing, verify no new active session was created concurrently by another request
+    const existingSession = await db.select()
+      .from(deviceConfigSessions)
+      .where(
+        and(
+          eq(deviceConfigSessions.deviceConfigId, deviceConfigId),
+          eq(deviceConfigSessions.isActive, true)
+        )
+      )
+      .limit(1);
+    
+    if (existingSession.length > 0) {
+      const session = existingSession[0];
+      // If the existing session belongs to the current device, reuse it
+      if (session.individualDeviceId === individualDeviceId) {
+        console.log(`[Session] Reusing concurrently-created session ${session.sessionId} for device config ${deviceConfigId}, individual device ${individualDeviceId}`);
+        return session;
+      } else {
+        // If it belongs to a different device, close it and proceed with creation
+        console.log(`[Session] Closing concurrently-created session ${session.sessionId} (belongs to device ${session.individualDeviceId}, not ${individualDeviceId})`);
+        await db.update(deviceConfigSessions)
+          .set({ isActive: false, endedAt: new Date() })
+          .where(eq(deviceConfigSessions.sessionId, session.sessionId));
+      }
+    }
+    
+    // Create new session with required individualDeviceId for deterministic linkage
+    const sessionData: InsertDeviceConfigSession = {
+      deviceConfigId,
+      individualDeviceId, // Required for deterministic authentication log linkage
+      isActive: true,
+      endedAt: null,
+    };
+    
+    const [newSession] = await db.insert(deviceConfigSessions).values(sessionData).returning();
+    
+    // Update device configuration with active session ID
+    await db
+      .update(deviceConfigurations)
+      .set({ 
+        activeSessionId: newSession.sessionId,
+        lastSeen: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(deviceConfigurations.id, deviceConfigId));
+    
+    console.log(`[Session] Created new session ${newSession.sessionId} for device config ${deviceConfigId}, individual device ${individualDeviceId}`);
+    return newSession;
+  }
+  
+  async closeSession(sessionId: string): Promise<DeviceConfigSession | undefined> {
+    const [closedSession] = await db
+      .update(deviceConfigSessions)
+      .set({ 
+        isActive: false,
+        endedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(deviceConfigSessions.sessionId, sessionId))
+      .returning();
+    
+    if (closedSession) {
+      // Clear active session ID from device configuration
+      await db
+        .update(deviceConfigurations)
+        .set({ activeSessionId: null, updatedAt: new Date() })
+        .where(eq(deviceConfigurations.activeSessionId, sessionId));
+      
+      console.log(`[Session] Closed session ${sessionId}`);
+    }
+    
+    return closedSession;
+  }
+  
+  async getActiveSession(deviceConfigId: number): Promise<DeviceConfigSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(deviceConfigSessions)
+      .where(
+        and(
+          eq(deviceConfigSessions.deviceConfigId, deviceConfigId),
+          eq(deviceConfigSessions.isActive, true)
+        )
+      )
+      .orderBy(desc(deviceConfigSessions.startedAt))
+      .limit(1);
+    
+    return session;
+  }
+  
+  async getSessionById(sessionId: string): Promise<DeviceConfigSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(deviceConfigSessions)
+      .where(eq(deviceConfigSessions.sessionId, sessionId));
+    
+    return session;
+  }
+  
+  async closeAllActiveSessions(deviceConfigId: number): Promise<number> {
+    const result = await db
+      .update(deviceConfigSessions)
+      .set({ 
+        isActive: false,
+        endedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(
+        and(
+          eq(deviceConfigSessions.deviceConfigId, deviceConfigId),
+          eq(deviceConfigSessions.isActive, true)
+        )
+      );
+    
+    const count = result.rowCount || 0;
+    if (count > 0) {
+      console.log(`[Session] Closed ${count} active session(s) for device config ${deviceConfigId}`);
+    }
+    return count;
   }
 }
 
