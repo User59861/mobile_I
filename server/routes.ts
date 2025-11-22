@@ -1880,8 +1880,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? parsedUA.platform 
         : platform;
       
-      // Log parsed device information for testing validation
-      console.log(`[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}`);
+      // Log parsed device information for testing validation (will be added to remoteLogs after device creation)
+      const authLogMessage = `[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}`;
+      console.log(authLogMessage);
       
       // Create or update device with token and device type fingerprint for linking
       // Only include geolocation if successfully fetched to preserve existing location data
@@ -1910,6 +1911,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const device = await storage.upsertIndividualDevice(deviceData);
+      
+      // Add parsed device information to remote logs for test validation
+      remoteLogs.push({
+        timestamp: new Date().toISOString(),
+        level: "info",
+        message: authLogMessage,
+        data: {
+          browserName: parsedUA.browserName,
+          browserVersion: parsedUA.browserVersion,
+          platform: detectedPlatform,
+          model: parsedUA.model,
+          deviceId: device.id
+        },
+        userAgent: userAgent || ''
+      });
+      if (remoteLogs.length > MAX_LOGS) {
+        remoteLogs.shift();
+      }
       
       // Get device type information for enriched response
       let deviceTypeName = 'Unknown';
@@ -2388,29 +2407,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(recentLogs);
       }
       
-      // Otherwise, return parsed device logs from log files
-      const lines = req.query.lines ? parseInt(req.query.lines as string) : 500;
+      // Otherwise, parse device logs from remoteLogs array (now contains auth logs)
+      const limit = req.query.lines ? parseInt(req.query.lines as string) : 500;
+      const recentLogs = remoteLogs.slice(-Math.min(limit, remoteLogs.length));
       
-      // Find the most recent log file
-      const logFiles = await glob("/tmp/logs/Start_application_*.log");
-      if (logFiles.length === 0) {
-        return res.json({ logs: "", entries: [], totalLines: 0, returnedLines: 0 });
-      }
-      
-      // Sort by modification time and get most recent
-      const logFile = logFiles[logFiles.length - 1];
-      
-      if (!existsSync(logFile)) {
-        return res.json({ logs: "", entries: [], totalLines: 0, returnedLines: 0 });
-      }
-      
-      // Read log file
-      const content = await readFile(logFile, 'utf-8');
-      const allLines = content.split('\n');
-      
-      // Get last N lines
-      const recentLines = allLines.slice(-lines);
-      const logContent = recentLines.join('\n');
+      // Convert remote logs to log content string for parsing
+      const logContent = recentLogs.map(log => log.message).join('\n');
       
       // Parse device events from logs
       const deviceEntries = parseDeviceLogs(logContent);
@@ -2418,8 +2420,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         logs: logContent,
         entries: deviceEntries,
-        totalLines: allLines.length,
-        returnedLines: recentLines.length
+        totalLines: remoteLogs.length,
+        returnedLines: recentLogs.length
       });
     } catch (error) {
       console.error("Error reading logs:", error);
