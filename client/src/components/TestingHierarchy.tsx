@@ -5,6 +5,28 @@ import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2 }
 import { useQuery } from "@tanstack/react-query";
 import type { DeviceConfiguration } from "@shared/schema";
 
+interface DeviceLogEntry {
+  timestamp: string;
+  platform?: string;
+  osVersion?: string;
+  model?: string;
+  make?: string;
+  browserName?: string;
+  browserVersion?: string;
+  deviceFingerprint?: string;
+  deviceTypeFingerprint?: string;
+  isNewDevice?: boolean;
+  cameraCount?: number;
+  rawLogLine: string;
+}
+
+interface LogResponse {
+  logs: string;
+  entries: DeviceLogEntry[];
+  totalLines: number;
+  returnedLines: number;
+}
+
 interface VerificationStep {
   type: string;
   description: string;
@@ -16,6 +38,12 @@ type TestStatus = "pass" | "fail" | "warning" | "loading" | "not_run";
 interface TestResult {
   status: TestStatus;
   message: string;
+  details?: string;
+}
+
+interface TestContext {
+  deviceConfig: DeviceConfiguration | null;
+  logs: LogResponse | null;
 }
 
 interface SubTest {
@@ -29,7 +57,7 @@ interface SubTest {
     platforms: boolean;
   };
   verificationSteps: VerificationStep[];
-  testFunction?: (deviceConfig: DeviceConfiguration | null) => TestResult;
+  testFunction?: (context: TestContext) => TestResult;
 }
 
 interface MainTest {
@@ -69,21 +97,45 @@ const testingData: MainTest[] = [
             code: `SELECT id, browser_name, browser_version, device_type_id\nFROM individual_devices\nWHERE id = <device_id>;`
           }
         ],
-        testFunction: (deviceConfig) => {
+        testFunction: (context: TestContext) => {
+          const { deviceConfig, logs } = context;
+          
           if (!deviceConfig) {
             return { status: "not_run", message: "No device configuration found" };
           }
           
+          if (!logs || logs.entries.length === 0) {
+            return { status: "warning", message: "Platform detected but no logs available", details: `DB Platform: ${deviceConfig.platform || "NULL"}` };
+          }
+          
+          // Find log entry with platform data
+          const logEntry = logs.entries.find(e => e.platform);
+          if (!logEntry) {
+            return { status: "warning", message: "Platform in DB but not in logs", details: `DB Platform: ${deviceConfig.platform || "NULL"}` };
+          }
+          
+          // Compare log vs database
+          const logPlatform = logEntry.platform;
+          const dbPlatform = deviceConfig.platform;
+          
+          if (logPlatform !== dbPlatform) {
+            return { 
+              status: "fail", 
+              message: "Platform mismatch", 
+              details: `Log: ${logPlatform} ≠ DB: ${dbPlatform || "NULL"}` 
+            };
+          }
+          
           const validPlatforms = ["iOS", "Android", "Windows", "Linux", "macOS", "ChromeOS"];
-          if (!deviceConfig.platform || deviceConfig.platform === "Unknown" || deviceConfig.platform === "Other") {
-            return { status: "fail", message: `Platform: ${deviceConfig.platform || "NULL"}` };
+          if (!dbPlatform || dbPlatform === "Unknown" || dbPlatform === "Other") {
+            return { status: "fail", message: `Platform: ${dbPlatform || "NULL"}` };
           }
           
-          if (validPlatforms.includes(deviceConfig.platform)) {
-            return { status: "pass", message: `Platform: ${deviceConfig.platform}` };
+          if (validPlatforms.includes(dbPlatform)) {
+            return { status: "pass", message: `✓ Log & DB match: ${dbPlatform}` };
           }
           
-          return { status: "warning", message: `Unknown platform: ${deviceConfig.platform}` };
+          return { status: "warning", message: `Unknown platform: ${dbPlatform}` };
         }
       },
       {
@@ -108,28 +160,67 @@ const testingData: MainTest[] = [
             code: `SELECT browser_name, browser_version\nFROM tracked_device_types\nWHERE id = <device_type_id>;`
           }
         ],
-        testFunction: (deviceConfig) => {
+        testFunction: (context: TestContext) => {
+          const { deviceConfig, logs } = context;
+          
           if (!deviceConfig) {
             return { status: "not_run", message: "No device configuration found" };
           }
           
           const validBrowsers = ["Chrome", "Safari", "Firefox", "Edge", "Opera"];
-          const browserName = deviceConfig.browserName || "Unknown";
-          const browserVersion = deviceConfig.browserVersion || "Unknown";
+          const dbBrowserName = deviceConfig.browserName || "Unknown";
+          const dbBrowserVersion = deviceConfig.browserVersion || "Unknown";
           
-          if (browserName === "Unknown" || !deviceConfig.browserName) {
-            return { status: "fail", message: `Browser: ${browserName}` };
+          if (!logs || logs.entries.length === 0) {
+            // No logs available, fallback to DB-only validation
+            if (dbBrowserName === "Unknown" || !deviceConfig.browserName) {
+              return { status: "fail", message: `Browser: ${dbBrowserName}` };
+            }
+            if (dbBrowserVersion === "Unknown" || !deviceConfig.browserVersion) {
+              return { status: "warning", message: `${dbBrowserName} (no version)` };
+            }
+            return { status: "pass", message: `${dbBrowserName} ${dbBrowserVersion} (no logs)` };
           }
           
-          if (browserVersion === "Unknown" || !deviceConfig.browserVersion) {
-            return { status: "warning", message: `${browserName} (no version)` };
+          // Find log entry with browser data
+          const logEntry = logs.entries.find(e => e.browserName);
+          if (!logEntry) {
+            // No browser data in logs - this is a FAILURE because we need log-based validation
+            return { 
+              status: "fail", 
+              message: "No browser data in logs", 
+              details: `DB shows ${dbBrowserName} ${dbBrowserVersion} but cannot validate from logs`
+            };
           }
           
-          if (validBrowsers.includes(browserName)) {
-            return { status: "pass", message: `${browserName} ${browserVersion}` };
+          // Compare log vs database
+          const logBrowserName = logEntry.browserName;
+          const logBrowserVersion = logEntry.browserVersion;
+          
+          const nameMatch = logBrowserName === dbBrowserName;
+          const versionMatch = logBrowserVersion === dbBrowserVersion;
+          
+          if (!nameMatch || !versionMatch) {
+            return {
+              status: "fail",
+              message: "Browser data mismatch",
+              details: `Log: ${logBrowserName || "?"} ${logBrowserVersion || "?"} ≠ DB: ${dbBrowserName} ${dbBrowserVersion}`
+            };
           }
           
-          return { status: "warning", message: `${browserName} ${browserVersion}` };
+          if (dbBrowserName === "Unknown" || !deviceConfig.browserName) {
+            return { status: "fail", message: `Browser: ${dbBrowserName}` };
+          }
+          
+          if (dbBrowserVersion === "Unknown" || !deviceConfig.browserVersion) {
+            return { status: "warning", message: `${dbBrowserName} (no version)` };
+          }
+          
+          if (validBrowsers.includes(dbBrowserName)) {
+            return { status: "pass", message: `✓ Log & DB match: ${dbBrowserName} ${dbBrowserVersion}` };
+          }
+          
+          return { status: "warning", message: `${dbBrowserName} ${dbBrowserVersion}` };
         }
       },
       {
@@ -555,12 +646,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
   
   // Fetch most recent device configuration using existing endpoint
-  const { data: deviceConfigData, isLoading } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
+  const { data: deviceConfigData, isLoading: isLoadingConfig } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
     queryKey: ["/api/device-configurations?limit=1"],
+  });
+  
+  // Fetch server logs for validation
+  const { data: logsData, isLoading: isLoadingLogs } = useQuery<LogResponse>({
+    queryKey: ["/api/logs?lines=500"],
   });
   
   // Extract the first (most recent) configuration
   const deviceConfig = deviceConfigData?.configurations?.[0] || null;
+  const isLoading = isLoadingConfig || isLoadingLogs;
   
   // Helper to render test result badge
   const renderTestResult = (subTest: SubTest) => {
@@ -577,7 +674,10 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
       return <span className="text-xs text-muted-foreground">Manual test</span>;
     }
     
-    const result = subTest.testFunction(deviceConfig || null);
+    const result = subTest.testFunction({
+      deviceConfig,
+      logs: logsData || null
+    });
     
     switch (result.status) {
       case "pass":

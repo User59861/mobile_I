@@ -9,6 +9,10 @@ import { analyzeScans, groupByDeviceFingerprint, generateIndividualDeviceFingerp
 import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "crypto";
 import { getIpGeolocation } from "./geolocation";
 import { parseUserAgent, getCommonName } from "./userAgentParser";
+import { parseDeviceLogs } from "./logAnalyzer";
+import { readFile } from "fs/promises";
+import { existsSync } from "fs";
+import { glob } from "glob";
 
 interface RemoteLog {
   timestamp: string;
@@ -134,8 +138,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
-  // Endpoint to retrieve remote logs
-  app.get("/api/logs", (req, res) => {
+  // Endpoint to retrieve remote logs (legacy)
+  app.get("/api/logs/remote", (req, res) => {
     const limit = parseInt(req.query.limit as string) || 100;
     const recentLogs = remoteLogs.slice(-limit);
     res.json(recentLogs);
@@ -665,7 +669,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // ANDROID COMPREHENSIVE DATA: Auto-populate device_configurations table
       // This stores the definitive ground truth configuration for this specific device combination
-      if (parsedUA.make && parsedUA.model && parsedUA.browserVersion && parsedUA.osVersion) {
+      if (parsedUA.make && parsedUA.model && parsedUA.browserVersion && parsedUA.osVersion && detectedPlatform) {
         try {
           const deviceConfig = await storage.upsertDeviceConfiguration({
             make: parsedUA.make as string,
@@ -1871,6 +1875,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const clientHints = req.body.clientHints || null;
       const parsedUA = parseUserAgent(userAgent || '', clientHints);
       
+      // Use parsed platform (Android, iOS, etc.) instead of raw platform string
+      const detectedPlatform = (parsedUA.platform && parsedUA.platform !== 'Unknown') 
+        ? parsedUA.platform 
+        : platform;
+      
+      // Log parsed device information for testing validation
+      console.log(`[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}`);
+      
       // Create or update device with token and device type fingerprint for linking
       // Only include geolocation if successfully fetched to preserve existing location data
       const deviceData: any = {
@@ -2363,6 +2375,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error completing test run:", error);
       res.status(500).json({ error: "Failed to complete test run" });
+    }
+  });
+
+  // Get server logs for testing validation (consolidated endpoint)
+  app.get("/api/logs", async (req, res) => {
+    try {
+      // If 'type=remote' query param, return remote logs (legacy behavior)
+      if (req.query.type === 'remote') {
+        const limit = parseInt(req.query.limit as string) || 100;
+        const recentLogs = remoteLogs.slice(-limit);
+        return res.json(recentLogs);
+      }
+      
+      // Otherwise, return parsed device logs from log files
+      const lines = req.query.lines ? parseInt(req.query.lines as string) : 500;
+      
+      // Find the most recent log file
+      const logFiles = await glob("/tmp/logs/Start_application_*.log");
+      if (logFiles.length === 0) {
+        return res.json({ logs: "", entries: [], totalLines: 0, returnedLines: 0 });
+      }
+      
+      // Sort by modification time and get most recent
+      const logFile = logFiles[logFiles.length - 1];
+      
+      if (!existsSync(logFile)) {
+        return res.json({ logs: "", entries: [], totalLines: 0, returnedLines: 0 });
+      }
+      
+      // Read log file
+      const content = await readFile(logFile, 'utf-8');
+      const allLines = content.split('\n');
+      
+      // Get last N lines
+      const recentLines = allLines.slice(-lines);
+      const logContent = recentLines.join('\n');
+      
+      // Parse device events from logs
+      const deviceEntries = parseDeviceLogs(logContent);
+      
+      res.json({
+        logs: logContent,
+        entries: deviceEntries,
+        totalLines: allLines.length,
+        returnedLines: recentLines.length
+      });
+    } catch (error) {
+      console.error("Error reading logs:", error);
+      res.status(500).json({ 
+        error: "Failed to read logs",
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 
