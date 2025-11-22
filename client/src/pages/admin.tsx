@@ -1974,7 +1974,6 @@ export default function Admin() {
                       <TableHead>OS Version</TableHead>
                       <TableHead>Cameras</TableHead>
                       <TableHead>Access Count</TableHead>
-                      <TableHead>First Seen</TableHead>
                       <TableHead>Last Seen</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
@@ -2028,11 +2027,6 @@ export default function Admin() {
                           <Badge variant="secondary" data-testid={`badge-count-${device.id}`}>
                             {device.accessCount} {device.accessCount === 1 ? 'access' : 'accesses'}
                           </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">
-                            {new Date(device.firstSeen).toLocaleDateString()}
-                          </span>
                         </TableCell>
                         <TableCell>
                           <span className="text-sm">
