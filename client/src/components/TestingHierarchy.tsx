@@ -1998,12 +1998,12 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               </>
             ) : (
               <>
-                {/* Show selected baseline device details */}
+                {/* Show selected platform details */}
                 {baselineData?.deviceConfig && (
-                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-baseline-mode">
+                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-platform-mode">
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle className="w-4 h-4 text-green-600" />
-                      <span className="font-semibold text-green-700 dark:text-green-400">Baseline Device Selected</span>
+                      <span className="font-semibold text-green-700 dark:text-green-400">Platform Selected</span>
                     </div>
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center gap-2">
