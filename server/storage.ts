@@ -87,6 +87,7 @@ export interface IStorage {
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
+  upsertPlatform(platform: InsertPlatform): Promise<Platform>;
   getPlatform(name: string): Promise<Platform | undefined>;
   getAllPlatforms(): Promise<Platform[]>;
   updatePlatform(name: string, updates: Partial<InsertPlatform>): Promise<Platform | undefined>;
@@ -508,6 +509,26 @@ export class DbStorage implements IStorage {
   // Platform operations
   async createPlatform(platform: InsertPlatform): Promise<Platform> {
     const [result] = await db.insert(platforms).values(platform).returning();
+    return result;
+  }
+  
+  async upsertPlatform(platform: InsertPlatform): Promise<Platform> {
+    // Use ON CONFLICT DO NOTHING to safely handle concurrent platform creations
+    const [result] = await db
+      .insert(platforms)
+      .values(platform)
+      .onConflictDoNothing({ target: platforms.name })
+      .returning();
+    
+    // If conflict occurred (no result), fetch the existing platform
+    if (!result) {
+      const existing = await this.getPlatform(platform.name);
+      if (!existing) {
+        throw new Error(`Platform ${platform.name} should exist after upsert but was not found`);
+      }
+      return existing;
+    }
+    
     return result;
   }
   

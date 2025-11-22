@@ -38,7 +38,7 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage Solutions
 
 **Database**: PostgreSQL via Neon serverless driver with Drizzle ORM.
-**Schema Design**: Includes `Scans` for comprehensive scan data, `TrackedDeviceTypes` for grouped device configurations, `IndividualDevices` for unique physical device tracking, `Platforms` for device type metadata, and `DeviceConfigurations` for unique device configurations.
+**Schema Design**: Includes `Scans` for comprehensive scan data, `TrackedDeviceTypes` for grouped device configurations, `IndividualDevices` for unique physical device tracking, `Platforms` for OS-level discovery strategy metadata, `DeviceConfigurations` for unique device configurations, and `AuthenticationLogs` for tracking all device authentication events with browser, device model, and OS version details. Platforms and device types are automatically created during device authentication.
 **User Agent Parser**: Server-side parser that prioritizes User-Agent Client Hints API data for real device information extraction, falling back to regex-based parsing for unsupported browsers or when Client Hints fields are "Unknown".
 
 ## External Dependencies

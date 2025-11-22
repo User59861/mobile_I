@@ -1310,7 +1310,7 @@ const testingData: MainTest[] = [
   },
   {
     id: "rule-2",
-    name: "Rule 2: Full Camera Capabilities Storage",
+    name: "Rule 2 (Platform): Full Camera Capabilities Storage",
     description: "Individual devices MUST store complete camera capabilities including device-specific identifiers (unlike Device Types)",
     color: "gray",
     subTests: [
@@ -1359,7 +1359,7 @@ const testingData: MainTest[] = [
   },
   {
     id: "rule-3",
-    name: "Rule 3: Device Type Linking",
+    name: "Rule 3 (Platform): Device Type Linking",
     description: "Every individual device MUST be properly linked to a Device Type via foreign key with no orphans",
     color: "purple",
     subTests: [
@@ -1426,7 +1426,7 @@ const testingData: MainTest[] = [
   },
   {
     id: "rule-4",
-    name: "Rule 4: Fraud Detection Data Requirements",
+    name: "Rule 4 (Platform): Fraud Detection Data Requirements",
     description: "Individual devices MUST store sufficient data for fraud detection analysis (camera fingerprints, IP tracking, risk scoring)",
     color: "red",
     subTests: [

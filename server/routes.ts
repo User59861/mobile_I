@@ -2152,20 +2152,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Create platform and device type if platform is known
       // This ensures platforms and device types are populated even if user doesn't visit scanner pages
+      // Uses upsert with ON CONFLICT handling to safely manage concurrent authentications
       if (detectedPlatform && detectedPlatform !== 'Unknown') {
         try {
-          // Ensure platform exists
-          let platform = await storage.getPlatform(detectedPlatform);
-          if (!platform) {
-            console.log(`[Auth] Creating new platform: ${detectedPlatform}`);
-            platform = await storage.createPlatform({
-              name: detectedPlatform,
-              displayName: detectedPlatform,
-            });
-          }
+          // Upsert platform (safe for concurrent authentications)
+          const platform = await storage.upsertPlatform({
+            name: detectedPlatform,
+            displayName: detectedPlatform,
+          });
+          console.log(`[Auth] Platform ${platform.name} ensured (id: ${platform.id})`);
           
           // Create/update device type with preliminary fingerprint
           if (parsedUA.make && parsedUA.model) {
+            // Check if device type already exists to avoid inflating counter
+            const existingDeviceType = deviceTypeFingerprintHash 
+              ? await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash)
+              : null;
+            const isNewDeviceType = !existingDeviceType;
+            
             const trackedDevice = await storage.upsertDeviceType({
               userAgent: userAgent || '',
               deviceType: deviceType || 'unknown',
@@ -2182,7 +2186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               optimalConstraints: null,
             });
             
-            console.log(`[Auth] Created/updated device type ${trackedDevice.id} for ${parsedUA.make} ${parsedUA.model}`);
+            console.log(`[Auth] ${isNewDeviceType ? 'Created' : 'Updated'} device type ${trackedDevice.id} for ${parsedUA.make} ${parsedUA.model}`);
             
             // Update device with device type ID
             if (trackedDevice.id !== deviceTypeId) {
@@ -2192,8 +2196,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
             }
             
-            // Increment platform device type count
-            await storage.incrementPlatformDeviceTypeCount(detectedPlatform);
+            // Only increment platform device type count for NEW device types
+            if (isNewDeviceType) {
+              await storage.incrementPlatformDeviceTypeCount(detectedPlatform);
+              console.log(`[Auth] Incremented device type count for platform ${detectedPlatform}`);
+            }
           }
         } catch (platformError) {
           console.error("[Auth] Failed to create platform/device type:", platformError);
