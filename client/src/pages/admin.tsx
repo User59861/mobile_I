@@ -195,6 +195,77 @@ function DeleteDeviceTypeButton({ device }: { device: DeviceInfo }) {
   );
 }
 
+function DeletePlatformButton({ platform }: { platform: Platform }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest('DELETE', `/api/platforms/${platform.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+      toast({
+        title: "Platform deleted",
+        description: `${platform.displayName} has been deleted successfully`,
+      });
+      setOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: "Failed to delete platform",
+        variant: "destructive",
+      });
+      setOpen(false);
+    },
+  });
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button 
+          size="sm" 
+          variant="destructive" 
+          disabled={deleteMutation.isPending}
+          data-testid={`button-delete-platform-${platform.id}`}
+        >
+          <Trash2 className="w-4 h-4 mr-1" />
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Platform?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Are you sure you want to delete the {platform.displayName} platform? This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-2 py-4">
+          <div className="text-sm">
+            <span className="font-medium">Platform:</span>{" "}
+            <Badge>{platform.displayName}</Badge>
+          </div>
+          <div className="text-sm">
+            <span className="font-medium">OS Version Coverage:</span> {platform.osVersionCoverage || 'N/A'}
+          </div>
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel data-testid="button-cancel-delete-platform" disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => deleteMutation.mutate()}
+            disabled={deleteMutation.isPending}
+            className="bg-destructive hover:bg-destructive/90"
+            data-testid="button-confirm-delete-platform"
+          >
+            {deleteMutation.isPending ? "Deleting..." : "Delete"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function EditInstructionsDialog({ device }: { device: DeviceInfo }) {
   const [open, setOpen] = useState(false);
   const [instructionText, setInstructionText] = useState(device.instructionText || "");
@@ -2625,32 +2696,7 @@ export default function Admin() {
                                     
                                     <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
                                     
-                                    <Button 
-                                      size="sm" 
-                                      variant="destructive" 
-                                      data-testid={`button-delete-platform-${platform.id}`}
-                                      onClick={async () => {
-                                        if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
-                                          try {
-                                            await apiRequest('DELETE', `/api/platforms/${platform.id}`);
-                                            toast({
-                                              title: "Platform deleted",
-                                              description: `${platform.displayName} has been deleted successfully`,
-                                            });
-                                            queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
-                                          } catch (error) {
-                                            toast({
-                                              title: "Error",
-                                              description: "Failed to delete platform",
-                                              variant: "destructive",
-                                            });
-                                          }
-                                        }
-                                      }}
-                                    >
-                                      <Trash2 className="w-4 h-4 mr-1" />
-                                      Delete
-                                    </Button>
+                                    <DeletePlatformButton platform={platform} />
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -2898,32 +2944,7 @@ export default function Admin() {
                                   
                                   <PlatformDeviceTypesDialog platformName={platform.name} platformDisplayName={platform.displayName} />
                                   
-                                  <Button 
-                                    size="sm" 
-                                    variant="destructive" 
-                                    data-testid={`button-delete-platform-${platform.id}`}
-                                    onClick={async () => {
-                                      if (confirm(`Are you sure you want to delete the ${platform.displayName} platform? This action cannot be undone.`)) {
-                                        try {
-                                          await apiRequest('DELETE', `/api/platforms/${platform.id}`);
-                                          toast({
-                                            title: "Platform deleted",
-                                            description: `${platform.displayName} has been deleted successfully`,
-                                          });
-                                          queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
-                                        } catch (error) {
-                                          toast({
-                                            title: "Error",
-                                            description: "Failed to delete platform",
-                                            variant: "destructive",
-                                          });
-                                        }
-                                      }
-                                    }}
-                                  >
-                                    <Trash2 className="w-4 h-4 mr-1" />
-                                    Delete
-                                  </Button>
+                                  <DeletePlatformButton platform={platform} />
                                 </div>
                               </TableCell>
                             </TableRow>
