@@ -110,7 +110,7 @@ const testingData: MainTest[] = [
       {
         id: "0.2",
         name: "Browser Detection",
-        description: "Test detection of browser name and version from authentication logs",
+        description: "Test detection of browser name and version from authentication logs. Test Order: (1) Chrome Client Hints → (2) Chrome Legacy → (3) Safari → (4) Firefox → (5) Edge → (6) Other",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
@@ -292,7 +292,7 @@ const testingData: MainTest[] = [
       {
         id: "0.3",
         name: "Device Type Recognition",
-        description: "Test detection of different device platforms from authentication logs",
+        description: "Test detection of different device platforms from authentication logs. Test Order: (1) iOS → (2) Android → (3) Windows → (4) Linux → (5) macOS → (6) Other",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
@@ -457,7 +457,7 @@ const testingData: MainTest[] = [
       {
         id: "0.4",
         name: "OS Version Detection",
-        description: "Test detection of operating system version from authentication logs",
+        description: "Test detection of operating system version from authentication logs. Test Order: (1) Android → (2) iOS → (3) Windows → (4) Linux → (5) macOS",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
