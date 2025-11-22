@@ -1814,7 +1814,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               >
                 <CheckCircle className="w-5 h-5" />
                 <div className="text-center">
-                  <div className="font-semibold">Measure Against Baseline</div>
+                  <div className="font-semibold">Measure Against Current Platform</div>
                   <div className="text-xs opacity-80 font-normal">Compare to saved config</div>
                 </div>
               </Button>
