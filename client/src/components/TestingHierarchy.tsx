@@ -1,11 +1,17 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone, Info } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToastAction } from "@/components/ui/toast";
+import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone, Info, Save } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { DeviceConfiguration } from "@shared/schema";
 
 interface DeviceLogEntry {
@@ -1569,12 +1575,17 @@ interface TestingHierarchyProps {
 }
 
 export function TestingHierarchy({ className }: TestingHierarchyProps) {
+  const [, setLocation] = useLocation();
   const [openMainTests, setOpenMainTests] = useState<string[]>(["rule-0"]);
   const [openSubTests, setOpenSubTests] = useState<string[]>(["0.1"]);
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
   const [logCheckResults, setLogCheckResults] = useState<Record<string, TestResult>>({});
   const [checkingLogs, setCheckingLogs] = useState<Set<string>>(new Set());
   const [lastDeviceConfigId, setLastDeviceConfigId] = useState<number | null>(null);
+  const [showSaveBaselineDialog, setShowSaveBaselineDialog] = useState(false);
+  const [friendlyName, setFriendlyName] = useState("");
+  const [isSavingBaseline, setIsSavingBaseline] = useState(false);
+  const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
   const { data: deviceConfigData, isLoading: isLoadingConfig } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
@@ -1734,6 +1745,94 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     return baselineData.baseline.deviceConfigId.toString();
   };
 
+  const handleSaveAsBaseline = async () => {
+    if (!logsData || logsData.entries.length === 0) {
+      toast({
+        title: "No device detected",
+        description: "Please wait for device detection to complete before saving.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const detectedDevice = logsData.entries[0];
+    setIsSavingBaseline(true);
+    try {
+      // Call API to save detected device with friendly name and set as baseline
+      const response = await apiRequest("POST", "/api/baseline-device/save-current", {
+        deviceInfo: {
+          make: detectedDevice.make,
+          model: detectedDevice.model,
+          platform: detectedDevice.platform,
+          browserName: detectedDevice.browserName,
+          browserVersion: detectedDevice.browserVersion,
+          osVersion: detectedDevice.osVersion,
+        },
+        friendlyName: friendlyName.trim() || null,
+      });
+
+      const displayName = friendlyName.trim() || detectedDevice.model || "Unknown Device";
+      toast({
+        title: "Baseline saved",
+        description: `Device saved as "${displayName}" and set as baseline.`,
+      });
+
+      // Refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/device-configurations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
+
+      // Close dialog and reset
+      setShowSaveBaselineDialog(false);
+      setFriendlyName("");
+    } catch (error) {
+      console.error("Failed to save baseline:", error);
+      
+      // Extract error message from apiRequest error format: "status: jsonString"
+      let errorMessage = "An error occurred";
+      let isMissingPlatform = false;
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+        
+        // Try to parse JSON error from response (format: "400: {\"error\":\"...\"}")
+        const jsonMatch = errorMessage.match(/\d+:\s*(\{.*\})/);
+        if (jsonMatch) {
+          try {
+            const errorObj = JSON.parse(jsonMatch[1]);
+            if (errorObj.error) {
+              errorMessage = errorObj.error;
+            }
+          } catch (e) {
+            // Keep original error message if JSON parse fails
+          }
+        }
+        
+        isMissingPlatform = errorMessage.includes("not found in platform catalog");
+      }
+      
+      toast({
+        title: "Failed to save baseline",
+        description: isMissingPlatform 
+          ? errorMessage
+          : errorMessage,
+        variant: "destructive",
+        action: isMissingPlatform ? (
+          <ToastAction 
+            altText="Go to Admin Panel" 
+            onClick={() => {
+              setShowSaveBaselineDialog(false);
+              setLocation("/admin");
+            }}
+          >
+            Go to Admin Panel
+          </ToastAction>
+        ) : undefined,
+      });
+    } finally {
+      setIsSavingBaseline(false);
+    }
+  };
+
   return (
     <div className={className}>
       {/* Device Setup Section */}
@@ -1791,15 +1890,29 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             
             {/* Status Display */}
             {getCurrentDeviceMode() === "detect-new" ? (
-              <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-blue-600" />
-                  <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
+              <>
+                <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-blue-600" />
+                    <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
+                  </div>
+                  <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
+                    Foundation tests will detect and display your current device capabilities without comparison.
+                  </p>
                 </div>
-                <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
-                  Foundation tests will detect and display your current device capabilities without comparison.
-                </p>
-              </div>
+                {logsData && logsData.entries.length > 0 && (
+                  <Button
+                    onClick={() => setShowSaveBaselineDialog(true)}
+                    variant="default"
+                    size="default"
+                    className="w-full"
+                    data-testid="button-save-as-baseline"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    Save Detected Device as Baseline
+                  </Button>
+                )}
+              </>
             ) : baselineData?.deviceConfig && (
               <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-comparison-mode">
                 <div className="flex items-center gap-2">
@@ -2262,6 +2375,73 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
           </div>
         </div>
       </div>
+
+      {/* Save as Baseline Dialog */}
+      <Dialog open={showSaveBaselineDialog} onOpenChange={setShowSaveBaselineDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save Device as Baseline</DialogTitle>
+            <DialogDescription>
+              Give this device configuration a friendly name to help identify it later. This will be set as your baseline for comparison tests.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="friendly-name">Friendly Name (Optional)</Label>
+              <Input
+                id="friendly-name"
+                placeholder={logsData?.entries[0] ? `e.g., "My ${logsData.entries[0].make} ${logsData.entries[0].model}" or "Test Device"` : "e.g., My Device or Test Phone"}
+                value={friendlyName}
+                onChange={(e) => setFriendlyName(e.target.value)}
+                data-testid="input-friendly-name"
+              />
+              <p className="text-xs text-muted-foreground">
+                If left blank, will use: {logsData?.entries[0]?.model || "Unknown"}
+              </p>
+            </div>
+            {logsData?.entries[0] && (
+              <div className="rounded border p-3 bg-muted/30 space-y-1 text-sm">
+                <div className="font-semibold">Device Details:</div>
+                <div className="text-xs space-y-0.5">
+                  <div><span className="text-muted-foreground">Platform:</span> {logsData.entries[0].platform}</div>
+                  <div><span className="text-muted-foreground">Model:</span> {logsData.entries[0].model}</div>
+                  <div><span className="text-muted-foreground">Browser:</span> {logsData.entries[0].browserName} {logsData.entries[0].browserVersion}</div>
+                  <div><span className="text-muted-foreground">OS Version:</span> {logsData.entries[0].osVersion}</div>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowSaveBaselineDialog(false);
+                setFriendlyName("");
+              }}
+              disabled={isSavingBaseline}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveAsBaseline}
+              disabled={isSavingBaseline}
+              data-testid="button-confirm-save-baseline"
+            >
+              {isSavingBaseline ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  Save as Baseline
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

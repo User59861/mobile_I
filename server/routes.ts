@@ -1651,6 +1651,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // Save detected device as baseline with friendly name
+  app.post("/api/baseline-device/save-current", async (req, res) => {
+    try {
+      const { deviceInfo, friendlyName } = req.body;
+      
+      if (!deviceInfo || !deviceInfo.platform) {
+        return res.status(400).json({ error: "deviceInfo with platform is required" });
+      }
+
+      // Look up platform by name to get platformId
+      const platform = await storage.getPlatformByName(deviceInfo.platform);
+      
+      if (!platform) {
+        return res.status(400).json({ 
+          error: `Platform "${deviceInfo.platform}" not found in platform catalog. Please register this platform first.`,
+          platform: deviceInfo.platform
+        });
+      }
+
+      // Find or create device configuration
+      const deviceConfig = await storage.upsertDeviceConfiguration({
+        make: deviceInfo.make || "Unknown",
+        model: deviceInfo.model || "Unknown",
+        commonName: friendlyName || undefined,
+        platform: deviceInfo.platform,
+        browserVersion: deviceInfo.browserVersion || "Unknown",
+        osVersion: deviceInfo.osVersion || "Unknown",
+        browserName: deviceInfo.browserName || undefined,
+        platformId: platform.id,
+        needsManualReview: false,
+        optimalConstraints: null,
+        instructionText: null,
+      });
+
+      // Set as baseline
+      const baseline = await storage.setBaselineTestDevice(deviceConfig.id);
+      
+      console.log(`[Baseline] Saved detected device as baseline: ${friendlyName || deviceConfig.model} (ID: ${deviceConfig.id})`);
+      
+      res.json({ 
+        success: true,
+        baseline,
+        deviceConfig
+      });
+    } catch (error) {
+      console.error("Error saving detected device as baseline:", error);
+      res.status(500).json({ 
+        error: "Failed to save detected device as baseline",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
   
   // Backfill device configurations from tracked device types
   app.post("/api/device-configurations/backfill", async (req, res) => {
