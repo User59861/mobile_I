@@ -518,6 +518,77 @@ export const insertDeviceConfigurationSchema = createInsertSchema(deviceConfigur
 export type InsertDeviceConfiguration = z.infer<typeof insertDeviceConfigurationSchema>;
 export type DeviceConfiguration = typeof deviceConfigurations.$inferSelect;
 
+// Test Cases table - stores individual test procedures from INDIVIDUAL_DEVICE_TESTING_RULES.md
+export const testCases = pgTable("test_cases", {
+  id: serial("id").primaryKey(),
+  ruleNumber: varchar("rule_number", { length: 20 }).notNull(), // "0", "1", "2", etc.
+  ruleName: varchar("rule_name", { length: 255 }).notNull(), // "Device Type & Browser Version Recognition"
+  testNumber: varchar("test_number", { length: 20 }).notNull(), // "0.1", "0.2", "1.1", etc.
+  testName: varchar("test_name", { length: 255 }).notNull(), // "Verify Device Type Recognition"
+  testDescription: text("test_description").notNull(), // Full description of what to test
+  category: varchar("category", { length: 50 }).notNull(), // "foundation", "camera", "authentication", etc.
+  priority: varchar("priority", { length: 20 }).notNull().default("medium"), // "critical", "high", "medium", "low"
+  isActive: boolean("is_active").notNull().default(true), // Can disable tests temporarily
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Test Runs table - tracks when tests are executed
+export const testRuns = pgTable("test_runs", {
+  id: serial("id").primaryKey(),
+  runName: varchar("run_name", { length: 255 }).notNull(), // "Manual Test Run 2025-11-22"
+  runType: varchar("run_type", { length: 50 }).notNull().default("manual"), // "manual", "automated", "regression"
+  environment: varchar("environment", { length: 50 }).notNull().default("development"), // "development", "staging", "production"
+  deviceInfo: jsonb("device_info"), // Information about the device used for testing
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+  status: varchar("status", { length: 20 }).notNull().default("in_progress"), // "in_progress", "completed", "failed"
+  totalTests: integer("total_tests").notNull().default(0),
+  passedTests: integer("passed_tests").notNull().default(0),
+  failedTests: integer("failed_tests").notNull().default(0),
+  skippedTests: integer("skipped_tests").notNull().default(0),
+  notes: text("notes"), // Overall notes about the test run
+});
+
+// Test Results table - stores results of individual test executions
+export const testResults = pgTable("test_results", {
+  id: serial("id").primaryKey(),
+  testRunId: integer("test_run_id").notNull().references(() => testRuns.id),
+  testCaseId: integer("test_case_id").notNull().references(() => testCases.id),
+  status: varchar("status", { length: 20 }).notNull(), // "passed", "failed", "skipped"
+  executedAt: timestamp("executed_at").notNull().defaultNow(),
+  duration: integer("duration"), // Test duration in milliseconds
+  errorMessage: text("error_message"), // If failed, what went wrong
+  evidence: jsonb("evidence"), // Screenshots, logs, database queries, etc.
+  notes: text("notes"), // Tester notes
+});
+
+// Insert schemas
+export const insertTestCaseSchema = createInsertSchema(testCases).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTestRunSchema = createInsertSchema(testRuns).omit({
+  id: true,
+  startedAt: true,
+});
+
+export const insertTestResultSchema = createInsertSchema(testResults).omit({
+  id: true,
+  executedAt: true,
+});
+
+export type InsertTestCase = z.infer<typeof insertTestCaseSchema>;
+export type TestCase = typeof testCases.$inferSelect;
+
+export type InsertTestRun = z.infer<typeof insertTestRunSchema>;
+export type TestRun = typeof testRuns.$inferSelect;
+
+export type InsertTestResult = z.infer<typeof insertTestResultSchema>;
+export type TestResult = typeof testResults.$inferSelect;
+
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
 export const insertDeviceInfoSchema = insertTrackedDeviceTypeSchema;

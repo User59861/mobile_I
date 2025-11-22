@@ -5,6 +5,9 @@ import {
   individualDevices,
   platforms,
   deviceConfigurations,
+  testCases,
+  testRuns,
+  testResults,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -15,6 +18,12 @@ import {
   type InsertPlatform,
   type DeviceConfiguration,
   type InsertDeviceConfiguration,
+  type TestCase,
+  type InsertTestCase,
+  type TestRun,
+  type InsertTestRun,
+  type TestResult,
+  type InsertTestResult,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -99,6 +108,23 @@ export interface IStorage {
   getDeviceInfo(userAgent: string): Promise<DeviceInfo | undefined>;
   getAllDevices(limit?: number): Promise<DeviceInfo[]>;
   updateDeviceInstructions(userAgent: string, instructionText: string): Promise<DeviceInfo | undefined>;
+  
+  // Test Management operations
+  createTestCase(testCase: InsertTestCase): Promise<TestCase>;
+  getAllTestCases(activeOnly?: boolean): Promise<TestCase[]>;
+  getTestCasesByCategory(category: string): Promise<TestCase[]>;
+  updateTestCase(id: number, updates: Partial<InsertTestCase>): Promise<TestCase | undefined>;
+  deleteTestCase(id: number): Promise<boolean>;
+  
+  createTestRun(testRun: InsertTestRun): Promise<TestRun>;
+  getTestRun(id: number): Promise<TestRun | undefined>;
+  getAllTestRuns(limit?: number): Promise<TestRun[]>;
+  updateTestRun(id: number, updates: Partial<InsertTestRun>): Promise<TestRun | undefined>;
+  completeTestRun(id: number): Promise<TestRun | undefined>;
+  
+  createTestResult(testResult: InsertTestResult): Promise<TestResult>;
+  getTestResultsByRun(testRunId: number): Promise<TestResult[]>;
+  updateTestResult(id: number, updates: Partial<InsertTestResult>): Promise<TestResult | undefined>;
 }
 
 export class DbStorage implements IStorage {
@@ -603,6 +629,92 @@ export class DbStorage implements IStorage {
       .from(trackedDeviceTypes)
       .where(eq(trackedDeviceTypes.platform, platformName))
       .orderBy(desc(trackedDeviceTypes.lastSeen));
+  }
+
+  // Test Management operations
+  async createTestCase(testCase: InsertTestCase): Promise<TestCase> {
+    const [result] = await db.insert(testCases).values(testCase).returning();
+    return result;
+  }
+
+  async getAllTestCases(activeOnly: boolean = false): Promise<TestCase[]> {
+    if (activeOnly) {
+      return db.select().from(testCases).where(eq(testCases.isActive, true)).orderBy(testCases.testNumber);
+    }
+    return db.select().from(testCases).orderBy(testCases.testNumber);
+  }
+
+  async getTestCasesByCategory(category: string): Promise<TestCase[]> {
+    return db.select().from(testCases)
+      .where(and(eq(testCases.category, category), eq(testCases.isActive, true)))
+      .orderBy(testCases.testNumber);
+  }
+
+  async updateTestCase(id: number, updates: Partial<InsertTestCase>): Promise<TestCase | undefined> {
+    const [result] = await db.update(testCases)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(testCases.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteTestCase(id: number): Promise<boolean> {
+    const result = await db.delete(testCases).where(eq(testCases.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async createTestRun(testRun: InsertTestRun): Promise<TestRun> {
+    const [result] = await db.insert(testRuns).values(testRun).returning();
+    return result;
+  }
+
+  async getTestRun(id: number): Promise<TestRun | undefined> {
+    const [result] = await db.select().from(testRuns).where(eq(testRuns.id, id));
+    return result;
+  }
+
+  async getAllTestRuns(limit: number = 50): Promise<TestRun[]> {
+    return db.select().from(testRuns)
+      .orderBy(desc(testRuns.startedAt))
+      .limit(limit);
+  }
+
+  async updateTestRun(id: number, updates: Partial<InsertTestRun>): Promise<TestRun | undefined> {
+    const [result] = await db.update(testRuns)
+      .set(updates)
+      .where(eq(testRuns.id, id))
+      .returning();
+    return result;
+  }
+
+  async completeTestRun(id: number): Promise<TestRun | undefined> {
+    const [result] = await db.update(testRuns)
+      .set({ 
+        completedAt: new Date(),
+        status: 'completed'
+      })
+      .where(eq(testRuns.id, id))
+      .returning();
+    return result;
+  }
+
+  async createTestResult(testResult: InsertTestResult): Promise<TestResult> {
+    const [result] = await db.insert(testResults).values(testResult).returning();
+    return result;
+  }
+
+  async getTestResultsByRun(testRunId: number): Promise<TestResult[]> {
+    return db.select().from(testResults)
+      .where(eq(testResults.testRunId, testRunId))
+      .orderBy(testResults.executedAt);
+  }
+
+  async updateTestResult(id: number, updates: Partial<InsertTestResult>): Promise<TestResult | undefined> {
+    const [result] = await db.update(testResults)
+      .set(updates)
+      .where(eq(testResults.id, id))
+      .returning();
+    return result;
   }
 }
 
