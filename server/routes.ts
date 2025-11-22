@@ -1837,6 +1837,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const mergedTruthIds = Array.from(new Set([...existingTruthIds, ...newCameraTruthIds]));
       const mergedEnumeratedIds = Array.from(new Set([...existingEnumeratedIds, ...newCameraEnumeratedIds]));
       
+      // Parse user agent to extract browser information (if not already set)
+      const userAgent = req.headers['user-agent'] || '';
+      const parsedUA = parseUserAgent(userAgent);
+      
       // Update device with full camera capabilities (including both deviceId types) AND updated fingerprint
       const updatedDevice = await storage.upsertIndividualDevice({
         deviceFingerprintHash,
@@ -1847,6 +1851,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cameraEnumeratedIds: mergedEnumeratedIds, // MERGED enumeratedIds from enumerateDevices()
         cameraCapabilities, // FULL capabilities with both deviceId and enumeratedId
         optimalConstraints, // Optimal constraints for this device
+        browserName: parsedUA.browserName || existingDevice.browserName,
+        browserVersion: parsedUA.browserVersion || existingDevice.browserVersion,
         currentIpAddress: existingDevice.currentIpAddress,
         ipAddressesSeen: existingDevice.ipAddressesSeen || [],
         currentToken: existingDevice.currentToken,
