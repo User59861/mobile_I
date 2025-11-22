@@ -1142,18 +1142,18 @@ const testingData: MainTest[] = [
       {
         id: "0.5",
         name: "Baseline Device Selection",
-        description: "Select a known baseline device configuration to validate Tests 0.2-0.4 against expected values",
+        description: "See the Device Setup section at the top to select a baseline device or detect a new device",
         influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
         verificationSteps: [
           {
-            type: "Step 1: Select Baseline",
-            description: "Choose a device configuration from the dropdown to set as baseline",
-            code: `Select from available device configurations\nBaseline persists across sessions`
-          },
-          {
-            type: "Step 2: Validate Tests",
-            description: "Tests 0.2-0.4 will compare current device against selected baseline",
-            code: `Test 0.2: Browser Detection → Validates against baseline.browserName\nTest 0.3: Device Type Recognition → Validates against baseline.platform\nTest 0.4: OS Version Detection → Validates against baseline.osVersion`
+            type: "Device Setup Section",
+            description: "Use the Device Setup section at the top of the page to manage baseline devices",
+            code: `Device Setup Section Features:
+• Dropdown: Select from existing baseline device configurations
+• "Detect New Device": Switch to detection mode to identify current device
+• "Save as Baseline": Save detected devices with friendly names
+• Comparison Mode: Tests 0.2-0.4 compare against selected baseline
+• Detection Mode: Tests 0.2-0.4 show detected values without comparison`
           }
         ]
       },
@@ -2079,61 +2079,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         
                         <CollapsibleContent>
                           <div className="px-3 pb-3 space-y-2">
-                            {/* Custom rendering for Baseline Device Selection (Test 0.5) */}
-                            {subTest.id === "0.5" && (
-                              <div className="space-y-3 mb-4">
-                                <div className="p-3 bg-muted/50 rounded-lg space-y-3">
-                                  <div className="text-sm font-medium">Select Baseline Test Device:</div>
-                                  {!allConfigsData?.configurations || allConfigsData.configurations.length === 0 ? (
-                                    <div 
-                                      className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded text-xs space-y-1"
-                                      data-testid="warning-no-device-configurations"
-                                    >
-                                      <div className="font-semibold text-yellow-700 dark:text-yellow-400">No Device Configurations Available</div>
-                                      <div className="text-yellow-600 dark:text-yellow-300">
-                                        You must authenticate with a device first to create a device configuration before you can select a baseline.
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <Select
-                                      value={baselineData?.baseline?.deviceConfigId?.toString() || ""}
-                                      onValueChange={handleBaselineChange}
-                                      data-testid="baseline-device-selector"
-                                    >
-                                      <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Choose a device configuration..." />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {allConfigsData.configurations.map((config) => (
-                                          <SelectItem key={config.id} value={config.id.toString()}>
-                                            <div className="flex flex-col gap-1">
-                                              <div className="font-medium">
-                                                {config.commonName || config.model} - {config.browserName} {config.browserVersion}
-                                              </div>
-                                              <div className="text-xs text-muted-foreground">
-                                                {config.platform} {config.osVersion} | Make: {config.make}
-                                              </div>
-                                            </div>
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  )}
-                                  {baselineData?.deviceConfig && (
-                                    <div className="mt-2 p-2 bg-green-500/10 border border-green-500/30 rounded text-xs space-y-1">
-                                      <div className="font-semibold text-green-700 dark:text-green-400">Current Baseline:</div>
-                                      <div className="text-green-600 dark:text-green-300">
-                                        {baselineData.deviceConfig.commonName || baselineData.deviceConfig.model} - {baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion}
-                                      </div>
-                                      <div className="text-green-600/80 dark:text-green-300/80">
-                                        {baselineData.deviceConfig.platform} {baselineData.deviceConfig.osVersion} | {baselineData.deviceConfig.make}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                            
                             {subTest.verificationSteps.map((step, stepIdx) => {
                               const verificationId = `${subTest.id}-${stepIdx}`;
                               return (
