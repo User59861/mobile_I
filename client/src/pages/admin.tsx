@@ -1659,6 +1659,7 @@ export default function Admin() {
   const [selectedIndividualDevice, setSelectedIndividualDevice] = useState<any | null>(null);
   const [individualDeviceDetailOpen, setIndividualDeviceDetailOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("individual-devices");
+  const [isLoadingAction, setIsLoadingAction] = useState(false);
   const { toast } = useToast();
 
   const deleteIndividualDeviceMutation = useMutation({
@@ -2071,21 +2072,20 @@ export default function Admin() {
                     onClick={async () => {
                       try {
                         setIsLoadingAction(true);
-                        const response = await apiRequest('/api/individual-devices/repair-orphaned', {
-                          method: 'POST',
-                        });
+                        const res = await apiRequest('POST', '/api/individual-devices/repair-orphaned');
+                        const data = await res.json();
                         
-                        if (response.success) {
+                        if (data.success) {
                           toast({
                             title: "Repair Complete",
-                            description: `Created ${response.results.deviceTypesCreated} device types and linked ${response.results.devicesLinked} devices`,
+                            description: data.message || `Created ${data.results.deviceTypesCreated} device types and linked ${data.results.devicesLinked} devices`,
                           });
                           queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
                           queryClient.invalidateQueries({ queryKey: ['/api/device-types'] });
                         } else {
                           toast({
                             title: "Repair Failed",
-                            description: response.error || "Unknown error occurred",
+                            description: data.error || "Unknown error occurred",
                             variant: "destructive",
                           });
                         }
