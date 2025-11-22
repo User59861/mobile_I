@@ -996,6 +996,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [openVerifications, setOpenVerifications] = useState<string[]>(["0.1-0"]);
   const [deviceTestResults, setDeviceTestResults] = useState<Record<string, TestResult>>({});
   const [runningTests, setRunningTests] = useState<Set<string>>(new Set());
+  const [lastDeviceConfigId, setLastDeviceConfigId] = useState<number | null>(null);
   
   // Fetch most recent device configuration using existing endpoint
   const { data: deviceConfigData, isLoading: isLoadingConfig } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
@@ -1010,6 +1011,15 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   // Extract the first (most recent) configuration
   const deviceConfig = deviceConfigData?.configurations?.[0] || null;
   const isLoading = isLoadingConfig || isLoadingLogs;
+  
+  // Clear test results when device config changes (different device detected)
+  useEffect(() => {
+    if (deviceConfig && deviceConfig.id !== lastDeviceConfigId) {
+      console.log(`[TestingHierarchy] Device changed from ${lastDeviceConfigId} to ${deviceConfig.id} - clearing cached test results`);
+      setDeviceTestResults({});
+      setLastDeviceConfigId(deviceConfig.id);
+    }
+  }, [deviceConfig, lastDeviceConfigId]);
   
   // Helper to render test result badge
   const renderTestResult = (subTest: SubTest) => {
