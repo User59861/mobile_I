@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { DeviceConfiguration } from "@shared/schema";
 
 interface DeviceLogEntry {
@@ -633,6 +635,24 @@ const testingData: MainTest[] = [
         ]
       },
       {
+        id: "0.5",
+        name: "Baseline Device Selection",
+        description: "Select a known baseline device configuration to validate Tests 0.2-0.4 against expected values",
+        influences: { deviceConfig: false, individualDevices: false, deviceTypes: false, platforms: false },
+        verificationSteps: [
+          {
+            type: "Step 1: Select Baseline",
+            description: "Choose a device configuration from the dropdown to set as baseline",
+            code: `Select from available device configurations\nBaseline persists across sessions`
+          },
+          {
+            type: "Step 2: Validate Tests",
+            description: "Tests 0.2-0.4 will compare current device against selected baseline",
+            code: `Test 0.2: Browser Detection → Validates against baseline.browserName\nTest 0.3: Device Type Recognition → Validates against baseline.platform\nTest 0.4: OS Version Detection → Validates against baseline.osVersion`
+          }
+        ]
+      },
+      {
         id: "0.6",
         name: "Detection Drives Collection Strategy",
         description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
@@ -1078,6 +1098,16 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     enabled: !!deviceConfig, // Only fetch logs when we have a device config
   });
   
+  // Fetch all device configurations for baseline selector
+  const { data: allConfigsData } = useQuery<{ configurations: DeviceConfiguration[], count: number }>({
+    queryKey: ["/api/device-configurations"],
+  });
+  
+  // Fetch baseline test device
+  const { data: baselineData } = useQuery<{ baseline: { id: number, deviceConfigId: number } | null, deviceConfig: DeviceConfiguration | null }>({
+    queryKey: ["/api/baseline-device"],
+  });
+  
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
   // Clear test results when device config changes (different device detected)
@@ -1162,6 +1192,16 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
       case "red": return "bg-red-500/10 border-red-500/30";
       case "yellow": return "bg-yellow-500/10 border-yellow-500/30";
       default: return "bg-gray-500/10 border-gray-500/30";
+    }
+  };
+
+  const handleBaselineChange = async (deviceConfigId: string) => {
+    try {
+      await apiRequest("POST", "/api/baseline-device", { deviceConfigId: parseInt(deviceConfigId) });
+      // Invalidate queries to refetch baseline data
+      queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
+    } catch (error) {
+      console.error("Failed to set baseline device:", error);
     }
   };
 
@@ -1317,6 +1357,49 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         
                         <CollapsibleContent>
                           <div className="px-3 pb-3 space-y-2">
+                            {/* Custom rendering for Baseline Device Selection (Test 0.5) */}
+                            {subTest.id === "0.5" && (
+                              <div className="space-y-3 mb-4">
+                                <div className="p-3 bg-muted/50 rounded-lg space-y-3">
+                                  <div className="text-sm font-medium">Select Baseline Test Device:</div>
+                                  <Select
+                                    value={baselineData?.baseline?.deviceConfigId?.toString() || ""}
+                                    onValueChange={handleBaselineChange}
+                                    data-testid="baseline-device-selector"
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue placeholder="Choose a device configuration..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {allConfigsData?.configurations.map((config) => (
+                                        <SelectItem key={config.id} value={config.id.toString()}>
+                                          <div className="flex flex-col gap-1">
+                                            <div className="font-medium">
+                                              {config.commonName || config.model} - {config.browserName} {config.browserVersion}
+                                            </div>
+                                            <div className="text-xs text-muted-foreground">
+                                              {config.platform} {config.osVersion} | Make: {config.make}
+                                            </div>
+                                          </div>
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  {baselineData?.deviceConfig && (
+                                    <div className="mt-2 p-2 bg-green-500/10 border border-green-500/30 rounded text-xs space-y-1">
+                                      <div className="font-semibold text-green-700 dark:text-green-400">Current Baseline:</div>
+                                      <div className="text-green-600 dark:text-green-300">
+                                        {baselineData.deviceConfig.commonName || baselineData.deviceConfig.model} - {baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion}
+                                      </div>
+                                      <div className="text-green-600/80 dark:text-green-300/80">
+                                        {baselineData.deviceConfig.platform} {baselineData.deviceConfig.osVersion} | {baselineData.deviceConfig.make}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                            
                             {subTest.verificationSteps.map((step, stepIdx) => {
                               const verificationId = `${subTest.id}-${stepIdx}`;
                               return (
