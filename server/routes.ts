@@ -1576,6 +1576,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Baseline Test Device endpoints
+  
+  // Get current baseline test device
+  app.get("/api/baseline-device", async (req, res) => {
+    try {
+      const baseline = await storage.getBaselineTestDevice();
+      
+      if (!baseline) {
+        return res.json({ baseline: null });
+      }
+      
+      // Fetch the full device configuration details
+      const deviceConfig = await storage.getDeviceConfiguration(baseline.deviceConfigId);
+      
+      res.json({ 
+        baseline, 
+        deviceConfig 
+      });
+    } catch (error) {
+      console.error("Error fetching baseline test device:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch baseline test device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
+  // Set baseline test device
+  app.post("/api/baseline-device", async (req, res) => {
+    try {
+      const { deviceConfigId } = req.body;
+      
+      if (!deviceConfigId) {
+        return res.status(400).json({ error: "deviceConfigId is required" });
+      }
+      
+      // Verify device configuration exists
+      const deviceConfig = await storage.getDeviceConfiguration(deviceConfigId);
+      if (!deviceConfig) {
+        return res.status(404).json({ error: "Device configuration not found" });
+      }
+      
+      const baseline = await storage.setBaselineTestDevice(deviceConfigId);
+      
+      res.json({ 
+        success: true,
+        baseline,
+        deviceConfig
+      });
+    } catch (error) {
+      console.error("Error setting baseline test device:", error);
+      res.status(500).json({ 
+        error: "Failed to set baseline test device",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  
   // Backfill device configurations from tracked device types
   app.post("/api/device-configurations/backfill", async (req, res) => {
     try {

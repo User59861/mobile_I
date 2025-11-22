@@ -10,6 +10,7 @@ import {
   testRuns,
   testResults,
   authenticationLogs,
+  baselineTestDevice,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -30,6 +31,8 @@ import {
   type InsertTestResult,
   type AuthenticationLog,
   type InsertAuthenticationLog,
+  type BaselineTestDevice,
+  type InsertBaselineTestDevice,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -145,6 +148,10 @@ export interface IStorage {
   getActiveSession(deviceConfigId: number): Promise<DeviceConfigSession | undefined>;
   getSessionById(sessionId: string): Promise<DeviceConfigSession | undefined>;
   closeAllActiveSessions(deviceConfigId: number): Promise<number>;
+  
+  // Baseline Test Device operations
+  getBaselineTestDevice(): Promise<BaselineTestDevice | undefined>;
+  setBaselineTestDevice(deviceConfigId: number): Promise<BaselineTestDevice>;
 }
 
 export class DbStorage implements IStorage {
@@ -913,6 +920,31 @@ export class DbStorage implements IStorage {
       console.log(`[Session] Closed ${count} active session(s) for device config ${deviceConfigId}`);
     }
     return count;
+  }
+  
+  // Baseline Test Device operations
+  async getBaselineTestDevice(): Promise<BaselineTestDevice | undefined> {
+    const [baseline] = await db
+      .select()
+      .from(baselineTestDevice)
+      .orderBy(desc(baselineTestDevice.updatedAt))
+      .limit(1);
+    
+    return baseline;
+  }
+  
+  async setBaselineTestDevice(deviceConfigId: number): Promise<BaselineTestDevice> {
+    // Delete any existing baseline (singleton table)
+    await db.delete(baselineTestDevice);
+    
+    // Insert new baseline
+    const [baseline] = await db
+      .insert(baselineTestDevice)
+      .values({ deviceConfigId })
+      .returning();
+    
+    console.log(`[Baseline] Set baseline test device to device config ${deviceConfigId}`);
+    return baseline;
   }
 }
 
