@@ -398,8 +398,11 @@ export class DbStorage implements IStorage {
         deviceTypeId: individualDevices.deviceTypeId,
         individualFingerprint: individualDevices.individualFingerprint,
         cameraDeviceIds: individualDevices.cameraDeviceIds,
+        cameraEnumeratedIds: individualDevices.cameraEnumeratedIds,
         cameraCapabilities: individualDevices.cameraCapabilities, // Individual device camera capabilities (with deviceId)
         optimalConstraints: individualDevices.optimalConstraints, // Individual device optimal constraints (with deviceId)
+        browserName: individualDevices.browserName,
+        browserVersion: individualDevices.browserVersion,
         currentIpAddress: individualDevices.currentIpAddress,
         ipAddressesSeen: individualDevices.ipAddressesSeen,
         ipCity: individualDevices.ipCity,
