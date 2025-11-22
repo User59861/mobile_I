@@ -1586,6 +1586,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [friendlyName, setFriendlyName] = useState("");
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
   const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
@@ -1630,20 +1631,25 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   }, [deviceConfig, lastDeviceConfigId]);
   
-  // Default to "Detect New Device" mode on component mount
+  // Default to "Detect New Device" mode - clear baseline once on initial load
   useEffect(() => {
     const clearBaseline = async () => {
-      if (baselineData?.baseline) {
+      if (!hasInitialized && baselineData?.baseline) {
+        console.log("[TestingHierarchy] Clearing baseline to default to 'Detect New Device' mode");
+        setHasInitialized(true);
         try {
           await apiRequest("DELETE", "/api/baseline-device");
           queryClient.invalidateQueries({ queryKey: ["/api/baseline-device"] });
         } catch (error) {
           console.error("Failed to clear baseline on mount:", error);
         }
+      } else if (!hasInitialized && baselineData !== undefined) {
+        // Baseline data has loaded and there's no baseline - mark as initialized
+        setHasInitialized(true);
       }
     };
     clearBaseline();
-  }, []); // Empty dependency array = run once on mount
+  }, [baselineData, hasInitialized]); // Run when baseline data loads or changes
   
   // Helper to render log check result badge
   const renderLogCheckResult = (subTest: SubTest) => {
@@ -2068,7 +2074,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             ) : (
               <>
                 {/* Show selected baseline device details */}
-                {baselineData?.baseline && (
+                {baselineData?.deviceConfig && (
                   <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-baseline-mode">
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle className="w-4 h-4 text-green-600" />
@@ -2077,19 +2083,19 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">Device:</span>
-                        <span className="font-medium">{baselineData.baseline.commonName || baselineData.baseline.model}</span>
+                        <span className="font-medium">{baselineData.deviceConfig.commonName || baselineData.deviceConfig.model}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">Browser:</span>
-                        <span className="font-medium">{baselineData.baseline.browserName} {baselineData.baseline.browserVersion}</span>
+                        <span className="font-medium">{baselineData.deviceConfig.browserName} {baselineData.deviceConfig.browserVersion}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">Device Type:</span>
-                        <span className="font-medium">{baselineData.baseline.platform}</span>
+                        <span className="font-medium">{baselineData.deviceConfig.platform}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
-                        <span className="font-medium">{baselineData.baseline.osVersion}</span>
+                        <span className="font-medium">{baselineData.deviceConfig.osVersion}</span>
                       </div>
                     </div>
                   </div>
