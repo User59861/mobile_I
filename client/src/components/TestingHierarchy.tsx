@@ -1599,22 +1599,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/baseline-device"],
   });
   
-  // Fetch platforms for platform selector dropdown
-  const { data: platformsData } = useQuery<{ platforms: Array<{
-    id: number;
-    name: string;
-    displayName: string;
-    browserName: string;
-    browserVersion: string;
-    deviceType: string;
-    deviceMake: string;
-    deviceModel: string;
-    deviceModelFriendly: string | null;
-    osVersion: string;
-  }>; count: number }>({
-    queryKey: ['/api/platforms'],
-  });
-  
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
   // Clear log check results when device config changes (different device detected)
@@ -1795,18 +1779,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
               <Button
                 variant={getCurrentDeviceMode() !== "detect-new" ? "default" : "outline"}
                 onClick={() => {
-                  // If there are platforms, select the first one, otherwise stay in detection mode
-                  if (platformsData?.platforms && platformsData.platforms.length > 0) {
-                    handleDeviceModeChange(platformsData.platforms[0].id.toString());
+                  // If there are saved configurations, select the first one, otherwise stay in detection mode
+                  if (allConfigsData?.configurations && allConfigsData.configurations.length > 0) {
+                    handleDeviceModeChange(allConfigsData.configurations[0].id.toString());
                   } else {
                     toast({
                       title: "No platforms available",
-                      description: "You need at least one platform record to use platform comparison.",
+                      description: "You need at least one device configuration to use platform comparison.",
                       variant: "destructive",
                     });
                   }
                 }}
-                disabled={!platformsData?.platforms || platformsData.platforms.length === 0}
+                disabled={!allConfigsData?.configurations || allConfigsData.configurations.length === 0}
                 data-testid="button-measure-against-platform"
                 className="h-auto py-3 flex flex-col items-center gap-2"
               >
@@ -1819,7 +1803,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
             </div>
 
             {/* Platform Selector (only show when in comparison mode) */}
-            {getCurrentDeviceMode() !== "detect-new" && platformsData?.platforms && platformsData.platforms.length > 0 && (
+            {getCurrentDeviceMode() !== "detect-new" && allConfigsData?.configurations && allConfigsData.configurations.length > 0 && (
               <div className="flex items-center gap-3">
                 <label className="text-sm font-medium min-w-[120px]">Select Platform:</label>
                 <Select
@@ -1831,14 +1815,14 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {platformsData.platforms.map((platform) => (
-                      <SelectItem key={platform.id} value={platform.id.toString()}>
+                    {allConfigsData.configurations.map((config) => (
+                      <SelectItem key={config.id} value={config.id.toString()}>
                         <div className="flex flex-col gap-1">
                           <div className="font-medium">
-                            {platform.deviceModelFriendly || platform.deviceModel} - {platform.browserName} {platform.browserVersion}
+                            {config.commonName || config.model} - {config.browserName} {config.browserVersion}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {platform.name} {platform.osVersion} | {platform.deviceMake}
+                            {config.platform} {config.osVersion} | {config.make}
                           </div>
                         </div>
                       </SelectItem>
