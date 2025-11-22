@@ -1051,8 +1051,8 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   // Fetch server logs for validation, filtered by session ID for test isolation
   const sessionId = sessionData?.session?.sessionId;
   const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } = useQuery<LogResponse>({
-    queryKey: ["/api/logs", { sessionId }],
-    enabled: !!sessionId, // Only fetch logs when we have a session ID
+    queryKey: sessionId ? [`/api/logs?sessionId=${sessionId}`] : ["/api/logs?lines=100"],
+    enabled: !!deviceConfig, // Only fetch logs when we have a device config
   });
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
