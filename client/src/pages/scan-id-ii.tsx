@@ -557,8 +557,26 @@ export default function ScanIdII() {
             // All cameras failed - fall back to standard probing
             console.warn("[DeviceConfig] All Android cameras failed probe, falling back to standard discovery");
           }
-        } catch (androidError) {
-          console.error("[DeviceConfig] Android comprehensive probing threw exception, falling back to standard discovery:", androidError);
+        } catch (androidError: any) {
+          console.error("[DeviceConfig] Android comprehensive probing threw exception:", androidError);
+          
+          // CRITICAL: Capture the error in rawAndroidProbeResult so we have 100% of WebRTC data
+          // This ensures permission denials and other errors are visible in the admin panel
+          rawAndroidProbeResult = {
+            error: androidError?.message || String(androidError),
+            errorName: androidError?.name || 'UnknownError',
+            errorStack: androidError?.stack,
+            timestamp: new Date().toISOString(),
+            cameras: [], // No cameras because permission was denied or probe failed
+            env: {
+              secureContext: window.isSecureContext,
+              userAgent: navigator.userAgent,
+              origin: location.origin,
+              enumeratedCount: 0,
+              permissionDenied: androidError?.name === 'NotAllowedError' || androidError?.name === 'PermissionDeniedError',
+            }
+          };
+          console.log("[DeviceConfig] Captured Android probe error for debugging:", rawAndroidProbeResult);
           // Fallback to standard probing (continue below)
         }
       }
