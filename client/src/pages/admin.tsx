@@ -3058,10 +3058,26 @@ export default function Admin() {
 
                 {/* Camera Configurations */}
                 {(() => {
-                  // Only display cameras that were successfully validated (have capabilities)
-                  const cameraCapabilities = selectedIndividualDevice.cameraCapabilities as any[] || [];
-                  const truthIds = selectedIndividualDevice.cameraDeviceIds || [];
-                  const enumeratedIds = selectedIndividualDevice.cameraEnumeratedIds || [];
+                  // Filter out placeholder cameras (rejected/failed cameras with no actual capabilities)
+                  // Placeholder cameras only have deviceId, enumeratedId, and label
+                  // Valid cameras have width, height, and other capability fields
+                  const allCameraCapabilities = selectedIndividualDevice.cameraCapabilities as any[] || [];
+                  const allTruthIds = selectedIndividualDevice.cameraDeviceIds || [];
+                  const allEnumeratedIds = selectedIndividualDevice.cameraEnumeratedIds || [];
+                  
+                  // Filter to only cameras with actual capabilities (not placeholders)
+                  const validIndices: number[] = [];
+                  allCameraCapabilities.forEach((cap, idx) => {
+                    // A valid camera has width/height capabilities (not just deviceId/enumeratedId/label)
+                    if (cap.width || cap.height || cap.frameRate) {
+                      validIndices.push(idx);
+                    }
+                  });
+                  
+                  // Build filtered arrays maintaining index alignment
+                  const cameraCapabilities = validIndices.map(idx => allCameraCapabilities[idx]);
+                  const truthIds = validIndices.map(idx => allTruthIds[idx]);
+                  const enumeratedIds = validIndices.map(idx => allEnumeratedIds[idx]);
                   
                   // Camera count = only cameras that passed validation
                   const cameraCount = cameraCapabilities.length;

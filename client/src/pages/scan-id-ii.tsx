@@ -466,6 +466,14 @@ export default function ScanIdII() {
                 reason: camera.rejectReason || 'unknown'
               });
               console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} rejected: ${camera.rejectReason} (${camera.truthLabel})`);
+              
+              // CRITICAL: Add placeholder to preserve array alignment
+              // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+              allCameraCapabilities.push({
+                deviceId: undefined, // No truthId because stream never opened successfully
+                enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
+                label: camera.truthLabel || camera.enumeratedLabel,
+              });
             } else if (camera.status === 'ok' && camera.capabilities) {
               try {
                 const caps: CameraCapabilities = {
@@ -499,10 +507,26 @@ export default function ScanIdII() {
               } catch (conversionError) {
                 console.warn(`[DeviceConfig] ✗ Failed to convert camera ${camera.index} data:`, conversionError);
                 failedCameras++;
+                
+                // CRITICAL: Add placeholder to preserve array alignment
+                // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+                allCameraCapabilities.push({
+                  deviceId: camera.truthId || undefined, // Keep truthId if available
+                  enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
+                  label: camera.truthLabel || camera.enumeratedLabel,
+                });
               }
             } else {
               console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} probe failed: ${camera.status || 'unknown error'}`);
               failedCameras++;
+              
+              // CRITICAL: Add placeholder to preserve array alignment
+              // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+              allCameraCapabilities.push({
+                deviceId: undefined, // No truthId because probe failed
+                enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
+                label: camera.enumeratedLabel || 'Unknown Camera',
+              });
             }
           }
           
