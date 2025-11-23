@@ -6970,7 +6970,7 @@ export default function ScanIdII() {
                   </svg>
                 </div>
                 <div className="text-center space-y-2">
-                  <h2 className="text-2xl font-bold text-white">Device Configuration</h2>
+                  <h2 className="text-2xl font-bold text-white">Checking Cameras</h2>
                   <p className="text-gray-400">
                     Collecting device data and authenticating...
                   </p>
