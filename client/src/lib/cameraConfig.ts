@@ -451,7 +451,35 @@ export function sanitizeCameraCapabilities(capabilities: CameraCapabilities): Om
  * - video.deviceId (nested in video constraints)
  * - Any deviceId in advanced constraint arrays
  */
-export function sanitizeOptimalConstraints(constraints: OptimalConstraints): OptimalConstraints {
+export function sanitizeOptimalConstraints(constraints: OptimalConstraints | Record<string, OptimalConstraints>): OptimalConstraints | Record<string, OptimalConstraints> {
+  // Check if this is the new nested format (per-camera constraints)
+  // New format: { cameraHash: { pdf417, ocrId, ocrCard } }
+  // Old format: { pdf417, ocrId, ocrCard }
+  const firstKey = Object.keys(constraints)[0];
+  const firstValue = (constraints as any)[firstKey];
+  const isNestedFormat = firstKey && 
+    typeof firstValue === 'object' && 
+    !('width' in firstValue || 'height' in firstValue || 'advanced' in firstValue);
+  
+  if (isNestedFormat) {
+    // NEW FORMAT: Sanitize each camera's constraints separately
+    const sanitized: Record<string, OptimalConstraints> = {};
+    
+    for (const [cameraHash, cameraConstraints] of Object.entries(constraints)) {
+      if (cameraConstraints && typeof cameraConstraints === 'object') {
+        sanitized[cameraHash] = sanitizeConstraintSet(cameraConstraints as OptimalConstraints);
+      }
+    }
+    
+    return sanitized;
+  } else {
+    // OLD FORMAT: Sanitize as before (backward compatibility)
+    return sanitizeConstraintSet(constraints as OptimalConstraints);
+  }
+}
+
+// Helper function to sanitize a single set of constraints (pdf417, ocrId, ocrCard)
+function sanitizeConstraintSet(constraints: OptimalConstraints): OptimalConstraints {
   const sanitized: OptimalConstraints = {};
   
   // Process each constraint type (pdf417, ocrId, ocrCard)

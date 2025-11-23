@@ -543,14 +543,28 @@ export default function ScanIdII() {
       // Label and all other capability features are retained for device type fingerprinting
       const sanitizedCapabilities = allCameraCapabilities.map(cap => sanitizeCameraCapabilities(cap));
       
-      // Generate optimal constraints if cameras are available
+      // Generate optimal constraints for ALL cameras (per-camera constraints)
       let optimalConstraints: any = null;
       let sanitizedOptimalConstraints: any = null;
       
       if (allCameraCapabilities.length > 0) {
-        optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
-        sanitizedOptimalConstraints = sanitizeOptimalConstraints(optimalConstraints);
-        console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
+        // Build nested structure: { cameraHash: { pdf417, ocrId, ocrCard } }
+        optimalConstraints = {};
+        sanitizedOptimalConstraints = {};
+        
+        for (const camera of allCameraCapabilities) {
+          const cameraHash = camera.deviceId || 'unknown';
+          const constraints = generateOptimalConstraints(camera, deviceType);
+          const sanitized = sanitizeOptimalConstraints(constraints);
+          
+          // Store with full deviceId hash as key
+          optimalConstraints[cameraHash] = constraints;
+          sanitizedOptimalConstraints[cameraHash] = sanitized;
+          
+          console.log(`[DeviceConfig] Generated optimal constraints for camera: ${cameraHash.substring(0, 16)}...`);
+        }
+        
+        console.log(`[DeviceConfig] Generated constraints for ${allCameraCapabilities.length} camera(s)`);
         console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
       } else {
         console.log(`[DeviceConfig] No camera capabilities to sanitize (cameraCount=${cameraCount})`);
