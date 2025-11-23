@@ -848,72 +848,8 @@ export default function ScanIdII() {
     // Reset auto-trigger flag
     setWasAutoTriggered(false);
     
-    // Show cookies dialog after a short delay
-    setTimeout(() => {
-      // Read and display the cookies that were just saved
-      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
-        const [name, value] = cookie.trim().split('=');
-        acc[name] = value;
-        return acc;
-      }, {} as Record<string, string>);
-
-      let pdf417Caps = null;
-      let pdf417Constraints = null;
-
-      // Try to read from cookies first, fallback to localStorage
-      try {
-        if (cookies['pdf417Caps']) {
-          const decoded = decodeURIComponent(cookies['pdf417Caps']);
-          pdf417Caps = JSON.parse(decoded);
-        } else {
-          // Fallback to localStorage
-          const localValue = localStorage.getItem('pdf417Caps');
-          if (localValue) {
-            pdf417Caps = JSON.parse(localValue);
-          }
-        }
-      } catch (e) {
-        pdf417Caps = { error: 'Failed to parse pdf417Caps' };
-      }
-
-      try {
-        if (cookies['pdf417Constraints']) {
-          const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-          pdf417Constraints = JSON.parse(decoded);
-        } else {
-          // Fallback to localStorage
-          const localValue = localStorage.getItem('pdf417Constraints');
-          if (localValue) {
-            pdf417Constraints = JSON.parse(localValue);
-          }
-        }
-      } catch (e) {
-        pdf417Constraints = { error: 'Failed to parse pdf417Constraints' };
-      }
-
-      // Read all localStorage data
-      const localStorageData: Record<string, any> = {};
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key) {
-            const value = localStorage.getItem(key);
-            try {
-              // Try to parse as JSON, otherwise store as string
-              localStorageData[key] = value ? JSON.parse(value) : value;
-            } catch {
-              // If not valid JSON, store as string
-              localStorageData[key] = value;
-            }
-          }
-        }
-      } catch (e) {
-        localStorageData['error'] = 'Failed to read localStorage';
-      }
-
-      setCookiesData({ pdf417Caps, pdf417Constraints, localStorage: localStorageData });
-      setShowCookiesDialog(true);
-    }, 300);
+    // Cookies dialog hidden per user request
+    // (Device configuration completes silently)
   };
 
   // Removed duplicate useEffect - authentication check already handled above (line ~194)
