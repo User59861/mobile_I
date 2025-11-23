@@ -604,7 +604,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
             {device.cameraCapabilities ? (
               <div>
                 <div className="text-sm font-medium mb-3">Camera Hardware Capabilities</div>
-                <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
                   {JSON.stringify(device.cameraCapabilities, null, 2)}
                 </pre>
                 <p className="text-xs text-muted-foreground mt-3 italic">
@@ -650,7 +650,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
                               </CardDescription>
                             </CardHeader>
                             <CardContent>
-                              <pre className="text-xs bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                              <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
                                 {JSON.stringify(constraints, null, 2)}
                               </pre>
                             </CardContent>
@@ -662,7 +662,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
                     // OLD FORMAT: Display as before
                     return (
                       <>
-                        <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                        <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
                           {JSON.stringify(device.optimalConstraints, null, 2)}
                         </pre>
                         <p className="text-xs text-muted-foreground mt-3 italic">
@@ -684,7 +684,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
           
           <TabsContent value="useragent" className="p-6">
             <div className="text-sm font-medium mb-3">Full User Agent String</div>
-            <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-all">
+            <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-all">
               {device.userAgent}
             </pre>
           </TabsContent>
@@ -1026,7 +1026,7 @@ function ViewScanDialog({ scan, onNavigateToTab }: { scan: any; onNavigateToTab:
             ) : displayScan.ocrText ? (
               <div>
                 <div className="text-sm font-medium mb-2">OCR Text</div>
-                <pre className="text-xs bg-muted p-3 rounded whitespace-pre-wrap">{displayScan.ocrText}</pre>
+                <pre className="text-xs text-foreground bg-muted p-3 rounded whitespace-pre-wrap">{displayScan.ocrText}</pre>
               </div>
             ) : displayScan.cardData ? (
               <div className="space-y-2">
@@ -1044,7 +1044,7 @@ function ViewScanDialog({ scan, onNavigateToTab }: { scan: any; onNavigateToTab:
           </TabsContent>
           
           <TabsContent value="raw">
-            <pre className="text-xs bg-muted p-3 rounded whitespace-pre-wrap break-all">
+            <pre className="text-xs text-foreground bg-muted p-3 rounded whitespace-pre-wrap break-all">
               {displayScan.rawText || 'No raw text available'}
             </pre>
           </TabsContent>
@@ -1504,7 +1504,7 @@ function ViewScanDialog({ scan, onNavigateToTab }: { scan: any; onNavigateToTab:
                                 <summary className="text-xs text-muted-foreground cursor-pointer hover:underline">
                                   View technical details
                                 </summary>
-                                <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto">
+                                <pre className="mt-2 text-xs text-foreground bg-muted p-2 rounded overflow-x-auto">
                                   {JSON.stringify(flag.details, null, 2)}
                                 </pre>
                               </details>
@@ -1529,7 +1529,7 @@ function ViewScanDialog({ scan, onNavigateToTab }: { scan: any; onNavigateToTab:
 
                   <div>
                     <h4 className="font-semibold mb-2">Device Fingerprint</h4>
-                    <code className="text-xs bg-muted p-3 rounded block overflow-x-auto">
+                    <code className="text-xs text-foreground bg-muted p-3 rounded block overflow-x-auto">
                       {fraudAnalysis.deviceFingerprint}
                     </code>
                     <p className="text-xs text-muted-foreground mt-2">
@@ -2509,7 +2509,7 @@ export default function Admin() {
                                             </div>
                                             <p className="text-sm text-muted-foreground">{flag.description}</p>
                                             {flag.details && (
-                                              <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto">
+                                              <pre className="mt-2 text-xs text-foreground bg-muted p-2 rounded overflow-x-auto">
                                                 {JSON.stringify(flag.details, null, 2)}
                                               </pre>
                                             )}
@@ -2521,7 +2521,7 @@ export default function Admin() {
 
                                   <div>
                                     <h4 className="font-semibold mb-2">Device Fingerprint</h4>
-                                    <code className="text-xs bg-muted p-2 rounded block overflow-x-auto">
+                                    <code className="text-xs text-foreground bg-muted p-2 rounded block overflow-x-auto">
                                       {analysis.deviceFingerprint}
                                     </code>
                                   </div>
@@ -2936,7 +2936,7 @@ export default function Admin() {
                     <div className="flex items-start justify-between py-2 border-b">
                       <span className="text-muted-foreground">User Agent:</span>
                       <div className="text-right max-w-md">
-                        <code className="text-xs bg-muted px-2 py-1 rounded break-all">
+                        <code className="text-xs text-foreground bg-muted px-2 py-1 rounded break-all">
                           {selectedIndividualDevice.userAgent || 'Not available'}
                         </code>
                       </div>
@@ -2947,7 +2947,7 @@ export default function Admin() {
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Platform:</span>
-                      <span className="text-sm font-medium">{selectedIndividualDevice.platform || 'Unknown'}</span>
+                      <span className="text-sm text-foreground font-medium">{selectedIndividualDevice.platform || 'Unknown'}</span>
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">OS Version:</span>
@@ -2970,7 +2970,7 @@ export default function Admin() {
                   <div className="space-y-2">
                     <div className="flex items-start justify-between py-2 border-b">
                       <span className="text-muted-foreground">Fingerprint Hash:</span>
-                      <code className="text-xs font-mono bg-muted px-2 py-1 rounded break-all">
+                      <code className="text-xs text-foreground font-mono bg-muted px-2 py-1 rounded break-all">
                         {selectedIndividualDevice.deviceFingerprintHash}
                       </code>
                     </div>
@@ -3021,7 +3021,7 @@ export default function Admin() {
                     <h3 className="font-semibold mb-3">Hardware Capabilities</h3>
                     <Card>
                       <CardContent className="pt-4">
-                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto">
                           {JSON.stringify(selectedIndividualDevice.deviceTypeFingerprint, null, 2)}
                         </pre>
                       </CardContent>
@@ -3091,7 +3091,7 @@ export default function Admin() {
                                 {truthId && (
                                   <div className="flex items-start justify-between py-1 border-b">
                                     <span className="text-muted-foreground">Truth ID:</span>
-                                    <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-truth-id-${idx}`}>
+                                    <code className="text-xs text-foreground bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-truth-id-${idx}`}>
                                       {truthId}
                                     </code>
                                   </div>
@@ -3099,7 +3099,7 @@ export default function Admin() {
                                 {enumeratedId && (
                                   <div className="flex items-start justify-between py-1 border-b">
                                     <span className="text-muted-foreground">Enumerated ID:</span>
-                                    <code className="text-xs bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-enumerated-id-${idx}`}>
+                                    <code className="text-xs text-foreground bg-muted px-2 py-1 rounded break-all max-w-xs" data-testid={`text-enumerated-id-${idx}`}>
                                       {enumeratedId}
                                     </code>
                                   </div>
@@ -3127,7 +3127,7 @@ export default function Admin() {
                     </p>
                     <Card>
                       <CardContent className="pt-4">
-                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto">
                           {JSON.stringify(selectedIndividualDevice.cameraCapabilities, null, 2)}
                         </pre>
                       </CardContent>
@@ -3165,7 +3165,7 @@ export default function Admin() {
                                   </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                  <pre className="text-xs bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                                  <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
                                     {JSON.stringify(constraints, null, 2)}
                                   </pre>
                                 </CardContent>
@@ -3182,7 +3182,7 @@ export default function Admin() {
                             </p>
                             <Card>
                               <CardContent className="pt-4">
-                                <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                                <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto">
                                   {JSON.stringify(selectedIndividualDevice.optimalConstraints, null, 2)}
                                 </pre>
                               </CardContent>
@@ -3203,7 +3203,7 @@ export default function Admin() {
                   {selectedIndividualDevice.rawWebRtcResponse ? (
                     <Card>
                       <CardContent className="pt-4">
-                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto font-mono">
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto font-mono">
                           {JSON.stringify(selectedIndividualDevice.rawWebRtcResponse, null, 2)}
                         </pre>
                       </CardContent>
