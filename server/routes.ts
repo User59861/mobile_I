@@ -2597,28 +2597,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         permissionFreeProfile: permissionFreeData,
       };
 
-      // If we have a device fingerprint hash, update/create IndividualDevice record
+      // If we have a device fingerprint hash, create or update IndividualDevice record
+      let createdDevice: any = null;
       if (deviceFingerprintHash) {
-        const individualDeviceData = {
+        // Prepare device type fingerprint for linking
+        const deviceTypeComponents = {
+          platform: parsedUA.platform || 'Unknown',
+          deviceModel: parsedUA.model || 'Unknown',
+          deviceMake: parsedUA.make || 'Unknown',
+          osVersion: parsedUA.osVersion || 'Unknown',
+          browserName: parsedUA.browserName || 'Unknown',
+          browserVersion: parsedUA.browserVersion || 'Unknown',
+        };
+        const deviceTypeFingerprint = `${deviceTypeComponents.platform}-${deviceTypeComponents.deviceMake}-${deviceTypeComponents.deviceModel}-${deviceTypeComponents.osVersion}-${deviceTypeComponents.browserName}-${deviceTypeComponents.browserVersion}`;
+
+        // Upsert individual device (create if new, update if exists)
+        const individualDeviceData: any = {
           deviceFingerprintHash,
-          browserName: parsedUA.browserName,
-          browserVersion: parsedUA.browserVersion,
+          deviceTypeFingerprintHash: deviceTypeFingerprint,
+          browserName: parsedUA.browserName || 'Unknown',
+          browserVersion: parsedUA.browserVersion || 'Unknown',
           permissionFreeSnapshot: permissionFreeData,
         };
 
-        // Try to get existing device
-        const existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
-
-        if (existingDevice) {
-          // Update existing device with permission-free snapshot
-          await storage.updateIndividualDevicePermissionFreeSnapshot(
-            deviceFingerprintHash,
-            permissionFreeData
-          );
-          console.log(`[DeviceConfig00] Updated existing device ${existingDevice.id} with permission-free snapshot`);
-        } else {
-          console.log(`[DeviceConfig00] Device ${deviceFingerprintHash} not found - will be created during authentication`);
-        }
+        createdDevice = await storage.upsertIndividualDevice(individualDeviceData);
+        console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}...)`);
       }
 
       // Save device type with permission-free profile (if we have enough info)
@@ -2641,6 +2644,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           browserName: parsedUA.browserName,
           osVersion: parsedUA.osVersion,
         },
+        device: createdDevice ? {
+          id: createdDevice.id,
+          fingerprintHash: deviceFingerprintHash?.substring(0, 12) + '...',
+        } : null,
       });
     } catch (error) {
       console.error("Error saving permission-free device data:", error);
