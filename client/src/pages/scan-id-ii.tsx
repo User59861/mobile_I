@@ -443,11 +443,15 @@ export default function ScanIdII() {
       let firstCameraDeviceId: string | null = null;
       let firstCameraLabel: string | null = null;
       
+      // Store raw Android probe result for debugging (null if not Android)
+      let rawAndroidProbeResult: any = null;
+      
       // ANDROID: Use comprehensive camera probing for ground truth data
       if (isAndroid) {
         console.log("[DeviceConfig] Android detected - using comprehensive camera probing");
         try {
           const androidProbeResult = await discoverAndroidCamerasComprehensive();
+          rawAndroidProbeResult = androidProbeResult; // Store raw result
           console.log(`[DeviceConfig] Android probe complete: ${androidProbeResult.cameras.length} cameras discovered`);
           
           // Convert Android probe results to CameraCapabilities format
@@ -696,6 +700,7 @@ export default function ScanIdII() {
         })),
         rejectedCameras, // Cameras that failed feed validation (black/frozen)
         optimalConstraints,
+        androidProbeResult: rawAndroidProbeResult, // Full Android probe result (including environment)
         timestamp: new Date().toISOString(),
         userAgent: navigator.userAgent,
       };
