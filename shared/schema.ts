@@ -345,6 +345,10 @@ export const individualDevices = pgTable("individual_devices", {
   // Raw WebRTC response (unprocessed data from browser API)
   rawWebRtcResponse: jsonb("raw_webrtc_response"), // { capabilities: track.getCapabilities(), settings: track.getSettings(), constraints: ... }
   
+  // Camera counts
+  cameraCount: integer("camera_count"), // Total number of cameras enumerated (before validation)
+  rejectedCamerasCount: integer("rejected_cameras_count").default(0), // Number of cameras rejected during validation (black-feed, frozen-feed, etc.)
+  
   // Authentication token (AES-256-CBC encrypted)
   currentToken: text("current_token"), // Encrypted authentication token for this device
   tokenCreatedAt: timestamp("token_created_at"), // When the current token was generated
@@ -379,9 +383,12 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   browserVersion: z.string().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string()).optional().default([]),
+  cameraEnumeratedIds: z.array(z.string()).optional().default([]),
   cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
   optimalConstraints: z.any().optional().nullable(), // Optimal constraints for this device
   rawWebRtcResponse: z.any().optional().nullable(), // Raw WebRTC API response
+  cameraCount: z.number().optional().nullable(), // Total cameras enumerated
+  rejectedCamerasCount: z.number().optional().default(0), // Rejected cameras count
   currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
   ipCity: z.string().optional().nullable(),
