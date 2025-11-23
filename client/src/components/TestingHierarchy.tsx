@@ -1983,22 +1983,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                           } />
                         </SelectTrigger>
                         <SelectContent>
-                          {platformsData?.platforms?.map((platform) => (
-                            <SelectItem 
-                              key={platform.id} 
-                              value={platform.id.toString()}
-                              data-testid={`option-platform-${platform.id}`}
-                            >
-                              <div className="flex flex-col py-1">
-                                <span className="font-medium">
-                                  {platform.deviceModelFriendly || platform.deviceModel || "Unknown Device"}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {platform.browserName} {platform.browserVersion} • {platform.name} {platform.osVersion}
-                                </span>
-                              </div>
-                            </SelectItem>
-                          ))}
+                          {platformsData?.platforms?.map((platform) => {
+                            const label = `${platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - ${platform.browserName} ${platform.browserVersion} - ${platform.name} ${platform.osVersion}`;
+                            return (
+                              <SelectItem 
+                                key={platform.id} 
+                                value={platform.id.toString()}
+                                data-testid={`option-platform-${platform.id}`}
+                              >
+                                {label}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                       
