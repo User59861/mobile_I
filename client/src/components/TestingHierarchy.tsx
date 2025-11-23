@@ -1977,14 +1977,26 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                           <SelectValue placeholder="Select a platform to compare against" />
                         </SelectTrigger>
                         <SelectContent>
-                          {platformsData?.platforms?.map((platform) => (
-                            <SelectItem 
-                              key={platform.id} 
-                              value={platform.id.toString()}
-                            >
-                              {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion}
-                            </SelectItem>
-                          ))}
+                          {isLoadingPlatforms && (
+                            <div className="py-6 text-center text-sm text-muted-foreground">
+                              Loading platforms...
+                            </div>
+                          )}
+                          {!isLoadingPlatforms && (!platformsData?.platforms || platformsData.platforms.length === 0) && (
+                            <div className="py-6 text-center text-sm text-muted-foreground">
+                              No platforms available
+                            </div>
+                          )}
+                          {!isLoadingPlatforms && platformsData?.platforms && platformsData.platforms.length > 0 && 
+                            platformsData.platforms.map((platform) => (
+                              <SelectItem 
+                                key={platform.id} 
+                                value={platform.id.toString()}
+                              >
+                                {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion}
+                              </SelectItem>
+                            ))
+                          }
                         </SelectContent>
                       </Select>
                       
