@@ -464,6 +464,7 @@ export class DbStorage implements IStorage {
         cameraEnumeratedIds: individualDevices.cameraEnumeratedIds,
         cameraCapabilities: individualDevices.cameraCapabilities, // Individual device camera capabilities (with deviceId)
         optimalConstraints: individualDevices.optimalConstraints, // Individual device optimal constraints (with deviceId)
+        rawWebRtcResponse: individualDevices.rawWebRtcResponse, // Raw WebRTC API response
         browserName: individualDevices.browserName,
         browserVersion: individualDevices.browserVersion,
         currentIpAddress: individualDevices.currentIpAddress,
