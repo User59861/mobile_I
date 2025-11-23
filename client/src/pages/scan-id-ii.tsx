@@ -7035,12 +7035,17 @@ export default function ScanIdII() {
                   <CheckCircle className="h-24 w-24 text-green-500" />
                 </div>
                 <div className="text-center space-y-4 max-w-md">
-                  <h2 className="text-3xl font-bold text-white">Confirmed!</h2>
+                  <h2 className="text-3xl font-bold text-white">Device Registered</h2>
                   <div className="space-y-2 text-lg text-gray-400">
                     <p>Device ID: <span className="font-mono font-semibold text-white">{deviceInfo.deviceId}</span></p>
                     <p>Cameras Detected: <span className="font-semibold text-white">{deviceInfo.cameraCount}</span></p>
                     <p>Scan Count: <span className="font-semibold text-white">{deviceInfo.scanCount}</span></p>
                     <p className="text-sm mt-4">Secure token saved to browser</p>
+                  </div>
+                  <div className="mt-6 p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                    <p className="text-sm text-gray-300 leading-relaxed">
+                      Your device is now registered. To reset and register as a new device, clear your browser's site data or use incognito/private mode.
+                    </p>
                   </div>
                   <Button size="lg" onClick={handleCloseSuccess} className="mt-6 bg-[#fe8e14] hover:bg-[#ff9d2e] text-white" data-testid="button-close-success">
                     OK
