@@ -1744,7 +1744,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   return (
     <div className={className}>
       {/* Device Setup Section */}
-      <div className="mb-6 rounded-lg border-2 border-primary/30 bg-primary/5 overflow-hidden">
+      <div className="mb-6 rounded-lg border-2 border-primary/30 bg-primary/5">
         <div className="p-4 bg-primary/10 border-b border-primary/20">
           <h2 className="font-semibold text-lg flex items-center gap-2">
             <Settings className="w-5 h-5" />
@@ -1976,7 +1976,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         <SelectTrigger className="w-full" data-testid="select-platform">
                           <SelectValue placeholder="Select a platform to compare against" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent position="item-aligned">
                           {isLoadingPlatforms && (
                             <div className="py-6 text-center text-sm text-muted-foreground">
                               Loading platforms...
