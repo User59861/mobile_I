@@ -297,3 +297,150 @@ export async function collectDeviceTypeComponents(cameraCount?: number): Promise
   
   return components;
 }
+
+/**
+ * Collect comprehensive permission-free device information
+ * This function gathers all possible device data WITHOUT requesting camera permissions
+ */
+export async function collectPermissionFreeDeviceInfo() {
+  const info: any = {
+    timestamp: new Date().toISOString(),
+    navigator: {},
+    screen: {},
+    window: {},
+    clientHints: null,
+    webgl: null,
+    connection: null,
+    battery: null,
+    computed: {}
+  };
+
+  // Navigator properties
+  info.navigator = {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    language: navigator.language,
+    languages: navigator.languages,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    maxTouchPoints: navigator.maxTouchPoints,
+    cookieEnabled: navigator.cookieEnabled,
+    onLine: navigator.onLine,
+    deviceMemory: (navigator as any).deviceMemory,
+    vendor: navigator.vendor,
+    vendorSub: navigator.vendorSub,
+    productSub: navigator.productSub,
+    appName: navigator.appName,
+    appVersion: navigator.appVersion,
+    appCodeName: navigator.appCodeName,
+    doNotTrack: (navigator as any).doNotTrack,
+  };
+
+  // Screen properties
+  info.screen = {
+    width: screen.width,
+    height: screen.height,
+    availWidth: screen.availWidth,
+    availHeight: screen.availHeight,
+    colorDepth: screen.colorDepth,
+    pixelDepth: screen.pixelDepth,
+    orientation: (screen.orientation as any)?.type || null,
+    devicePixelRatio: window.devicePixelRatio,
+  };
+
+  // Window properties
+  info.window = {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    outerWidth: window.outerWidth,
+    outerHeight: window.outerHeight,
+    isSecureContext: window.isSecureContext,
+  };
+
+  // User-Agent Client Hints (Chrome 90+)
+  try {
+    const clientHints = await collectUserAgentClientHints();
+    info.clientHints = clientHints;
+  } catch (e) {
+    console.warn("Could not collect Client Hints:", e);
+  }
+
+  // WebGL info
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') as WebGLRenderingContext | null;
+    if (gl) {
+      const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+      info.webgl = {
+        vendor: debugInfo ? gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+        renderer: debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        version: gl.getParameter(gl.VERSION),
+        shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+        maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        maxViewportDims: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+      };
+    }
+  } catch (e) {
+    console.warn("Could not get WebGL info:", e);
+  }
+
+  // Network Information API
+  if ('connection' in navigator || 'mozConnection' in navigator || 'webkitConnection' in navigator) {
+    const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+    info.connection = {
+      effectiveType: conn?.effectiveType,
+      downlink: conn?.downlink,
+      rtt: conn?.rtt,
+      saveData: conn?.saveData,
+    };
+  }
+
+  // Battery API (may require permission on some browsers)
+  try {
+    if ('getBattery' in navigator) {
+      const battery = await (navigator as any).getBattery();
+      info.battery = {
+        charging: battery.charging,
+        level: battery.level,
+        chargingTime: battery.chargingTime,
+        dischargingTime: battery.dischargingTime,
+      };
+    }
+  } catch (e) {
+    console.warn("Could not get battery info:", e);
+  }
+
+  // Computed device type
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    info.computed.deviceType = 'iOS';
+    const versionMatch = ua.match(/OS (\d+[_\d]*)/);
+    info.computed.osVersion = versionMatch ? versionMatch[1].replace(/_/g, '.') : 'Unknown';
+  } else if (/Android/.test(ua)) {
+    info.computed.deviceType = 'Android';
+    const versionMatch = ua.match(/Android (\d+\.?\d*\.?\d*)/);
+    info.computed.osVersion = versionMatch ? versionMatch[1] : 'Unknown';
+  } else if (/Windows/.test(ua)) {
+    info.computed.deviceType = 'Windows';
+  } else if (/Mac/.test(ua) && !/iPhone|iPad|iPod/.test(ua)) {
+    info.computed.deviceType = 'macOS';
+  } else if (/Linux/.test(ua) && !/Android/.test(ua)) {
+    info.computed.deviceType = 'Linux';
+  } else {
+    info.computed.deviceType = 'Unknown';
+  }
+
+  // Browser detection
+  if (/Edg\//.test(ua)) {
+    info.computed.browser = 'Edge';
+  } else if (/Chrome\//.test(ua) && !/Edg\//.test(ua)) {
+    info.computed.browser = 'Chrome';
+  } else if (/Safari\//.test(ua) && !/Chrome\//.test(ua) && !/Edg\//.test(ua)) {
+    info.computed.browser = 'Safari';
+  } else if (/Firefox\//.test(ua)) {
+    info.computed.browser = 'Firefox';
+  } else {
+    info.computed.browser = 'Unknown';
+  }
+
+  return info;
+}

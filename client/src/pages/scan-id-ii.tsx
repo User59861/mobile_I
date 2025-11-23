@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
-import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints } from "@/lib/deviceFingerprint";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
@@ -40,6 +40,11 @@ export default function ScanIdII() {
   const [isRegistered, setIsRegistered] = useState(false);
   const [authCheckComplete, setAuthCheckComplete] = useState(false);
   const [wasAutoTriggered, setWasAutoTriggered] = useState(false);
+  
+  // Device Config 0.0 state (permission-free device info)
+  const [showDeviceConfig00, setShowDeviceConfig00] = useState(false);
+  const [isCollectingConfig00, setIsCollectingConfig00] = useState(false);
+  const [deviceConfig00Data, setDeviceConfig00Data] = useState<any>(null);
   
   // Hello World Demo 1 state - Dynamsoft II
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
@@ -949,6 +954,29 @@ export default function ScanIdII() {
     
     // Cookies dialog hidden per user request
     // (Device configuration completes silently)
+  };
+
+  // Device Config 0.0 - Permission-free device info collection
+  const handleDeviceConfig00Click = async () => {
+    setShowDeviceConfig00(true);
+    setIsCollectingConfig00(true);
+    setDeviceConfig00Data(null);
+    
+    try {
+      console.log("[DeviceConfig00] Collecting permission-free device information...");
+      const info = await collectPermissionFreeDeviceInfo();
+      console.log("[DeviceConfig00] Collection complete:", info);
+      setDeviceConfig00Data(info);
+    } catch (error) {
+      console.error("[DeviceConfig00] Error collecting device info:", error);
+      toast({
+        title: "Error",
+        description: "Failed to collect device information",
+        variant: "destructive"
+      });
+    } finally {
+      setIsCollectingConfig00(false);
+    }
   };
 
   // Removed duplicate useEffect - authentication check already handled above (line ~194)
@@ -6351,6 +6379,27 @@ export default function ScanIdII() {
 
           <Card 
             className="hover-elevate active-elevate-2 cursor-pointer h-full" 
+            data-testid="card-device-config-00"
+            onClick={handleDeviceConfig00Click}
+          >
+            <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
+              <div className="rounded-full bg-purple-500/10 p-3">
+                <HelpCircle className="h-6 w-6 text-purple-600" />
+              </div>
+              <CardTitle className="text-base">Device Config 0.0</CardTitle>
+            </CardHeader>
+            <CardContent className="text-center pb-3">
+              <CardDescription className="text-sm mb-2">
+                Collect device information without camera permissions
+              </CardDescription>
+              <Button variant="outline" size="sm" data-testid="button-device-config-00">
+                Collect Info
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card 
+            className="hover-elevate active-elevate-2 cursor-pointer h-full" 
             data-testid="card-cookies"
             onClick={() => {
               const cookies = document.cookie.split(';').reduce((acc, cookie) => {
@@ -7029,6 +7078,111 @@ export default function ScanIdII() {
               data-testid="button-continue-demo17"
             >
               Continue to Camera
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Device Config 0.0 Dialog - Permission-Free Device Info */}
+      <Dialog open={showDeviceConfig00} onOpenChange={setShowDeviceConfig00}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-device-config-00">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-purple-600" />
+              Device Config 0.0 - Permission-Free Information
+            </DialogTitle>
+            <DialogDescription>
+              Comprehensive device information collected without requesting camera permissions
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {isCollectingConfig00 && (
+              <div className="flex items-center justify-center py-12">
+                <div className="flex flex-col items-center gap-4">
+                  <Loader2 className="h-12 w-12 animate-spin text-purple-600" />
+                  <p className="text-sm text-muted-foreground">Collecting device information...</p>
+                </div>
+              </div>
+            )}
+
+            {!isCollectingConfig00 && deviceConfig00Data && (
+              <>
+                {/* Summary Card */}
+                <div className="rounded-lg border bg-card p-4">
+                  <h3 className="text-sm font-semibold mb-3">Summary</h3>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Device Type:</span>{' '}
+                      <span className="font-mono font-semibold">{deviceConfig00Data.computed?.deviceType || 'Unknown'}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Browser:</span>{' '}
+                      <span className="font-mono font-semibold">{deviceConfig00Data.computed?.browser || 'Unknown'}</span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground">Model:</span>{' '}
+                      <span className="font-mono font-semibold">{deviceConfig00Data.clientHints?.model || 'Not Available'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Full Data JSON */}
+                <div className="rounded-lg border bg-muted p-4">
+                  <h3 className="text-sm font-semibold mb-3">Complete Device Information (JSON)</h3>
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-[60vh] overflow-y-auto bg-background p-3 rounded border" data-testid="text-device-config-00-data">
+                    {JSON.stringify(deviceConfig00Data, null, 2)}
+                  </pre>
+                </div>
+
+                {/* Copy to Clipboard Button */}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      navigator.clipboard.writeText(JSON.stringify(deviceConfig00Data, null, 2));
+                      toast({
+                        title: "Copied to clipboard",
+                        description: "Device information copied as JSON"
+                      });
+                    }}
+                    variant="outline"
+                    className="flex-1"
+                    data-testid="button-copy-device-config-00"
+                  >
+                    Copy JSON
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(deviceConfig00Data, null, 2)], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `device-info-${new Date().toISOString()}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast({
+                        title: "Downloaded",
+                        description: "Device information saved as JSON file"
+                      });
+                    }}
+                    variant="outline"
+                    className="flex-1"
+                    data-testid="button-download-device-config-00"
+                  >
+                    Download JSON
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setShowDeviceConfig00(false)} 
+              variant="outline"
+              data-testid="button-close-device-config-00"
+            >
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
