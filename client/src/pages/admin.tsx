@@ -627,7 +627,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
                 {(() => {
                   // Check if this is the new nested format (per-camera)
                   const firstKey = Object.keys(device.optimalConstraints)[0];
-                  const firstValue = device.optimalConstraints[firstKey];
+                  const firstValue = (device.optimalConstraints as any)[firstKey];
                   const isNestedFormat = firstValue && typeof firstValue === 'object' && 
                     ('pdf417' in firstValue || 'ocrId' in firstValue || 'ocrCard' in firstValue);
                   
@@ -3142,7 +3142,7 @@ export default function Admin() {
                     {(() => {
                       // Check if this is the new nested format (per-camera)
                       const firstKey = Object.keys(selectedIndividualDevice.optimalConstraints)[0];
-                      const firstValue = selectedIndividualDevice.optimalConstraints[firstKey];
+                      const firstValue = (selectedIndividualDevice.optimalConstraints as any)[firstKey];
                       const isNestedFormat = firstValue && typeof firstValue === 'object' && 
                         ('pdf417' in firstValue || 'ocrId' in firstValue || 'ocrCard' in firstValue);
                       

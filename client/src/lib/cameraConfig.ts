@@ -455,19 +455,46 @@ export function sanitizeOptimalConstraints(constraints: OptimalConstraints | Rec
   // Check if this is the new nested format (per-camera constraints)
   // New format: { cameraHash: { pdf417, ocrId, ocrCard } }
   // Old format: { pdf417, ocrId, ocrCard }
-  const firstKey = Object.keys(constraints)[0];
-  const firstValue = (constraints as any)[firstKey];
-  const isNestedFormat = firstKey && 
-    typeof firstValue === 'object' && 
-    !('width' in firstValue || 'height' in firstValue || 'advanced' in firstValue);
   
-  if (isNestedFormat) {
+  // Look at ALL top-level keys to determine format
+  const entries = Object.entries(constraints);
+  if (entries.length === 0) return constraints;
+  
+  // Check if ANY value contains the nested structure (pdf417/ocrId/ocrCard keys)
+  // If we find even one nested camera structure, treat entire object as nested format
+  let hasNestedCameras = false;
+  
+  for (const [key, value] of entries) {
+    if (value && typeof value === 'object') {
+      // Check if this value has the nested structure (pdf417/ocrId/ocrCard keys)
+      const hasUseCase = 'pdf417' in value || 'ocrId' in value || 'ocrCard' in value;
+      // And doesn't have constraint properties (width/height/advanced)
+      const hasConstraintProps = 'width' in value || 'height' in value || 'advanced' in value;
+      
+      if (hasUseCase && !hasConstraintProps) {
+        hasNestedCameras = true;
+        break;
+      }
+    }
+  }
+  
+  if (hasNestedCameras) {
     // NEW FORMAT: Sanitize each camera's constraints separately
     const sanitized: Record<string, OptimalConstraints> = {};
     
-    for (const [cameraHash, cameraConstraints] of Object.entries(constraints)) {
+    for (const [cameraHash, cameraConstraints] of entries) {
       if (cameraConstraints && typeof cameraConstraints === 'object') {
-        sanitized[cameraHash] = sanitizeConstraintSet(cameraConstraints as OptimalConstraints);
+        // Check if this is actually a nested structure, not a legacy constraint
+        const hasUseCase = 'pdf417' in cameraConstraints || 'ocrId' in cameraConstraints || 'ocrCard' in cameraConstraints;
+        
+        if (hasUseCase) {
+          // Nested structure: sanitize the constraint set
+          sanitized[cameraHash] = sanitizeConstraintSet(cameraConstraints as OptimalConstraints);
+        } else {
+          // This is a single constraint (mixed dataset edge case)
+          // Sanitize it using the single constraint sanitizer
+          sanitized[cameraHash] = sanitizeSingleConstraint(cameraConstraints);
+        }
       }
     }
     
@@ -490,14 +517,31 @@ function sanitizeConstraintSet(constraints: OptimalConstraints): OptimalConstrai
       // Remove top-level deviceId
       delete (constraintCopy as any).deviceId;
       
-      // Remove video.deviceId if present
+      // Remove video.deviceId and video.advanced deviceId entries if present
       if ((constraintCopy as any).video && typeof (constraintCopy as any).video === 'object') {
         const videoCopy = { ...(constraintCopy as any).video };
         delete videoCopy.deviceId;
+        
+        // Remove deviceId from video.advanced arrays
+        if (Array.isArray(videoCopy.advanced)) {
+          videoCopy.advanced = videoCopy.advanced.map((adv: any) => {
+            if (adv && typeof adv === 'object') {
+              const { deviceId, ...rest } = adv;
+              return rest;
+            }
+            return adv;
+          });
+          
+          // Clean up empty advanced arrays
+          if (videoCopy.advanced.length === 0) {
+            delete videoCopy.advanced;
+          }
+        }
+        
         (constraintCopy as any).video = videoCopy;
       }
       
-      // Remove deviceId from advanced constraint arrays
+      // Remove deviceId from top-level advanced constraint arrays
       if (Array.isArray((constraintCopy as any).advanced)) {
         (constraintCopy as any).advanced = (constraintCopy as any).advanced.map((adv: any) => {
           if (adv && typeof adv === 'object') {
@@ -518,6 +562,56 @@ function sanitizeConstraintSet(constraints: OptimalConstraints): OptimalConstrai
   }
   
   return sanitized;
+}
+
+// Helper function to sanitize a single constraint (one of pdf417, ocrId, ocrCard values)
+function sanitizeSingleConstraint(constraint: any): any {
+  const constraintCopy = { ...constraint };
+  
+  // Remove top-level deviceId
+  delete constraintCopy.deviceId;
+  
+  // Remove video.deviceId and video.advanced deviceId entries if present
+  if (constraintCopy.video && typeof constraintCopy.video === 'object') {
+    const videoCopy = { ...constraintCopy.video };
+    delete videoCopy.deviceId;
+    
+    // Remove deviceId from video.advanced arrays
+    if (Array.isArray(videoCopy.advanced)) {
+      videoCopy.advanced = videoCopy.advanced.map((adv: any) => {
+        if (adv && typeof adv === 'object') {
+          const { deviceId, ...rest } = adv;
+          return rest;
+        }
+        return adv;
+      });
+      
+      // Clean up empty advanced arrays
+      if (videoCopy.advanced.length === 0) {
+        delete videoCopy.advanced;
+      }
+    }
+    
+    constraintCopy.video = videoCopy;
+  }
+  
+  // Remove deviceId from top-level advanced constraint arrays
+  if (Array.isArray(constraintCopy.advanced)) {
+    constraintCopy.advanced = constraintCopy.advanced.map((adv: any) => {
+      if (adv && typeof adv === 'object') {
+        const { deviceId, ...rest } = adv;
+        return rest;
+      }
+      return adv;
+    });
+    
+    // Clean up empty advanced arrays
+    if (constraintCopy.advanced.length === 0) {
+      delete constraintCopy.advanced;
+    }
+  }
+  
+  return constraintCopy;
 }
 
 /**
