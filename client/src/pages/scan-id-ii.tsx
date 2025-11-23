@@ -757,56 +757,53 @@ export default function ScanIdII() {
               enumeratedId = selectedCamera.enumeratedId || '';
               truthId = selectedCamera.deviceId || '';
               
-              console.log('[DeviceConfig] Camera being saved to cookie/localStorage:', label);
-              console.log('[DeviceConfig] EnumeratedId:', enumeratedId, 'TruthId:', truthId);
-            } else {
-              console.warn('[DeviceConfig] No cameras available, cannot save capabilities to cookie');
-            }
-            
-            // Cookie 1: Camera Capabilities + Settings + Label + IDs
-            const capsPayload = {
-              caps,
-              settings,
-              label,
-              enumeratedId: enumeratedId || undefined,
-              truthId: truthId || undefined,
-              timestamp: Date.now()
-            };
-            console.log('[DeviceConfig] Storing camera label in cookie:', label);
-            const capsJson = JSON.stringify(capsPayload);
-            const capsEncoded = encodeURIComponent(capsJson);
-            // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
-            // Secure flag is implied in production HTTPS environments
-            const isSecure = window.location.protocol === 'https:' ? '; Secure' : '';
-            document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
-            console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
-            
-            // Also save to localStorage (fallback when cookies are blocked)
-            localStorage.setItem('pdf417Caps', capsJson);
-            console.log("[DeviceConfig] localStorage 'pdf417Caps' set successfully");
-            
-            // Cookie 2: Optimal Constraints (sanitized)
-            const constraintsPayload = {
-              constraints: sanitizedOptimalConstraints,
-              timestamp: Date.now()
-            };
-            const constraintsJson = JSON.stringify(constraintsPayload);
-            const constraintsEncoded = encodeURIComponent(constraintsJson);
-            document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
-            console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
-            
-            // Also save to localStorage (fallback when cookies are blocked)
-            localStorage.setItem('pdf417Constraints', constraintsJson);
-            console.log("[DeviceConfig] localStorage 'pdf417Constraints' set successfully");
-          } catch (cookieError) {
-            console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
-            // Continue - not critical
-          }
-        } else {
-          console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
+          console.log('[DeviceConfig] Camera being saved to cookie/localStorage:', label);
+          console.log('[DeviceConfig] EnumeratedId:', enumeratedId, 'TruthId:', truthId);
+          
+          // Cookie 1: Camera Capabilities + Settings + Label + IDs
+          const capsPayload = {
+            caps,
+            settings,
+            label,
+            enumeratedId: enumeratedId || undefined,
+            truthId: truthId || undefined,
+            timestamp: Date.now()
+          };
+          console.log('[DeviceConfig] Storing camera label in cookie:', label);
+          const capsJson = JSON.stringify(capsPayload);
+          const capsEncoded = encodeURIComponent(capsJson);
+          // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
+          // Secure flag is implied in production HTTPS environments
+          const isSecure = window.location.protocol === 'https:' ? '; Secure' : '';
+          document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
+          console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
+          
+          // Also save to localStorage (fallback when cookies are blocked)
+          localStorage.setItem('pdf417Caps', capsJson);
+          console.log("[DeviceConfig] localStorage 'pdf417Caps' set successfully");
+          
+          // Cookie 2: Optimal Constraints (sanitized)
+          const constraintsPayload = {
+            constraints: sanitizedOptimalConstraints,
+            timestamp: Date.now()
+          };
+          const constraintsJson = JSON.stringify(constraintsPayload);
+          const constraintsEncoded = encodeURIComponent(constraintsJson);
+          document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
+          console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
+          
+          // Also save to localStorage (fallback when cookies are blocked)
+          localStorage.setItem('pdf417Constraints', constraintsJson);
+          console.log("[DeviceConfig] localStorage 'pdf417Constraints' set successfully");
+        } catch (cookieError) {
+          console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
+          // Continue - not critical
         }
       }
-    } catch (error) {
+    } else {
+      console.warn("[DeviceConfig] Failed to send individual device capabilities:", await individualDeviceResponse.text());
+    }
+  } catch (error) {
       console.error("[DeviceConfig] Error in camera capabilities collection:", error);
       throw error;
     }
