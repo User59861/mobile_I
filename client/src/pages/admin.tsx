@@ -14,7 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo, Scan, Platform, DeviceConfiguration } from "@shared/schema";
+import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice } from "@shared/schema";
 import { TestingHierarchy } from "@/components/TestingHierarchy";
 
 const getDeviceIcon = (deviceType: string) => {
@@ -1688,7 +1688,7 @@ export default function Admin() {
     queryKey: ['/api/devices'],
   });
 
-  const { data: individualDevicesData, isLoading: individualDevicesLoading } = useQuery<{ devices: any[]; count: number }>({
+  const { data: individualDevicesData, isLoading: individualDevicesLoading } = useQuery<{ devices: (IndividualDevice & { deviceType?: string })[]; count: number }>({
     queryKey: ['/api/individual-devices'],
   });
 
@@ -3104,6 +3104,23 @@ export default function Admin() {
                       <CardContent className="pt-4">
                         <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
                           {JSON.stringify(selectedIndividualDevice.optimalConstraints, null, 2)}
+                        </pre>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* Raw WebRTC Response */}
+                {selectedIndividualDevice.rawWebRtcResponse && (
+                  <div>
+                    <h3 className="font-semibold mb-3">Raw WebRTC Response</h3>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Exact raw data from track.getCapabilities() and track.getSettings() as received from the browser
+                    </p>
+                    <Card>
+                      <CardContent className="pt-4">
+                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto font-mono">
+                          {JSON.stringify(selectedIndividualDevice.rawWebRtcResponse, null, 2)}
                         </pre>
                       </CardContent>
                     </Card>

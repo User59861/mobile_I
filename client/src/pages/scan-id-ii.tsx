@@ -600,6 +600,20 @@ export default function ScanIdII() {
         
         console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs`);
         
+        // Build raw WebRTC response (exactly as received from browser API)
+        const rawWebRtcResponse = {
+          cameras: allCameraCapabilities.map(cap => ({
+            deviceId: cap.deviceId,
+            enumeratedId: cap.enumeratedId,
+            label: cap.label,
+            capabilities: cap.rawCapabilities, // Raw track.getCapabilities()
+            settings: cap.rawSettings, // Raw track.getSettings()
+          })),
+          optimalConstraints,
+          timestamp: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+        };
+        
         const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -608,6 +622,7 @@ export default function ScanIdII() {
             deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
             cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
             optimalConstraints,
+            rawWebRtcResponse, // Raw unprocessed WebRTC data
             cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
             cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
           }),

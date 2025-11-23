@@ -2388,6 +2388,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeFingerprintHash, 
         cameraCapabilities, 
         optimalConstraints,
+        rawWebRtcResponse, // Raw WebRTC API response
         cameraDeviceIds, // Array of truthIds from frontend
         cameraEnumeratedIds // Array of enumeratedIds from frontend
       } = req.body;
@@ -2471,6 +2472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cameraEnumeratedIds: mergedEnumeratedIds, // MERGED enumeratedIds from enumerateDevices()
         cameraCapabilities, // FULL capabilities with both deviceId and enumeratedId
         optimalConstraints, // Optimal constraints for this device
+        rawWebRtcResponse, // Raw unprocessed WebRTC API response
         browserName: parsedUA.browserName || existingDevice.browserName,
         browserVersion: parsedUA.browserVersion || existingDevice.browserVersion,
         currentIpAddress: existingDevice.currentIpAddress,
