@@ -305,6 +305,10 @@ export default function ScanIdII() {
         });
         // Stop the stream immediately - we just needed permission
         stream.getTracks().forEach(track => track.stop());
+        
+        // CRITICAL: Wait for permission state to propagate before enumerating devices
+        // Without this delay, enumerateDevices() may return 0 cameras on some Android devices
+        await new Promise(resolve => setTimeout(resolve, 200));
       } catch (permError) {
         console.warn("Camera permission denied or unavailable:", permError);
         // Continue anyway - some devices may not have cameras
