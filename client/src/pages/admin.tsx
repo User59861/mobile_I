@@ -416,6 +416,14 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
                       'Unknown'}
                   </div>
                 </div>
+                <div className="border-l-2 border-destructive pl-3">
+                  <div className="text-xs text-muted-foreground mb-1">Rejected Cameras</div>
+                  <div className="font-mono text-sm text-destructive">
+                    {device.rejectedCamerasCount !== null && device.rejectedCamerasCount !== undefined ? 
+                      `${device.rejectedCamerasCount} rejected` : 
+                      '0 rejected'}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -2969,6 +2977,12 @@ export default function Admin() {
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Camera Count:</span>
                       <Badge variant="secondary">{selectedIndividualDevice.cameraCount || 0} cameras</Badge>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-muted-foreground">Rejected Cameras:</span>
+                      <Badge variant={selectedIndividualDevice.rejectedCamerasCount > 0 ? "destructive" : "outline"}>
+                        {selectedIndividualDevice.rejectedCamerasCount || 0} rejected
+                      </Badge>
                     </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Presenting IP:</span>
