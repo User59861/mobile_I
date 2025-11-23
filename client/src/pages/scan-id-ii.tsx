@@ -296,14 +296,22 @@ export default function ScanIdII() {
       setAuthError("");
       setAuthSuccess(false);
       
-      // iOS FIX: Request camera permission FIRST before enumerating devices
+      // iOS/ANDROID FIX: Request camera permission FIRST before enumerating devices
       // On iOS, enumerateDevices() returns generic IDs until getUserMedia() is called at least once
+      // On Android, enumerateDevices() only returns cameras for which permission has been granted
+      // Solution: Request permission for BOTH facing modes to ensure all cameras appear
       let stream: MediaStream | null = null;
       try {
+        // Request BACK camera permission first
         stream = await navigator.mediaDevices.getUserMedia({ 
           video: { facingMode: 'environment' } 
         });
-        // Stop the stream immediately - we just needed permission
+        stream.getTracks().forEach(track => track.stop());
+        
+        // Also request FRONT camera permission to ensure front cameras appear in enumeration
+        stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: 'user' } 
+        });
         stream.getTracks().forEach(track => track.stop());
         
         // CRITICAL: Wait for permission state to propagate before enumerating devices

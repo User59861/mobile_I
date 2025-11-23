@@ -153,18 +153,28 @@ async function ensurePermissionOnce(): Promise<void> {
 }
 
 /**
- * Prime Android rear camera pipeline (wakes rear camera so labels/IDs/caps are real)
+ * Prime ALL Android cameras (front and back) to ensure they appear in enumeration
+ * On Android, enumerateDevices() only returns cameras for which permission has been granted
  */
-async function primeRearOnce(): Promise<void> {
+async function primeAllCameras(): Promise<void> {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
+    // Request BACK camera permission
+    let stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: { ideal: "environment" } }
     });
     stream.getTracks().forEach(t => t.stop());
+    
+    // Also request FRONT camera permission to ensure front cameras appear in enumeration
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "user" } }
+    });
+    stream.getTracks().forEach(t => t.stop());
+    
     await sleep(200);
   } catch (error) {
-    console.warn("[AndroidProbe] Could not prime rear camera:", error);
+    console.warn("[AndroidProbe] Could not prime cameras:", error);
   }
 }
 
@@ -268,9 +278,9 @@ export async function discoverAndroidCamerasComprehensive(): Promise<{
     await ensurePermissionOnce();
     console.log("[AndroidProbe] Permission granted");
 
-    // 2) Prime rear once (important on Android)
-    await primeRearOnce();
-    console.log("[AndroidProbe] Rear camera primed");
+    // 2) Prime ALL cameras (front and back) to ensure they appear in enumeration
+    await primeAllCameras();
+    console.log("[AndroidProbe] All cameras primed");
 
     // 3) Enumerate ALL cameras Chrome exposes
     const devices = (await navigator.mediaDevices.enumerateDevices())
