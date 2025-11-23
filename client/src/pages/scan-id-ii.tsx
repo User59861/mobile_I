@@ -263,31 +263,19 @@ export default function ScanIdII() {
             setDeviceInfo(combinedDeviceInfo);
             setIsRegistered(true);
           } else {
-            console.log("[ScanIdII] Device not authenticated, auto-starting device configuration");
+            console.log("[ScanIdII] Device not authenticated");
             setDeviceInfo(null);
             setIsRegistered(false);
-            // Automatically trigger device configuration
-            setWasAutoTriggered(true);
-            setShowDeviceConfig(true);
-            setTimeout(() => handleDeviceConfig(), 100);
           }
         } else {
-          console.log("[ScanIdII] Auth verification failed, auto-starting device configuration");
+          console.log("[ScanIdII] Auth verification failed");
           setDeviceInfo(null);
           setIsRegistered(false);
-          // Automatically trigger device configuration
-          setWasAutoTriggered(true);
-          setShowDeviceConfig(true);
-          setTimeout(() => handleDeviceConfig(), 100);
         }
       } catch (error) {
         console.error("[ScanIdII] Auth check error:", error);
         setDeviceInfo(null);
         setIsRegistered(false);
-        // Automatically trigger device configuration
-        setWasAutoTriggered(true);
-        setShowDeviceConfig(true);
-        setTimeout(() => handleDeviceConfig(), 100);
       } finally {
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
@@ -923,10 +911,8 @@ export default function ScanIdII() {
     if (isIOS) {
       setShowIosPermissionInfo(true);
     } else {
-      // Non-iOS: Open main dialog and start authentication
+      // Non-iOS: Open main dialog (user must start configuration manually)
       setShowDeviceConfig(true);
-      setIsAuthenticating(true);
-      setTimeout(() => handleDeviceConfig(), 100);
     }
   };
 
@@ -937,10 +923,8 @@ export default function ScanIdII() {
   const handleIosPermissionAcknowledged = () => {
     setShowIosPermissionInfo(false);
     setPermissionInfoAcknowledged(true);
-    // Now open the main dialog and start authentication
+    // Now open the main dialog (user must start configuration manually)
     setShowDeviceConfig(true);
-    setIsAuthenticating(true);
-    setTimeout(() => handleDeviceConfig(), 500);
   };
 
   const handleCloseSuccess = () => {
@@ -7280,6 +7264,39 @@ export default function ScanIdII() {
             Authenticating device and collecting camera capabilities
           </DialogDescription>
           <div className="relative w-full h-full flex items-center justify-center bg-black">
+            {!isAuthenticating && !authSuccess && !authError && (
+              <div className="flex flex-col items-center justify-center gap-8 px-4">
+                <div className="text-center space-y-4 max-w-md">
+                  <h2 className="text-3xl font-bold text-white">Device Configuration</h2>
+                  <p className="text-lg text-gray-400">
+                    Click "Start" to register this device and collect camera capabilities
+                  </p>
+                  <div className="flex gap-4 mt-6 justify-center">
+                    <Button 
+                      variant="outline" 
+                      size="lg" 
+                      onClick={() => handleConfigDialogOpen(false)} 
+                      className="border-gray-600 text-white hover:bg-gray-800"
+                      data-testid="button-cancel-config"
+                    >
+                      Cancel
+                    </Button>
+                    <Button 
+                      size="lg" 
+                      onClick={() => {
+                        setIsAuthenticating(true);
+                        setTimeout(() => handleDeviceConfig(), 100);
+                      }}
+                      className="bg-[#fe8e14] hover:bg-[#ff9d2e] text-white" 
+                      data-testid="button-start-config"
+                    >
+                      Start
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {isAuthenticating && (
               <div className="flex flex-col items-center justify-center gap-8">
                 <div className="relative">
