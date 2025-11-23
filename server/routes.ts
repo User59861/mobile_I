@@ -2106,8 +2106,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? parsedUA.platform 
         : 'Unknown';
       
+      // Determine actual device form factor (mobile, tablet, desktop)
+      // Use maxTouchPoints and screen size heuristics to distinguish device types
+      let deviceFormFactor = 'desktop'; // default
+      if (maxTouchPoints && maxTouchPoints > 0) {
+        // Touch-enabled device - likely mobile or tablet
+        // Use user agent hints to determine if it's a mobile device
+        if (/mobile/i.test(userAgent || '')) {
+          deviceFormFactor = 'mobile';
+        } else if (/tablet|ipad/i.test(userAgent || '')) {
+          deviceFormFactor = 'tablet';
+        } else {
+          // Touch-enabled but not explicitly mobile/tablet in UA - use touch points as signal
+          deviceFormFactor = maxTouchPoints >= 5 ? 'tablet' : 'mobile';
+        }
+      } else {
+        // No touch points - likely desktop
+        deviceFormFactor = 'desktop';
+      }
+      
       // Log parsed device information for testing validation (will be added to remoteLogs after device creation)
-      const authLogMessage = `[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}`;
+      const authLogMessage = `[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}, Type ${deviceFormFactor}`;
       console.log(authLogMessage);
       
       // Create or update device with token and device type fingerprint for linking
@@ -2156,7 +2175,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ...baseMetadata,
             browserName: parsedUA.browserName || 'Unknown',
             browserVersion: parsedUA.browserVersion || 'Unknown',
-            deviceType: deviceType || 'Unknown',
+            deviceType: deviceFormFactor || 'Unknown',
             deviceMake: parsedUA.make || 'Unknown',
             deviceModel: parsedUA.model || 'Unknown',
             deviceModelFriendly: parsedUA.commonName || null,
@@ -2177,7 +2196,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             const trackedDevice = await storage.upsertDeviceType({
               userAgent: userAgent || '',
-              deviceType: deviceType || 'unknown',
+              deviceType: detectedPlatform || 'unknown',
               platform: detectedPlatform,
               osVersion: parsedUA.osVersion || undefined,
               make: parsedUA.make,
