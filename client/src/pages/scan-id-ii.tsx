@@ -637,11 +637,21 @@ export default function ScanIdII() {
       if (allCameraCapabilities.length > 0) {
         console.log("[DeviceConfig] Sending full camera capabilities to individual device");
         
-        // Extract camera IDs for storage
-        const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId).filter(Boolean) as string[];
-        const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId).filter(Boolean) as string[];
+        // Extract camera IDs for storage (preserve array alignment - do NOT filter)
+        // Keep arrays parallel: same index = same camera (null values allowed)
+        const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
+        const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
         
-        console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs`);
+        // Validation: arrays must be same length
+        if (cameraDeviceIds.length !== cameraEnumeratedIds.length || cameraDeviceIds.length !== allCameraCapabilities.length) {
+          console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
+            deviceIds: cameraDeviceIds.length,
+            enumeratedIds: cameraEnumeratedIds.length,
+            capabilities: allCameraCapabilities.length
+          });
+        }
+        
+        console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs (arrays aligned)`);
         
         // Build raw WebRTC response (exactly as received from browser API)
         const rawWebRtcResponse = {

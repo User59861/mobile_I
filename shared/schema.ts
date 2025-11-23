@@ -382,8 +382,8 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   browserName: z.string().optional().nullable(),
   browserVersion: z.string().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
-  cameraDeviceIds: z.array(z.string()).optional().default([]),
-  cameraEnumeratedIds: z.array(z.string()).optional().default([]),
+  cameraDeviceIds: z.array(z.string().nullable()).optional().default([]), // Allow null to preserve array alignment
+  cameraEnumeratedIds: z.array(z.string().nullable()).optional().default([]), // Allow null to preserve array alignment
   cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
   optimalConstraints: z.any().optional().nullable(), // Optimal constraints for this device
   rawWebRtcResponse: z.any().optional().nullable(), // Raw WebRTC API response
