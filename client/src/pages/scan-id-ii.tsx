@@ -446,6 +446,15 @@ export default function ScanIdII() {
       // Store raw Android probe result for debugging (null if not Android)
       let rawAndroidProbeResult: any = null;
       
+      // ============================================================================
+      // ANDROID WEBRTC QUERY - DO NOT MODIFY WITHOUT USER CONFIRMATION
+      // ============================================================================
+      // This section collects raw WebRTC camera data from Android devices.
+      // The data structure and collection process are critical for the system.
+      // DO NOT change how this data is collected or structured without explicit
+      // confirmation from the user, as it affects downstream parsing and storage.
+      // ============================================================================
+      
       // ANDROID: Use comprehensive camera probing for ground truth data
       if (isAndroid) {
         console.log("[DeviceConfig] Android detected - using comprehensive camera probing");
