@@ -1606,12 +1606,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/platforms"],
   });
   
-  // Debug platforms data
-  useEffect(() => {
-    console.log("[TestingHierarchy] Platforms data:", platformsData);
-    console.log("[TestingHierarchy] Platforms count:", platformsData?.platforms?.length);
-    console.log("[TestingHierarchy] Is loading platforms:", isLoadingPlatforms);
-  }, [platformsData, isLoadingPlatforms]);
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
