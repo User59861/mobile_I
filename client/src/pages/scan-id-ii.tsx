@@ -669,6 +669,8 @@ export default function ScanIdII() {
             rawWebRtcResponse, // Raw unprocessed WebRTC data
             cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
             cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
+            cameraCount, // Total number of cameras enumerated
+            rejectedCamerasCount: rejectedCameras.length, // Number of rejected cameras
           }),
         });
         
