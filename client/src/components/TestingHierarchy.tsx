@@ -2127,6 +2127,49 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
         </div>
       </div>
 
+      {/* Device Setup II Section */}
+      <div className="mb-6 rounded-lg border-2 border-purple-500/30 bg-purple-500/5">
+        <div className="p-4 bg-purple-500/10 border-b border-purple-500/20">
+          <h2 className="font-semibold text-lg flex items-center gap-2">
+            <Settings className="w-5 h-5" />
+            Device Setup II
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            View all platforms in the database
+          </p>
+        </div>
+        <div className="p-4">
+          <div className="space-y-3">
+            <label className="text-sm font-medium">
+              Platform List (Total: {platformsData?.platforms?.length || 0})
+            </label>
+            <select
+              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              size={10}
+              data-testid="platform-listbox"
+            >
+              {isLoadingPlatforms && (
+                <option disabled>Loading platforms...</option>
+              )}
+              {!isLoadingPlatforms && (!platformsData?.platforms || platformsData.platforms.length === 0) && (
+                <option disabled>No platforms available</option>
+              )}
+              {!isLoadingPlatforms && platformsData?.platforms && platformsData.platforms.length > 0 && 
+                platformsData.platforms.map((platform) => (
+                  <option 
+                    key={platform.id} 
+                    value={platform.id.toString()}
+                    data-testid={`platform-list-item-${platform.id}`}
+                  >
+                    ID: {platform.id} | {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion} ({platform.osName} {platform.osVersion})
+                  </option>
+                ))
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div className="space-y-3">
         {testingData.map((mainTest) => (
           <Collapsible
