@@ -3058,17 +3058,13 @@ export default function Admin() {
 
                 {/* Camera Configurations */}
                 {(() => {
-                  // Combine camera data from multiple sources
+                  // Only display cameras that were successfully validated (have capabilities)
                   const cameraCapabilities = selectedIndividualDevice.cameraCapabilities as any[] || [];
                   const truthIds = selectedIndividualDevice.cameraDeviceIds || [];
                   const enumeratedIds = selectedIndividualDevice.cameraEnumeratedIds || [];
                   
-                  // Determine the number of cameras from the maximum length
-                  const cameraCount = Math.max(
-                    cameraCapabilities.length,
-                    truthIds.length,
-                    enumeratedIds.length
-                  );
+                  // Camera count = only cameras that passed validation
+                  const cameraCount = cameraCapabilities.length;
                   
                   if (cameraCount === 0) {
                     return (
@@ -3085,14 +3081,13 @@ export default function Admin() {
                     <div>
                       <h3 className="font-semibold mb-3">
                         Camera Unique Identifiers
-                        <Badge variant="outline" className="ml-2">{cameraCount} physical {cameraCount === 1 ? 'camera' : 'cameras'}</Badge>
+                        <Badge variant="outline" className="ml-2">{cameraCount} validated {cameraCount === 1 ? 'camera' : 'cameras'}</Badge>
                       </h3>
                       <p className="text-xs text-muted-foreground mb-3">
-                        All device IDs and labels that uniquely identify this device's physical cameras
+                        Successfully validated cameras with complete identifier data (rejected cameras excluded)
                       </p>
                       <div className="space-y-3">
-                        {Array.from({ length: cameraCount }).map((_, idx) => {
-                          const capabilities = cameraCapabilities[idx] || {};
+                        {cameraCapabilities.map((capabilities, idx) => {
                           const truthId = truthIds[idx] || capabilities.deviceId;
                           const enumeratedId = enumeratedIds[idx] || capabilities.enumeratedId;
                           const label = capabilities.label;
