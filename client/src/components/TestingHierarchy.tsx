@@ -1606,6 +1606,13 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/platforms"],
   });
   
+  // Debug platforms data
+  useEffect(() => {
+    console.log("[TestingHierarchy] Platforms data:", platformsData);
+    console.log("[TestingHierarchy] Platforms count:", platformsData?.platforms?.length);
+    console.log("[TestingHierarchy] Is loading platforms:", isLoadingPlatforms);
+  }, [platformsData, isLoadingPlatforms]);
+  
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
   // Clear log check results when device config changes (different device detected)
@@ -1968,6 +1975,9 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                   {/* Platform selector dropdown (only show when no baseline is active) */}
                   {!baselineData?.platform && (
                     <>
+                      <div className="text-xs text-muted-foreground mb-2">
+                        Available platforms: {platformsData?.platforms?.length || 0}
+                      </div>
                       <Select
                         value={selectedPlatformId}
                         onValueChange={setSelectedPlatformId}
@@ -1985,6 +1995,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         <SelectContent>
                           {platformsData?.platforms?.map((platform) => {
                             const label = `${platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - ${platform.browserName} ${platform.browserVersion} - ${platform.name} ${platform.osVersion}`;
+                            console.log("[TestingHierarchy] Rendering platform option:", platform.id, label);
                             return (
                               <SelectItem 
                                 key={platform.id} 
