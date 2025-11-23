@@ -27,20 +27,45 @@ export interface ParsedUserAgent {
 export function getCommonName(make: string, model: string): string {
   // Samsung Galaxy models
   const samsungModels: Record<string, string> = {
+    // Z Fold series
     'SM-F936U1': 'Galaxy Z Fold 4',
     'SM-F936U': 'Galaxy Z Fold 4',
     'SM-F936B': 'Galaxy Z Fold 4',
     'SM-F936N': 'Galaxy Z Fold 4',
     'SM-F946U': 'Galaxy Z Fold 5',
     'SM-F946B': 'Galaxy Z Fold 5',
+    
+    // S24 series
+    'SM-S928U': 'Galaxy S24 Ultra',
+    'SM-S928B': 'Galaxy S24 Ultra',
+    
+    // S23 series
     'SM-S918U': 'Galaxy S23 Ultra',
     'SM-S918B': 'Galaxy S23 Ultra',
     'SM-S911U': 'Galaxy S23',
     'SM-S911B': 'Galaxy S23',
     'SM-S916U': 'Galaxy S23+',
     'SM-S916B': 'Galaxy S23+',
-    'SM-S928U': 'Galaxy S24 Ultra',
-    'SM-S928B': 'Galaxy S24 Ultra',
+    
+    // S20 series
+    'SM-G988U': 'Galaxy S20 Ultra 5G',
+    'SM-G988U1': 'Galaxy S20 Ultra 5G',
+    'SM-G988B': 'Galaxy S20 Ultra 5G',
+    'SM-G988W': 'Galaxy S20 Ultra 5G',
+    'SM-G981U': 'Galaxy S20 5G',
+    'SM-G981B': 'Galaxy S20 5G',
+    'SM-G986U': 'Galaxy S20+ 5G',
+    'SM-G986B': 'Galaxy S20+ 5G',
+    
+    // S8 series
+    'SM-G955U': 'Galaxy S8+',
+    'SM-G955U1': 'Galaxy S8+',
+    'SM-G955F': 'Galaxy S8+',
+    'SM-G950U': 'Galaxy S8',
+    'SM-G950U1': 'Galaxy S8',
+    'SM-G950F': 'Galaxy S8',
+    
+    // A series
     'SM-A546U': 'Galaxy A54 5G',
     'SM-A536U': 'Galaxy A53 5G',
   };
