@@ -1969,36 +1969,29 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                   {/* Platform selector dropdown (only show when no baseline is active) */}
                   {!baselineData?.platform && (
                     <div className="space-y-3">
-                      <Select
+                      <select
+                        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={selectedPlatformId}
-                        onValueChange={setSelectedPlatformId}
+                        onChange={(e) => setSelectedPlatformId(e.target.value)}
+                        disabled={isLoadingPlatforms || !platformsData?.platforms?.length}
+                        data-testid="select-platform"
                       >
-                        <SelectTrigger className="w-full" data-testid="select-platform">
-                          <SelectValue placeholder="Select a platform to compare against" />
-                        </SelectTrigger>
-                        <SelectContent position="item-aligned">
-                          {isLoadingPlatforms && (
-                            <div className="py-6 text-center text-sm text-muted-foreground">
-                              Loading platforms...
-                            </div>
-                          )}
-                          {!isLoadingPlatforms && (!platformsData?.platforms || platformsData.platforms.length === 0) && (
-                            <div className="py-6 text-center text-sm text-muted-foreground">
-                              No platforms available
-                            </div>
-                          )}
-                          {!isLoadingPlatforms && platformsData?.platforms && platformsData.platforms.length > 0 && 
-                            platformsData.platforms.map((platform) => (
-                              <SelectItem 
-                                key={platform.id} 
-                                value={platform.id.toString()}
-                              >
-                                {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion}
-                              </SelectItem>
-                            ))
-                          }
-                        </SelectContent>
-                      </Select>
+                        <option value="">Select a platform to compare against</option>
+                        {isLoadingPlatforms && (
+                          <option disabled>Loading platforms...</option>
+                        )}
+                        {!isLoadingPlatforms && platformsData?.platforms && platformsData.platforms.length > 0 && 
+                          platformsData.platforms.map((platform) => (
+                            <option 
+                              key={platform.id} 
+                              value={platform.id.toString()}
+                              data-testid={`platform-option-${platform.id}`}
+                            >
+                              {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion}
+                            </option>
+                          ))
+                        }
+                      </select>
                       
                       <Button
                         onClick={async () => {
