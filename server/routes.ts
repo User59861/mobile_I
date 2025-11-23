@@ -420,6 +420,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             maxTouchPoints: scan.maxTouchPoints,
           },
           cameraDeviceIds,
+          cameraEnumeratedIds: [], // Not available yet at scan time
+          cameraCount: cameraDeviceIds.length,
+          rejectedCamerasCount: 0, // Not available yet at scan time
           currentIpAddress: currentIp,
           ipAddressesSeen: currentIp ? [currentIp] : [],
           riskScore: 0,
@@ -528,6 +531,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             maxTouchPoints: scan.maxTouchPoints,
           },
           cameraDeviceIds,
+          cameraEnumeratedIds: [], // Not available yet at scan time
+          cameraCount: cameraDeviceIds.length,
+          rejectedCamerasCount: 0, // Not available yet at scan time
           currentIpAddress: currentIp,
           ipAddressesSeen: currentIp ? [currentIp] : [],
           riskScore: 0,
@@ -993,6 +999,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               cameraDeviceIds,
             },
             cameraDeviceIds,
+            cameraEnumeratedIds: [], // Not available in backfill
+            cameraCount: cameraDeviceIds.length,
+            rejectedCamerasCount: 0, // Not available in backfill
             currentIpAddress: currentIp,
             ipAddressesSeen: currentIp ? [currentIp] : [],
             riskScore: 0,
@@ -1235,6 +1244,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             individualFingerprint: device.individualFingerprint,
             cameraDeviceIds: device.cameraDeviceIds || [],
             cameraEnumeratedIds: device.cameraEnumeratedIds || [],
+            cameraCount: device.cameraCount || 0,
+            rejectedCamerasCount: device.rejectedCamerasCount || 0,
             deviceTypeId: deviceType.id,
             deviceTypeFingerprintHash,
             browserName: device.browserName,
@@ -2425,32 +2436,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Prefer direct arrays from request body (more reliable), fallback to extracting from capabilities
       let newCameraTruthIds: (string | null)[] = [];
       let newCameraEnumeratedIds: (string | null)[] = [];
+      let usedRequestBody = false;
       
-      // Option 1: Use arrays directly from request body if provided
-      if (Array.isArray(cameraDeviceIds) && cameraDeviceIds.length > 0) {
+      // Option 1: Use arrays directly from request body if provided (TRUST THEM - even if empty or contain nulls)
+      if (Array.isArray(cameraDeviceIds)) {
         newCameraTruthIds = cameraDeviceIds;
-        console.log(`[Individual Device] Using ${cameraDeviceIds.length} truthIds from request body:`, JSON.stringify(cameraDeviceIds));
+        usedRequestBody = true;
+        console.log(`[Individual Device] Using ${cameraDeviceIds.length} truthIds from request body (with ${cameraDeviceIds.filter(id => id === null).length} nulls):`, JSON.stringify(cameraDeviceIds));
       }
       
-      if (Array.isArray(cameraEnumeratedIds) && cameraEnumeratedIds.length > 0) {
+      if (Array.isArray(cameraEnumeratedIds)) {
         newCameraEnumeratedIds = cameraEnumeratedIds;
-        console.log(`[Individual Device] Using ${cameraEnumeratedIds.length} enumeratedIds from request body:`, JSON.stringify(cameraEnumeratedIds));
+        usedRequestBody = true;
+        console.log(`[Individual Device] Using ${cameraEnumeratedIds.length} enumeratedIds from request body (with ${cameraEnumeratedIds.filter(id => id === null).length} nulls):`, JSON.stringify(cameraEnumeratedIds));
       }
       
-      // Option 2: Fallback to extracting from capabilities (backward compatibility)
-      if (newCameraTruthIds.length === 0 || newCameraEnumeratedIds.length === 0) {
-        console.log('[Individual Device] Extracting IDs from cameraCapabilities (fallback)');
-        if (Array.isArray(cameraCapabilities)) {
-          for (const cap of cameraCapabilities) {
-            // Always push ALL IDs from capabilities (don't check length inside loop)
-            if (cap.deviceId) {
-              newCameraTruthIds.push(cap.deviceId); // truthId from track.getSettings().deviceId
-            }
-            if (cap.enumeratedId) {
-              newCameraEnumeratedIds.push(cap.enumeratedId); // enumeratedId from enumerateDevices()
-            }
-          }
+      // Option 2: Fallback to extracting from capabilities ONLY if request body arrays were NOT provided
+      // (This maintains backward compatibility with old clients that don't send the arrays)
+      if (!usedRequestBody && Array.isArray(cameraCapabilities) && cameraCapabilities.length > 0) {
+        console.log('[Individual Device] Request body arrays not provided - extracting IDs from cameraCapabilities (fallback)');
+        
+        // PRESERVE NULL PLACEHOLDERS: Push null when ID is missing to maintain array alignment
+        for (const cap of cameraCapabilities) {
+          newCameraTruthIds.push(cap.deviceId || null);
+          newCameraEnumeratedIds.push(cap.enumeratedId || null);
         }
+        
+        console.log(`[Individual Device] Fallback extracted ${newCameraTruthIds.length} IDs with alignment preserved`);
       }
       
       // REPLACE (not merge) camera ID arrays to preserve array alignment

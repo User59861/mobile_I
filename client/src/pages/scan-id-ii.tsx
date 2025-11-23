@@ -473,8 +473,9 @@ export default function ScanIdII() {
               
               // CRITICAL: Add placeholder to preserve array alignment
               // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+              // Use NULL (not undefined) to prevent JSON.stringify from dropping the field
               allCameraCapabilities.push({
-                deviceId: undefined, // No truthId because stream never opened successfully
+                deviceId: null, // No truthId because stream never opened successfully (null survives JSON.stringify)
                 enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
                 label: camera.truthLabel || camera.enumeratedLabel,
               });
@@ -514,8 +515,9 @@ export default function ScanIdII() {
                 
                 // CRITICAL: Add placeholder to preserve array alignment
                 // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+                // Use NULL (not undefined) to prevent JSON.stringify from dropping the field
                 allCameraCapabilities.push({
-                  deviceId: camera.truthId || undefined, // Keep truthId if available
+                  deviceId: camera.truthId || null, // Keep truthId if available (null survives JSON.stringify)
                   enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
                   label: camera.truthLabel || camera.enumeratedLabel,
                 });
@@ -526,8 +528,9 @@ export default function ScanIdII() {
               
               // CRITICAL: Add placeholder to preserve array alignment
               // This ensures allCameraCapabilities indices match rawWebRtcResponse indices
+              // Use NULL (not undefined) to prevent JSON.stringify from dropping the field
               allCameraCapabilities.push({
-                deviceId: undefined, // No truthId because probe failed
+                deviceId: null, // No truthId because probe failed (null survives JSON.stringify)
                 enumeratedId: camera.enumeratedId, // Keep enumerated ID for reference
                 label: camera.enumeratedLabel || 'Unknown Camera',
               });
@@ -592,8 +595,9 @@ export default function ScanIdII() {
               
               // CRITICAL: Add placeholder to preserve array alignment
               // This ensures allCameraCapabilities indices match videoInputs indices
+              // Use NULL (not undefined) to prevent JSON.stringify from dropping the field
               allCameraCapabilities.push({
-                deviceId: undefined, // No truthId because camera failed to open
+                deviceId: null, // No truthId because camera failed to open (null survives JSON.stringify)
                 enumeratedId: camera.deviceId, // Keep enumerated ID for reference
                 label: camera.label || 'Unknown Camera',
               });
