@@ -1138,65 +1138,6 @@ const testingData: MainTest[] = [
             }
           }
         ]
-      },
-      {
-        id: "0.6",
-        name: "Detection Drives Collection Strategy",
-        description: "Verify platform-specific collection strategies used (iOS camera patterns, Android multi-camera, etc.)",
-        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
-        verificationSteps: [
-          {
-            type: "Console Log Verification",
-            description: "Check logs show detection-driven strategy selection",
-            code: `console.log("[Device Config] Platform: Android, Browser: Chrome 142");\nconsole.log("[Camera Config] Using Android multi-camera strategy");\nconsole.log("[Camera Config] Prioritizing Back Camera 0");`
-          },
-          {
-            type: "iOS Strategy Check",
-            description: "If iOS detected, verify iOS-specific camera requirements",
-            code: `If platform = "iOS" and browser = "Safari":\n  → Require camera permission BEFORE enumerateDevices()\n  → Use iOS camera label patterns ("Back Camera", "Front Camera")\n  → Apply WebKit-specific workarounds`
-          },
-          {
-            type: "Android Strategy Check",
-            description: "If Android detected, verify Android-specific multi-camera handling",
-            code: `If platform = "Android" and browser = "Chrome":\n  → Can enumerate cameras without permission first\n  → Handle multiple cameras (4+ common)\n  → Select "Back Camera 0" or lowest numbered rear camera`
-          }
-        ]
-      },
-      {
-        id: "0.7",
-        name: "Detection Stored First",
-        description: "Verify browserName, browserVersion, and platform populated BEFORE other data in database records",
-        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
-        verificationSteps: [
-          {
-            type: "Device Type Record Check",
-            description: "Verify browser info populated first in tracked_device_types table",
-            code: `SELECT id, device_type as platform, browser_name, browser_version, make, model\nFROM tracked_device_types\nWHERE id = <device_type_id>;\n-- browser_name and device_type must NOT be NULL`
-          },
-          {
-            type: "Individual Device Link Check",
-            description: "Verify individual device properly links to device type with browser info",
-            code: `SELECT id.id, id.browser_name, id.browser_version, dt.device_type as platform\nFROM individual_devices id\nJOIN tracked_device_types dt ON id.device_type_id = dt.id\nWHERE id.id = <individual_device_id>;`
-          }
-        ]
-      },
-      {
-        id: "0.8",
-        name: "Diagnostic Dialog Display",
-        description: "Verify diagnostic dialog shows platform and browser detection BEFORE camera access",
-        influences: { deviceConfig: true, individualDevices: true, deviceTypes: true, platforms: true },
-        verificationSteps: [
-          {
-            type: "UI Flow Verification",
-            description: "Check diagnostic dialog appears before camera permission request",
-            code: `1. Navigate to /scan-id-ii\n2. Click "Start Demo" on any demo\n3. Diagnostic dialog appears IMMEDIATELY\n4. Check displayed information matches device\n5. Click "Continue to Scan"\n6. Camera access happens AFTER dialog dismissed`
-          },
-          {
-            type: "Detection Accuracy Check",
-            description: "Verify displayed platform and browser information is accurate (not spoofed)",
-            code: `Dialog should show:\n- Platform: Should match your device (e.g., "Android 16")\n- Browser: Should match your browser (e.g., "Google Chrome 142.0.0.0")\n- Versions: Should be real (not reduced UA spoofed values)`
-          }
-        ]
       }
     ]
   },
