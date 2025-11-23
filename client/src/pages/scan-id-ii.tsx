@@ -7020,8 +7020,8 @@ export default function ScanIdII() {
                   </svg>
                 </div>
                 <div className="text-center space-y-2">
-                  <h2 className="text-2xl font-bold text-white">Welcome</h2>
-                  <p className="text-lg text-white">First Time Visit</p>
+                  <h2 className="text-2xl font-bold text-white">First Time Visit</h2>
+                  <p className="text-lg text-white">Registering Device</p>
                   <p className="text-gray-400">
                     Confirming Configuration
                   </p>
