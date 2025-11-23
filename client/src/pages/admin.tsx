@@ -3111,12 +3111,12 @@ export default function Admin() {
                 )}
 
                 {/* Raw WebRTC Response */}
-                {selectedIndividualDevice.rawWebRtcResponse && (
-                  <div>
-                    <h3 className="font-semibold mb-3">Raw WebRTC Response</h3>
-                    <p className="text-xs text-muted-foreground mb-2">
-                      Exact raw data from track.getCapabilities() and track.getSettings() as received from the browser
-                    </p>
+                <div>
+                  <h3 className="font-semibold mb-3">Raw WebRTC Response</h3>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Exact raw data from track.getCapabilities() and track.getSettings() as received from the browser
+                  </p>
+                  {selectedIndividualDevice.rawWebRtcResponse ? (
                     <Card>
                       <CardContent className="pt-4">
                         <pre className="text-xs bg-muted p-3 rounded overflow-x-auto font-mono">
@@ -3124,8 +3124,16 @@ export default function Admin() {
                         </pre>
                       </CardContent>
                     </Card>
-                  </div>
-                )}
+                  ) : (
+                    <Card>
+                      <CardContent className="pt-4">
+                        <p className="text-sm text-muted-foreground italic">
+                          No raw WebRTC response data available yet. Data will be captured when this device completes the "Start Device Configuration" workflow.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
 
                 {/* IP Addresses */}
                 {selectedIndividualDevice.ipAddressesSeen && selectedIndividualDevice.ipAddressesSeen.length > 0 && (
