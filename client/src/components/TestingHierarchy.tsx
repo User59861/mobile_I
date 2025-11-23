@@ -1567,7 +1567,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
-  const [comparisonMode, setComparisonMode] = useState(false);
   const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
@@ -1601,10 +1600,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/baseline-device"],
   });
   
-  // Fetch platforms for platform selector dropdown
-  const { data: platformsData } = useQuery<{ platforms: Platform[]; count: number }>({
-    queryKey: ['/api/platforms'],
-  });
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
@@ -1617,13 +1612,9 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     }
   }, [deviceConfig, lastDeviceConfigId]);
   
-  // Sync comparisonMode with baseline state
+  // Initialize baseline state
   useEffect(() => {
     if (!hasInitialized && baselineData !== undefined) {
-      // Baseline data has loaded - set comparison mode if baseline exists
-      if (baselineData?.baseline) {
-        setComparisonMode(true);
-      }
       setHasInitialized(true);
     }
   }, [baselineData, hasInitialized]);
@@ -1759,106 +1750,18 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
         </div>
         <div className="p-4">
           <div className="space-y-3">
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                variant={!comparisonMode ? "default" : "outline"}
-                onClick={() => {
-                  setComparisonMode(false);
-                  handleDeviceModeChange("detect-new");
-                }}
-                data-testid="button-measure-independently"
-                className="h-auto py-3 flex flex-col items-center gap-2"
-              >
-                <Smartphone className="w-5 h-5" />
-                <div className="text-center">
-                  <div className="font-semibold">Measure Independently</div>
-                  <div className="text-xs opacity-80 font-normal">Detect device capabilities</div>
-                </div>
-              </Button>
-              
-              <Button
-                variant={comparisonMode ? "default" : "outline"}
-                onClick={() => {
-                  if (!platformsData?.platforms || platformsData.platforms.length === 0) {
-                    toast({
-                      title: "No platforms available",
-                      description: "You need at least one platform record to use platform comparison.",
-                      variant: "destructive",
-                    });
-                    return;
-                  }
-                  setComparisonMode(true);
-                  // Set the first platform as default if no baseline is set
-                  if (!baselineData?.baseline) {
-                    handleDeviceModeChange(platformsData.platforms[0].id.toString());
-                  }
-                }}
-                disabled={!platformsData?.platforms || platformsData.platforms.length === 0}
-                data-testid="button-measure-against-platform"
-                className="h-auto py-3 flex flex-col items-center gap-2"
-              >
-                <CheckCircle className="w-5 h-5" />
-                <div className="text-center">
-                  <div className="font-semibold">Measure Against Platform</div>
-                  <div className="text-xs opacity-80 font-normal">Compare to platform</div>
-                </div>
-              </Button>
-            </div>
-
-            {/* Platform Selector (show when in comparison mode) */}
-            {comparisonMode && platformsData?.platforms && platformsData.platforms.length > 0 && (
-              <div className="flex items-center gap-3">
-                <label className="text-sm font-medium min-w-[120px]">Select Platform:</label>
-                <Select
-                  value={baselineData?.baseline?.platformId?.toString() || ""}
-                  onValueChange={handleDeviceModeChange}
-                  data-testid="platform-selector"
-                >
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="Choose a platform to compare against" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {platformsData.platforms.map((platform) => (
-                      <SelectItem key={platform.id} value={platform.id.toString()}>
-                        <div className="flex flex-col gap-1 py-1">
-                          <div className="font-semibold text-sm">
-                            {platform.displayName}
-                          </div>
-                          <div className="text-xs">
-                            <span className="font-medium">Device:</span> {platform.deviceModelFriendly || platform.deviceModel} ({platform.deviceMake})
-                          </div>
-                          <div className="text-xs">
-                            <span className="font-medium">Browser:</span> {platform.browserName} {platform.browserVersion}
-                          </div>
-                          <div className="text-xs">
-                            <span className="font-medium">OS:</span> {platform.name} {platform.osVersion}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            <span className="font-medium">Type:</span> {platform.deviceType}
-                          </div>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            {/* Status Display */}
+            <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-blue-600" />
+                <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
               </div>
-            )}
+              <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
+                Click the button below to discover your current device capabilities.
+              </p>
+            </div>
             
-            {/* Status Display and Actions */}
-            {!comparisonMode ? (
-              <>
-                <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded text-sm" data-testid="status-detection-mode">
-                  <div className="flex items-center gap-2">
-                    <Smartphone className="w-4 h-4 text-blue-600" />
-                    <span className="font-semibold text-blue-700 dark:text-blue-400">Detection Mode Active</span>
-                  </div>
-                  <p className="text-blue-600 dark:text-blue-300 text-xs mt-1">
-                    Click the button below to discover your current device capabilities.
-                  </p>
-                </div>
             
-              
                 {/* Discover Device Button */}
                 <Button
                   onClick={async () => {
@@ -2081,38 +1984,6 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     </Button>
                   );
                 })()}
-              </>
-            ) : (
-              <>
-                {/* Show selected platform details */}
-                {baselineData?.platform && (
-                  <div className="p-3 bg-green-500/10 border border-green-500/30 rounded text-sm" data-testid="status-platform-mode">
-                    <div className="flex items-center gap-2 mb-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
-                      <span className="font-semibold text-green-700 dark:text-green-400">Platform Selected</span>
-                    </div>
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Device:</span>
-                        <span className="font-medium">{baselineData.platform.deviceModelFriendly || baselineData.platform.deviceModel}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Browser:</span>
-                        <span className="font-medium">{baselineData.platform.browserName} {baselineData.platform.browserVersion}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">Platform:</span>
-                        <span className="font-medium">{baselineData.platform.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground min-w-[100px]">OS Version:</span>
-                        <span className="font-medium">{baselineData.platform.osVersion}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
           </div>
         </div>
       </div>
