@@ -238,52 +238,68 @@ async function grabFrame(video: HTMLVideoElement, w: number = 320, h: number = 2
 /**
  * Test camera feed to ensure it's real (not black/frozen)
  * Returns rejection reason if camera fails tests
+ * Never throws - always returns { ok, reason }
  */
 async function testCameraFeed(stream: MediaStream): Promise<{ ok: boolean; reason?: string }> {
-  const video = document.createElement("video");
-  video.playsInline = true;
-  video.muted = true;
-  video.srcObject = stream;
-  
-  await video.play();
-  
-  // Wait for video dimensions to be available
-  let tries = 0;
-  while ((!video.videoWidth || !video.videoHeight) && tries < 20) {
-    await sleep(100);
-    tries++;
+  try {
+    const video = document.createElement("video");
+    video.playsInline = true;
+    video.muted = true;
+    video.srcObject = stream;
+    
+    // Attempt to play video (may fail on some browsers/contexts)
+    try {
+      await video.play();
+    } catch (playError) {
+      return { ok: false, reason: "play-failed" };
+    }
+    
+    // Wait for video dimensions to be available
+    let tries = 0;
+    while ((!video.videoWidth || !video.videoHeight) && tries < 20) {
+      await sleep(100);
+      tries++;
+    }
+    
+    if (!video.videoWidth || !video.videoHeight) {
+      return { ok: false, reason: "no-dimensions" };
+    }
+    
+    // Sample 3 frames over ~300ms
+    let f1, f2, f3;
+    try {
+      f1 = await grabFrame(video);
+      await sleep(120);
+      f2 = await grabFrame(video);
+      await sleep(120);
+      f3 = await grabFrame(video);
+    } catch (frameError) {
+      return { ok: false, reason: "frame-capture-failed" };
+    }
+    
+    // Check if all frames are black
+    const black1 = frameIsMostlyBlack(f1);
+    const black2 = frameIsMostlyBlack(f2);
+    const black3 = frameIsMostlyBlack(f3);
+    
+    if (black1 && black2 && black3) {
+      return { ok: false, reason: "black-feed" };
+    }
+    
+    // Check if frames are frozen (almost identical)
+    const d12 = frameDiffScore(f1, f2);
+    const d23 = frameDiffScore(f2, f3);
+    const frozen = (d12 < 1.2 && d23 < 1.2);
+    
+    if (frozen) {
+      return { ok: false, reason: "frozen-feed" };
+    }
+    
+    return { ok: true };
+  } catch (error) {
+    // Catch any unexpected errors and return rejection
+    return { ok: false, reason: "test-error" };
   }
-  
-  if (!video.videoWidth || !video.videoHeight) {
-    return { ok: false, reason: "no-dimensions" };
-  }
-  
-  // Sample 3 frames over ~300ms
-  const f1 = await grabFrame(video);
-  await sleep(120);
-  const f2 = await grabFrame(video);
-  await sleep(120);
-  const f3 = await grabFrame(video);
-  
-  // Check if all frames are black
-  const black1 = frameIsMostlyBlack(f1);
-  const black2 = frameIsMostlyBlack(f2);
-  const black3 = frameIsMostlyBlack(f3);
-  
-  if (black1 && black2 && black3) {
-    return { ok: false, reason: "black-feed" };
-  }
-  
-  // Check if frames are frozen (almost identical)
-  const d12 = frameDiffScore(f1, f2);
-  const d23 = frameDiffScore(f2, f3);
-  const frozen = (d12 < 1.2 && d23 < 1.2);
-  
-  if (frozen) {
-    return { ok: false, reason: "frozen-feed" };
-  }
-  
-  return { ok: true };
 }
 
 /**
@@ -334,6 +350,7 @@ function buildAndroidOptimalConstraints(
 /**
  * Probe a single Android camera device to get truth data
  * Tests camera feed to filter out fake/phantom cameras
+ * Guarantees stream cleanup via try/finally
  */
 async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraProbeResult> {
   // Android-friendly open: IDEAL deviceId, not exact
@@ -343,50 +360,53 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
   };
 
   const stream = await navigator.mediaDevices.getUserMedia(constraints);
-  const track = stream.getVideoTracks()[0];
-  const settings = track.getSettings?.() || {};
-  const caps = track.getCapabilities?.() || {};
+  
+  try {
+    const track = stream.getVideoTracks()[0];
+    const settings = track.getSettings?.() || {};
+    const caps = track.getCapabilities?.() || {};
 
-  const truthId = settings.deviceId || dev.deviceId;
-  const truthLabel = track.label || "(no track label)";
+    const truthId = settings.deviceId || dev.deviceId;
+    const truthLabel = track.label || "(no track label)";
 
-  // Test camera feed to ensure it's real (not black/frozen)
-  const feedTest = await testCameraFeed(stream);
+    // Test camera feed to ensure it's real (not black/frozen)
+    const feedTest = await testCameraFeed(stream);
 
-  // Stop stream after testing
-  stream.getTracks().forEach(t => t.stop());
+    // If feed test failed, mark camera as rejected
+    if (!feedTest.ok) {
+      return {
+        index: -1, // Will be set by caller
+        status: 'reject',
+        rejectReason: feedTest.reason,
+        enumeratedLabel: dev.label || "",
+        enumeratedId: dev.deviceId,
+        groupId: dev.groupId || "",
+        truthLabel,
+        truthId,
+        constraintsUsedToOpen: constraints,
+        settings,
+        capabilities: caps
+      };
+    }
 
-  // If feed test failed, mark camera as rejected
-  if (!feedTest.ok) {
+    // Camera passed validation
     return {
       index: -1, // Will be set by caller
-      status: 'reject',
-      rejectReason: feedTest.reason,
       enumeratedLabel: dev.label || "",
       enumeratedId: dev.deviceId,
       groupId: dev.groupId || "",
       truthLabel,
       truthId,
       constraintsUsedToOpen: constraints,
-      settings,
-      capabilities: caps
+      settings, // full truth settings
+      capabilities: caps, // full truth capabilities
+      optimalConstraints: buildAndroidOptimalConstraints(settings, caps),
+      status: 'ok'
     };
+  } finally {
+    // ALWAYS stop stream tracks, even if feed test throws
+    stream.getTracks().forEach(t => t.stop());
   }
-
-  // Camera passed validation
-  return {
-    index: -1, // Will be set by caller
-    enumeratedLabel: dev.label || "",
-    enumeratedId: dev.deviceId,
-    groupId: dev.groupId || "",
-    truthLabel,
-    truthId,
-    constraintsUsedToOpen: constraints,
-    settings, // full truth settings
-    capabilities: caps, // full truth capabilities
-    optimalConstraints: buildAndroidOptimalConstraints(settings, caps),
-    status: 'ok'
-  };
 }
 
 /**
