@@ -623,13 +623,55 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
           <TabsContent value="constraints" className="p-6">
             {device.optimalConstraints ? (
               <div className="space-y-4">
-                <div className="text-sm font-medium mb-3">Optimal Camera Constraints by Use Case</div>
-                <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
-                  {JSON.stringify(device.optimalConstraints, null, 2)}
-                </pre>
-                <p className="text-xs text-muted-foreground mt-3 italic">
-                  These are the recommended camera settings for each scanning use case (PDF417, OCR-ID, OCR-Card)
-                </p>
+                <div className="text-sm font-medium mb-3">Optimal Camera Constraints</div>
+                {(() => {
+                  // Check if this is the new nested format (per-camera)
+                  const firstKey = Object.keys(device.optimalConstraints)[0];
+                  const firstValue = device.optimalConstraints[firstKey];
+                  const isNestedFormat = firstValue && typeof firstValue === 'object' && 
+                    ('pdf417' in firstValue || 'ocrId' in firstValue || 'ocrCard' in firstValue);
+                  
+                  if (isNestedFormat) {
+                    // NEW FORMAT: Display per-camera constraints
+                    return (
+                      <div className="space-y-6">
+                        <p className="text-xs text-muted-foreground">
+                          Optimal constraints for each camera on this device type
+                        </p>
+                        {Object.entries(device.optimalConstraints).map(([cameraHash, constraints], idx) => (
+                          <Card key={cameraHash}>
+                            <CardHeader className="pb-3">
+                              <CardTitle className="text-sm flex items-center gap-2">
+                                <Camera className="w-4 h-4" />
+                                Camera {idx + 1}
+                              </CardTitle>
+                              <CardDescription className="text-xs font-mono">
+                                {cameraHash.substring(0, 32)}...
+                              </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                              <pre className="text-xs bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                                {JSON.stringify(constraints, null, 2)}
+                              </pre>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    );
+                  } else {
+                    // OLD FORMAT: Display as before
+                    return (
+                      <>
+                        <pre className="text-xs bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                          {JSON.stringify(device.optimalConstraints, null, 2)}
+                        </pre>
+                        <p className="text-xs text-muted-foreground mt-3 italic">
+                          These are the recommended camera settings for each scanning use case (PDF417, OCR-ID, OCR-Card)
+                        </p>
+                      </>
+                    );
+                  }
+                })()}
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
@@ -3097,16 +3139,58 @@ export default function Admin() {
                 {selectedIndividualDevice.optimalConstraints && (
                   <div>
                     <h3 className="font-semibold mb-3">Optimal Camera Constraints</h3>
-                    <p className="text-xs text-muted-foreground mb-2">
-                      Recommended camera settings for each scanning use case
-                    </p>
-                    <Card>
-                      <CardContent className="pt-4">
-                        <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
-                          {JSON.stringify(selectedIndividualDevice.optimalConstraints, null, 2)}
-                        </pre>
-                      </CardContent>
-                    </Card>
+                    {(() => {
+                      // Check if this is the new nested format (per-camera)
+                      const firstKey = Object.keys(selectedIndividualDevice.optimalConstraints)[0];
+                      const firstValue = selectedIndividualDevice.optimalConstraints[firstKey];
+                      const isNestedFormat = firstValue && typeof firstValue === 'object' && 
+                        ('pdf417' in firstValue || 'ocrId' in firstValue || 'ocrCard' in firstValue);
+                      
+                      if (isNestedFormat) {
+                        // NEW FORMAT: Display per-camera constraints
+                        return (
+                          <div className="space-y-4">
+                            <p className="text-xs text-muted-foreground mb-3">
+                              Optimal constraints for each camera
+                            </p>
+                            {Object.entries(selectedIndividualDevice.optimalConstraints).map(([cameraHash, constraints], idx) => (
+                              <Card key={cameraHash}>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm flex items-center gap-2">
+                                    <Camera className="w-4 h-4" />
+                                    Camera {idx + 1}
+                                  </CardTitle>
+                                  <CardDescription className="text-xs font-mono">
+                                    {cameraHash.substring(0, 32)}...
+                                  </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <pre className="text-xs bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                                    {JSON.stringify(constraints, null, 2)}
+                                  </pre>
+                                </CardContent>
+                              </Card>
+                            ))}
+                          </div>
+                        );
+                      } else {
+                        // OLD FORMAT: Display as before
+                        return (
+                          <>
+                            <p className="text-xs text-muted-foreground mb-2">
+                              Recommended camera settings for each scanning use case
+                            </p>
+                            <Card>
+                              <CardContent className="pt-4">
+                                <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
+                                  {JSON.stringify(selectedIndividualDevice.optimalConstraints, null, 2)}
+                                </pre>
+                              </CardContent>
+                            </Card>
+                          </>
+                        );
+                      }
+                    })()}
                   </div>
                 )}
 
