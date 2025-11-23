@@ -2390,7 +2390,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         optimalConstraints,
         rawWebRtcResponse, // Raw WebRTC API response
         cameraDeviceIds, // Array of truthIds from frontend
-        cameraEnumeratedIds // Array of enumeratedIds from frontend
+        cameraEnumeratedIds, // Array of enumeratedIds from frontend
+        cameraCount, // Total number of cameras enumerated
+        rejectedCamerasCount // Number of rejected cameras
       } = req.body;
       
       if (!deviceFingerprintHash) {
@@ -2473,6 +2475,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cameraCapabilities, // FULL capabilities with both deviceId and enumeratedId
         optimalConstraints, // Optimal constraints for this device
         rawWebRtcResponse, // Raw unprocessed WebRTC API response
+        cameraCount: cameraCount ?? existingDevice.cameraCount, // Total cameras enumerated
+        rejectedCamerasCount: rejectedCamerasCount ?? existingDevice.rejectedCamerasCount ?? 0, // Rejected cameras
         browserName: parsedUA.browserName || existingDevice.browserName,
         browserVersion: parsedUA.browserVersion || existingDevice.browserVersion,
         currentIpAddress: existingDevice.currentIpAddress,
