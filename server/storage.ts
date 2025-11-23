@@ -424,6 +424,8 @@ export class DbStorage implements IStorage {
     if (device.ipCountry !== undefined) setClause.ipCountry = device.ipCountry;
     if (device.currentToken !== undefined) setClause.currentToken = device.currentToken;
     if (device.tokenCreatedAt !== undefined) setClause.tokenCreatedAt = device.tokenCreatedAt;
+    if (device.cameraCount !== undefined) setClause.cameraCount = device.cameraCount;
+    if (device.rejectedCamerasCount !== undefined) setClause.rejectedCamerasCount = device.rejectedCamerasCount;
     
     // Handle array fields - append new values to existing arrays with deduplication
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
@@ -485,7 +487,9 @@ export class DbStorage implements IStorage {
         platform: trackedDeviceTypes.platform,
         osVersion: trackedDeviceTypes.osVersion,
         deviceTypeFingerprint: trackedDeviceTypes.deviceTypeFingerprint,
-        cameraCount: trackedDeviceTypes.cameraCount,
+        // Camera counts from individual device
+        cameraCount: individualDevices.cameraCount,
+        rejectedCamerasCount: individualDevices.rejectedCamerasCount,
       })
       .from(individualDevices)
       .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))

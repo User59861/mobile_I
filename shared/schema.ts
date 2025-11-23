@@ -346,7 +346,7 @@ export const individualDevices = pgTable("individual_devices", {
   rawWebRtcResponse: jsonb("raw_webrtc_response"), // { capabilities: track.getCapabilities(), settings: track.getSettings(), constraints: ... }
   
   // Camera counts
-  cameraCount: integer("camera_count"), // Total number of cameras enumerated (before validation)
+  cameraCount: integer("camera_count").default(0), // Total number of cameras enumerated (before validation)
   rejectedCamerasCount: integer("rejected_cameras_count").default(0), // Number of cameras rejected during validation (black-feed, frozen-feed, etc.)
   
   // Authentication token (AES-256-CBC encrypted)
@@ -387,7 +387,7 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   cameraCapabilities: z.any().optional().nullable(), // Full capabilities with deviceId
   optimalConstraints: z.any().optional().nullable(), // Optimal constraints for this device
   rawWebRtcResponse: z.any().optional().nullable(), // Raw WebRTC API response
-  cameraCount: z.number().optional().nullable(), // Total cameras enumerated
+  cameraCount: z.number().optional().default(0), // Total cameras enumerated
   rejectedCamerasCount: z.number().optional().default(0), // Rejected cameras count
   currentIpAddress: z.string().optional().nullable(),
   ipAddressesSeen: z.array(z.string()).optional().default([]),
