@@ -2023,6 +2023,7 @@ export default function Admin() {
                     <TableRow>
                       <TableHead>ID</TableHead>
                       <TableHead>Device Type</TableHead>
+                      <TableHead>Device Model</TableHead>
                       <TableHead>Browser</TableHead>
                       <TableHead>Platform</TableHead>
                       <TableHead>OS Version</TableHead>
@@ -2050,6 +2051,18 @@ export default function Admin() {
                         </TableCell>
                         <TableCell>
                           <div className="space-y-1">
+                            <div className="font-medium text-sm" data-testid={`text-device-model-${device.id}`}>
+                              {device.model || <span className="text-muted-foreground italic">Unknown</span>}
+                            </div>
+                            {device.commonName && (
+                              <div className="text-xs text-muted-foreground">
+                                {device.commonName}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="space-y-1">
                             <div className="font-medium">{device.browserName || <span className="text-muted-foreground">Unknown</span>}</div>
                             {device.browserVersion && (
                               <Badge variant="outline" className="text-xs font-mono">
@@ -2065,7 +2078,7 @@ export default function Admin() {
                         </TableCell>
                         <TableCell>
                           <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
-                            {extractOsVersion(device.userAgent)}
+                            {device.osVersion || extractOsVersion(device.userAgent) || <span className="text-muted-foreground italic">Unknown</span>}
                           </span>
                         </TableCell>
                         <TableCell>
