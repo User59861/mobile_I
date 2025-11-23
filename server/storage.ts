@@ -77,6 +77,7 @@ export interface IStorage {
   getAllDeviceTypes(limit?: number): Promise<TrackedDeviceType[]>;
   updateDeviceTypeInstructions(userAgent: string, instructionText: string): Promise<TrackedDeviceType | undefined>;
   deleteDeviceType(id: number): Promise<boolean>;
+  upsertDeviceTypePermissionFreeProfile(userAgent: string, permissionFreeData: any): Promise<void>;
   
   // Individual Device operations (tracks unique physical devices)
   upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice>;
@@ -84,6 +85,7 @@ export interface IStorage {
   getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
   deleteIndividualDevice(id: number): Promise<boolean>;
   linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
+  updateIndividualDevicePermissionFreeSnapshot(fingerprintHash: string, permissionFreeData: any): Promise<void>;
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
@@ -94,6 +96,7 @@ export interface IStorage {
   deletePlatform(id: number): Promise<boolean>;
   incrementPlatformDeviceTypeCount(platformName: string): Promise<void>;
   incrementPlatformScanCount(platformName: string): Promise<void>;
+  upsertPlatformPermissionFreeSummary(platformData: any): Promise<void>;
   
   // Device Configuration operations (unique device configs by make/model/platform/browser/OS)
   upsertDeviceConfiguration(config: InsertDeviceConfiguration): Promise<DeviceConfiguration>;
@@ -401,6 +404,16 @@ export class DbStorage implements IStorage {
       .returning();
     return result.length > 0;
   }
+
+  async upsertDeviceTypePermissionFreeProfile(userAgent: string, permissionFreeData: any): Promise<void> {
+    await db
+      .update(trackedDeviceTypes)
+      .set({ 
+        permissionFreeProfile: permissionFreeData,
+        lastSeen: sql`NOW()`,
+      })
+      .where(eq(trackedDeviceTypes.userAgent, userAgent));
+  }
   
   // Individual Device operations
   async upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice> {
@@ -515,6 +528,13 @@ export class DbStorage implements IStorage {
       .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash));
     return result.rowCount || 0;
   }
+
+  async updateIndividualDevicePermissionFreeSnapshot(fingerprintHash: string, permissionFreeData: any): Promise<void> {
+    await db
+      .update(individualDevices)
+      .set({ permissionFreeSnapshot: permissionFreeData })
+      .where(eq(individualDevices.deviceFingerprintHash, fingerprintHash));
+  }
   
   // Platform operations
   async createPlatform(platform: InsertPlatform): Promise<Platform> {
@@ -625,6 +645,28 @@ export class DbStorage implements IStorage {
         updatedAt: new Date()
       })
       .where(eq(platforms.name, platformName));
+  }
+
+  async upsertPlatformPermissionFreeSummary(platformData: any): Promise<void> {
+    // Upsert platform record with permission-free summary
+    await db
+      .insert(platforms)
+      .values(platformData)
+      .onConflictDoUpdate({
+        target: [
+          platforms.name,
+          platforms.browserName,
+          platforms.browserVersion,
+          platforms.deviceType,
+          platforms.deviceMake,
+          platforms.deviceModel,
+          platforms.osVersion
+        ],
+        set: {
+          permissionFreeSummary: platformData.permissionFreeSummary,
+          updatedAt: new Date(),
+        },
+      });
   }
   
   // Device Configuration operations

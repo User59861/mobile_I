@@ -2544,6 +2544,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Device Config 0.0 - Save permission-free device information
+  app.post("/api/device-config-00", async (req, res) => {
+    try {
+      const {
+        permissionFreeData,
+        deviceFingerprintHash,
+      } = req.body;
+
+      if (!permissionFreeData) {
+        return res.status(400).json({ error: "Permission-free device data required" });
+      }
+
+      // Extract User Agent and Client Hints
+      // Fallback to request headers if permission-free data doesn't have navigator info
+      const userAgent = permissionFreeData.navigator?.userAgent || req.headers['user-agent'] || '';
+      const clientHints = permissionFreeData.clientHints || null;
+
+      // Parse User Agent with Client Hints for real device information
+      const parsedUA = parseUserAgent(userAgent, clientHints);
+
+      console.log('[DeviceConfig00] Parsed UA:', parsedUA);
+
+      // Get or create Platform record
+      // Determine device type from computed data in permission-free snapshot
+      const deviceType = permissionFreeData.computed?.deviceType || parsedUA.platform || 'Unknown';
+      
+      const platformData = {
+        name: parsedUA.platform || 'Unknown',
+        displayName: `${parsedUA.make || 'Unknown'} ${parsedUA.platform || 'Unknown'}`,
+        browserName: parsedUA.browserName || 'Unknown',
+        browserVersion: parsedUA.browserVersion || 'Unknown',
+        deviceType: deviceType === 'mobile' || deviceType === 'tablet' || deviceType === 'desktop' ? deviceType : 'mobile',
+        deviceMake: parsedUA.make || 'Unknown',
+        deviceModel: parsedUA.model || 'Unknown',
+        deviceModelFriendly: parsedUA.commonName || parsedUA.model || 'Unknown',
+        osVersion: parsedUA.osVersion || 'Unknown',
+        permissionFreeSummary: permissionFreeData,
+      };
+
+      // Get or create TrackedDeviceType record
+      const deviceTypeData = {
+        userAgent,
+        deviceType: parsedUA.platform || 'Unknown',
+        platform: parsedUA.platform || 'Unknown',
+        osVersion: parsedUA.osVersion,
+        make: parsedUA.make,
+        model: parsedUA.model,
+        commonName: parsedUA.commonName,
+        browserName: parsedUA.browserName,
+        browserVersion: parsedUA.browserVersion,
+        permissionFreeProfile: permissionFreeData,
+      };
+
+      // If we have a device fingerprint hash, update/create IndividualDevice record
+      if (deviceFingerprintHash) {
+        const individualDeviceData = {
+          deviceFingerprintHash,
+          browserName: parsedUA.browserName,
+          browserVersion: parsedUA.browserVersion,
+          permissionFreeSnapshot: permissionFreeData,
+        };
+
+        // Try to get existing device
+        const existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+
+        if (existingDevice) {
+          // Update existing device with permission-free snapshot
+          await storage.updateIndividualDevicePermissionFreeSnapshot(
+            deviceFingerprintHash,
+            permissionFreeData
+          );
+          console.log(`[DeviceConfig00] Updated existing device ${existingDevice.id} with permission-free snapshot`);
+        } else {
+          console.log(`[DeviceConfig00] Device ${deviceFingerprintHash} not found - will be created during authentication`);
+        }
+      }
+
+      // Save device type with permission-free profile (if we have enough info)
+      if (userAgent) {
+        await storage.upsertDeviceTypePermissionFreeProfile(userAgent, permissionFreeData);
+        console.log(`[DeviceConfig00] Saved permission-free profile for device type`);
+      }
+
+      // Save platform with permission-free summary
+      await storage.upsertPlatformPermissionFreeSummary(platformData);
+      console.log(`[DeviceConfig00] Saved permission-free summary for platform`);
+
+      res.json({
+        success: true,
+        message: 'Permission-free device data saved successfully',
+        parsedInfo: {
+          platform: parsedUA.platform,
+          deviceMake: parsedUA.make,
+          deviceModel: parsedUA.model,
+          browserName: parsedUA.browserName,
+          osVersion: parsedUA.osVersion,
+        },
+      });
+    } catch (error) {
+      console.error("Error saving permission-free device data:", error);
+      res.status(500).json({
+        error: "Failed to save permission-free device data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Verify device token from cookie
   app.get("/api/device/verify", async (req, res) => {
     const clearCookie = () => {

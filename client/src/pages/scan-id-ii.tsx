@@ -45,6 +45,8 @@ export default function ScanIdII() {
   const [showDeviceConfig00, setShowDeviceConfig00] = useState(false);
   const [isCollectingConfig00, setIsCollectingConfig00] = useState(false);
   const [deviceConfig00Data, setDeviceConfig00Data] = useState<any>(null);
+  const [isSavingConfig00, setIsSavingConfig00] = useState(false);
+  const [config00Saved, setConfig00Saved] = useState(false);
   
   // Hello World Demo 1 state - Dynamsoft II
   const [showHelloWorldDemo, setShowHelloWorldDemo] = useState(false);
@@ -961,6 +963,7 @@ export default function ScanIdII() {
     setShowDeviceConfig00(true);
     setIsCollectingConfig00(true);
     setDeviceConfig00Data(null);
+    setConfig00Saved(false);
     
     try {
       console.log("[DeviceConfig00] Collecting permission-free device information...");
@@ -976,6 +979,67 @@ export default function ScanIdII() {
       });
     } finally {
       setIsCollectingConfig00(false);
+    }
+  };
+
+  // Save Device Config 0.0 data to database
+  const handleSaveConfig00 = async () => {
+    if (!deviceConfig00Data) {
+      toast({
+        title: "Error",
+        description: "No device data to save",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsSavingConfig00(true);
+
+    try {
+      // Try to generate device fingerprint hash if possible
+      let deviceFingerprintHash: string | null = null;
+      try {
+        const components = await collectFingerprintComponents();
+        deviceFingerprintHash = await generateDeviceFingerprintHash(components);
+      } catch (error) {
+        console.warn("[DeviceConfig00] Could not generate fingerprint hash:", error);
+      }
+
+      // Submit to backend
+      const response = await fetch('/api/device-config-00', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          permissionFreeData: deviceConfig00Data,
+          deviceFingerprintHash,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save device configuration');
+      }
+
+      const result = await response.json();
+      console.log("[DeviceConfig00] Saved successfully:", result);
+
+      setConfig00Saved(true);
+      toast({
+        title: "Success",
+        description: `Device data saved successfully. Platform: ${result.parsedInfo?.platform || 'Unknown'}`,
+      });
+
+      // Invalidate admin queries to refresh device data
+      queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+    } catch (error) {
+      console.error("[DeviceConfig00] Error saving device config:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save device configuration",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSavingConfig00(false);
     }
   };
 
@@ -7176,7 +7240,27 @@ export default function ScanIdII() {
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="flex gap-2">
+            {!isCollectingConfig00 && deviceConfig00Data && (
+              <Button 
+                onClick={handleSaveConfig00} 
+                disabled={isSavingConfig00 || config00Saved}
+                variant={config00Saved ? "default" : "default"}
+                className="flex-1"
+                data-testid="button-save-device-config-00"
+              >
+                {isSavingConfig00 ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : config00Saved ? (
+                  "✓ Saved to Database"
+                ) : (
+                  "Save to Database"
+                )}
+              </Button>
+            )}
             <Button 
               onClick={() => setShowDeviceConfig00(false)} 
               variant="outline"
