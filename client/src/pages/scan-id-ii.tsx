@@ -446,10 +446,15 @@ export default function ScanIdII() {
           // Convert Android probe results to CameraCapabilities format
           // Handle partial successes: collect successful cameras even if some fail
           let successfulCameras = 0;
+          let rejectedCameras = 0;
           let failedCameras = 0;
           
           for (const camera of androidProbeResult.cameras) {
-            if (camera.status === 'ok' && camera.capabilities) {
+            if (camera.status === 'reject') {
+              // Camera was rejected during feed validation
+              rejectedCameras++;
+              console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} rejected: ${camera.rejectReason} (${camera.truthLabel})`);
+            } else if (camera.status === 'ok' && camera.capabilities) {
               try {
                 const caps: CameraCapabilities = {
                   deviceId: camera.truthId || camera.enumeratedId, // truthId (from track.getSettings().deviceId)
@@ -489,7 +494,7 @@ export default function ScanIdII() {
             }
           }
           
-          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} successful, ${failedCameras} failed`);
+          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} accepted, ${rejectedCameras} rejected, ${failedCameras} failed`);
           
           // Store first camera info (Camera 0 on Android) if any succeeded
           if (allCameraCapabilities.length > 0) {

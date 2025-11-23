@@ -57,7 +57,7 @@ export interface OptimalConstraints {
  */
 export interface AndroidCameraProbeResult {
   index: number;
-  status: 'ok' | string; // 'ok' or 'fail: <reason>'
+  status: 'ok' | 'reject' | string; // 'ok', 'reject', or 'fail: <reason>'
   enumeratedLabel: string;
   enumeratedId: string;
   groupId: string;
@@ -67,6 +67,7 @@ export interface AndroidCameraProbeResult {
   settings?: MediaTrackSettings;
   capabilities?: MediaTrackCapabilities;
   optimalConstraints?: MediaStreamConstraints;
+  rejectReason?: string; // Reason why camera was rejected (black-feed, frozen-feed, etc.)
   error?: string;
 }
 
@@ -179,6 +180,113 @@ async function primeAllCameras(): Promise<void> {
 }
 
 /**
+ * Check if a video frame is mostly black (indicates fake/broken camera)
+ */
+function frameIsMostlyBlack(imageData: ImageData): boolean {
+  const d = imageData.data;
+  let sum = 0;
+  let n = 0;
+  
+  // Sample every ~32 pixels for performance
+  for (let i = 0; i < d.length; i += 4 * 32) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    sum += (0.299 * r + 0.587 * g + 0.114 * b);
+    n++;
+  }
+  
+  const avg = sum / n;
+  return avg < 12; // Very dark threshold
+}
+
+/**
+ * Calculate difference score between two frames (detects frozen feeds)
+ */
+function frameDiffScore(a: ImageData, b: ImageData): number {
+  const da = a.data;
+  const db = b.data;
+  let diff = 0;
+  let n = 0;
+  
+  // Sample every ~32 pixels for performance
+  for (let i = 0; i < da.length; i += 4 * 32) {
+    const ga = 0.299 * da[i] + 0.587 * da[i + 1] + 0.114 * da[i + 2];
+    const gb = 0.299 * db[i] + 0.587 * db[i + 1] + 0.114 * db[i + 2];
+    diff += Math.abs(ga - gb);
+    n++;
+  }
+  
+  return diff / n;
+}
+
+/**
+ * Capture a single frame from video stream
+ */
+async function grabFrame(video: HTMLVideoElement, w: number = 320, h: number = 240): Promise<ImageData> {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Could not get canvas context");
+  }
+  ctx.drawImage(video, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h);
+}
+
+/**
+ * Test camera feed to ensure it's real (not black/frozen)
+ * Returns rejection reason if camera fails tests
+ */
+async function testCameraFeed(stream: MediaStream): Promise<{ ok: boolean; reason?: string }> {
+  const video = document.createElement("video");
+  video.playsInline = true;
+  video.muted = true;
+  video.srcObject = stream;
+  
+  await video.play();
+  
+  // Wait for video dimensions to be available
+  let tries = 0;
+  while ((!video.videoWidth || !video.videoHeight) && tries < 20) {
+    await sleep(100);
+    tries++;
+  }
+  
+  if (!video.videoWidth || !video.videoHeight) {
+    return { ok: false, reason: "no-dimensions" };
+  }
+  
+  // Sample 3 frames over ~300ms
+  const f1 = await grabFrame(video);
+  await sleep(120);
+  const f2 = await grabFrame(video);
+  await sleep(120);
+  const f3 = await grabFrame(video);
+  
+  // Check if all frames are black
+  const black1 = frameIsMostlyBlack(f1);
+  const black2 = frameIsMostlyBlack(f2);
+  const black3 = frameIsMostlyBlack(f3);
+  
+  if (black1 && black2 && black3) {
+    return { ok: false, reason: "black-feed" };
+  }
+  
+  // Check if frames are frozen (almost identical)
+  const d12 = frameDiffScore(f1, f2);
+  const d23 = frameDiffScore(f2, f3);
+  const frozen = (d12 < 1.2 && d23 < 1.2);
+  
+  if (frozen) {
+    return { ok: false, reason: "frozen-feed" };
+  }
+  
+  return { ok: true };
+}
+
+/**
  * Build optimal constraints from settings and capabilities (Android-specific)
  */
 function buildAndroidOptimalConstraints(
@@ -225,6 +333,7 @@ function buildAndroidOptimalConstraints(
 
 /**
  * Probe a single Android camera device to get truth data
+ * Tests camera feed to filter out fake/phantom cameras
  */
 async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraProbeResult> {
   // Android-friendly open: IDEAL deviceId, not exact
@@ -241,7 +350,31 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
   const truthId = settings.deviceId || dev.deviceId;
   const truthLabel = track.label || "(no track label)";
 
-  const result: AndroidCameraProbeResult = {
+  // Test camera feed to ensure it's real (not black/frozen)
+  const feedTest = await testCameraFeed(stream);
+
+  // Stop stream after testing
+  stream.getTracks().forEach(t => t.stop());
+
+  // If feed test failed, mark camera as rejected
+  if (!feedTest.ok) {
+    return {
+      index: -1, // Will be set by caller
+      status: 'reject',
+      rejectReason: feedTest.reason,
+      enumeratedLabel: dev.label || "",
+      enumeratedId: dev.deviceId,
+      groupId: dev.groupId || "",
+      truthLabel,
+      truthId,
+      constraintsUsedToOpen: constraints,
+      settings,
+      capabilities: caps
+    };
+  }
+
+  // Camera passed validation
+  return {
     index: -1, // Will be set by caller
     enumeratedLabel: dev.label || "",
     enumeratedId: dev.deviceId,
@@ -254,9 +387,6 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
     optimalConstraints: buildAndroidOptimalConstraints(settings, caps),
     status: 'ok'
   };
-
-  stream.getTracks().forEach(t => t.stop());
-  return result;
 }
 
 /**
