@@ -7052,7 +7052,7 @@ export default function ScanIdII() {
                     <p>Cameras Detected: <span className="font-semibold text-white">{deviceInfo.cameraCount}</span></p>
                     <p>Scan Count: <span className="font-semibold text-white">{deviceInfo.scanCount}</span></p>
                     <p className="text-sm mt-4">Secure token saved to browser</p>
-                    <p className="text-sm mt-2 text-gray-500">To reset, clear your browser's site data</p>
+                    <p className="text-sm mt-2 text-gray-500">(If you want us to forget you device, you can clear your browser's site data)</p>
                   </div>
                   <Button size="lg" onClick={handleCloseSuccess} className="mt-6 bg-[#fe8e14] hover:bg-[#ff9d2e] text-white" data-testid="button-close-success">
                     OK
