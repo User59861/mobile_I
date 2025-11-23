@@ -633,77 +633,77 @@ export default function ScanIdII() {
         console.warn("[DeviceConfig] Failed to create/update device type:", await updateResponse.text());
       }
       
-      // ALSO send FULL camera capabilities (including deviceId) to individual device (if any cameras were found)
-      if (allCameraCapabilities.length > 0) {
-        console.log("[DeviceConfig] Sending full camera capabilities to individual device");
-        
-        // Extract camera IDs for storage (preserve array alignment - do NOT filter)
-        // Keep arrays parallel: same index = same camera (null values allowed)
-        const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
-        const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
-        
-        // Validation: arrays must be same length
-        if (cameraDeviceIds.length !== cameraEnumeratedIds.length || cameraDeviceIds.length !== allCameraCapabilities.length) {
-          console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
-            deviceIds: cameraDeviceIds.length,
-            enumeratedIds: cameraEnumeratedIds.length,
-            capabilities: allCameraCapabilities.length
-          });
-        }
-        
-        console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs (arrays aligned)`);
-        
-        // Build raw WebRTC response (exactly as received from browser API)
-        const rawWebRtcResponse = {
-          cameras: allCameraCapabilities.map(cap => ({
-            deviceId: cap.deviceId,
-            enumeratedId: cap.enumeratedId,
-            label: cap.label,
-            capabilities: cap.rawCapabilities, // Raw track.getCapabilities()
-            settings: cap.rawSettings, // Raw track.getSettings()
-          })),
-          rejectedCameras, // Cameras that failed feed validation (black/frozen)
-          optimalConstraints,
-          timestamp: new Date().toISOString(),
-          userAgent: navigator.userAgent,
-        };
-        
-        const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            deviceFingerprintHash,
-            deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
-            cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
-            optimalConstraints,
-            rawWebRtcResponse, // Raw unprocessed WebRTC data
-            cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
-            cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
-            cameraCount, // Total number of cameras enumerated
-            rejectedCamerasCount: rejectedCameras.length, // Number of rejected cameras
-          }),
+      // ALWAYS send camera data to individual device (even if all cameras were rejected)
+      // This ensures rawWebRtcResponse and rejected camera data is captured
+      console.log(`[DeviceConfig] Sending camera data to individual device (${allCameraCapabilities.length} validated, ${rejectedCameras.length} rejected)`);
+      
+      // Extract camera IDs for storage (preserve array alignment - do NOT filter)
+      // Keep arrays parallel: same index = same camera (null values allowed)
+      const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
+      const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
+      
+      // Validation: arrays must be same length
+      if (cameraDeviceIds.length !== cameraEnumeratedIds.length || cameraDeviceIds.length !== allCameraCapabilities.length) {
+        console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
+          deviceIds: cameraDeviceIds.length,
+          enumeratedIds: cameraEnumeratedIds.length,
+          capabilities: allCameraCapabilities.length
         });
+      }
+      
+      console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs (arrays aligned)`);
+      
+      // Build raw WebRTC response (exactly as received from browser API)
+      const rawWebRtcResponse = {
+        cameras: allCameraCapabilities.map(cap => ({
+          deviceId: cap.deviceId,
+          enumeratedId: cap.enumeratedId,
+          label: cap.label,
+          capabilities: cap.rawCapabilities, // Raw track.getCapabilities()
+          settings: cap.rawSettings, // Raw track.getSettings()
+        })),
+        rejectedCameras, // Cameras that failed feed validation (black/frozen)
+        optimalConstraints,
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+      };
+      
+      const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceFingerprintHash,
+          deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
+          cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
+          optimalConstraints,
+          rawWebRtcResponse, // Raw unprocessed WebRTC data
+          cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
+          cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
+          cameraCount, // Total number of cameras enumerated
+          rejectedCamerasCount: rejectedCameras.length, // Number of rejected cameras
+        }),
+      });
+      
+      if (individualDeviceResponse.ok) {
+        console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
         
-        if (individualDeviceResponse.ok) {
-          console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
-          
-          // Invalidate React Query cache to refresh Admin Panel data
-          queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
-          console.log("[DeviceConfig] Cache invalidated for individual devices");
-          
-          // Store client-readable cookies for Demo 15 to use
-          // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
+        // Invalidate React Query cache to refresh Admin Panel data
+        queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+        console.log("[DeviceConfig] Cache invalidated for individual devices");
+        
+        // Store client-readable cookies for Demo 15 to use
+        // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
+        if (allCameraCapabilities.length > 0) {
           try {
-            // Select the camera with "Back" in the label with the lowest number after the first word
-            // This avoids a redundant getUserMedia call
-            let caps: any = {};
-            let settings: any = {};
-            let label = 'Unknown Camera';
-            let enumeratedId = '';
-            let truthId = '';
-            
-            if (allCameraCapabilities.length > 0) {
-              console.log('[DeviceConfig] Selecting camera from', allCameraCapabilities.length, 'available cameras');
+          // Select the camera with "Back" in the label with the lowest number after the first word
+          // This avoids a redundant getUserMedia call
+          let caps: any = {};
+          let settings: any = {};
+          let label = 'Unknown Camera';
+          let enumeratedId = '';
+          let truthId = '';
+          
+          console.log('[DeviceConfig] Selecting camera from', allCameraCapabilities.length, 'available cameras');
               
               // Helper function to extract number from label
               const extractNumberFromLabel = (cameraLabel: string): number | null => {

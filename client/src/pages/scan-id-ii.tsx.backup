@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
-import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
-import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, type CameraCapabilities } from "@/lib/cameraConfig";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints } from "@/lib/deviceFingerprint";
+import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
   CameraEnhancer,
@@ -20,9 +20,15 @@ import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { uploadScanImage } from "@/lib/imageUpload";
 import type { CapturedResultReceiver } from "dynamsoft-barcode-reader-bundle";
+import { DeviceDiagnosticDialog } from "@/components/DeviceDiagnosticDialog";
 
 export default function ScanIdII() {
   const { toast } = useToast();
+  
+  // Device Diagnostic Dialog state
+  const [showDiagnostic, setShowDiagnostic] = useState(false);
+  const [pendingDemo, setPendingDemo] = useState<string | null>(null);
+  
   const [showDeviceConfig, setShowDeviceConfig] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authSuccess, setAuthSuccess] = useState(false);
@@ -185,6 +191,30 @@ export default function ScanIdII() {
   const demo16LastUnstableTimeRef = useRef<number>(0);
   const demo16CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const [showDemo17, setShowDemo17] = useState(false);
+  const [demo17Error, setDemo17Error] = useState<string>("");
+  const [isSavingDemo17, setIsSavingDemo17] = useState(false);
+  const [demo17ScanStatus, setDemo17ScanStatus] = useState<string>("Initializing camera...");
+  const [demo17DecodedText, setDemo17DecodedText] = useState<string>("");
+  const [demo17CapturedImage, setDemo17CapturedImage] = useState<string>("");
+  const [demo17ShowResults, setDemo17ShowResults] = useState(false);
+  const [demo17ShowConstraintsDialog, setDemo17ShowConstraintsDialog] = useState(false);
+  const [demo17ConstraintsData, setDemo17ConstraintsData] = useState<any>(null);
+  const demo17VideoRef = useRef<HTMLVideoElement>(null);
+  const demo17CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo17OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo17StreamRef = useRef<MediaStream | null>(null);
+  const demo17ScanningRef = useRef<boolean>(false);
+  const demo17AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 17 - Frame stability and countdown state
+  const [demo17Countdown, setDemo17Countdown] = useState<number>(10);
+  const [demo17IsStable, setDemo17IsStable] = useState<boolean>(false);
+  const [demo17ShowTimeout, setDemo17ShowTimeout] = useState<boolean>(false);
+  const demo17LastSampleRef = useRef<Float32Array | null>(null);
+  const demo17LastUnstableTimeRef = useRef<number>(0);
+  const demo17CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -196,7 +226,7 @@ export default function ScanIdII() {
   
   // Cookies dialog state
   const [showCookiesDialog, setShowCookiesDialog] = useState(false);
-  const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any } | null>(null);
+  const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any; localStorage: Record<string, any> } | null>(null);
 
   // Fetch recent scans
   const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
@@ -266,15 +296,27 @@ export default function ScanIdII() {
       setAuthError("");
       setAuthSuccess(false);
       
-      // iOS FIX: Request camera permission FIRST before enumerating devices
+      // iOS/ANDROID FIX: Request camera permission FIRST before enumerating devices
       // On iOS, enumerateDevices() returns generic IDs until getUserMedia() is called at least once
+      // On Android, enumerateDevices() only returns cameras for which permission has been granted
+      // Solution: Request permission for BOTH facing modes to ensure all cameras appear
       let stream: MediaStream | null = null;
       try {
+        // Request BACK camera permission first
         stream = await navigator.mediaDevices.getUserMedia({ 
           video: { facingMode: 'environment' } 
         });
-        // Stop the stream immediately - we just needed permission
         stream.getTracks().forEach(track => track.stop());
+        
+        // Also request FRONT camera permission to ensure front cameras appear in enumeration
+        stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: 'user' } 
+        });
+        stream.getTracks().forEach(track => track.stop());
+        
+        // CRITICAL: Wait for permission state to propagate before enumerating devices
+        // Without this delay, enumerateDevices() may return 0 cameras on some Android devices
+        await new Promise(resolve => setTimeout(resolve, 200));
       } catch (permError) {
         console.warn("Camera permission denied or unavailable:", permError);
         // Continue anyway - some devices may not have cameras
@@ -322,11 +364,13 @@ export default function ScanIdII() {
             webglRenderer: fingerprintComponents.webglRenderer,
             webglVendor: fingerprintComponents.webglVendor,
             cameraDeviceIds: fingerprintComponents.cameraDeviceIds,
+            clientHints: fingerprintComponents.clientHints, // Include client hints for real device info
           },
           deviceTypeData,
           deviceType, // Send detected device type
           cameraDeviceIds: fingerprintComponents.cameraDeviceIds || [],
           userAgent: navigator.userAgent,
+          clientHints: fingerprintComponents.clientHints, // Include at top level for easy access
           cameraCount,
           hardwareConcurrency: navigator.hardwareConcurrency,
           maxTouchPoints: navigator.maxTouchPoints,
@@ -370,6 +414,9 @@ export default function ScanIdII() {
     try {
       console.log("[DeviceConfig] Starting camera capabilities collection");
       
+      // Collect client hints for real device info (Chrome 90+)
+      const clientHintsData = await collectUserAgentClientHints();
+      
       // Detect device type
       const userAgent = navigator.userAgent;
       let deviceType = 'Unknown';
@@ -382,112 +429,183 @@ export default function ScanIdII() {
       // Detect Android
       const isAndroid = /Android/i.test(navigator.userAgent);
       
-      // Get all available cameras
-      // First, request permission (needed to get camera labels)
-      let permissionStream: MediaStream | null = null;
-      try {
-        // On Android, request back camera to avoid locking front camera
-        permissionStream = await navigator.mediaDevices.getUserMedia({ 
-          video: isAndroid ? { facingMode: "environment" } : true,
-          audio: false 
-        });
-      } catch (err) {
-        console.warn('[DeviceConfig] Could not get camera permission:', err);
-      }
-      
-      // Now enumerate devices (labels will be populated after permission)
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      let videoInputs = devices.filter(d => d.kind === 'videoinput');
-      
-      // Stop permission stream
-      if (permissionStream) {
-        permissionStream.getTracks().forEach(t => t.stop());
-      }
-      
-      // On Android, ensure Camera 0 is first in the list
-      if (isAndroid && videoInputs.length > 1) {
-        console.log('[DeviceConfig] Android detected - reordering cameras to prioritize Camera 0');
-        console.log('[DeviceConfig] Original camera order:', videoInputs.map(d => d.label));
-        
-        // Find Camera 0
-        const camera0Index = videoInputs.findIndex(d => 
-          d.label.toLowerCase().includes('camera 0') || 
-          d.label.toLowerCase().includes('camera0')
-        );
-        
-        if (camera0Index > 0) {
-          // Move Camera 0 to the front
-          const camera0 = videoInputs[camera0Index];
-          videoInputs = [camera0, ...videoInputs.filter((_, i) => i !== camera0Index)];
-          console.log('[DeviceConfig] Reordered camera list (Camera 0 moved to front):', videoInputs.map(d => d.label));
-        } else if (camera0Index === 0) {
-          console.log('[DeviceConfig] Camera 0 already first in list');
-        } else {
-          // Camera 0 not found, prioritize back/rear camera
-          const backCameraIndex = videoInputs.findIndex(d =>
-            d.label.toLowerCase().includes('back') ||
-            d.label.toLowerCase().includes('rear')
-          );
-          if (backCameraIndex > 0) {
-            const backCamera = videoInputs[backCameraIndex];
-            videoInputs = [backCamera, ...videoInputs.filter((_, i) => i !== backCameraIndex)];
-            console.log('[DeviceConfig] Camera 0 not found, prioritized back camera:', videoInputs.map(d => d.label));
-          } else {
-            console.log('[DeviceConfig] Camera 0 not found, using default order:', videoInputs.map(d => d.label));
-          }
-        }
-      }
-      
       // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
+      
+      // Track rejected cameras for debugging
+      const rejectedCameras: Array<{
+        index: number;
+        label: string;
+        reason: string;
+      }> = [];
       
       // Store the first camera's info for cookie storage (Camera 0 on Android after reordering)
       let firstCameraDeviceId: string | null = null;
       let firstCameraLabel: string | null = null;
       
-      if (videoInputs.length > 0) {
-        // Save first camera info before collecting capabilities
-        firstCameraDeviceId = videoInputs[0].deviceId;
-        firstCameraLabel = videoInputs[0].label;
-        console.log(`[DeviceConfig] First camera in list (will be saved to cookie): ${firstCameraLabel}`);
-        
-        for (const camera of videoInputs) {
-          try {
-            const capabilities = await discoverCameraCapabilities(camera.deviceId);
-            allCameraCapabilities.push(capabilities);
-            console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
-          } catch (err) {
-            console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+      // ANDROID: Use comprehensive camera probing for ground truth data
+      if (isAndroid) {
+        console.log("[DeviceConfig] Android detected - using comprehensive camera probing");
+        try {
+          const androidProbeResult = await discoverAndroidCamerasComprehensive();
+          console.log(`[DeviceConfig] Android probe complete: ${androidProbeResult.cameras.length} cameras discovered`);
+          
+          // Convert Android probe results to CameraCapabilities format
+          // Handle partial successes: collect successful cameras even if some fail
+          let successfulCameras = 0;
+          let rejectedCamerasCount = 0;
+          let failedCameras = 0;
+          
+          for (const camera of androidProbeResult.cameras) {
+            if (camera.status === 'reject') {
+              // Camera was rejected during feed validation
+              rejectedCamerasCount++;
+              rejectedCameras.push({
+                index: camera.index,
+                label: camera.truthLabel || camera.enumeratedLabel,
+                reason: camera.rejectReason || 'unknown'
+              });
+              console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} rejected: ${camera.rejectReason} (${camera.truthLabel})`);
+            } else if (camera.status === 'ok' && camera.capabilities) {
+              try {
+                const caps: CameraCapabilities = {
+                  deviceId: camera.truthId || camera.enumeratedId, // truthId (from track.getSettings().deviceId)
+                  enumeratedId: camera.enumeratedId, // enumeratedId (from enumerateDevices())
+                  label: camera.truthLabel || camera.enumeratedLabel,
+                  rawCapabilities: camera.capabilities,
+                  rawSettings: camera.settings,
+                  width: camera.capabilities.width,
+                  height: camera.capabilities.height,
+                  aspectRatio: camera.capabilities.aspectRatio,
+                  frameRate: camera.capabilities.frameRate,
+                  focusMode: (camera.capabilities as any).focusMode,
+                  focusDistance: (camera.capabilities as any).focusDistance,
+                  exposureMode: (camera.capabilities as any).exposureMode,
+                  exposureCompensation: (camera.capabilities as any).exposureCompensation,
+                  exposureTime: (camera.capabilities as any).exposureTime,
+                  iso: (camera.capabilities as any).iso,
+                  whiteBalanceMode: (camera.capabilities as any).whiteBalanceMode,
+                  colorTemperature: (camera.capabilities as any).colorTemperature,
+                  torch: (camera.capabilities as any).torch,
+                  zoom: (camera.capabilities as any).zoom,
+                  brightness: (camera.capabilities as any).brightness,
+                  contrast: (camera.capabilities as any).contrast,
+                  saturation: (camera.capabilities as any).saturation,
+                  sharpness: (camera.capabilities as any).sharpness,
+                };
+                allCameraCapabilities.push(caps);
+                successfulCameras++;
+                console.log(`[DeviceConfig] ✓ Android truth camera ${camera.index}: ${camera.truthLabel}`);
+              } catch (conversionError) {
+                console.warn(`[DeviceConfig] ✗ Failed to convert camera ${camera.index} data:`, conversionError);
+                failedCameras++;
+              }
+            } else {
+              console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} probe failed: ${camera.status || 'unknown error'}`);
+              failedCameras++;
+            }
           }
+          
+          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} accepted, ${rejectedCamerasCount} rejected, ${failedCameras} failed`);
+          
+          // Store first camera info (Camera 0 on Android) if any succeeded
+          if (allCameraCapabilities.length > 0) {
+            firstCameraDeviceId = allCameraCapabilities[0].deviceId || null;
+            firstCameraLabel = allCameraCapabilities[0].label || null;
+            console.log(`[DeviceConfig] Android Camera 0 (truth): ${firstCameraLabel}`);
+          } else if (failedCameras > 0) {
+            // All cameras failed - fall back to standard probing
+            console.warn("[DeviceConfig] All Android cameras failed probe, falling back to standard discovery");
+          }
+        } catch (androidError) {
+          console.error("[DeviceConfig] Android comprehensive probing threw exception, falling back to standard discovery:", androidError);
+          // Fallback to standard probing (continue below)
         }
-      } else {
-        console.log("[DeviceConfig] No cameras found, will create device type without camera capabilities");
+      }
+      
+      // NON-ANDROID or Android fallback: Standard camera discovery
+      if (!isAndroid || allCameraCapabilities.length === 0) {
+        console.log("[DeviceConfig] Using standard camera discovery");
+        
+        // Get all available cameras
+        // First, request permission (needed to get camera labels)
+        let permissionStream: MediaStream | null = null;
+        try {
+          permissionStream = await navigator.mediaDevices.getUserMedia({ 
+            video: true,
+            audio: false 
+          });
+        } catch (err) {
+          console.warn('[DeviceConfig] Could not get camera permission:', err);
+        }
+        
+        // Now enumerate devices (labels will be populated after permission)
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter(d => d.kind === 'videoinput');
+        
+        // Stop permission stream
+        if (permissionStream) {
+          permissionStream.getTracks().forEach(t => t.stop());
+        }
+        
+        if (videoInputs.length > 0) {
+          // Save first camera info before collecting capabilities
+          firstCameraDeviceId = videoInputs[0].deviceId;
+          firstCameraLabel = videoInputs[0].label;
+          console.log(`[DeviceConfig] First camera in list (will be saved to cookie): ${firstCameraLabel}`);
+          
+          for (const camera of videoInputs) {
+            try {
+              const capabilities = await discoverCameraCapabilities(camera.deviceId);
+              allCameraCapabilities.push(capabilities);
+              console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
+            } catch (err) {
+              console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+            }
+          }
+        } else {
+          console.log("[DeviceConfig] No cameras found, will create device type without camera capabilities");
+        }
       }
       
       // Sanitize capabilities by removing deviceId (unique identifier)
       // Label and all other capability features are retained for device type fingerprinting
       const sanitizedCapabilities = allCameraCapabilities.map(cap => sanitizeCameraCapabilities(cap));
       
-      // Generate optimal constraints if cameras are available
+      // Generate optimal constraints for ALL cameras (per-camera constraints)
       let optimalConstraints: any = null;
       let sanitizedOptimalConstraints: any = null;
       
       if (allCameraCapabilities.length > 0) {
-        optimalConstraints = generateOptimalConstraints(allCameraCapabilities[0], deviceType);
-        sanitizedOptimalConstraints = sanitizeOptimalConstraints(optimalConstraints);
-        console.log(`[DeviceConfig] Generated optimal constraints for ${deviceType}`);
+        // Build nested structure: { cameraHash: { pdf417, ocrId, ocrCard } }
+        optimalConstraints = {};
+        sanitizedOptimalConstraints = {};
+        
+        for (const camera of allCameraCapabilities) {
+          const cameraHash = camera.deviceId || 'unknown';
+          const constraints = generateOptimalConstraints(camera, deviceType);
+          const sanitized = sanitizeOptimalConstraints(constraints);
+          
+          // Store with full deviceId hash as key
+          optimalConstraints[cameraHash] = constraints;
+          sanitizedOptimalConstraints[cameraHash] = sanitized;
+          
+          console.log(`[DeviceConfig] Generated optimal constraints for camera: ${cameraHash.substring(0, 16)}...`);
+        }
+        
+        console.log(`[DeviceConfig] Generated constraints for ${allCameraCapabilities.length} camera(s)`);
         console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
       } else {
         console.log(`[DeviceConfig] No camera capabilities to sanitize (cameraCount=${cameraCount})`);
       }
       
-      // IMPORTANT: Regenerate device type fingerprint WITH camera capabilities included
-      // This ensures devices with different camera capabilities get different device type IDs
-      const deviceTypeComponentsWithCaps = await collectDeviceTypeComponents(cameraCount);
-      deviceTypeComponentsWithCaps.cameraCapabilities = sanitizedCapabilities;
-      const updatedDeviceTypeFingerprintHash = await generateDeviceTypeFingerprint(deviceTypeComponentsWithCaps);
+      // IMPORTANT: Regenerate device type fingerprint with updated camera COUNT
+      // Device type is identified by: OS version, browser version, hardware specs, and camera count
+      // Camera capabilities are NOT included to prevent duplicates when permissions change
+      const deviceTypeComponents = await collectDeviceTypeComponents(cameraCount);
+      const updatedDeviceTypeFingerprintHash = await generateDeviceTypeFingerprint(deviceTypeComponents);
       
-      console.log(`[DeviceConfig] Regenerated device type fingerprint with capabilities`);
+      console.log(`[DeviceConfig] Regenerated device type fingerprint (OS, browser, hardware, camera count)`);
       console.log(`[DeviceConfig] Old fingerprint: ${deviceTypeFingerprintHash.substring(0, 16)}...`);
       console.log(`[DeviceConfig] New fingerprint: ${updatedDeviceTypeFingerprintHash.substring(0, 16)}...`);
       
@@ -505,6 +623,7 @@ export default function ScanIdII() {
           deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Use NEW fingerprint with capabilities
           cameraCapabilities: sanitizedCapabilities, // Send sanitized capabilities (no deviceId)
           optimalConstraints: sanitizedOptimalConstraints, // Send sanitized constraints (no deviceId)
+          clientHints: clientHintsData, // Include Client Hints for real device info (Chrome 90+)
         }),
       });
       
@@ -514,51 +633,143 @@ export default function ScanIdII() {
         console.warn("[DeviceConfig] Failed to create/update device type:", await updateResponse.text());
       }
       
-      // ALSO send FULL camera capabilities (including deviceId) to individual device (if any cameras were found)
-      if (allCameraCapabilities.length > 0) {
-        console.log("[DeviceConfig] Sending full camera capabilities to individual device");
-        const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            deviceFingerprintHash,
-            deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
-            cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
-            optimalConstraints,
-          }),
+      // ALWAYS send camera data to individual device (even if all cameras were rejected)
+      // This ensures rawWebRtcResponse and rejected camera data is captured
+      console.log(`[DeviceConfig] Sending camera data to individual device (${allCameraCapabilities.length} validated, ${rejectedCameras.length} rejected)`);
+      
+      // Extract camera IDs for storage (preserve array alignment - do NOT filter)
+      // Keep arrays parallel: same index = same camera (null values allowed)
+      const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
+      const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
+      
+      // Validation: arrays must be same length
+      if (cameraDeviceIds.length !== cameraEnumeratedIds.length || cameraDeviceIds.length !== allCameraCapabilities.length) {
+        console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
+          deviceIds: cameraDeviceIds.length,
+          enumeratedIds: cameraEnumeratedIds.length,
+          capabilities: allCameraCapabilities.length
         });
+      }
+      
+      console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs (arrays aligned)`);
+      
+      // Build raw WebRTC response (exactly as received from browser API)
+      const rawWebRtcResponse = {
+        cameras: allCameraCapabilities.map(cap => ({
+          deviceId: cap.deviceId,
+          enumeratedId: cap.enumeratedId,
+          label: cap.label,
+          capabilities: cap.rawCapabilities, // Raw track.getCapabilities()
+          settings: cap.rawSettings, // Raw track.getSettings()
+        })),
+        rejectedCameras, // Cameras that failed feed validation (black/frozen)
+        optimalConstraints,
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+      };
+      
+      const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceFingerprintHash,
+          deviceTypeFingerprintHash: updatedDeviceTypeFingerprintHash, // Send UPDATED fingerprint with capabilities
+          cameraCapabilities: allCameraCapabilities, // Send FULL capabilities with deviceId
+          optimalConstraints,
+          rawWebRtcResponse, // Raw unprocessed WebRTC data
+          cameraDeviceIds, // Array of truthIds from track.getSettings().deviceId
+          cameraEnumeratedIds, // Array of enumeratedIds from enumerateDevices()
+          cameraCount, // Total number of cameras enumerated
+          rejectedCamerasCount: rejectedCameras.length, // Number of rejected cameras
+        }),
+      });
+      
+      if (individualDeviceResponse.ok) {
+        console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
         
-        if (individualDeviceResponse.ok) {
-          console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
-          
-          // Store client-readable cookies for Demo 15 to use
-          // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
+        // Invalidate React Query cache to refresh Admin Panel data
+        queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+        console.log("[DeviceConfig] Cache invalidated for individual devices");
+        
+        // Store client-readable cookies for Demo 15 to use
+        // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
+        if (allCameraCapabilities.length > 0) {
           try {
-            // Reuse capabilities from the first camera (Camera 0 on Android)
-            // This avoids a redundant getUserMedia call
-            let caps: any = {};
-            let settings: any = {};
-            let label = 'Unknown Camera';
-            
-            if (allCameraCapabilities.length > 0 && firstCameraLabel) {
-              console.log('[DeviceConfig] Reusing capabilities from first camera:', firstCameraLabel);
+          // Select the camera with "Back" in the label with the lowest number after the first word
+          // This avoids a redundant getUserMedia call
+          let caps: any = {};
+          let settings: any = {};
+          let label = 'Unknown Camera';
+          let enumeratedId = '';
+          let truthId = '';
+          
+          console.log('[DeviceConfig] Selecting camera from', allCameraCapabilities.length, 'available cameras');
               
-              // Use the raw capabilities and settings we already collected
-              const firstCameraCaps = allCameraCapabilities[0];
-              caps = firstCameraCaps.rawCapabilities || {};
-              settings = firstCameraCaps.rawSettings || {};
-              label = firstCameraCaps.label || firstCameraLabel || 'Unknown Camera';
+              // Helper function to extract number from label
+              const extractNumberFromLabel = (cameraLabel: string): number | null => {
+                // Examples: "Back Camera 0" -> 0, "Back Camera 1" -> 1, "camera2, facing back" -> 2
+                // Split on whitespace and look for first token containing a digit
+                const tokens = cameraLabel.split(/\s+/);
+                for (const token of tokens) {
+                  // Strip punctuation and look for digits
+                  const cleaned = token.replace(/[^\w]/g, '');
+                  const match = cleaned.match(/\d+/);
+                  if (match) {
+                    return parseInt(match[0], 10);
+                  }
+                }
+                return null;
+              };
               
-              console.log('[DeviceConfig] Camera label being saved to cookie:', label);
+              // Filter cameras with "Back" in the label
+              const backCameras = allCameraCapabilities.filter(cam => 
+                cam.label && cam.label.toLowerCase().includes('back')
+              );
+              
+              let selectedCamera;
+              if (backCameras.length > 0) {
+                console.log('[DeviceConfig] Found', backCameras.length, 'back-facing cameras:', 
+                  backCameras.map(c => c.label).join(', '));
+                
+                // Among back cameras, find the one with the lowest number
+                selectedCamera = backCameras.reduce((best, current) => {
+                  const bestNum = extractNumberFromLabel(best.label || '');
+                  const currentNum = extractNumberFromLabel(current.label || '');
+                  
+                  // If current has a number and (best doesn't OR current's number is lower)
+                  if (currentNum !== null && (bestNum === null || currentNum < bestNum)) {
+                    return current;
+                  }
+                  return best;
+                });
+                
+                console.log('[DeviceConfig] Selected back camera with lowest number:', selectedCamera.label);
+              } else {
+                // Fallback: no "Back" camera found, use first camera
+                selectedCamera = allCameraCapabilities[0];
+                console.log('[DeviceConfig] No "Back" camera found, using first camera:', selectedCamera.label);
+              }
+              
+              // Use the selected camera's capabilities
+              caps = selectedCamera.rawCapabilities || {};
+              settings = selectedCamera.rawSettings || {};
+              label = selectedCamera.label || 'Unknown Camera';
+              enumeratedId = selectedCamera.enumeratedId || '';
+              truthId = selectedCamera.deviceId || '';
+              
+              console.log('[DeviceConfig] Camera being saved to cookie/localStorage:', label);
+              console.log('[DeviceConfig] EnumeratedId:', enumeratedId, 'TruthId:', truthId);
             } else {
               console.warn('[DeviceConfig] No cameras available, cannot save capabilities to cookie');
             }
             
-            // Cookie 1: Camera Capabilities + Settings + Label
+            // Cookie 1: Camera Capabilities + Settings + Label + IDs
             const capsPayload = {
               caps,
               settings,
               label,
+              enumeratedId: enumeratedId || undefined,
+              truthId: truthId || undefined,
               timestamp: Date.now()
             };
             console.log('[DeviceConfig] Storing camera label in cookie:', label);
@@ -570,6 +781,10 @@ export default function ScanIdII() {
             document.cookie = `pdf417Caps=${capsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Caps' set successfully");
             
+            // Also save to localStorage (fallback when cookies are blocked)
+            localStorage.setItem('pdf417Caps', capsJson);
+            console.log("[DeviceConfig] localStorage 'pdf417Caps' set successfully");
+            
             // Cookie 2: Optimal Constraints (sanitized)
             const constraintsPayload = {
               constraints: sanitizedOptimalConstraints,
@@ -579,6 +794,10 @@ export default function ScanIdII() {
             const constraintsEncoded = encodeURIComponent(constraintsJson);
             document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
             console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
+            
+            // Also save to localStorage (fallback when cookies are blocked)
+            localStorage.setItem('pdf417Constraints', constraintsJson);
+            console.log("[DeviceConfig] localStorage 'pdf417Constraints' set successfully");
           } catch (cookieError) {
             console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
             // Continue - not critical
@@ -641,39 +860,8 @@ export default function ScanIdII() {
     // Reset auto-trigger flag
     setWasAutoTriggered(false);
     
-    // Show cookies dialog after a short delay
-    setTimeout(() => {
-      // Read and display the cookies that were just saved
-      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
-        const [name, value] = cookie.trim().split('=');
-        acc[name] = value;
-        return acc;
-      }, {} as Record<string, string>);
-
-      let pdf417Caps = null;
-      let pdf417Constraints = null;
-
-      try {
-        if (cookies['pdf417Caps']) {
-          const decoded = decodeURIComponent(cookies['pdf417Caps']);
-          pdf417Caps = JSON.parse(decoded);
-        }
-      } catch (e) {
-        pdf417Caps = { error: 'Failed to parse pdf417Caps cookie' };
-      }
-
-      try {
-        if (cookies['pdf417Constraints']) {
-          const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-          pdf417Constraints = JSON.parse(decoded);
-        }
-      } catch (e) {
-        pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
-      }
-
-      setCookiesData({ pdf417Caps, pdf417Constraints });
-      setShowCookiesDialog(true);
-    }, 300);
+    // Cookies dialog hidden per user request
+    // (Device configuration completes silently)
   };
 
   // Removed duplicate useEffect - authentication check already handled above (line ~194)
@@ -846,11 +1034,92 @@ export default function ScanIdII() {
     };
   }, [showHelloWorldDemo, toast]);
 
+  // Helper function to show diagnostic dialog before starting any demo
+  const showDiagnosticBeforeDemo = (demoName: string) => {
+    setPendingDemo(demoName);
+    setShowDiagnostic(true);
+  };
+  
+  // Handle diagnostic dialog continue - start the actual demo
+  const handleDiagnosticContinue = () => {
+    setShowDiagnostic(false);
+    
+    // Start the actual demo based on pendingDemo
+    switch (pendingDemo) {
+      case 'demo1':
+        setShowHelloWorldDemo(true);
+        setDemoError("");
+        setDemoCountdown(3);
+        setShowFlash(false);
+        break;
+      case 'demo2':
+        setShowDemo2(true);
+        setDemo2Error("");
+        break;
+      case 'demo3':
+        setShowDemo3(true);
+        setDemo3Error("");
+        break;
+      case 'demo4':
+        setShowDemo4(true);
+        setDemo4Error("");
+        break;
+      case 'demo5':
+        setShowDemo5(true);
+        setDemo5Error("");
+        break;
+      case 'demo6':
+        setShowDemo6(true);
+        setDemo6Error("");
+        break;
+      case 'demo10':
+        setShowDemo10(true);
+        setDemo10Error("");
+        break;
+      case 'demo11':
+        setShowDemo11(true);
+        setDemo11Error("");
+        break;
+      case 'demo12':
+        setShowDemo12(true);
+        setDemo12Error("");
+        break;
+      case 'demo13':
+        setShowDemo13(true);
+        setDemo13Error("");
+        break;
+      case 'demo14':
+        setShowDemo14(true);
+        setDemo14Error("");
+        break;
+      case 'demo15':
+        setShowDemo15(true);
+        setDemo15Error("");
+        break;
+      case 'demo16':
+        setShowDemo16(true);
+        setDemo16Error("");
+        break;
+      case 'demo17':
+        setShowDemo17(true);
+        setDemo17Error("");
+        break;
+    }
+    
+    setPendingDemo(null);
+  };
+
   const toggleHelloWorldDemo = () => {
-    setShowHelloWorldDemo(!showHelloWorldDemo);
-    setDemoError("");
-    setDemoCountdown(3);
-    setShowFlash(false);
+    if (showHelloWorldDemo) {
+      // If already showing, just close it
+      setShowHelloWorldDemo(false);
+      setDemoError("");
+      setDemoCountdown(3);
+      setShowFlash(false);
+    } else {
+      // If opening, show diagnostic first
+      showDiagnosticBeforeDemo('demo1');
+    }
   };
 
   // Handle Hello World Demo 2 initialization and cleanup - Dynamsoft II
@@ -980,7 +1249,14 @@ export default function ScanIdII() {
     };
   }, [showDemo2, toast]);
 
-  const toggleDemo2 = () => { setShowDemo2(!showDemo2); setDemo2Error(""); };
+  const toggleDemo2 = () => {
+    if (showDemo2) {
+      setShowDemo2(false);
+      setDemo2Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo2');
+    }
+  };
 
   // Handle Hello World Demo 3 initialization and cleanup
   useEffect(() => {
@@ -1051,7 +1327,14 @@ export default function ScanIdII() {
     };
   }, [showDemo3, toast]);
 
-  const toggleDemo3 = () => { setShowDemo3(!showDemo3); setDemo3Error(""); };
+  const toggleDemo3 = () => {
+    if (showDemo3) {
+      setShowDemo3(false);
+      setDemo3Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo3');
+    }
+  };
 
   // Handle Hello World Demo 4 initialization and cleanup
   useEffect(() => {
@@ -1109,7 +1392,14 @@ export default function ScanIdII() {
     };
   }, [showDemo4, toast]);
 
-  const toggleDemo4 = () => { setShowDemo4(!showDemo4); setDemo4Error(""); };
+  const toggleDemo4 = () => {
+    if (showDemo4) {
+      setShowDemo4(false);
+      setDemo4Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo4');
+    }
+  };
 
   // Handle Hello World Demo 5 initialization and cleanup
   useEffect(() => {
@@ -1167,7 +1457,14 @@ export default function ScanIdII() {
     };
   }, [showDemo5, toast]);
 
-  const toggleDemo5 = () => { setShowDemo5(!showDemo5); setDemo5Error(""); };
+  const toggleDemo5 = () => {
+    if (showDemo5) {
+      setShowDemo5(false);
+      setDemo5Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo5');
+    }
+  };
 
   // Handle Hello World Demo 6 initialization and cleanup
   useEffect(() => {
@@ -1225,7 +1522,14 @@ export default function ScanIdII() {
     };
   }, [showDemo6, toast]);
 
-  const toggleDemo6 = () => { setShowDemo6(!showDemo6); setDemo6Error(""); };
+  const toggleDemo6 = () => {
+    if (showDemo6) {
+      setShowDemo6(false);
+      setDemo6Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo6');
+    }
+  };
 
   // Handle Hello World Demo 10 cleanup
   useEffect(() => {
@@ -2402,16 +2706,36 @@ export default function ScanIdII() {
         return acc;
       }, {} as Record<string, string>);
       
-      let pdf417Constraints = null;
-      if (cookies['pdf417Constraints']) {
-        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-        pdf417Constraints = JSON.parse(decoded);
+      let configData: any = {
+        deviceInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          screenSize: `${window.screen.width} × ${window.screen.height}`,
+          pixelRatio: window.devicePixelRatio
+        }
+      };
+      
+      // Read camera capabilities
+      if (cookies['pdf417Caps']) {
+        const decoded = decodeURIComponent(cookies['pdf417Caps']);
+        const capsData = JSON.parse(decoded);
+        configData.cameraCapabilities = capsData.caps;
+        configData.cameraSettings = capsData.settings;
+        configData.cameraLabel = capsData.label;
       }
       
-      setDemo16ConstraintsData(pdf417Constraints);
+      // Read optimal constraints
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        const constraintsData = JSON.parse(decoded);
+        configData.constraints = constraintsData.constraints;
+        configData.timestamp = constraintsData.timestamp;
+      }
+      
+      setDemo16ConstraintsData(configData);
       setDemo16ShowConstraintsDialog(true);
     } catch (e) {
-      console.error('[Demo16] Failed to parse constraints cookie:', e);
+      console.error('[Demo16] Failed to parse configuration cookies:', e);
     }
   }, [showDemo16]);
   
@@ -2515,11 +2839,11 @@ export default function ScanIdII() {
             console.log('[Demo16] Using stored camera settings:', settings);
             console.log('[Demo16] Camera label from cookie:', label);
             
-            // CRITICAL: Lock to the specific camera deviceId (matches HTML reference)
-            // This is typically "Camera 0" - the first back camera configured during Device Configuration
+            // Prefer the specific camera deviceId from stored settings
+            // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
             if (settings && settings.deviceId) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: settings.deviceId };
-              console.log('[Demo16] Locked to camera:', label, '(deviceId:', settings.deviceId, ')');
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo16] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
             }
             
             // Build constraints from stored capabilities
@@ -2933,10 +3257,569 @@ export default function ScanIdII() {
     };
   }, [showDemo16, demo16ShowResults, demo16IsStable]);
 
-  // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
-  const toggleDemo10 = async () => {
+  // Show constraints dialog when Demo 17 is opened
+  useEffect(() => {
+    if (!showDemo17) return;
+    
+    try {
+      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+        const [name, value] = cookie.trim().split('=');
+        acc[name] = value;
+        return acc;
+      }, {} as Record<string, string>);
+      
+      let configData: any = {
+        deviceInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          screenSize: `${window.screen.width} × ${window.screen.height}`,
+          pixelRatio: window.devicePixelRatio
+        }
+      };
+      
+      // Read camera capabilities
+      if (cookies['pdf417Caps']) {
+        const decoded = decodeURIComponent(cookies['pdf417Caps']);
+        const capsData = JSON.parse(decoded);
+        configData.cameraCapabilities = capsData.caps;
+        configData.cameraSettings = capsData.settings;
+        configData.cameraLabel = capsData.label;
+      }
+      
+      // Read optimal constraints
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        const constraintsData = JSON.parse(decoded);
+        configData.constraints = constraintsData.constraints;
+        configData.timestamp = constraintsData.timestamp;
+      }
+      
+      setDemo17ConstraintsData(configData);
+      setDemo17ShowConstraintsDialog(true);
+    } catch (e) {
+      console.error('[Demo17] Failed to parse configuration cookies:', e);
+    }
+  }, [showDemo17]);
+  
+  // Handle Card Scan - Android (ocr) - ZXing PDF417 with Frame Stability & Countdown
+  useEffect(() => {
+    // Only start camera after constraints dialog is dismissed
+    if (!showDemo17 || demo17ShowConstraintsDialog) return;
     
     let stopped = false;
+    demo17ScanningRef.current = true;
+    
+    // Reset states
+    setDemo17Countdown(10);
+    setDemo17IsStable(false);
+    setDemo17ShowTimeout(false);
+    demo17LastSampleRef.current = null;
+    demo17LastUnstableTimeRef.current = performance.now();
+
+    // Detect Android
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    // Android-specific camera enhancement function (only apply supported features)
+    const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('[Demo17] Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities() as any;
+      console.log('[Demo17] Android camera capabilities:', caps);
+
+      // Build advanced constraints only for features actually supported
+      // NOTE: We don't add focusMode here because it was already set in getUserMedia
+      // constraints from the cookie data. Adding it again could override/conflict.
+      const advanced: any[] = [];
+      
+      // Torch disabled by default (user can enable manually if needed)
+      // if (caps.torch === true) {
+      //   advanced.push({ torch: true });
+      //   console.log('[Demo17] Torch enabled');
+      // }
+      
+      // Only add zoom if supported and reasonable
+      if (caps.zoom && caps.zoom.max >= 1.5) {
+        advanced.push({ zoom: 1.5 });
+        console.log('[Demo17] Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      }
+      
+      if (advanced.length > 0) {
+        try {
+          await track.applyConstraints({ advanced } as any);
+          console.log('[Demo17] Applied Android enhancements:', advanced);
+          console.log('[Demo17] Final settings after enhancement:', track.getSettings());
+          setDemo17ScanStatus("Camera enhanced (torch + zoom)...");
+        } catch (e) {
+          console.warn('[Demo17] Failed to apply batch constraints:', e);
+          // Try individual constraints if batch fails
+          for (const constraint of advanced) {
+            try {
+              await track.applyConstraints({ advanced: [constraint] } as any);
+              console.log('[Demo17] Applied individual constraint:', constraint);
+            } catch (individualError) {
+              console.warn('[Demo17] Failed to apply constraint:', constraint, individualError);
+            }
+          }
+        }
+      } else {
+        console.log('[Demo17] No additional Android enhancements available');
+      }
+    };
+
+    const startScanning = async () => {
+      try {
+        setDemo17ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
+        
+        // Android-tuned constraints for PDF417 scanning
+        let pdf417VideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { ideal: 1920, max: 1920 },
+            height: { ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+        
+        // Try to read cookies and enhance constraints
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          // Read capabilities cookie
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, settings, label } = JSON.parse(decoded);
+            console.log('[Demo17] Using stored camera capabilities:', caps);
+            console.log('[Demo17] Using stored camera settings:', settings);
+            console.log('[Demo17] Camera label from cookie:', label);
+            
+            // Prefer the specific camera deviceId from stored settings
+            // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
+            if (settings && settings.deviceId) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo17] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
+            }
+            
+            // Build constraints from stored capabilities
+            if (caps.width && caps.width.max) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
+            }
+            if (caps.height && caps.height.max) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
+            }
+            if (caps.frameRate && caps.frameRate.max) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+            }
+            
+            // Only apply focusMode if capabilities confirm support (matches HTML reference)
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ focusMode: 'continuous' } as any);
+              console.log('[Demo17] Added focusMode: continuous from capabilities');
+            } else {
+              console.log('[Demo17] Continuous autofocus not supported by this camera');
+            }
+            
+            setDemo17ScanStatus("Using stored camera configuration...");
+          }
+          
+          // Read optimal constraints cookie (alternative approach)
+          if (cookies['pdf417Constraints']) {
+            const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+            const { constraints } = JSON.parse(decoded);
+            if (constraints && constraints.pdf417) {
+              console.log('[Demo17] Using stored PDF417 optimal constraints:', constraints.pdf417);
+              // Merge with existing constraints (only if video is MediaTrackConstraints)
+              if (typeof pdf417VideoConstraints.video === 'object') {
+                pdf417VideoConstraints.video = {
+                  ...pdf417VideoConstraints.video,
+                  ...constraints.pdf417
+                };
+              }
+              setDemo17ScanStatus("Using optimal PDF417 constraints...");
+            }
+          }
+        } catch (cookieError) {
+          console.warn('[Demo17] Could not read camera cookies, using defaults:', cookieError);
+          // Fall back to default constraints (already set above)
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+        } catch (err) {
+          console.warn('[Demo17] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo17StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        console.log('[Demo17] Camera settings:', settings);
+
+        // Apply Android-specific camera enhancements if on Android
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
+        if (!demo17VideoRef.current || !demo17CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo17VideoRef.current;
+        const canvas = demo17CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo17ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
+
+        // Import ZXing PDF417 reader
+        const { BrowserPDF417Reader } = await import('@zxing/browser');
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+        
+        // Frame stability detection constants
+        const STABLE_THRESHOLD = 5;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+        
+        // Frame stability checker
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
+          
+          if (!demo17LastSampleRef.current || demo17LastSampleRef.current.length !== count) {
+            demo17LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo17LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
+            return false;
+          }
+          
+          let diff = 0;
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray =
+              0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo17LastSampleRef.current[idx]);
+            demo17LastSampleRef.current[idx] = gray;
+          }
+          
+          return (diff / count) < STABLE_THRESHOLD;
+        };
+        
+        // Start countdown timer
+        let countdownValue = 10;
+        setDemo17Countdown(10);
+        demo17CountdownIntervalRef.current = setInterval(() => {
+          if (!demo17ScanningRef.current) {
+            if (demo17CountdownIntervalRef.current) {
+              clearInterval(demo17CountdownIntervalRef.current);
+              demo17CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo17Countdown(countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo17CountdownIntervalRef.current) {
+              clearInterval(demo17CountdownIntervalRef.current);
+              demo17CountdownIntervalRef.current = null;
+            }
+            
+            // Force stop scanning immediately
+            stopped = true;
+            demo17ScanningRef.current = false;
+            
+            // Stop camera stream
+            if (demo17StreamRef.current) {
+              demo17StreamRef.current.getTracks().forEach(t => t.stop());
+              demo17StreamRef.current = null;
+            }
+            
+            // Show timeout message
+            setDemo17ShowTimeout(true);
+            
+            // Close scanner after 2 seconds
+            setTimeout(() => {
+              setShowDemo17(false);
+            }, 2000);
+          }
+        }, 1000);
+
+        // Continuous scanning loop with stability detection
+        const scanLoop = async () => {
+          if (stopped || !demo17ScanningRef.current) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              // Define scan region (30% tall box, same as HTML version)
+              const SCAN_REGION = {
+                xMarginFrac: 0.05,
+                yTopFrac: 0.35,
+                yBottomFrac: 0.6024
+              };
+              
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+              
+              canvas.width = rw;
+              canvas.height = rh;
+              
+              // Draw only the scan region
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              // Check frame stability on EVERY frame (no gating)
+              const now = performance.now();
+              
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+                
+                if (!stable) {
+                  // Frame is unstable - reset timestamp and mark unstable immediately
+                  demo17LastUnstableTimeRef.current = now;
+                  setDemo17IsStable(false);
+                } else if (now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  // Frame is stable AND has been stable for full settle+hold period (1000ms total)
+                  setDemo17IsStable(true);
+                }
+              } catch {
+                // ignore getImageData exceptions
+              }
+
+              // Check if scanning was stopped before attempting decode
+              if (!stopped && demo17ScanningRef.current) {
+                try {
+                  // Convert canvas to data URL for ZXing decoding
+                  const dataUrl = canvas.toDataURL('image/png');
+                  const result = await reader.decodeFromImageUrl(dataUrl);
+
+                  if (result && result.getText) {
+                    const barcodeText = result.getText();
+                    console.log('[Demo17] PDF417 decoded:', barcodeText);
+                    
+                    stopped = true;
+                    demo17ScanningRef.current = false;
+                    setDemo17ScanStatus("Barcode found!");
+                    
+                    // Clear countdown timer
+                    if (demo17CountdownIntervalRef.current) {
+                      clearInterval(demo17CountdownIntervalRef.current);
+                      demo17CountdownIntervalRef.current = null;
+                    }
+                    
+                    // Stop camera stream
+                    if (demo17StreamRef.current) {
+                      demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                    }
+
+                    // Capture full frame for results
+                    canvas.width = w;
+                    canvas.height = h;
+                    ctx.drawImage(video, 0, 0, w, h);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg');
+                    setDemo17CapturedImage(imageDataUrl);
+                    setDemo17DecodedText(barcodeText);
+                    setDemo17ShowResults(true);
+                    
+                    return;
+                  }
+                } catch (e) {
+                  // ZXing throws when no barcode found - continue scanning only if still active
+                  if (!stopped && !demo17ScanningRef.current) return;
+                }
+              }
+            }
+          }
+
+          // Continue scanning
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error: any) {
+        console.error('[Demo17] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo17Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo17ScanningRef.current = false;
+      
+      if (demo17StreamRef.current) {
+        demo17StreamRef.current.getTracks().forEach(track => track.stop());
+        demo17StreamRef.current = null;
+      }
+      
+      // Clear countdown timer
+      if (demo17CountdownIntervalRef.current) {
+        clearInterval(demo17CountdownIntervalRef.current);
+        demo17CountdownIntervalRef.current = null;
+      }
+      
+      setDemo17ScanStatus("Initializing camera...");
+      
+      // Clean up animation frame
+      if (demo17AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo17AnimationFrameRef.current);
+        demo17AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo17, demo17ShowConstraintsDialog, toast]);
+
+  // Demo 17 - Draw Overlay with Stability Detection
+  useEffect(() => {
+    if (!showDemo17 || demo17ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo17OverlayCanvasRef.current;
+      const video = demo17VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      // Set canvas size to match video display size
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Define scan region (smaller 30% tall box, matching HTML version)
+      const SCAN_REGION = {
+        xMarginFrac: 0.05,
+        yTopFrac: 0.35,
+        yBottomFrac: 0.6024
+      };
+      
+      const region = {
+        x: canvas.width * SCAN_REGION.xMarginFrac,
+        y: canvas.height * SCAN_REGION.yTopFrac,
+        width: canvas.width * (1 - 2 * SCAN_REGION.xMarginFrac),
+        height: canvas.height * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac)
+      };
+      
+      // Draw semi-transparent overlay outside scan region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y); // Top
+      ctx.fillRect(0, region.y, region.x, region.height); // Left
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Color changes based on stability: green when stable, orange otherwise
+      const boxColor = demo17IsStable ? '#00c800' : '#ff6600';
+      
+      // Draw scan region border
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      // Draw corner indicators
+      const cornerLength = 25;
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      
+      // Top-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + cornerLength, region.y);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Top-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Bottom-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      // Bottom-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Add dynamic text hint
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = boxColor;
+      ctx.textAlign = 'center';
+      const hintText = demo17IsStable 
+        ? 'Ready – hold steady for decoding' 
+        : 'Position PDF417 barcode here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
+      
+      // Continue animation loop
+      if (showDemo17 && !demo17ShowResults) {
+        demo17AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    // Start drawing after a small delay to ensure video is ready
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo17AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo17AnimationFrameRef.current);
+        demo17AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo17, demo17ShowResults, demo17IsStable]);
+
+  // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
     setShowDemo10(newShowDemo10);
@@ -3257,17 +4140,32 @@ export default function ScanIdII() {
     }
   };
 
-  const toggleDemo11 = () => { setShowDemo11(!showDemo11); setDemo11Error(""); };
-
-  const toggleDemo12 = () => { 
-    setShowDemo12(!showDemo12); 
-    setDemo12Error(""); 
-    setDemo12Countdown(3);
+  const toggleDemo11 = () => {
+    if (showDemo11) {
+      setShowDemo11(false);
+      setDemo11Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo11');
+    }
   };
 
-  const toggleDemo13 = () => { 
-    setShowDemo13(!showDemo13); 
-    setDemo13Error(""); 
+  const toggleDemo12 = () => {
+    if (showDemo12) {
+      setShowDemo12(false);
+      setDemo12Error("");
+      setDemo12Countdown(3);
+    } else {
+      showDiagnosticBeforeDemo('demo12');
+    }
+  };
+
+  const toggleDemo13 = () => {
+    if (showDemo13) {
+      setShowDemo13(false);
+      setDemo13Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo13');
+    }
   };
 
   // Save Demo 13 results
@@ -3319,9 +4217,13 @@ export default function ScanIdII() {
     setShowDemo13(false);
   };
 
-  const toggleDemo14 = () => { 
-    setShowDemo14(!showDemo14); 
-    setDemo14Error(""); 
+  const toggleDemo14 = () => {
+    if (showDemo14) {
+      setShowDemo14(false);
+      setDemo14Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo14');
+    }
   };
 
   // Save Demo 14 results
@@ -3373,9 +4275,13 @@ export default function ScanIdII() {
     setShowDemo14(false);
   };
 
-  const toggleDemo15 = () => { 
-    setShowDemo15(!showDemo15); 
-    setDemo15Error(""); 
+  const toggleDemo15 = () => {
+    if (showDemo15) {
+      setShowDemo15(false);
+      setDemo15Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo15');
+    }
   };
 
   // Save Demo 15 results
@@ -3427,9 +4333,13 @@ export default function ScanIdII() {
     setShowDemo15(false);
   };
 
-  const toggleDemo16 = () => { 
-    setShowDemo16(!showDemo16); 
-    setDemo16Error(""); 
+  const toggleDemo16 = () => {
+    if (showDemo16) {
+      setShowDemo16(false);
+      setDemo16Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo16');
+    }
   };
 
   // Save Demo 16 results
@@ -3479,6 +4389,64 @@ export default function ScanIdII() {
     setDemo16DecodedText("");
     setDemo16CapturedImage("");
     setShowDemo16(false);
+  };
+
+  const toggleDemo17 = () => {
+    if (showDemo17) {
+      setShowDemo17(false);
+      setDemo17Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo17');
+    }
+  };
+
+  // Save Demo 17 results
+  const handleDemo17Save = async () => {
+    try {
+      setIsSavingDemo17(true);
+      const imagePath = await uploadScanImage(demo17CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo17-${Date.now()}`,
+          useCase: 'hello-world-demo-17-zxing',
+          imageUrl: imagePath,
+          rawText: demo17DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "PDF417 Barcode Scanned!", 
+          description: `Saved ${demo17DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo17ShowResults(false);
+        setShowDemo17(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo17] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo17(false);
+    }
+  };
+
+  // Discard Demo 17 results and restart scanning
+  const handleDemo17Discard = () => {
+    setDemo17ShowResults(false);
+    setDemo17DecodedText("");
+    setDemo17CapturedImage("");
+    setShowDemo17(false);
   };
 
 
@@ -3536,6 +4504,12 @@ export default function ScanIdII() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      {/* Device Diagnostic Dialog - Shows before each scan */}
+      <DeviceDiagnosticDialog 
+        open={showDiagnostic}
+        onContinue={handleDiagnosticContinue}
+      />
+      
       <header className="border-b border-border bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
@@ -4864,7 +5838,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (pdf417) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 ? (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -4884,7 +5858,30 @@ export default function ScanIdII() {
               </CardDescription>
             </CardHeader>
           </Card>
-        ) : null}
+        )}
+
+        {/* Card Scan - Android (ocr) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 16) */}
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Card Scan - Android (ocr)</CardTitle>
+                <Button 
+                  onClick={toggleDemo17} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo17"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                PDF417 scanner with frame stability detection and 10-second countdown
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        )}
 
         {showDemo16 && (
           <div className="fixed inset-0 z-50 bg-black">
@@ -5053,29 +6050,6 @@ export default function ScanIdII() {
           </div>
         )}
 
-        {/* Card Scan - Android (ocr) Section - OCR with Vision API */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 ? (
-          <Card className="mb-4">
-            <CardHeader className="py-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Card Scan - Android (ocr)</CardTitle>
-                <Button 
-                  onClick={toggleDemo17} 
-                  variant="default"
-                  size="sm"
-                  data-testid="button-toggle-demo17"
-                >
-                  <Camera className="h-4 w-4 mr-1" />
-                  Start Demo
-                </Button>
-              </div>
-              <CardDescription className="text-sm">
-                OCR scanner with frame stability detection and 10-second countdown
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        ) : null}
-
         {showDemo17 && (
           <div className="fixed inset-0 z-50 bg-black">
             {/* Video Element for Camera Feed */}
@@ -5135,7 +6109,7 @@ export default function ScanIdII() {
             {/* Bottom Hint */}
             {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
               <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
-                Hold the card steady inside the frame.
+                Hold the ID steady inside the frame.
               </div>
             )}
             
@@ -5144,7 +6118,7 @@ export default function ScanIdII() {
               <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
                 data-testid="demo17-timeout-message"
               >
-                No Text Detected. Ending Scan…
+                No Barcode Detected. Ending Scan…
               </div>
             )}
             
@@ -5179,20 +6153,32 @@ export default function ScanIdII() {
                   <div className="p-6">
                     <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
                       <CheckCircle className="h-6 w-6 text-green-500" />
-                      First In-Focus Frame Captured!
+                      PDF417 Decoded Successfully!
                     </h2>
                     
                     {/* Captured Image Preview */}
                     {demo17CapturedImage && (
-                      <div className="mb-6">
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
                         <img 
                           src={demo17CapturedImage} 
-                          alt="Captured in-focus frame" 
+                          alt="Captured barcode" 
                           className="w-full rounded-lg border"
-                          data-testid="img-demo17-captured"
                         />
                       </div>
                     )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo17DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo17DecodedText}
+                        </pre>
+                      </div>
+                    </div>
                     
                     {/* Action Buttons */}
                     <div className="flex gap-3">
@@ -5230,6 +6216,9 @@ export default function ScanIdII() {
             )}
           </div>
         )}
+
+
+
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
 
@@ -5286,25 +6275,58 @@ export default function ScanIdII() {
               let pdf417Caps = null;
               let pdf417Constraints = null;
 
+              // Try to read from cookies first, fallback to localStorage
               try {
                 if (cookies['pdf417Caps']) {
                   const decoded = decodeURIComponent(cookies['pdf417Caps']);
                   pdf417Caps = JSON.parse(decoded);
+                } else {
+                  // Fallback to localStorage
+                  const localValue = localStorage.getItem('pdf417Caps');
+                  if (localValue) {
+                    pdf417Caps = JSON.parse(localValue);
+                  }
                 }
               } catch (e) {
-                pdf417Caps = { error: 'Failed to parse pdf417Caps cookie' };
+                pdf417Caps = { error: 'Failed to parse pdf417Caps' };
               }
 
               try {
                 if (cookies['pdf417Constraints']) {
                   const decoded = decodeURIComponent(cookies['pdf417Constraints']);
                   pdf417Constraints = JSON.parse(decoded);
+                } else {
+                  // Fallback to localStorage
+                  const localValue = localStorage.getItem('pdf417Constraints');
+                  if (localValue) {
+                    pdf417Constraints = JSON.parse(localValue);
+                  }
                 }
               } catch (e) {
-                pdf417Constraints = { error: 'Failed to parse pdf417Constraints cookie' };
+                pdf417Constraints = { error: 'Failed to parse pdf417Constraints' };
               }
 
-              setCookiesData({ pdf417Caps, pdf417Constraints });
+              // Read all localStorage data
+              const localStorageData: Record<string, any> = {};
+              try {
+                for (let i = 0; i < localStorage.length; i++) {
+                  const key = localStorage.key(i);
+                  if (key) {
+                    const value = localStorage.getItem(key);
+                    try {
+                      // Try to parse as JSON, otherwise store as string
+                      localStorageData[key] = value ? JSON.parse(value) : value;
+                    } catch {
+                      // If not valid JSON, store as string
+                      localStorageData[key] = value;
+                    }
+                  }
+                }
+              } catch (e) {
+                localStorageData['error'] = 'Failed to read localStorage';
+              }
+
+              setCookiesData({ pdf417Caps, pdf417Constraints, localStorage: localStorageData });
               setShowCookiesDialog(true);
             }}
           >
@@ -5531,10 +6553,10 @@ export default function ScanIdII() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSearch className="h-5 w-5" />
-              Camera Configuration Cookies
+              Browser Storage Data
             </DialogTitle>
             <DialogDescription>
-              Camera capabilities and optimal constraints stored in browser cookies
+              Camera configuration cookies and local storage data
             </DialogDescription>
           </DialogHeader>
           
@@ -5576,6 +6598,25 @@ export default function ScanIdII() {
                 </div>
               )}
             </div>
+
+            {/* LocalStorage Data */}
+            <div className="space-y-2 pt-4 border-t">
+              <h3 className="text-sm font-semibold">Local Storage Data</h3>
+              {cookiesData?.localStorage && Object.keys(cookiesData.localStorage).length > 0 ? (
+                <div className="rounded-lg bg-muted p-4">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-localstorage">
+                    {JSON.stringify(cookiesData.localStorage, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-muted/50 border p-4">
+                  <p className="text-sm text-muted-foreground">No localStorage data found</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    localStorage is empty or not accessible
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           <DialogFooter>
@@ -5590,40 +6631,150 @@ export default function ScanIdII() {
         </DialogContent>
       </Dialog>
 
-      {/* Demo 16 Constraints Dialog */}
+      {/* Demo 16 Camera Configuration Dialog */}
       <Dialog open={demo16ShowConstraintsDialog} onOpenChange={setDemo16ShowConstraintsDialog}>
-        <DialogContent className="max-w-3xl" data-testid="dialog-demo16-constraints">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-demo16-constraints">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Optimal PDF417 Constraints
+              Camera Configuration
             </DialogTitle>
             <DialogDescription>
-              Camera constraints that will be applied for Card Scan - Android (pdf417)
+              Configuration being used for Card Scan - Android (pdf417)
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
+            {/* Device Information */}
+            {demo16ConstraintsData?.deviceInfo && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📱</span> Device Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Platform</div>
+                    <div className="text-sm font-mono mt-1">{demo16ConstraintsData.deviceInfo.platform}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Screen Size</div>
+                    <div className="text-sm font-mono mt-1">{demo16ConstraintsData.deviceInfo.screenSize}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Pixel Ratio</div>
+                    <div className="text-sm font-mono mt-1">{demo16ConstraintsData.deviceInfo.pixelRatio}</div>
+                  </div>
+                  <div className="md:col-span-1">
+                    <div className="text-xs text-muted-foreground">User Agent</div>
+                    <div className="text-xs font-mono mt-1 break-all">{demo16ConstraintsData.deviceInfo.userAgent}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Camera Information */}
+            {demo16ConstraintsData?.cameraLabel && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📹</span> Camera Information
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Camera Label</div>
+                    <div className="text-sm font-mono mt-1">{demo16ConstraintsData.cameraLabel}</div>
+                  </div>
+                  
+                  {demo16ConstraintsData.cameraSettings && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Current Settings</div>
+                      <div className="rounded bg-muted p-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                          {demo16ConstraintsData.cameraSettings.width && (
+                            <div>
+                              <span className="text-muted-foreground">Width:</span>{' '}
+                              <span className="font-mono">{demo16ConstraintsData.cameraSettings.width}</span>
+                            </div>
+                          )}
+                          {demo16ConstraintsData.cameraSettings.height && (
+                            <div>
+                              <span className="text-muted-foreground">Height:</span>{' '}
+                              <span className="font-mono">{demo16ConstraintsData.cameraSettings.height}</span>
+                            </div>
+                          )}
+                          {demo16ConstraintsData.cameraSettings.frameRate && (
+                            <div>
+                              <span className="text-muted-foreground">FPS:</span>{' '}
+                              <span className="font-mono">{demo16ConstraintsData.cameraSettings.frameRate}</span>
+                            </div>
+                          )}
+                          {demo16ConstraintsData.cameraSettings.facingMode && (
+                            <div>
+                              <span className="text-muted-foreground">Facing:</span>{' '}
+                              <span className="font-mono">{demo16ConstraintsData.cameraSettings.facingMode}</span>
+                            </div>
+                          )}
+                          {demo16ConstraintsData.cameraSettings.focusMode && (
+                            <div>
+                              <span className="text-muted-foreground">Focus:</span>{' '}
+                              <span className="font-mono">{demo16ConstraintsData.cameraSettings.focusMode}</span>
+                            </div>
+                          )}
+                        </div>
+                        <details className="mt-3">
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Settings JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto">
+                            {JSON.stringify(demo16ConstraintsData.cameraSettings, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {demo16ConstraintsData.cameraCapabilities && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Camera Capabilities</div>
+                      <div className="rounded bg-muted p-3">
+                        <details>
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Capabilities JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto" data-testid="text-demo16-capabilities">
+                            {JSON.stringify(demo16ConstraintsData.cameraCapabilities, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optimal Constraints */}
             {demo16ConstraintsData?.constraints ? (
-              <div className="rounded-lg bg-muted p-4">
-                <div className="text-xs text-muted-foreground mb-2">PDF417 Optimal Constraints:</div>
-                <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-demo16-constraints">
-                  {JSON.stringify(demo16ConstraintsData.constraints, null, 2)}
-                </pre>
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">⚙️</span> Optimal PDF417 Constraints
+                </h3>
+                <div className="rounded bg-muted p-3">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-demo16-constraints">
+                    {JSON.stringify(demo16ConstraintsData.constraints, null, 2)}
+                  </pre>
+                </div>
+                {demo16ConstraintsData?.timestamp && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Generated: {new Date(demo16ConstraintsData.timestamp).toLocaleString()}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
-                <p className="text-sm text-destructive">No optimal constraints found</p>
+                <p className="text-sm text-destructive font-semibold">⚠️ No saved camera configuration found</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  Run Device Configuration to generate optimal constraints
+                  Run <strong>Device Configuration</strong> first to generate optimal camera constraints for this device.
                 </p>
               </div>
-            )}
-            
-            {demo16ConstraintsData?.timestamp && (
-              <p className="text-xs text-muted-foreground">
-                Generated: {new Date(demo16ConstraintsData.timestamp).toLocaleString()}
-              </p>
             )}
           </div>
 
@@ -5638,40 +6789,150 @@ export default function ScanIdII() {
         </DialogContent>
       </Dialog>
 
-      {/* Demo 17 Constraints Dialog */}
+      {/* Demo 17 Camera Configuration Dialog */}
       <Dialog open={demo17ShowConstraintsDialog} onOpenChange={setDemo17ShowConstraintsDialog}>
-        <DialogContent className="max-w-3xl" data-testid="dialog-demo17-constraints">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-demo17-constraints">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Optimal OCR Constraints
+              Camera Configuration
             </DialogTitle>
             <DialogDescription>
-              Camera constraints that will be applied for Card Scan - Android (ocr)
+              Configuration being used for Card Scan - Android (ocr)
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
+            {/* Device Information */}
+            {demo17ConstraintsData?.deviceInfo && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📱</span> Device Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Platform</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.platform}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Screen Size</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.screenSize}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Pixel Ratio</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.deviceInfo.pixelRatio}</div>
+                  </div>
+                  <div className="md:col-span-1">
+                    <div className="text-xs text-muted-foreground">User Agent</div>
+                    <div className="text-xs font-mono mt-1 break-all">{demo17ConstraintsData.deviceInfo.userAgent}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Camera Information */}
+            {demo17ConstraintsData?.cameraLabel && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📹</span> Camera Information
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Camera Label</div>
+                    <div className="text-sm font-mono mt-1">{demo17ConstraintsData.cameraLabel}</div>
+                  </div>
+                  
+                  {demo17ConstraintsData.cameraSettings && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Current Settings</div>
+                      <div className="rounded bg-muted p-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                          {demo17ConstraintsData.cameraSettings.width && (
+                            <div>
+                              <span className="text-muted-foreground">Width:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.width}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.height && (
+                            <div>
+                              <span className="text-muted-foreground">Height:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.height}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.frameRate && (
+                            <div>
+                              <span className="text-muted-foreground">FPS:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.frameRate}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.facingMode && (
+                            <div>
+                              <span className="text-muted-foreground">Facing:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.facingMode}</span>
+                            </div>
+                          )}
+                          {demo17ConstraintsData.cameraSettings.focusMode && (
+                            <div>
+                              <span className="text-muted-foreground">Focus:</span>{' '}
+                              <span className="font-mono">{demo17ConstraintsData.cameraSettings.focusMode}</span>
+                            </div>
+                          )}
+                        </div>
+                        <details className="mt-3">
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Settings JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto">
+                            {JSON.stringify(demo17ConstraintsData.cameraSettings, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {demo17ConstraintsData.cameraCapabilities && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Camera Capabilities</div>
+                      <div className="rounded bg-muted p-3">
+                        <details>
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Capabilities JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto" data-testid="text-demo17-capabilities">
+                            {JSON.stringify(demo17ConstraintsData.cameraCapabilities, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optimal Constraints */}
             {demo17ConstraintsData?.constraints ? (
-              <div className="rounded-lg bg-muted p-4">
-                <div className="text-xs text-muted-foreground mb-2">OCR Optimal Constraints:</div>
-                <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-96 overflow-y-auto" data-testid="text-demo17-constraints">
-                  {JSON.stringify(demo17ConstraintsData.constraints, null, 2)}
-                </pre>
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">⚙️</span> Optimal PDF417 Constraints
+                </h3>
+                <div className="rounded bg-muted p-3">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-demo17-constraints">
+                    {JSON.stringify(demo17ConstraintsData.constraints, null, 2)}
+                  </pre>
+                </div>
+                {demo17ConstraintsData?.timestamp && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Generated: {new Date(demo17ConstraintsData.timestamp).toLocaleString()}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
-                <p className="text-sm text-destructive">No optimal constraints found</p>
+                <p className="text-sm text-destructive font-semibold">⚠️ No saved camera configuration found</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  Run Device Configuration to generate optimal constraints
+                  Run <strong>Device Configuration</strong> first to generate optimal camera constraints for this device.
                 </p>
               </div>
-            )}
-            
-            {demo17ConstraintsData?.timestamp && (
-              <p className="text-xs text-muted-foreground">
-                Generated: {new Date(demo17ConstraintsData.timestamp).toLocaleString()}
-              </p>
             )}
           </div>
 
@@ -5721,7 +6982,7 @@ export default function ScanIdII() {
                   </svg>
                 </div>
                 <div className="text-center space-y-2">
-                  <h2 className="text-2xl font-bold text-white">Device Configuration</h2>
+                  <h2 className="text-2xl font-bold text-white">Confirming Configuration</h2>
                   <p className="text-gray-400">
                     Collecting device data and authenticating...
                   </p>
@@ -5735,7 +6996,7 @@ export default function ScanIdII() {
                   <CheckCircle className="h-24 w-24 text-green-500" />
                 </div>
                 <div className="text-center space-y-4 max-w-md">
-                  <h2 className="text-3xl font-bold text-white">Authentication Complete</h2>
+                  <h2 className="text-3xl font-bold text-white">Confirmed!</h2>
                   <div className="space-y-2 text-lg text-gray-400">
                     <p>Device ID: <span className="font-mono font-semibold text-white">{deviceInfo.deviceId}</span></p>
                     <p>Cameras Detected: <span className="font-semibold text-white">{deviceInfo.cameraCount}</span></p>
