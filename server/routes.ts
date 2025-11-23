@@ -2013,7 +2013,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAgent,
         cameraCount,
         hardwareConcurrency,
-        maxTouchPoints
+        maxTouchPoints,
+        clientHints
       } = req.body;
       
       if (!deviceFingerprintHash) {
@@ -2024,6 +2025,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
       const currentIp = Array.isArray(ipAddress) ? ipAddress[0] : ipAddress.split(',')[0].trim();
       
+      // Parse User Agent with Client Hints for real device information
+      const parsedUA = parseUserAgent(userAgent, clientHints || null);
+      
       // NOTE: We do NOT create device type here because camera capabilities will be sent later
       // which regenerates the fingerprint. Device type creation happens in /api/devices endpoint
       // after camera capabilities are collected, ensuring we only create ONE device type entry
@@ -2032,22 +2036,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if individual device exists
       let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
       
-      // For EXISTING devices: preserve their deviceTypeFingerprintHash (includes camera caps)
-      // For NEW devices: generate preliminary fingerprint (will be updated when camera config runs)
-      let deviceTypeFingerprintHash: string;
-      if (existingDevice && existingDevice.deviceTypeFingerprintHash) {
-        // Preserve existing hash - it includes camera capabilities
-        deviceTypeFingerprintHash = existingDevice.deviceTypeFingerprintHash;
-        console.log(`[Auth] Preserving existing device type fingerprint for device ${existingDevice.id}`);
+      // ALWAYS recompute device type fingerprint using latest Client Hints
+      // DO NOT preserve old hash to ensure OS version and model are always included
+      // This prevents devices with different OS/model from sharing the same device type
+      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+        userAgent,
+        cameraCount,
+        hardwareConcurrency,
+        maxTouchPoints,
+        osVersion: parsedUA.osVersion || undefined,
+        deviceModel: parsedUA.model || undefined,
+      });
+      
+      if (existingDevice) {
+        console.log(`[Auth] Recomputed device type fingerprint for existing device ${existingDevice.id}`);
       } else {
-        // Generate preliminary hash for new devices (without camera caps)
-        deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
-          userAgent,
-          cameraCount,
-          hardwareConcurrency,
-          maxTouchPoints,
-        });
-        console.log(`[Auth] Generated preliminary device type fingerprint for new device`);
+        console.log(`[Auth] Generated device type fingerprint for new device`);
       }
       
       // Try to find existing device type by looking up the individual device's device type
@@ -2154,11 +2158,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (geolocation) {
         console.log(`[Auth] Fetched geolocation for ${currentIp}:`, geolocation);
       }
-      
-      // Parse user agent to extract browser information
-      // Use Client Hints if available (Chrome 90+) for real device information
-      const clientHints = req.body.clientHints || null;
-      const parsedUA = parseUserAgent(userAgent || '', clientHints);
       
       // Use parsed platform (Android, iOS, etc.) instead of raw platform string
       const detectedPlatform = (parsedUA.platform && parsedUA.platform !== 'Unknown') 
