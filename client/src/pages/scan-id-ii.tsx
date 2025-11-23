@@ -432,6 +432,13 @@ export default function ScanIdII() {
       // Collect capabilities for all cameras (if any)
       const allCameraCapabilities: CameraCapabilities[] = [];
       
+      // Track rejected cameras for debugging
+      const rejectedCameras: Array<{
+        index: number;
+        label: string;
+        reason: string;
+      }> = [];
+      
       // Store the first camera's info for cookie storage (Camera 0 on Android after reordering)
       let firstCameraDeviceId: string | null = null;
       let firstCameraLabel: string | null = null;
@@ -446,13 +453,18 @@ export default function ScanIdII() {
           // Convert Android probe results to CameraCapabilities format
           // Handle partial successes: collect successful cameras even if some fail
           let successfulCameras = 0;
-          let rejectedCameras = 0;
+          let rejectedCamerasCount = 0;
           let failedCameras = 0;
           
           for (const camera of androidProbeResult.cameras) {
             if (camera.status === 'reject') {
               // Camera was rejected during feed validation
-              rejectedCameras++;
+              rejectedCamerasCount++;
+              rejectedCameras.push({
+                index: camera.index,
+                label: camera.truthLabel || camera.enumeratedLabel,
+                reason: camera.rejectReason || 'unknown'
+              });
               console.warn(`[DeviceConfig] ✗ Android camera ${camera.index} rejected: ${camera.rejectReason} (${camera.truthLabel})`);
             } else if (camera.status === 'ok' && camera.capabilities) {
               try {
@@ -494,7 +506,7 @@ export default function ScanIdII() {
             }
           }
           
-          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} accepted, ${rejectedCameras} rejected, ${failedCameras} failed`);
+          console.log(`[DeviceConfig] Android probe summary: ${successfulCameras} accepted, ${rejectedCamerasCount} rejected, ${failedCameras} failed`);
           
           // Store first camera info (Camera 0 on Android) if any succeeded
           if (allCameraCapabilities.length > 0) {
@@ -640,6 +652,7 @@ export default function ScanIdII() {
             capabilities: cap.rawCapabilities, // Raw track.getCapabilities()
             settings: cap.rawSettings, // Raw track.getSettings()
           })),
+          rejectedCameras, // Cameras that failed feed validation (black/frozen)
           optimalConstraints,
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
