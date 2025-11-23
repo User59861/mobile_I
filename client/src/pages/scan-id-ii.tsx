@@ -649,6 +649,10 @@ export default function ScanIdII() {
         if (individualDeviceResponse.ok) {
           console.log("[DeviceConfig] Individual device camera capabilities successfully sent (with deviceId)");
           
+          // Invalidate React Query cache to refresh Admin Panel data
+          queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+          console.log("[DeviceConfig] Cache invalidated for individual devices");
+          
           // Store client-readable cookies for Demo 15 to use
           // Uses simple URL-encoded JSON (not encrypted, JavaScript can read)
           try {
