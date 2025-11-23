@@ -688,22 +688,6 @@ export default function ScanIdII() {
       // This ensures rawWebRtcResponse and rejected camera data is captured
       console.log(`[DeviceConfig] Sending camera data to individual device (${allCameraCapabilities.length} validated, ${rejectedCameras.length} rejected)`);
       
-      // Extract camera IDs for storage (preserve array alignment - do NOT filter)
-      // Keep arrays parallel: same index = same camera (null values allowed)
-      const cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
-      const cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
-      
-      // Validation: arrays must be same length
-      if (cameraDeviceIds.length !== cameraEnumeratedIds.length || cameraDeviceIds.length !== allCameraCapabilities.length) {
-        console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
-          deviceIds: cameraDeviceIds.length,
-          enumeratedIds: cameraEnumeratedIds.length,
-          capabilities: allCameraCapabilities.length
-        });
-      }
-      
-      console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs and ${cameraEnumeratedIds.length} enumerated IDs (arrays aligned)`);
-      
       // Build raw WebRTC response (exactly as received from browser API)
       const rawWebRtcResponse = {
         cameras: allCameraCapabilities.map(cap => ({
@@ -719,6 +703,33 @@ export default function ScanIdII() {
         timestamp: new Date().toISOString(),
         userAgent: navigator.userAgent,
       };
+      
+      // Extract camera IDs for storage by PARSING the raw WebRTC data (not from allCameraCapabilities)
+      // This preserves null placeholders and array alignment even when capabilities collection fails
+      let cameraDeviceIds: (string | null)[] = [];
+      let cameraEnumeratedIds: (string | null)[] = [];
+      
+      if (isAndroid && rawAndroidProbeResult && rawAndroidProbeResult.cameras) {
+        // Android: Parse from raw probe result (preserves all cameras including rejected/failed)
+        console.log(`[DeviceConfig] Parsing camera arrays from Android probe result (${rawAndroidProbeResult.cameras.length} cameras)`);
+        cameraDeviceIds = rawAndroidProbeResult.cameras.map((cam: any) => cam.truthId || null);
+        cameraEnumeratedIds = rawAndroidProbeResult.cameras.map((cam: any) => cam.enumeratedId || null);
+      } else {
+        // Non-Android: Parse from allCameraCapabilities (fallback)
+        console.log(`[DeviceConfig] Parsing camera arrays from allCameraCapabilities (${allCameraCapabilities.length} cameras)`);
+        cameraDeviceIds = allCameraCapabilities.map(cap => cap.deviceId || null);
+        cameraEnumeratedIds = allCameraCapabilities.map(cap => cap.enumeratedId || null);
+      }
+      
+      // Validation: arrays must be same length
+      if (cameraDeviceIds.length !== cameraEnumeratedIds.length) {
+        console.error('[DeviceConfig] CRITICAL: Camera ID arrays misaligned!', {
+          deviceIds: cameraDeviceIds.length,
+          enumeratedIds: cameraEnumeratedIds.length,
+        });
+      }
+      
+      console.log(`[DeviceConfig] Extracted ${cameraDeviceIds.length} truth IDs (${cameraDeviceIds.filter(id => id === null).length} nulls) and ${cameraEnumeratedIds.length} enumerated IDs (${cameraEnumeratedIds.filter(id => id === null).length} nulls) from raw WebRTC data`);
       
       const individualDeviceResponse = await fetch('/api/individual-device/update-capabilities', {
         method: 'PATCH',
