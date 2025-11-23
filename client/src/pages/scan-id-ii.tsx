@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
-import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint } from "@/lib/deviceFingerprint";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
