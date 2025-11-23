@@ -1567,6 +1567,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
+  const [selectedPlatformId, setSelectedPlatformId] = useState<string>("");
   const { toast } = useToast();
   
   // Fetch most recent device configuration using existing endpoint
@@ -1600,6 +1601,10 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
     queryKey: ["/api/baseline-device"],
   });
   
+  // Fetch all platforms for comparison selector
+  const { data: platformsData, isLoading: isLoadingPlatforms } = useQuery<{ platforms: Platform[] }>({
+    queryKey: ["/api/platforms"],
+  });
   
   const isLoading = isLoadingConfig || isLoadingSession || isLoadingLogs;
   
@@ -1895,6 +1900,155 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     </>
                   )}
                 </Button>
+                
+                {/* Divider */}
+                <div className="flex items-center gap-3 my-4">
+                  <div className="flex-1 h-px bg-border"></div>
+                  <span className="text-xs text-muted-foreground uppercase tracking-wide">or</span>
+                  <div className="flex-1 h-px bg-border"></div>
+                </div>
+                
+                {/* Platform Selector for Comparison */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">Compare Against Existing Platform</Label>
+                  
+                  {/* Show current baseline if set */}
+                  {baselineData?.platform && (
+                    <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-md" data-testid="status-baseline-active">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1 flex-1">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+                            <span className="text-sm font-semibold text-green-700 dark:text-green-400">Baseline Active</span>
+                          </div>
+                          <div className="text-xs space-y-0.5 ml-6">
+                            <div className="flex items-center gap-2">
+                              <span className="text-muted-foreground min-w-[80px]">Device:</span>
+                              <span className="font-medium">{baselineData.platform.deviceModelFriendly || baselineData.platform.deviceModel || "Unknown"}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-muted-foreground min-w-[80px]">Browser:</span>
+                              <span className="font-medium">{baselineData.platform.browserName} {baselineData.platform.browserVersion}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-muted-foreground min-w-[80px]">OS:</span>
+                              <span className="font-medium">{baselineData.platform.name} {baselineData.platform.osVersion}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await apiRequest("DELETE", "/api/baseline-device", {});
+                              await queryClient.refetchQueries({ queryKey: ["/api/baseline-device"] });
+                              setSelectedPlatformId("");
+                              toast({
+                                title: "Baseline Cleared",
+                                description: "Detection mode is now active.",
+                              });
+                            } catch (error) {
+                              console.error("Failed to clear baseline:", error);
+                              toast({
+                                title: "Clear Failed",
+                                description: "Failed to clear baseline. Please try again.",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                          data-testid="button-clear-baseline"
+                        >
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Platform selector dropdown (only show when no baseline is active) */}
+                  {!baselineData?.platform && (
+                    <>
+                      <Select
+                        value={selectedPlatformId}
+                        onValueChange={setSelectedPlatformId}
+                        disabled={isLoadingPlatforms || !platformsData?.platforms?.length}
+                      >
+                        <SelectTrigger className="w-full" data-testid="select-platform">
+                          <SelectValue placeholder={
+                            isLoadingPlatforms 
+                              ? "Loading platforms..." 
+                              : !platformsData?.platforms?.length
+                              ? "No platforms available"
+                              : "Select a platform to compare against"
+                          } />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {platformsData?.platforms?.map((platform) => (
+                            <SelectItem 
+                              key={platform.id} 
+                              value={platform.id.toString()}
+                              data-testid={`option-platform-${platform.id}`}
+                            >
+                              <div className="flex flex-col py-1">
+                                <span className="font-medium">
+                                  {platform.deviceModelFriendly || platform.deviceModel || "Unknown Device"}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {platform.browserName} {platform.browserVersion} • {platform.name} {platform.osVersion}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      
+                      <Button
+                        onClick={async () => {
+                          if (!selectedPlatformId) {
+                            toast({
+                              title: "No Platform Selected",
+                              description: "Please select a platform from the dropdown first.",
+                              variant: "destructive",
+                            });
+                            return;
+                          }
+                          
+                          try {
+                            await apiRequest("POST", "/api/baseline-device", { 
+                              platformId: parseInt(selectedPlatformId) 
+                            });
+                            await queryClient.refetchQueries({ queryKey: ["/api/baseline-device"] });
+                            
+                            const selectedPlatform = platformsData?.platforms?.find(
+                              p => p.id === parseInt(selectedPlatformId)
+                            );
+                            
+                            toast({
+                              title: "Baseline Set",
+                              description: selectedPlatform 
+                                ? `Now comparing against ${selectedPlatform.deviceModelFriendly || selectedPlatform.deviceModel}`
+                                : "Baseline platform has been set.",
+                            });
+                          } catch (error) {
+                            console.error("Failed to set baseline:", error);
+                            toast({
+                              title: "Set Baseline Failed",
+                              description: error instanceof Error ? error.message : "Failed to set baseline platform.",
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                        variant="default"
+                        size="default"
+                        className="w-full"
+                        disabled={!selectedPlatformId || isLoadingPlatforms}
+                        data-testid="button-set-baseline"
+                      >
+                        Set as Baseline
+                      </Button>
+                    </>
+                  )}
+                </div>
                 
                 {/* Save Current Platform as Baseline Button (only show after device is discovered and has valid platform) */}
                 {(() => {
