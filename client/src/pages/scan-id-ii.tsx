@@ -585,6 +585,14 @@ export default function ScanIdII() {
               console.log(`[DeviceConfig] Collected capabilities for camera: ${camera.label || camera.deviceId.substring(0, 10)}`);
             } catch (err) {
               console.warn(`[DeviceConfig] Failed to get capabilities for camera ${camera.deviceId}:`, err);
+              
+              // CRITICAL: Add placeholder to preserve array alignment
+              // This ensures allCameraCapabilities indices match videoInputs indices
+              allCameraCapabilities.push({
+                deviceId: undefined, // No truthId because camera failed to open
+                enumeratedId: camera.deviceId, // Keep enumerated ID for reference
+                label: camera.label || 'Unknown Camera',
+              });
             }
           }
         } else {
