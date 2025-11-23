@@ -633,18 +633,55 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
               <div className="space-y-4">
                 <div className="text-sm font-medium mb-3">Optimal Camera Constraints</div>
                 {(() => {
-                  // Check if this is the new nested format (per-camera)
+                  // Check if this is the new array format (ordered by camera index)
+                  const isArrayFormat = Array.isArray(device.optimalConstraints);
+                  
+                  if (isArrayFormat) {
+                    // NEW ARRAY FORMAT: Display per-camera constraints in correct order
+                    return (
+                      <div className="space-y-6">
+                        <p className="text-xs text-muted-foreground">
+                          Optimal constraints for each camera (ordered by camera index)
+                        </p>
+                        {device.optimalConstraints.map((cameraEntry: any, idx: number) => (
+                          <Card key={idx} data-testid={`card-camera-${cameraEntry.index}`}>
+                            <CardHeader className="pb-3">
+                              <CardTitle className="text-sm flex items-center gap-2">
+                                <Camera className="w-4 h-4" />
+                                Camera {cameraEntry.index + 1}
+                              </CardTitle>
+                              <CardDescription className="text-xs">
+                                <div className="space-y-1">
+                                  <div className="font-mono">{cameraEntry.label}</div>
+                                  {cameraEntry.enumeratedId && (
+                                    <div className="text-[10px] opacity-70">ID: {cameraEntry.enumeratedId.substring(0, 32)}...</div>
+                                  )}
+                                </div>
+                              </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                              <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words">
+                                {JSON.stringify(cameraEntry.constraints, null, 2)}
+                              </pre>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    );
+                  }
+                  
+                  // Check if this is the old nested object format (per-camera)
                   const firstKey = Object.keys(device.optimalConstraints)[0];
                   const firstValue = (device.optimalConstraints as any)[firstKey];
                   const isNestedFormat = firstValue && typeof firstValue === 'object' && 
                     ('pdf417' in firstValue || 'ocrId' in firstValue || 'ocrCard' in firstValue);
                   
                   if (isNestedFormat) {
-                    // NEW FORMAT: Display per-camera constraints
+                    // OLD OBJECT FORMAT: Display per-camera constraints (legacy - order not guaranteed)
                     return (
                       <div className="space-y-6">
-                        <p className="text-xs text-muted-foreground">
-                          Optimal constraints for each camera on this device type
+                        <p className="text-xs text-muted-foreground text-orange-500">
+                          ⚠️ Legacy format - camera order may not be accurate. Reconfigure device to update.
                         </p>
                         {Object.entries(device.optimalConstraints).map(([cameraHash, constraints], idx) => (
                           <Card key={cameraHash}>
@@ -667,7 +704,7 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
                       </div>
                     );
                   } else {
-                    // OLD FORMAT: Display as before
+                    // OLDEST FORMAT: Display as before
                     return (
                       <>
                         <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words">

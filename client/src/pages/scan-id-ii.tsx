@@ -617,23 +617,34 @@ export default function ScanIdII() {
       let sanitizedOptimalConstraints: any = null;
       
       if (allCameraCapabilities.length > 0) {
-        // Build nested structure: { cameraHash: { pdf417, ocrId, ocrCard } }
-        optimalConstraints = {};
-        sanitizedOptimalConstraints = {};
+        // Build ordered array: each element corresponds to camera at that index (preserves camera order)
+        optimalConstraints = [];
+        sanitizedOptimalConstraints = [];
         
-        for (const camera of allCameraCapabilities) {
-          const cameraHash = camera.deviceId || 'unknown';
+        for (let i = 0; i < allCameraCapabilities.length; i++) {
+          const camera = allCameraCapabilities[i];
           const constraints = generateOptimalConstraints(camera, deviceType);
           const sanitized = sanitizeOptimalConstraints(constraints);
           
-          // Store with full deviceId hash as key
-          optimalConstraints[cameraHash] = constraints;
-          sanitizedOptimalConstraints[cameraHash] = sanitized;
+          // Store at same index as camera (maintains alignment with cameraDeviceIds/cameraEnumeratedIds)
+          optimalConstraints.push({
+            index: i,
+            deviceId: camera.deviceId || null,
+            enumeratedId: camera.enumeratedId || null,
+            label: camera.label || 'Unknown Camera',
+            constraints
+          });
+          sanitizedOptimalConstraints.push({
+            index: i,
+            enumeratedId: camera.enumeratedId || null,
+            label: camera.label || 'Unknown Camera',
+            constraints: sanitized
+          });
           
-          console.log(`[DeviceConfig] Generated optimal constraints for camera: ${cameraHash.substring(0, 16)}...`);
+          console.log(`[DeviceConfig] Generated optimal constraints for camera ${i}: ${camera.label || camera.deviceId?.substring(0, 16) || 'unknown'}...`);
         }
         
-        console.log(`[DeviceConfig] Generated constraints for ${allCameraCapabilities.length} camera(s)`);
+        console.log(`[DeviceConfig] Generated constraints for ${allCameraCapabilities.length} camera(s) in aligned array`);
         console.log(`[DeviceConfig] Sanitized ${sanitizedCapabilities.length} camera capability profiles`);
       } else {
         console.log(`[DeviceConfig] No camera capabilities to sanitize (cameraCount=${cameraCount})`);
