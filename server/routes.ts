@@ -1480,6 +1480,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+  
+  // Auto-update missing friendly names in platforms table
+  app.post("/api/platforms/auto-update-names", async (req, res) => {
+    try {
+      const allPlatforms = await storage.getAllPlatforms();
+      let updated = 0;
+      let skipped = 0;
+      let failed = 0;
+      const results: Array<{ id: number; model: string; friendlyName: string }> = [];
+      
+      for (const platform of allPlatforms) {
+        // Skip if already has friendly name
+        if (platform.deviceModelFriendly && platform.deviceModelFriendly.trim() !== '') {
+          skipped++;
+          continue;
+        }
+        
+        // Try to get friendly name using our mapping
+        const friendlyName = getCommonName(platform.deviceMake, platform.deviceModel);
+        
+        if (friendlyName && friendlyName.trim() !== '') {
+          try {
+            // Update platform with friendly name via storage layer
+            await storage.updatePlatform(platform.id, {
+              deviceModelFriendly: friendlyName
+            });
+            
+            updated++;
+            results.push({
+              id: platform.id,
+              model: platform.deviceModel,
+              friendlyName: friendlyName
+            });
+          } catch (error) {
+            console.error(`Failed to update platform ${platform.id}:`, error);
+            failed++;
+          }
+        } else {
+          skipped++;
+        }
+      }
+      
+      res.json({
+        success: true,
+        total: allPlatforms.length,
+        updated,
+        skipped,
+        failed,
+        results
+      });
+    } catch (error) {
+      console.error("Error auto-updating platform names:", error);
+      res.status(500).json({
+        error: "Failed to auto-update platform names",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
 
   // Device Configuration endpoints
   

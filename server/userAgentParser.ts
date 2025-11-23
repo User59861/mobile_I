@@ -22,75 +22,182 @@ export interface ParsedUserAgent {
 }
 
 /**
+ * Infer Samsung Galaxy model name from model code using pattern recognition
+ */
+function inferSamsungModel(modelCode: string): string {
+  // Remove "Galaxy " prefix if present
+  const code = modelCode.replace(/^Galaxy\s+/i, '').trim();
+  
+  // Z Fold series (SM-F9##)
+  if (code.match(/SM-F9[3-5]\d[A-Z0-9]*/i)) {
+    const seriesNum = code.charAt(5); // 3=Fold3, 4=Fold4, 5=Fold5, 6=Fold6
+    return `Galaxy Z Fold ${parseInt(seriesNum) - 2}`;
+  }
+  
+  // Z Flip series (SM-F7##)
+  if (code.match(/SM-F7[0-9]\d[A-Z0-9]*/i)) {
+    const seriesNum = code.charAt(5); // 0=Flip, 2=Flip3, 3=Flip4, 4=Flip5
+    if (seriesNum === '0') return 'Galaxy Z Flip';
+    return `Galaxy Z Flip ${parseInt(seriesNum) - 1}`;
+  }
+  
+  // S series (SM-S9##, SM-G9##)
+  if (code.match(/SM-S9[0-2]\d[A-Z0-9]*/i)) {
+    const variant = code.substring(5, 6);
+    const size = code.substring(6, 7);
+    let seriesNum = 20 + parseInt(variant); // 0=S20, 1=S21, 2=S22
+    
+    if (code.match(/SM-S9[0-2]8/)) return `Galaxy S${seriesNum} Ultra`;
+    if (code.match(/SM-S9[0-2]6/)) return `Galaxy S${seriesNum}+`;
+    return `Galaxy S${seriesNum}`;
+  }
+  
+  // S series (SM-G98#, SM-G97#, SM-G96#, SM-G95#)
+  if (code.match(/SM-G9[5-8]\d[A-Z0-9]*/i)) {
+    const seriesCode = code.substring(4, 6);
+    if (seriesCode === '98') {
+      if (code.includes('8')) return 'Galaxy S20 Ultra';
+      if (code.includes('6')) return 'Galaxy S20+';
+      return 'Galaxy S20';
+    }
+    if (seriesCode === '97') return code.includes('5') ? 'Galaxy S10+' : 'Galaxy S10';
+    if (seriesCode === '96') return 'Galaxy S9+';
+    if (seriesCode === '95') return 'Galaxy S8+';
+    if (seriesCode === '93') return 'Galaxy S7';
+  }
+  
+  // A series (SM-A###)
+  if (code.match(/SM-A[0-9]{3}[A-Z0-9]*/i)) {
+    const modelNum = code.substring(4, 6);
+    return `Galaxy A${modelNum}`;
+  }
+  
+  // Note series (SM-N9##)
+  if (code.match(/SM-N9[0-9]\d[A-Z0-9]*/i)) {
+    const noteNum = code.substring(5, 6);
+    return `Galaxy Note${parseInt(noteNum) + 10}`;
+  }
+  
+  return '';
+}
+
+/**
  * Map technical model names to common/marketing names
  */
 export function getCommonName(make: string, model: string): string {
-  // Samsung Galaxy models
+  // Samsung Galaxy models - comprehensive mapping
   const samsungModels: Record<string, string> = {
     // Z Fold series
-    'SM-F936U1': 'Galaxy Z Fold 4',
-    'SM-F936U': 'Galaxy Z Fold 4',
-    'SM-F936B': 'Galaxy Z Fold 4',
-    'SM-F936N': 'Galaxy Z Fold 4',
-    'SM-F946U': 'Galaxy Z Fold 5',
-    'SM-F946B': 'Galaxy Z Fold 5',
+    'SM-F956U': 'Galaxy Z Fold 6', 'SM-F956B': 'Galaxy Z Fold 6', 'SM-F956N': 'Galaxy Z Fold 6',
+    'SM-F946U': 'Galaxy Z Fold 5', 'SM-F946B': 'Galaxy Z Fold 5', 'SM-F946N': 'Galaxy Z Fold 5',
+    'SM-F936U': 'Galaxy Z Fold 4', 'SM-F936U1': 'Galaxy Z Fold 4', 'SM-F936B': 'Galaxy Z Fold 4', 'SM-F936N': 'Galaxy Z Fold 4',
+    'SM-F926U': 'Galaxy Z Fold 3', 'SM-F926B': 'Galaxy Z Fold 3', 'SM-F926N': 'Galaxy Z Fold 3',
+    'SM-F916U': 'Galaxy Z Fold 2', 'SM-F916B': 'Galaxy Z Fold 2', 'SM-F916N': 'Galaxy Z Fold 2',
+    
+    // Z Flip series
+    'SM-F741U': 'Galaxy Z Flip 5', 'SM-F741B': 'Galaxy Z Flip 5', 'SM-F741N': 'Galaxy Z Flip 5',
+    'SM-F731U': 'Galaxy Z Flip 4', 'SM-F731B': 'Galaxy Z Flip 4', 'SM-F731N': 'Galaxy Z Flip 4',
+    'SM-F721U': 'Galaxy Z Flip 3', 'SM-F721B': 'Galaxy Z Flip 3', 'SM-F721N': 'Galaxy Z Flip 3',
+    'SM-F700F': 'Galaxy Z Flip', 'SM-F700U': 'Galaxy Z Flip', 'SM-F700W': 'Galaxy Z Flip',
     
     // S24 series
-    'SM-S928U': 'Galaxy S24 Ultra',
-    'SM-S928B': 'Galaxy S24 Ultra',
+    'SM-S928U': 'Galaxy S24 Ultra', 'SM-S928B': 'Galaxy S24 Ultra', 'SM-S928N': 'Galaxy S24 Ultra',
+    'SM-S926U': 'Galaxy S24+', 'SM-S926B': 'Galaxy S24+', 'SM-S926N': 'Galaxy S24+',
+    'SM-S921U': 'Galaxy S24', 'SM-S921B': 'Galaxy S24', 'SM-S921N': 'Galaxy S24',
     
     // S23 series
-    'SM-S918U': 'Galaxy S23 Ultra',
-    'SM-S918B': 'Galaxy S23 Ultra',
-    'SM-S911U': 'Galaxy S23',
-    'SM-S911B': 'Galaxy S23',
-    'SM-S916U': 'Galaxy S23+',
-    'SM-S916B': 'Galaxy S23+',
+    'SM-S918U': 'Galaxy S23 Ultra', 'SM-S918B': 'Galaxy S23 Ultra', 'SM-S918N': 'Galaxy S23 Ultra',
+    'SM-S916U': 'Galaxy S23+', 'SM-S916B': 'Galaxy S23+', 'SM-S916N': 'Galaxy S23+',
+    'SM-S911U': 'Galaxy S23', 'SM-S911B': 'Galaxy S23', 'SM-S911N': 'Galaxy S23',
+    
+    // S22 series
+    'SM-S908U': 'Galaxy S22 Ultra', 'SM-S908B': 'Galaxy S22 Ultra', 'SM-S908N': 'Galaxy S22 Ultra',
+    'SM-S906U': 'Galaxy S22+', 'SM-S906B': 'Galaxy S22+', 'SM-S906N': 'Galaxy S22+',
+    'SM-S901U': 'Galaxy S22', 'SM-S901B': 'Galaxy S22', 'SM-S901N': 'Galaxy S22',
+    
+    // S21 series
+    'SM-G998U': 'Galaxy S21 Ultra', 'SM-G998B': 'Galaxy S21 Ultra', 'SM-G998N': 'Galaxy S21 Ultra',
+    'SM-G996U': 'Galaxy S21+', 'SM-G996B': 'Galaxy S21+', 'SM-G996N': 'Galaxy S21+',
+    'SM-G991U': 'Galaxy S21', 'SM-G991B': 'Galaxy S21', 'SM-G991N': 'Galaxy S21',
     
     // S20 series
-    'SM-G988U': 'Galaxy S20 Ultra 5G',
-    'SM-G988U1': 'Galaxy S20 Ultra 5G',
-    'SM-G988B': 'Galaxy S20 Ultra 5G',
-    'SM-G988W': 'Galaxy S20 Ultra 5G',
-    'SM-G981U': 'Galaxy S20 5G',
-    'SM-G981B': 'Galaxy S20 5G',
-    'SM-G986U': 'Galaxy S20+ 5G',
-    'SM-G986B': 'Galaxy S20+ 5G',
+    'SM-G988U': 'Galaxy S20 Ultra', 'SM-G988U1': 'Galaxy S20 Ultra', 'SM-G988B': 'Galaxy S20 Ultra', 'SM-G988W': 'Galaxy S20 Ultra',
+    'SM-G986U': 'Galaxy S20+', 'SM-G986B': 'Galaxy S20+', 'SM-G986W': 'Galaxy S20+',
+    'SM-G981U': 'Galaxy S20', 'SM-G981B': 'Galaxy S20', 'SM-G981W': 'Galaxy S20',
+    
+    // S10 series
+    'SM-G977U': 'Galaxy S10 5G', 'SM-G977B': 'Galaxy S10 5G',
+    'SM-G975U': 'Galaxy S10+', 'SM-G975F': 'Galaxy S10+', 'SM-G975N': 'Galaxy S10+',
+    'SM-G973U': 'Galaxy S10', 'SM-G973F': 'Galaxy S10', 'SM-G973N': 'Galaxy S10',
+    'SM-G970U': 'Galaxy S10e', 'SM-G970F': 'Galaxy S10e', 'SM-G970N': 'Galaxy S10e',
+    
+    // S9 series
+    'SM-G965U': 'Galaxy S9+', 'SM-G965F': 'Galaxy S9+', 'SM-G965N': 'Galaxy S9+',
+    'SM-G960U': 'Galaxy S9', 'SM-G960F': 'Galaxy S9', 'SM-G960N': 'Galaxy S9',
     
     // S8 series
-    'SM-G955U': 'Galaxy S8+',
-    'SM-G955U1': 'Galaxy S8+',
-    'SM-G955F': 'Galaxy S8+',
-    'SM-G950U': 'Galaxy S8',
-    'SM-G950U1': 'Galaxy S8',
-    'SM-G950F': 'Galaxy S8',
+    'SM-G955U': 'Galaxy S8+', 'SM-G955U1': 'Galaxy S8+', 'SM-G955F': 'Galaxy S8+', 'SM-G955N': 'Galaxy S8+',
+    'SM-G950U': 'Galaxy S8', 'SM-G950U1': 'Galaxy S8', 'SM-G950F': 'Galaxy S8', 'SM-G950N': 'Galaxy S8',
     
-    // A series
-    'SM-A546U': 'Galaxy A54 5G',
-    'SM-A536U': 'Galaxy A53 5G',
+    // S7 series
+    'SM-G935U': 'Galaxy S7 Edge', 'SM-G935F': 'Galaxy S7 Edge', 'SM-G935A': 'Galaxy S7 Edge',
+    'SM-G930U': 'Galaxy S7', 'SM-G930F': 'Galaxy S7', 'SM-G930A': 'Galaxy S7',
+    
+    // Note series
+    'SM-N986U': 'Galaxy Note 20 Ultra', 'SM-N986B': 'Galaxy Note 20 Ultra',
+    'SM-N981U': 'Galaxy Note 20', 'SM-N981B': 'Galaxy Note 20',
+    'SM-N976U': 'Galaxy Note 10+', 'SM-N976B': 'Galaxy Note 10+',
+    'SM-N971U': 'Galaxy Note 10', 'SM-N971B': 'Galaxy Note 10',
+    'SM-N960U': 'Galaxy Note 9', 'SM-N960F': 'Galaxy Note 9',
+    'SM-N950U': 'Galaxy Note 8', 'SM-N950F': 'Galaxy Note 8',
+    
+    // A series (popular models)
+    'SM-A546U': 'Galaxy A54', 'SM-A546B': 'Galaxy A54',
+    'SM-A536U': 'Galaxy A53', 'SM-A536B': 'Galaxy A53',
+    'SM-A526U': 'Galaxy A52', 'SM-A526B': 'Galaxy A52',
+    'SM-A515U': 'Galaxy A51', 'SM-A515F': 'Galaxy A51',
+    'SM-A505U': 'Galaxy A50', 'SM-A505F': 'Galaxy A50',
+    'SM-A326U': 'Galaxy A32', 'SM-A326B': 'Galaxy A32',
+    'SM-A135U': 'Galaxy A13', 'SM-A135F': 'Galaxy A13',
   };
   
   // Google Pixel models
   const googleModels: Record<string, string> = {
-    'Pixel 8 Pro': 'Pixel 8 Pro',
-    'Pixel 8': 'Pixel 8',
-    'Pixel 7 Pro': 'Pixel 7 Pro',
-    'Pixel 7': 'Pixel 7',
-    'Pixel 6 Pro': 'Pixel 6 Pro',
-    'Pixel 6': 'Pixel 6',
-    'Pixel 5': 'Pixel 5',
+    'Pixel 9 Pro XL': 'Pixel 9 Pro XL', 'Pixel 9 Pro': 'Pixel 9 Pro', 'Pixel 9': 'Pixel 9',
+    'Pixel 8a': 'Pixel 8a', 'Pixel 8 Pro': 'Pixel 8 Pro', 'Pixel 8': 'Pixel 8',
+    'Pixel 7a': 'Pixel 7a', 'Pixel 7 Pro': 'Pixel 7 Pro', 'Pixel 7': 'Pixel 7',
+    'Pixel 6a': 'Pixel 6a', 'Pixel 6 Pro': 'Pixel 6 Pro', 'Pixel 6': 'Pixel 6',
+    'Pixel 5a': 'Pixel 5a', 'Pixel 5': 'Pixel 5',
+    'Pixel 4a 5G': 'Pixel 4a 5G', 'Pixel 4a': 'Pixel 4a', 'Pixel 4 XL': 'Pixel 4 XL', 'Pixel 4': 'Pixel 4',
   };
   
   // Apple iPhone models (technical identifiers)
   const appleModels: Record<string, string> = {
-    'iPhone15,2': 'iPhone 14 Pro',
-    'iPhone15,3': 'iPhone 14 Pro Max',
-    'iPhone14,7': 'iPhone 14',
-    'iPhone14,8': 'iPhone 14 Plus',
-    'iPhone16,1': 'iPhone 15 Pro',
-    'iPhone16,2': 'iPhone 15 Pro Max',
-    'iPhone15,4': 'iPhone 15',
-    'iPhone15,5': 'iPhone 15 Plus',
+    // iPhone 16 series
+    'iPhone17,1': 'iPhone 16 Pro', 'iPhone17,2': 'iPhone 16 Pro Max',
+    'iPhone17,3': 'iPhone 16', 'iPhone17,4': 'iPhone 16 Plus',
+    // iPhone 15 series
+    'iPhone16,1': 'iPhone 15 Pro', 'iPhone16,2': 'iPhone 15 Pro Max',
+    'iPhone15,4': 'iPhone 15', 'iPhone15,5': 'iPhone 15 Plus',
+    // iPhone 14 series
+    'iPhone15,2': 'iPhone 14 Pro', 'iPhone15,3': 'iPhone 14 Pro Max',
+    'iPhone14,7': 'iPhone 14', 'iPhone14,8': 'iPhone 14 Plus',
+    // iPhone 13 series
+    'iPhone14,2': 'iPhone 13 Pro', 'iPhone14,3': 'iPhone 13 Pro Max',
+    'iPhone14,4': 'iPhone 13 mini', 'iPhone14,5': 'iPhone 13',
+    // iPhone 12 series
+    'iPhone13,1': 'iPhone 12 mini', 'iPhone13,2': 'iPhone 12',
+    'iPhone13,3': 'iPhone 12 Pro', 'iPhone13,4': 'iPhone 12 Pro Max',
+    // iPhone 11 series
+    'iPhone12,1': 'iPhone 11', 'iPhone12,3': 'iPhone 11 Pro', 'iPhone12,5': 'iPhone 11 Pro Max',
+    // iPhone SE
+    'iPhone14,6': 'iPhone SE (3rd gen)', 'iPhone12,8': 'iPhone SE (2nd gen)',
+    // iPhone X/XS/XR
+    'iPhone11,2': 'iPhone XS', 'iPhone11,4': 'iPhone XS Max', 'iPhone11,6': 'iPhone XS Max',
+    'iPhone11,8': 'iPhone XR', 'iPhone10,3': 'iPhone X', 'iPhone10,6': 'iPhone X',
+    // iPad models
+    'iPad14,1': 'iPad Pro 11" (4th gen)', 'iPad14,2': 'iPad Pro 11" (4th gen)',
+    'iPad13,18': 'iPad (10th gen)', 'iPad13,19': 'iPad (10th gen)',
   };
   
   // Check Samsung models (handle both "SM-F936U1" and "Galaxy SM-F936U1" patterns)
@@ -103,6 +210,11 @@ export function getCommonName(make: string, model: string): string {
     const modelWithoutGalaxy = model.replace(/^Galaxy\s+/i, '');
     if (samsungModels[modelWithoutGalaxy]) {
       return samsungModels[modelWithoutGalaxy];
+    }
+    // Try pattern inference as fallback
+    const inferred = inferSamsungModel(model);
+    if (inferred) {
+      return inferred;
     }
   }
   

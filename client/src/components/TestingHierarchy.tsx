@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToastAction } from "@/components/ui/toast";
-import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone, Info, Save } from "lucide-react";
+import { ChevronDown, ChevronRight, CheckCircle, XCircle, AlertCircle, Loader2, Settings, Smartphone, Info, Save, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -2140,9 +2140,37 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
         </div>
         <div className="p-4">
           <div className="space-y-3">
-            <label className="text-sm font-medium">
-              Platform List (Total: {platformsData?.platforms?.length || 0})
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">
+                Platform List (Total: {platformsData?.platforms?.length || 0})
+              </label>
+              <Button
+                onClick={async () => {
+                  try {
+                    const response = await apiRequest("POST", "/api/platforms/auto-update-names", {});
+                    await queryClient.refetchQueries({ queryKey: ["/api/platforms"] });
+                    
+                    toast({
+                      title: "Names Updated",
+                      description: `Updated ${response.updated} platforms, skipped ${response.skipped}`,
+                    });
+                  } catch (error) {
+                    console.error("Failed to auto-update names:", error);
+                    toast({
+                      title: "Update Failed",
+                      description: error instanceof Error ? error.message : "Failed to update platform names",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                data-testid="button-auto-update-names"
+              >
+                <RefreshCw className="w-4 h-4 mr-1" />
+                Auto-Update Names
+              </Button>
+            </div>
             <select
               className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               size={10}
@@ -2161,7 +2189,7 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                     value={platform.id.toString()}
                     data-testid={`platform-list-item-${platform.id}`}
                   >
-                    ID: {platform.id} | {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion} ({platform.osName} {platform.osVersion})
+                    ID: {platform.id} | {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion} ({platform.name} {platform.osVersion})
                   </option>
                 ))
               }
