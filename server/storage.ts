@@ -495,6 +495,10 @@ export class DbStorage implements IStorage {
   }
   
   async deleteIndividualDevice(id: number): Promise<boolean> {
+    // First delete all related device config sessions
+    await db.delete(deviceConfigSessions).where(eq(deviceConfigSessions.individualDeviceId, id));
+    
+    // Then delete the individual device
     const result = await db.delete(individualDevices).where(eq(individualDevices.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
