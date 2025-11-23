@@ -6986,7 +6986,7 @@ export default function ScanIdII() {
                   <CheckCircle className="h-24 w-24 text-green-500" />
                 </div>
                 <div className="text-center space-y-4 max-w-md">
-                  <h2 className="text-3xl font-bold text-white">Authentication Complete</h2>
+                  <h2 className="text-3xl font-bold text-white">Confirmed</h2>
                   <div className="space-y-2 text-lg text-gray-400">
                     <p>Device ID: <span className="font-mono font-semibold text-white">{deviceInfo.deviceId}</span></p>
                     <p>Cameras Detected: <span className="font-semibold text-white">{deviceInfo.cameraCount}</span></p>
