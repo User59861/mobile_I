@@ -609,15 +609,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const deviceData = insertDeviceInfoSchema.parse(req.body);
       
-      // Use the device type fingerprint hash sent from frontend
-      // Frontend generates this hash based on stable platform characteristics:
-      // OS version, browser version, hardware specs, and camera count
-      // Camera capabilities are NOT included to prevent duplicates when permissions change
-      const deviceTypeFingerprintHash = req.body.deviceTypeFingerprintHash || generateDeviceTypeFingerprint({
+      // Parse user agent to extract make, model, browser info, OS version, and platform
+      // Use Client Hints if available (Chrome 90+) for real device information
+      const clientHints = req.body.clientHints || null;
+      const parsedUA = parseUserAgent(deviceData.userAgent, clientHints);
+      
+      // ALWAYS recompute device type fingerprint hash on server using latest Client Hints
+      // DO NOT trust client-provided hash to ensure OS version and model are always included
+      // This prevents devices with different OS/model from sharing the same device type
+      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
         userAgent: deviceData.userAgent,
         cameraCount: req.body.cameraCount,
         hardwareConcurrency: req.body.hardwareConcurrency,
         maxTouchPoints: req.body.maxTouchPoints,
+        osVersion: parsedUA.osVersion || undefined,
+        deviceModel: parsedUA.model || undefined,
       });
       
       // Defensive sanitization: Remove deviceId from optimal constraints (in case frontend didn't)
@@ -630,11 +636,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
-      
-      // Parse user agent to extract make, model, browser info, OS version, and platform
-      // Use Client Hints if available (Chrome 90+) for real device information
-      const clientHints = req.body.clientHints || null;
-      const parsedUA = parseUserAgent(deviceData.userAgent, clientHints);
       
       // Use parsed platform (Android, iOS, etc.) instead of navigator.platform (Linux armv8l, etc.)
       // Fall back to frontend platform only if parser couldn't determine it

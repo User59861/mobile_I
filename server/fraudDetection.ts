@@ -10,11 +10,25 @@ export function generateDeviceTypeFingerprint(params: {
   cameraCount?: number;
   hardwareConcurrency?: number;
   maxTouchPoints?: number;
+  osVersion?: string;
+  deviceModel?: string;
 }): string {
   const parts: string[] = [];
   
   // Always include userAgent (OS version)
   parts.push(`ua:${params.userAgent}`);
+  
+  // Include OS version from Client Hints (critical for distinguishing device types)
+  // Skip if empty or "Unknown" to avoid false collisions
+  if (params.osVersion && params.osVersion !== 'Unknown' && params.osVersion.trim() !== '') {
+    parts.push(`os:${params.osVersion}`);
+  }
+  
+  // Include device model from Client Hints (critical for distinguishing device types)
+  // Skip if empty or "Unknown" to avoid false collisions
+  if (params.deviceModel && params.deviceModel !== 'Unknown' && params.deviceModel.trim() !== '') {
+    parts.push(`model:${params.deviceModel}`);
+  }
   
   // Include camera count if available
   if (params.cameraCount !== null && params.cameraCount !== undefined) {

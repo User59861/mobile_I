@@ -32,6 +32,8 @@ export interface DeviceTypeComponents {
   hardwareConcurrency?: number;
   maxTouchPoints?: number;
   cameraCapabilities?: any; // Sanitized camera capabilities (no deviceId/label)
+  osVersion?: string; // OS version from Client Hints (e.g., "16", "13")
+  deviceModel?: string; // Device model from Client Hints (e.g., "SM-F936U1", "SM-G988U")
 }
 
 export async function generateDeviceFingerprintHash(components: FingerprintComponents): Promise<string | null> {
@@ -211,6 +213,8 @@ export async function collectFingerprintComponents(): Promise<FingerprintCompone
  * Generate device TYPE fingerprint hash
  * This distinguishes device TYPES by stable platform characteristics:
  * - User Agent (OS version, browser, browser version)
+ * - OS Version (from Client Hints - e.g., "16", "13")
+ * - Device Model (from Client Hints - e.g., "SM-F936U1", "SM-G988U")
  * - Hardware specs (CPU cores, max touch points)
  * - Camera count (number of cameras)
  * 
@@ -223,6 +227,18 @@ export async function generateDeviceTypeFingerprint(components: DeviceTypeCompon
   
   // Always include userAgent (contains OS version, browser, browser version)
   parts.push(`ua:${components.userAgent}`);
+  
+  // Include OS version from Client Hints (critical for distinguishing device types)
+  // Skip if empty or "Unknown" to avoid false collisions
+  if (components.osVersion && components.osVersion !== 'Unknown' && components.osVersion.trim() !== '') {
+    parts.push(`os:${components.osVersion}`);
+  }
+  
+  // Include device model from Client Hints (critical for distinguishing device types)
+  // Skip if empty or "Unknown" to avoid false collisions
+  if (components.deviceModel && components.deviceModel !== 'Unknown' && components.deviceModel.trim() !== '') {
+    parts.push(`model:${components.deviceModel}`);
+  }
   
   // Include camera count if available
   if (components.cameraCount !== null && components.cameraCount !== undefined) {
@@ -255,10 +271,29 @@ export async function generateDeviceTypeFingerprint(components: DeviceTypeCompon
 }
 
 export async function collectDeviceTypeComponents(cameraCount?: number): Promise<DeviceTypeComponents> {
-  return {
+  const components: DeviceTypeComponents = {
     userAgent: navigator.userAgent,
     cameraCount,
     hardwareConcurrency: navigator.hardwareConcurrency,
     maxTouchPoints: navigator.maxTouchPoints,
   };
+  
+  // Collect Client Hints for OS version and device model
+  try {
+    const clientHints = await collectUserAgentClientHints();
+    if (clientHints) {
+      // Extract OS version from platformVersion (e.g., "16.0.0" → "16")
+      if (clientHints.platformVersion) {
+        components.osVersion = clientHints.platformVersion.split('.')[0];
+      }
+      // Extract device model (e.g., "SM-F936U1", "SM-G988U")
+      if (clientHints.model) {
+        components.deviceModel = clientHints.model;
+      }
+    }
+  } catch (e) {
+    console.warn("Could not collect Client Hints for device type fingerprint:", e);
+  }
+  
+  return components;
 }
