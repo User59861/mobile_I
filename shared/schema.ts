@@ -283,6 +283,9 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   cameraCapabilities: jsonb("camera_capabilities"), // MediaTrackCapabilities without unique identifiers
   optimalConstraints: jsonb("optimal_constraints"), // Optimal camera constraints for this device type
   
+  // Permission-free device type profile (Device Config 0.0)
+  permissionFreeProfile: jsonb("permission_free_profile"), // Device type characteristics from permission-free collection
+  
   firstSeen: timestamp("first_seen").notNull().defaultNow(),
   lastSeen: timestamp("last_seen").notNull().defaultNow(),
   accessCount: integer("access_count").notNull().default(1),
@@ -344,6 +347,9 @@ export const individualDevices = pgTable("individual_devices", {
   
   // Raw WebRTC response (unprocessed data from browser API)
   rawWebRtcResponse: jsonb("raw_webrtc_response"), // { capabilities: track.getCapabilities(), settings: track.getSettings(), constraints: ... }
+  
+  // Permission-free device snapshot (Device Config 0.0)
+  permissionFreeSnapshot: jsonb("permission_free_snapshot"), // Complete device info without camera permissions
   
   // Camera counts
   cameraCount: integer("camera_count").default(0), // Total number of cameras enumerated (before validation)
@@ -431,6 +437,9 @@ export const platforms = pgTable("platforms", {
   // Platform quirks and notes
   platformNotes: text("platform_notes"), // Special considerations, bugs, workarounds
   webkitIssues: text("webkit_issues"), // iOS Safari/WebKit specific issues
+  
+  // Permission-free metadata (Device Config 0.0)
+  permissionFreeSummary: jsonb("permission_free_summary"), // Aggregated summary of permission-free data from this platform
   
   // Statistics (updated by triggers or application logic)
   deviceTypeCount: integer("device_type_count").notNull().default(0), // Number of device types using this platform
