@@ -954,6 +954,53 @@ export default function ScanIdII() {
       const info = await collectPermissionFreeDeviceInfo();
       console.log("[DeviceConfig00] Collection complete:", info);
       setDeviceConfig00Data(info);
+
+      // Automatically save to database
+      console.log("[DeviceConfig00] Automatically saving to database...");
+      try {
+        // Try to generate device fingerprint hash if possible
+        let deviceFingerprintHash: string | null = null;
+        try {
+          const components = await collectFingerprintComponents();
+          deviceFingerprintHash = await generateDeviceFingerprintHash(components);
+        } catch (error) {
+          console.warn("[DeviceConfig00] Could not generate fingerprint hash:", error);
+        }
+
+        // Submit to backend
+        const response = await fetch('/api/device-config-00', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            permissionFreeData: info,
+            deviceFingerprintHash,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to save device configuration');
+        }
+
+        const result = await response.json();
+        console.log("[DeviceConfig00] Saved successfully:", result);
+
+        setConfig00Saved(true);
+        toast({
+          title: "Success",
+          description: `Device data collected and saved. Platform: ${result.parsedInfo?.platform || 'Unknown'}`,
+        });
+
+        // Invalidate admin queries to refresh device data
+        queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
+      } catch (saveError) {
+        console.error("[DeviceConfig00] Error saving to database:", saveError);
+        toast({
+          title: "Warning",
+          description: "Data collected but failed to save to database",
+          variant: "destructive"
+        });
+      }
     } catch (error) {
       console.error("[DeviceConfig00] Error collecting device info:", error);
       toast({
@@ -966,66 +1013,6 @@ export default function ScanIdII() {
     }
   };
 
-  // Save Device Config 0.0 data to database
-  const handleSaveConfig00 = async () => {
-    if (!deviceConfig00Data) {
-      toast({
-        title: "Error",
-        description: "No device data to save",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    setIsSavingConfig00(true);
-
-    try {
-      // Try to generate device fingerprint hash if possible
-      let deviceFingerprintHash: string | null = null;
-      try {
-        const components = await collectFingerprintComponents();
-        deviceFingerprintHash = await generateDeviceFingerprintHash(components);
-      } catch (error) {
-        console.warn("[DeviceConfig00] Could not generate fingerprint hash:", error);
-      }
-
-      // Submit to backend
-      const response = await fetch('/api/device-config-00', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          permissionFreeData: deviceConfig00Data,
-          deviceFingerprintHash,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to save device configuration');
-      }
-
-      const result = await response.json();
-      console.log("[DeviceConfig00] Saved successfully:", result);
-
-      setConfig00Saved(true);
-      toast({
-        title: "Success",
-        description: `Device data saved successfully. Platform: ${result.parsedInfo?.platform || 'Unknown'}`,
-      });
-
-      // Invalidate admin queries to refresh device data
-      queryClient.invalidateQueries({ queryKey: ['/api/devices'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/platforms'] });
-    } catch (error) {
-      console.error("[DeviceConfig00] Error saving device config:", error);
-      toast({
-        title: "Error",
-        description: "Failed to save device configuration",
-        variant: "destructive"
-      });
-    } finally {
-      setIsSavingConfig00(false);
-    }
-  };
 
   // Removed duplicate useEffect - authentication check already handled above (line ~194)
 
@@ -7224,30 +7211,10 @@ export default function ScanIdII() {
             )}
           </div>
 
-          <DialogFooter className="flex gap-2">
-            {!isCollectingConfig00 && deviceConfig00Data && (
-              <Button 
-                onClick={handleSaveConfig00} 
-                disabled={isSavingConfig00 || config00Saved}
-                variant={config00Saved ? "default" : "default"}
-                className="flex-1"
-                data-testid="button-save-device-config-00"
-              >
-                {isSavingConfig00 ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : config00Saved ? (
-                  "✓ Saved to Database"
-                ) : (
-                  "Save to Database"
-                )}
-              </Button>
-            )}
+          <DialogFooter>
             <Button 
               onClick={() => setShowDeviceConfig00(false)} 
-              variant="outline"
+              variant="default"
               data-testid="button-close-device-config-00"
             >
               Close
