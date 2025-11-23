@@ -2423,18 +2423,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Prefer direct arrays from request body (more reliable), fallback to extracting from capabilities
-      let newCameraTruthIds: string[] = [];
-      let newCameraEnumeratedIds: string[] = [];
+      let newCameraTruthIds: (string | null)[] = [];
+      let newCameraEnumeratedIds: (string | null)[] = [];
       
       // Option 1: Use arrays directly from request body if provided
       if (Array.isArray(cameraDeviceIds) && cameraDeviceIds.length > 0) {
         newCameraTruthIds = cameraDeviceIds;
-        console.log(`[Individual Device] Using ${cameraDeviceIds.length} truthIds from request body`);
+        console.log(`[Individual Device] Using ${cameraDeviceIds.length} truthIds from request body:`, JSON.stringify(cameraDeviceIds));
       }
       
       if (Array.isArray(cameraEnumeratedIds) && cameraEnumeratedIds.length > 0) {
         newCameraEnumeratedIds = cameraEnumeratedIds;
-        console.log(`[Individual Device] Using ${cameraEnumeratedIds.length} enumeratedIds from request body`);
+        console.log(`[Individual Device] Using ${cameraEnumeratedIds.length} enumeratedIds from request body:`, JSON.stringify(cameraEnumeratedIds));
       }
       
       // Option 2: Fallback to extracting from capabilities (backward compatibility)
@@ -2453,12 +2453,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // MERGE new IDs with existing IDs (preserve historical data, avoid duplicates)
-      const existingTruthIds = existingDevice.cameraDeviceIds || [];
-      const existingEnumeratedIds = existingDevice.cameraEnumeratedIds || [];
-      
-      const mergedTruthIds = Array.from(new Set([...existingTruthIds, ...newCameraTruthIds]));
-      const mergedEnumeratedIds = Array.from(new Set([...existingEnumeratedIds, ...newCameraEnumeratedIds]));
+      // REPLACE (not merge) camera ID arrays to preserve array alignment
+      // Array indices must match: truthIds[0] corresponds to enumeratedIds[0]
+      // Merging with Set would destroy this positional relationship
+      const finalTruthIds = newCameraTruthIds;
+      const finalEnumeratedIds = newCameraEnumeratedIds;
       
       // Parse user agent to extract browser information (if not already set)
       const userAgent = req.headers['user-agent'] || '';
@@ -2470,8 +2469,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceTypeId,
         deviceTypeFingerprintHash: finalDeviceTypeFingerprintHash, // Use UPDATED fingerprint with capabilities
         individualFingerprint: existingDevice.individualFingerprint,
-        cameraDeviceIds: mergedTruthIds, // MERGED truthIds from track.getSettings().deviceId
-        cameraEnumeratedIds: mergedEnumeratedIds, // MERGED enumeratedIds from enumerateDevices()
+        cameraDeviceIds: finalTruthIds, // truthIds from track.getSettings().deviceId (aligned by index)
+        cameraEnumeratedIds: finalEnumeratedIds, // enumeratedIds from enumerateDevices() (aligned by index)
         cameraCapabilities, // FULL capabilities with both deviceId and enumeratedId
         optimalConstraints, // Optimal constraints for this device
         rawWebRtcResponse, // Raw unprocessed WebRTC API response
