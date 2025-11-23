@@ -1968,38 +1968,23 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                   
                   {/* Platform selector dropdown (only show when no baseline is active) */}
                   {!baselineData?.platform && (
-                    <>
-                      <div className="text-xs text-muted-foreground mb-2">
-                        Available platforms: {platformsData?.platforms?.length || 0}
-                      </div>
+                    <div className="space-y-3">
                       <Select
                         value={selectedPlatformId}
                         onValueChange={setSelectedPlatformId}
-                        disabled={isLoadingPlatforms || !platformsData?.platforms?.length}
                       >
                         <SelectTrigger className="w-full" data-testid="select-platform">
-                          <SelectValue placeholder={
-                            isLoadingPlatforms 
-                              ? "Loading platforms..." 
-                              : !platformsData?.platforms?.length
-                              ? "No platforms available"
-                              : "Select a platform to compare against"
-                          } />
+                          <SelectValue placeholder="Select a platform to compare against" />
                         </SelectTrigger>
                         <SelectContent>
-                          {platformsData?.platforms?.map((platform) => {
-                            const label = `${platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - ${platform.browserName} ${platform.browserVersion} - ${platform.name} ${platform.osVersion}`;
-                            console.log("[TestingHierarchy] Rendering platform option:", platform.id, label);
-                            return (
-                              <SelectItem 
-                                key={platform.id} 
-                                value={platform.id.toString()}
-                                data-testid={`option-platform-${platform.id}`}
-                              >
-                                {label}
-                              </SelectItem>
-                            );
-                          })}
+                          {platformsData?.platforms?.map((platform) => (
+                            <SelectItem 
+                              key={platform.id} 
+                              value={platform.id.toString()}
+                            >
+                              {platform.deviceModelFriendly || platform.deviceModel || "Unknown"} - {platform.browserName} {platform.browserVersion}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                       
@@ -2020,15 +2005,9 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                             });
                             await queryClient.refetchQueries({ queryKey: ["/api/baseline-device"] });
                             
-                            const selectedPlatform = platformsData?.platforms?.find(
-                              p => p.id === parseInt(selectedPlatformId)
-                            );
-                            
                             toast({
                               title: "Baseline Set",
-                              description: selectedPlatform 
-                                ? `Now comparing against ${selectedPlatform.deviceModelFriendly || selectedPlatform.deviceModel}`
-                                : "Baseline platform has been set.",
+                              description: "Platform baseline has been set successfully.",
                             });
                           } catch (error) {
                             console.error("Failed to set baseline:", error);
@@ -2042,12 +2021,12 @@ export function TestingHierarchy({ className }: TestingHierarchyProps) {
                         variant="default"
                         size="default"
                         className="w-full"
-                        disabled={!selectedPlatformId || isLoadingPlatforms}
+                        disabled={!selectedPlatformId}
                         data-testid="button-set-baseline"
                       >
                         Set as Baseline
                       </Button>
-                    </>
+                    </div>
                   )}
                 </div>
                 
