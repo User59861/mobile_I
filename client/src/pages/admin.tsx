@@ -126,6 +126,155 @@ const extractOsVersion = (userAgent: string | null): string => {
   return 'Unknown';
 };
 
+/**
+ * Derive marketing OS label (e.g., "iOS 17", "Android 13") from permission-free snapshot
+ * @param permFreeData Permission-free snapshot data
+ * @param device Stored device data (fallback)
+ * @param userAgentFromSnapshot User agent string (final fallback)
+ * @returns Marketing OS label like "iOS 17" or "Android 13"
+ */
+const deriveMarketingOsLabel = (
+  permFreeData: any, 
+  device: any, 
+  userAgentFromSnapshot: string
+): string => {
+  // Step 1: Derive canonical platform name (iOS, Android, Windows, macOS, etc.)
+  let platformName = '';
+  
+  // Priority 1: Client Hints platform (Chrome 90+) - normalize to canonical OS names
+  if (permFreeData?.clientHints?.platform) {
+    const chPlatform = permFreeData.clientHints.platform;
+    // Map Client Hints platform values to canonical OS names
+    const platformMap: Record<string, string> = {
+      'Android': 'Android',
+      'iOS': 'iOS',
+      'iPadOS': 'iPadOS',
+      'macOS': 'macOS',
+      'Windows': 'Windows',
+      'Linux': 'Linux',
+      'Chrome OS': 'ChromeOS',
+      'ChromeOS': 'ChromeOS',
+    };
+    platformName = platformMap[chPlatform] || '';
+    // If not in map, leave empty to fall through to next priority
+  }
+  // Priority 2: navigator.platform with mapping
+  else if (permFreeData?.navigator?.platform) {
+    const navPlatform = permFreeData.navigator.platform;
+    // Map navigator.platform values to canonical OS names (strict mapping only)
+    if (navPlatform.includes('iPhone') || navPlatform === 'iPhone') {
+      platformName = 'iOS';
+    } else if (navPlatform.includes('iPad') || navPlatform === 'iPad') {
+      platformName = 'iPadOS';
+    } else if (navPlatform.includes('Mac') || navPlatform === 'MacIntel') {
+      platformName = 'macOS';
+    } else if (navPlatform.includes('Win')) {
+      platformName = 'Windows';
+    } else if (navPlatform.includes('Linux')) {
+      // Try to detect Android from UA since navigator.platform says "Linux armv8l"
+      if (userAgentFromSnapshot && /Android/.test(userAgentFromSnapshot)) {
+        platformName = 'Android';
+      } else {
+        platformName = 'Linux';
+      }
+    }
+    // If no mapping found, leave platformName empty to fall through to next priority
+  }
+  // Priority 3: computed.platform (only if it's a valid OS name, not a device model)
+  else if (permFreeData?.computed?.platform) {
+    const computedPlatform = permFreeData.computed.platform;
+    const validOSNames = ['iOS', 'iPadOS', 'Android', 'Windows', 'macOS', 'Linux', 'ChromeOS'];
+    // Only use if it matches a known OS name (case-insensitive)
+    if (validOSNames.some(os => os.toLowerCase() === computedPlatform.toLowerCase())) {
+      platformName = computedPlatform;
+    }
+  }
+  // Priority 4: Stored device platform (only if it's a valid OS name)
+  else if (device?.platform) {
+    const storedPlatform = device.platform;
+    const validOSNames = ['iOS', 'iPadOS', 'Android', 'Windows', 'macOS', 'Linux', 'ChromeOS'];
+    // Only use if it matches a known OS name (case-insensitive)
+    if (validOSNames.some(os => os.toLowerCase() === storedPlatform.toLowerCase())) {
+      platformName = storedPlatform;
+    }
+  }
+  // Priority 5: Parse from user agent
+  else if (userAgentFromSnapshot) {
+    if (/iPhone/.test(userAgentFromSnapshot)) platformName = 'iOS';
+    else if (/iPad/.test(userAgentFromSnapshot)) platformName = 'iPadOS';
+    else if (/Android/.test(userAgentFromSnapshot)) platformName = 'Android';
+    else if (/Windows/.test(userAgentFromSnapshot)) platformName = 'Windows';
+    else if (/Macintosh|Mac OS X/.test(userAgentFromSnapshot)) platformName = 'macOS';
+    else if (/Linux/.test(userAgentFromSnapshot)) platformName = 'Linux';
+  }
+  
+  // Step 2: Derive OS version
+  let osVersion = '';
+  
+  // Priority 1: Client Hints platformVersion (real OS version - e.g., "13.0.0")
+  if (permFreeData?.clientHints?.platformVersion) {
+    const majorVersion = permFreeData.clientHints.platformVersion.split('.')[0];
+    
+    // Windows-specific normalization: map version to marketing names
+    if (platformName === 'Windows') {
+      // Windows 11 uses platformVersion "10.0.22000" or higher
+      // Windows 10 uses platformVersion "10.0.xxxxx" (below 22000)
+      const fullVersion = permFreeData.clientHints.platformVersion;
+      if (fullVersion.startsWith('10.0.')) {
+        const buildNumber = parseInt(fullVersion.split('.')[2] || '0');
+        osVersion = buildNumber >= 22000 ? '11' : '10';
+      } else if (majorVersion === '11' || majorVersion === '12') {
+        // Known future Windows versions
+        osVersion = majorVersion;
+      }
+      // For any other version (e.g., "15.0.0" which is invalid), leave empty to fall through
+    } else {
+      osVersion = majorVersion;
+    }
+  }
+  // Priority 2: computed.osVersion (may be frozen at "10" for Android on Chrome)
+  else if (permFreeData?.computed?.osVersion) {
+    // Strip platform prefix if present (e.g., "Android 13" → "13")
+    const computedVersion = permFreeData.computed.osVersion;
+    const versionMatch = computedVersion.match(/(\d+(?:\.\d+)?)/);
+    osVersion = versionMatch ? versionMatch[1] : computedVersion;
+  }
+  // Priority 3: Stored device OS version
+  else if (device?.osVersion) {
+    // Strip platform prefix if present (e.g., "iOS 17" → "17")
+    const storedVersion = device.osVersion;
+    const versionMatch = storedVersion.match(/(\d+(?:\.\d+)?)/);
+    osVersion = versionMatch ? versionMatch[1] : storedVersion;
+  }
+  // Priority 4: Extract from user agent (legacy fallback)
+  else if (userAgentFromSnapshot) {
+    const extracted = extractOsVersion(userAgentFromSnapshot);
+    if (extracted && extracted !== 'Unknown') {
+      // If extractOsVersion returns a complete marketing label (includes platform name), use as-is
+      // Examples: "Windows 10/11", "Android 13", "iOS 17"
+      if (extracted.includes(' ') || extracted.includes('/')) {
+        return extracted;
+      }
+      // Otherwise, extract just the version number
+      const versionMatch = extracted.match(/(\d+(?:\.\d+)?)/);
+      if (versionMatch) {
+        osVersion = versionMatch[1];
+      }
+    }
+  }
+  
+  // Step 3: Combine platform and version into marketing label
+  if (platformName && osVersion) {
+    return `${platformName} ${osVersion}`;
+  } else if (platformName) {
+    return platformName;
+  } else if (osVersion) {
+    return osVersion;
+  }
+  
+  return 'Unknown';
+};
+
 function DeleteDeviceTypeButton({ device }: { device: DeviceInfo }) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
@@ -2278,7 +2427,8 @@ export default function Admin() {
                           const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
                           const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
                           const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || device.userAgent || '';
-                          const osVersionFromSnapshot = permFreeData?.computed?.osVersion || device.osVersion || extractOsVersion(userAgentFromSnapshot);
+                          // Use shared helper for marketing OS label
+                          const osVersionFromSnapshot = deriveMarketingOsLabel(permFreeData, device, userAgentFromSnapshot);
                           
                           return (
                           <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
@@ -3056,7 +3206,8 @@ export default function Admin() {
                         const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || selectedIndividualDevice.userAgent || 'Not available';
                         const platformFromSnapshot = permFreeData?.navigator?.platform || selectedIndividualDevice.platform || 'Unknown';
                         const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || selectedIndividualDevice.deviceType || 'Unknown';
-                        const osVersionFromSnapshot = permFreeData?.computed?.osVersion || extractOsVersion(userAgentFromSnapshot) || 'Unknown';
+                        // Use shared helper for marketing OS label
+                        const osVersionFromSnapshot = deriveMarketingOsLabel(permFreeData, selectedIndividualDevice, userAgentFromSnapshot);
                         
                         return (
                           <div className="space-y-3">
@@ -3154,7 +3305,7 @@ export default function Admin() {
                               <div className="flex-1">
                                 <Badge>{osVersionFromSnapshot}</Badge>
                                 <div className="text-xs text-muted-foreground mt-1">
-                                  From: <code className="bg-muted px-1 rounded">permissionFreeSnapshot.computed.osVersion</code> or extracted from userAgent
+                                  From: <code className="bg-muted px-1 rounded">clientHints.platformVersion</code> (real OS version) → <code className="bg-muted px-1 rounded">computed.osVersion</code> → <code className="bg-muted px-1 rounded">device.osVersion</code> → UA parsing
                                 </div>
                               </div>
                             </div>
