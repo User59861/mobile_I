@@ -2015,6 +2015,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { 
         deviceFingerprintHash,
+        stableFingerprintHash,
         deviceTypeFingerprint,
         individualFingerprint,
         deviceTypeData,
@@ -2045,7 +2046,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // with complete data (including camera capabilities and optimal constraints).
       
       // Check if individual device exists
-      let existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+      // Priority: stable fingerprint (permission-stable) > full fingerprint (includes camera IDs)
+      let existingDevice: any = null;
+      let lookupMethod: string = 'none';
+      
+      if (stableFingerprintHash) {
+        existingDevice = await storage.getIndividualDeviceByStableFingerprint(stableFingerprintHash);
+        if (existingDevice) {
+          lookupMethod = 'stable';
+          console.log(`[Auth] Found device ${existingDevice.id} by stable fingerprint (${stableFingerprintHash.substring(0, 12)}...)`);
+          
+          // Update full fingerprint hash if it changed (camera permissions changed)
+          if (existingDevice.deviceFingerprintHash !== deviceFingerprintHash) {
+            console.log(`[Auth] Updating full fingerprint for device ${existingDevice.id} (${existingDevice.deviceFingerprintHash?.substring(0, 12)}... → ${deviceFingerprintHash.substring(0, 12)}...)`);
+          }
+        }
+      }
+      
+      // Fall back to full fingerprint lookup if stable lookup failed (backward compatibility)
+      if (!existingDevice) {
+        existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+        if (existingDevice) {
+          lookupMethod = 'full';
+          console.log(`[Auth] Found device ${existingDevice.id} by full fingerprint (${deviceFingerprintHash.substring(0, 12)}...)`);
+        }
+      }
+      
+      if (!existingDevice) {
+        console.log(`[Auth] No existing device found (new device)`);
+      }
       
       // ALWAYS recompute device type fingerprint using latest Client Hints
       // DO NOT preserve old hash to ensure OS version and model are always included
@@ -2202,6 +2231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Only include geolocation if successfully fetched to preserve existing location data
       const deviceData: any = {
         deviceFingerprintHash,
+        stableFingerprintHash: stableFingerprintHash || null,
         deviceTypeId,
         deviceTypeFingerprintHash,
         individualFingerprint,

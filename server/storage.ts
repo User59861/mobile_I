@@ -82,6 +82,7 @@ export interface IStorage {
   // Individual Device operations (tracks unique physical devices)
   upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice>;
   getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined>;
+  getIndividualDeviceByStableFingerprint(stableFingerprintHash: string): Promise<IndividualDevice | undefined>;
   getAllIndividualDevices(limit?: number): Promise<IndividualDevice[]>;
   deleteIndividualDevice(id: number): Promise<boolean>;
   linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
@@ -423,6 +424,7 @@ export class DbStorage implements IStorage {
     };
     
     if (device.deviceTypeId !== undefined) setClause.deviceTypeId = device.deviceTypeId;
+    if (device.stableFingerprintHash !== undefined) setClause.stableFingerprintHash = device.stableFingerprintHash;
     if (device.deviceTypeFingerprintHash !== undefined) setClause.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
     if (device.browserName !== undefined) setClause.browserName = device.browserName;
     if (device.browserVersion !== undefined) setClause.browserVersion = device.browserVersion;
@@ -468,6 +470,12 @@ export class DbStorage implements IStorage {
   async getIndividualDevice(fingerprintHash: string): Promise<IndividualDevice | undefined> {
     const [device] = await db.select().from(individualDevices)
       .where(eq(individualDevices.deviceFingerprintHash, fingerprintHash));
+    return device;
+  }
+  
+  async getIndividualDeviceByStableFingerprint(stableFingerprintHash: string): Promise<IndividualDevice | undefined> {
+    const [device] = await db.select().from(individualDevices)
+      .where(eq(individualDevices.stableFingerprintHash, stableFingerprintHash));
     return device;
   }
   

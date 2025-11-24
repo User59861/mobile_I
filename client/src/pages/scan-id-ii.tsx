@@ -332,10 +332,13 @@ export default function ScanIdII() {
       // Collect device fingerprint components (now with actual camera IDs on iOS)
       const fingerprintComponents = await collectFingerprintComponents();
       const deviceFingerprintHash = await generateDeviceFingerprintHash(fingerprintComponents);
+      const stableFingerprintHash = await generateStableFingerprintHash(fingerprintComponents);
       
       if (!deviceFingerprintHash) {
         throw new Error("Unable to generate device fingerprint - insufficient device data");
       }
+      
+      console.log("[ScanIdII] Generated fingerprints - stable:", stableFingerprintHash?.substring(0, 12), "full:", deviceFingerprintHash?.substring(0, 12));
       
       // Collect device type fingerprint
       const cameraCount = fingerprintComponents.cameraDeviceIds?.length || 0;
@@ -365,6 +368,7 @@ export default function ScanIdII() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           deviceFingerprintHash,
+          stableFingerprintHash,
           deviceTypeFingerprint,
           individualFingerprint: {
             userAgent: navigator.userAgent,
