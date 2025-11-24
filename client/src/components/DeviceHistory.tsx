@@ -24,7 +24,42 @@ interface DeviceHistoryProps {
 }
 
 // Fields that contain large blobs of data
-const LARGE_BLOB_FIELDS = ['rawWebRtcResponse', 'permissionFreeSnapshot', 'individualFingerprint', 'cameraCapabilities'];
+const LARGE_BLOB_FIELDS = ['rawWebRtcResponse', 'permissionFreeSnapshot', 'individualFingerprint', 'cameraCapabilities', 'optimalConstraints'];
+
+// All fields in the history table (in display order)
+const ALL_FIELDS = [
+  'deviceFingerprintHash',
+  'stableFingerprintHash',
+  'deviceTypeId',
+  'deviceTypeFingerprintHash',
+  'browserName',
+  'browserVersion',
+  'operatingSystem',
+  'osKernel',
+  'cpuArchitecture',
+  'individualFingerprint',
+  'cameraDeviceIds',
+  'cameraEnumeratedIds',
+  'cameraCapabilities',
+  'optimalConstraints',
+  'rawWebRtcResponse',
+  'permissionFreeSnapshot',
+  'cameraCount',
+  'rejectedCamerasCount',
+  'currentToken',
+  'tokenCreatedAt',
+  'currentIpAddress',
+  'ipAddressesSeen',
+  'ipCity',
+  'ipRegion',
+  'ipCountry',
+  'riskScore',
+  'isFlagged',
+  'flagReason',
+  'scanCount',
+  'firstSeen',
+  'lastSeen',
+];
 
 function formatValue(value: any, fieldName?: string, forceFullJson?: boolean): string {
   if (value === null || value === undefined) return 'null';
@@ -89,7 +124,7 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     );
   }
 
-  // Flatten history into individual field changes for table view
+  // Flatten history into ALL field snapshots (not just changed fields)
   const flattenedChanges: Array<{
     id: string;
     timestamp: Date;
@@ -99,35 +134,35 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     oldValue: any;
     newValue: any;
     isLargeBlob: boolean;
+    isChanged: boolean;
+    recordIndex: number;
   }> = [];
 
-  history.forEach((record) => {
-    if (record.changes) {
-      Object.entries(record.changes).forEach(([fieldName, { old: oldValue, new: newValue }]) => {
-        flattenedChanges.push({
-          id: `${record.id}-${fieldName}`,
-          timestamp: new Date(record.recordedAt),
-          operation: record.operation,
-          changeReason: record.changeReason,
-          fieldName,
-          oldValue,
-          newValue,
-          isLargeBlob: LARGE_BLOB_FIELDS.includes(fieldName)
-        });
-      });
-    } else if (record.operation === 'insert') {
-      // Show insert operations even without changes
+  history.forEach((record, recordIndex) => {
+    // Display ALL fields for this history record
+    ALL_FIELDS.forEach((fieldName) => {
+      const newValue = record[fieldName];
+      
+      // For old value: use the previous record's snapshot (if it exists)
+      // history is ordered newest-first, so previous record is at index + 1
+      const previousRecord = history[recordIndex + 1];
+      const oldValue = previousRecord ? (previousRecord as any)[fieldName] : null;
+      
+      const isChanged = record.changedFields?.includes(fieldName) ?? false;
+      
       flattenedChanges.push({
-        id: `${record.id}-initial`,
+        id: `${record.id}-${fieldName}`,
         timestamp: new Date(record.recordedAt),
         operation: record.operation,
         changeReason: record.changeReason,
-        fieldName: '—',
-        oldValue: null,
-        newValue: null,
-        isLargeBlob: false
+        fieldName,
+        oldValue,
+        newValue,
+        isLargeBlob: LARGE_BLOB_FIELDS.includes(fieldName),
+        isChanged,
+        recordIndex
       });
-    }
+    });
   });
 
   const toggleExpand = (id: string) => {
@@ -154,7 +189,8 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     delete: '×'
   };
 
-  const totalChanges = flattenedChanges.filter(c => c.fieldName !== '—').length;
+  const totalChanges = flattenedChanges.filter(c => c.isChanged).length;
+  const totalFields = ALL_FIELDS.length;
 
   return (
     <div className="space-y-4">
@@ -162,12 +198,12 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
         <div>
           <h3 className="font-semibold text-lg">Change History</h3>
           <p className="text-sm text-muted-foreground">
-            Complete audit trail showing {totalChanges} field {totalChanges === 1 ? 'change' : 'changes'} across {history.length} {history.length === 1 ? 'record' : 'records'}
+            Complete audit trail showing {totalFields} fields across {history.length} {history.length === 1 ? 'record' : 'records'} ({totalChanges} {totalChanges === 1 ? 'change' : 'changes'})
           </p>
         </div>
         <Badge variant="outline">
           <GitBranch className="w-3 h-3 mr-1" />
-          {totalChanges} changes
+          {history.length} records
         </Badge>
       </div>
 
@@ -192,7 +228,11 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
                   const isComplex = typeof change.newValue === 'object' || typeof change.oldValue === 'object';
                   
                   return (
-                    <TableRow key={change.id} data-testid={`change-row-${change.id}`}>
+                    <TableRow 
+                      key={change.id} 
+                      data-testid={`change-row-${change.id}`}
+                      className={change.isChanged ? 'bg-amber-500/5' : ''}
+                    >
                       <TableCell className="text-xs">
                         <code className="text-xs font-mono font-semibold text-primary">
                           {deviceId}
@@ -221,14 +261,15 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
                         <div className="flex items-center gap-2">
                           <code className="text-xs font-semibold">{change.fieldName}</code>
                           {change.isLargeBlob && <Badge variant="secondary" className="text-xs">Large</Badge>}
+                          {change.isChanged && <Badge variant="default" className="text-xs bg-amber-500">Changed</Badge>}
                         </div>
                       </TableCell>
                       <TableCell>
-                        {change.fieldName === '—' ? (
-                          <span className="text-xs text-muted-foreground italic">Initial record</span>
+                        {change.operation === 'insert' ? (
+                          <span className="text-xs text-muted-foreground italic">—</span>
                         ) : (
-                          <div className="bg-destructive/10 border border-destructive/30 rounded p-2 max-h-32 overflow-y-auto">
-                            <code className="text-xs text-destructive break-all whitespace-pre-wrap">
+                          <div className={`${change.isChanged ? 'bg-destructive/10 border-destructive/30' : 'bg-muted/50 border-muted'} border rounded p-2 max-h-32 overflow-y-auto`}>
+                            <code className={`text-xs ${change.isChanged ? 'text-destructive' : 'text-muted-foreground'} break-all whitespace-pre-wrap`}>
                               {(() => {
                                 if (!isComplex) {
                                   return formatValue(change.oldValue, change.fieldName);
@@ -246,29 +287,25 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
                         )}
                       </TableCell>
                       <TableCell>
-                        {change.fieldName === '—' ? (
-                          <span className="text-xs text-muted-foreground italic">—</span>
-                        ) : (
-                          <div className="bg-green-500/10 border border-green-500/30 rounded p-2 max-h-32 overflow-y-auto">
-                            <code className="text-xs text-green-700 dark:text-green-400 break-all whitespace-pre-wrap">
-                              {(() => {
-                                if (!isComplex) {
-                                  return formatValue(change.newValue, change.fieldName);
-                                }
-                                // For complex values, show full JSON when expanded
-                                const fullValue = formatValue(change.newValue, change.fieldName, isExpanded);
-                                if (isExpanded) {
-                                  return fullValue;
-                                }
-                                // Truncate collapsed values
-                                return fullValue.length > 80 ? fullValue.substring(0, 80) + '...' : fullValue;
-                              })()}
-                            </code>
-                          </div>
-                        )}
+                        <div className={`${change.isChanged ? 'bg-green-500/10 border-green-500/30' : 'bg-muted/50 border-muted'} border rounded p-2 max-h-32 overflow-y-auto`}>
+                          <code className={`text-xs ${change.isChanged ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'} break-all whitespace-pre-wrap`}>
+                            {(() => {
+                              if (!isComplex) {
+                                return formatValue(change.newValue, change.fieldName);
+                              }
+                              // For complex values, show full JSON when expanded
+                              const fullValue = formatValue(change.newValue, change.fieldName, isExpanded);
+                              if (isExpanded) {
+                                return fullValue;
+                              }
+                              // Truncate collapsed values
+                              return fullValue.length > 80 ? fullValue.substring(0, 80) + '...' : fullValue;
+                            })()}
+                          </code>
+                        </div>
                       </TableCell>
                       <TableCell>
-                        {isComplex && change.fieldName !== '—' && (
+                        {isComplex && (
                           <Button
                             variant="ghost"
                             size="sm"
