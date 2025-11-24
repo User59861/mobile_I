@@ -1438,6 +1438,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get device config mapping data (raw logs + database values)
+  app.get("/api/device-config-mapping", async (req, res) => {
+    try {
+      // Get the most recent individual device with all normalized data
+      const devices = await storage.getAllIndividualDevices(1);
+      
+      if (!devices || devices.length === 0) {
+        return res.status(404).json({ error: "No devices found" });
+      }
+      
+      const device = devices[0];
+      
+      // Get the most recent authentication log for this device
+      const authLogs = await storage.getRecentAuthenticationLogs(100);
+      const deviceAuthLog = authLogs.find(log => log.individualDeviceId === device.id);
+      
+      res.json({
+        permissionFreeSnapshot: device.permissionFreeSnapshot || null,
+        authenticationLog: deviceAuthLog?.rawLogMessage || null,
+        databaseValues: device, // Full normalized device data
+      });
+    } catch (error) {
+      console.error("Error fetching device config mapping data:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device config mapping data",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Platform endpoints
   
   // Get all platforms with actual OS versions

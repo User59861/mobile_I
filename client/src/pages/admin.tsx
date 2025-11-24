@@ -3755,22 +3755,32 @@ export default function Admin() {
 }
 
 function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { data: individualDevicesData } = useQuery<{ devices: IndividualDeviceWithNormalized[]; count: number }>({
-    queryKey: ['/api/individual-devices'],
+  // Fetch raw log data and database values
+  const { data: mappingData } = useQuery<{
+    permissionFreeSnapshot: any;
+    authenticationLog: string | null;
+    databaseValues: IndividualDeviceWithNormalized;
+  }>({
+    queryKey: ['/api/device-config-mapping'],
   });
 
-  // Find most recent device with permission_free_snapshot data
-  const deviceWithConfig00 = individualDevicesData?.devices?.find(
-    device => device.permissionFreeSnapshot
-  );
+  // Parse the authentication log JSON if available
+  let authLogData: any = null;
+  if (mappingData?.authenticationLog) {
+    try {
+      authLogData = JSON.parse(mappingData.authenticationLog);
+    } catch (e) {
+      console.error('Failed to parse authentication log:', e);
+    }
+  }
 
-  // Find most recent device with full authentication (Open Device Config)
-  const deviceWithOpenConfig = individualDevicesData?.devices?.[0]; // Most recent device
-
-  const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
+  // Extract data from the new mapping structure
+  const permissionFreeData = mappingData?.permissionFreeSnapshot;
+  const openDeviceConfigData = authLogData; // Raw JSON from authentication log
+  const deviceWithOpenConfig = mappingData?.databaseValues;
   
-  // Build Open Device Config data object from database fields (includes normalized tables)
-  const openDeviceConfigData = deviceWithOpenConfig ? {
+  // Build database values object from normalized tables
+  const databaseValues = deviceWithOpenConfig ? {
     // Data from device_webgl table
     device_webgl: {
       vendor: deviceWithOpenConfig.webglVendor,
@@ -3868,11 +3878,10 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
   } : null;
   
   // Debug logging
-  console.log('[Config00Mapping] Device with config00:', deviceWithConfig00?.id);
-  console.log('[Config00Mapping] Device with open config:', deviceWithOpenConfig?.id);
-  console.log('[Config00Mapping] permissionFreeData:', permissionFreeData);
-  console.log('[Config00Mapping] openDeviceConfigData:', openDeviceConfigData);
-  console.log('[Config00Mapping] Has webgl?', !!permissionFreeData?.webgl);
+  console.log('[Config00Mapping] Permission Free Data:', permissionFreeData);
+  console.log('[Config00Mapping] Auth Log Data:', authLogData);
+  console.log('[Config00Mapping] Database Values:', databaseValues);
+  console.log('[Config00Mapping] Has webgl in Permission Free?', !!permissionFreeData?.webgl);
   console.log('[Config00Mapping] webgl.vendor:', permissionFreeData?.webgl?.vendor);
 
   // Helper to safely get nested value
@@ -4008,11 +4017,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
           </DialogDescription>
         </DialogHeader>
 
-        {!deviceWithConfig00 ? (
+        {!mappingData ? (
           <Card>
             <CardContent className="pt-6">
               <p className="text-center text-muted-foreground">
-                No Device Config 0.0 data available. Click "Collect Info" button on the Scan ID II page to collect data.
+                No device data available. Please authenticate a device first.
               </p>
             </CardContent>
           </Card>
@@ -4022,7 +4031,7 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
               <CardHeader>
                 <CardTitle className="text-sm">Sample Device</CardTitle>
                 <CardDescription className="text-xs">
-                  Device ID: {deviceWithConfig00.id} | Fingerprint: {deviceWithConfig00.deviceFingerprintHash?.substring(0, 16)}...
+                  Device ID: {deviceWithOpenConfig?.id} | Fingerprint: {deviceWithOpenConfig?.deviceFingerprintHash?.substring(0, 16)}...
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -4060,8 +4069,8 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                       <TableBody>
                         {group.items.map((item, itemIdx) => {
                           const permFreeValue = getValue(permissionFreeData, item.path);
-                          const openConfigValue = getValue(openDeviceConfigData, item.openConfigPath || '');
-                          const dbValue = getValue(openDeviceConfigData, item.dbField);
+                          const openConfigValue = getValue(authLogData, item.openConfigPath || '');
+                          const dbValue = getValue(databaseValues, item.dbField);
                           const isPermFreeLong = permFreeValue.length > 50;
                           const isOpenConfigLong = openConfigValue.length > 50;
                           const isDbValueLong = dbValue.length > 50;
