@@ -3,6 +3,7 @@ import {
   scans, 
   trackedDeviceTypes,
   individualDevices,
+  individualDevicesHistory,
   platforms,
   deviceConfigurations,
   deviceConfigSessions,
@@ -17,6 +18,8 @@ import {
   type InsertTrackedDeviceType,
   type IndividualDevice,
   type InsertIndividualDevice,
+  type IndividualDeviceHistory,
+  type InsertIndividualDeviceHistory,
   type Platform,
   type InsertPlatform,
   type DeviceConfiguration,
@@ -58,6 +61,118 @@ export async function ensureDeviceTypeFingerprintIndex(): Promise<void> {
   }
 }
 
+/**
+ * Helper function to create a history record for an individual device
+ * Captures complete snapshot for audit trails and fraud detection
+ */
+async function recordDeviceHistory(
+  device: IndividualDevice,
+  operation: 'insert' | 'update' | 'delete',
+  changedFields?: string[],
+  changeReason?: string
+): Promise<void> {
+  try {
+    const historyRecord: InsertIndividualDeviceHistory = {
+      individualDeviceId: device.id,
+      operation,
+      changedFields: changedFields || null,
+      changeReason: changeReason || null,
+      
+      // Complete snapshot of device state
+      deviceFingerprintHash: device.deviceFingerprintHash,
+      stableFingerprintHash: device.stableFingerprintHash,
+      deviceTypeId: device.deviceTypeId,
+      deviceTypeFingerprintHash: device.deviceTypeFingerprintHash,
+      
+      browserName: device.browserName,
+      browserVersion: device.browserVersion,
+      
+      operatingSystem: device.operatingSystem,
+      osKernel: device.osKernel,
+      cpuArchitecture: device.cpuArchitecture,
+      
+      individualFingerprint: device.individualFingerprint,
+      cameraDeviceIds: device.cameraDeviceIds,
+      cameraEnumeratedIds: device.cameraEnumeratedIds,
+      cameraCapabilities: device.cameraCapabilities,
+      optimalConstraints: device.optimalConstraints,
+      rawWebRtcResponse: device.rawWebRtcResponse,
+      permissionFreeSnapshot: device.permissionFreeSnapshot,
+      
+      cameraCount: device.cameraCount,
+      rejectedCamerasCount: device.rejectedCamerasCount,
+      
+      currentToken: device.currentToken,
+      tokenCreatedAt: device.tokenCreatedAt,
+      
+      currentIpAddress: device.currentIpAddress,
+      ipAddressesSeen: device.ipAddressesSeen,
+      ipCity: device.ipCity,
+      ipRegion: device.ipRegion,
+      ipCountry: device.ipCountry,
+      
+      riskScore: device.riskScore,
+      isFlagged: device.isFlagged,
+      flagReason: device.flagReason,
+      
+      scanCount: device.scanCount,
+    };
+    
+    await db.insert(individualDevicesHistory).values(historyRecord);
+  } catch (error) {
+    console.error("[recordDeviceHistory] Failed to create history record:", error);
+    // Don't throw - history recording failure shouldn't break the main operation
+  }
+}
+
+/**
+ * Helper function to compare two device objects and determine which fields changed
+ */
+function getChangedFields(oldDevice: IndividualDevice, newDevice: Partial<IndividualDevice>): string[] {
+  const changed: string[] = [];
+  
+  // List of non-array fields to track for changes
+  const fieldsToTrack: (keyof IndividualDevice)[] = [
+    'deviceTypeId', 'stableFingerprintHash', 'deviceTypeFingerprintHash',
+    'browserName', 'browserVersion',
+    'operatingSystem', 'osKernel', 'cpuArchitecture',
+    'individualFingerprint', 'cameraCapabilities', 'optimalConstraints', 
+    'rawWebRtcResponse', 'permissionFreeSnapshot',
+    'cameraCount', 'rejectedCamerasCount',
+    'currentToken', 'currentIpAddress', 'ipCity', 'ipRegion', 'ipCountry',
+    'riskScore', 'isFlagged', 'flagReason'
+  ];
+  
+  // Check non-array fields using JSON comparison
+  for (const field of fieldsToTrack) {
+    if (newDevice[field] !== undefined && JSON.stringify(oldDevice[field]) !== JSON.stringify(newDevice[field])) {
+      changed.push(field);
+    }
+  }
+  
+  // Check array fields separately with proper comparison
+  // Note: Array fields in upsertIndividualDevice use SQL to merge/deduplicate,
+  // so we need to check if ANY new values are being added
+  const arrayFields: (keyof IndividualDevice)[] = ['cameraDeviceIds', 'cameraEnumeratedIds', 'ipAddressesSeen'];
+  for (const field of arrayFields) {
+    const newValue = newDevice[field];
+    const oldValue = oldDevice[field];
+    
+    if (newValue !== undefined) {
+      // Compare arrays by their serialized form
+      const oldArray = Array.isArray(oldValue) ? oldValue : [];
+      const newArray = Array.isArray(newValue) ? newValue : [];
+      
+      // If new values are being added (not just the same array), mark as changed
+      if (JSON.stringify(oldArray.sort()) !== JSON.stringify(newArray.sort())) {
+        changed.push(field);
+      }
+    }
+  }
+  
+  return changed;
+}
+
 // modify the interface with any CRUD methods
 // you might need
 
@@ -87,6 +202,11 @@ export interface IStorage {
   deleteIndividualDevice(id: number): Promise<boolean>;
   linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
   updateIndividualDevicePermissionFreeSnapshot(fingerprintHash: string, permissionFreeData: any): Promise<void>;
+  
+  // Individual Device History operations (audit trails and fraud detection)
+  getDeviceHistory(individualDeviceId: number, limit?: number): Promise<IndividualDeviceHistory[]>;
+  getDeviceHistoryByOperation(individualDeviceId: number, operation: 'insert' | 'update' | 'delete'): Promise<IndividualDeviceHistory[]>;
+  getAllDeviceHistory(limit?: number): Promise<IndividualDeviceHistory[]>;
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
@@ -422,6 +542,10 @@ export class DbStorage implements IStorage {
   
   // Individual Device operations
   async upsertIndividualDevice(device: InsertIndividualDevice): Promise<IndividualDevice> {
+    // First, check if this device already exists to determine insert vs update
+    const existingDevice = await this.getIndividualDevice(device.deviceFingerprintHash);
+    const isUpdate = !!existingDevice;
+    
     const setClause: any = {
       lastSeen: sql`NOW()`,
       scanCount: sql`${individualDevices.scanCount} + 1`,
@@ -466,12 +590,23 @@ export class DbStorage implements IStorage {
     
     const [result] = await db
       .insert(individualDevices)
-      .values(device)
+      .values([device])
       .onConflictDoUpdate({
         target: individualDevices.deviceFingerprintHash,
         set: setClause,
       })
       .returning();
+    
+    // Record history after successful upsert
+    if (isUpdate && existingDevice) {
+      // Determine which fields changed
+      const changedFields = getChangedFields(existingDevice, device as Partial<IndividualDevice>);
+      await recordDeviceHistory(result, 'update', changedFields, 'Device updated from scan');
+    } else {
+      // New device insertion
+      await recordDeviceHistory(result, 'insert', undefined, 'New device created from scan');
+    }
+    
     return result;
   }
   
@@ -534,12 +669,50 @@ export class DbStorage implements IStorage {
   }
   
   async deleteIndividualDevice(id: number): Promise<boolean> {
-    // First delete all related device config sessions
+    // First, get the device to record deletion history
+    const [device] = await db.select().from(individualDevices).where(eq(individualDevices.id, id));
+    
+    // Record deletion history
+    if (device) {
+      await recordDeviceHistory(device, 'delete', undefined, 'Device deleted');
+    }
+    
+    // Delete all related device config sessions
     await db.delete(deviceConfigSessions).where(eq(deviceConfigSessions.individualDeviceId, id));
     
     // Then delete the individual device
     const result = await db.delete(individualDevices).where(eq(individualDevices.id, id));
     return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async getDeviceHistory(individualDeviceId: number, limit: number = 100): Promise<IndividualDeviceHistory[]> {
+    return db.select()
+      .from(individualDevicesHistory)
+      .where(eq(individualDevicesHistory.individualDeviceId, individualDeviceId))
+      .orderBy(desc(individualDevicesHistory.recordedAt))
+      .limit(limit);
+  }
+  
+  async getDeviceHistoryByOperation(
+    individualDeviceId: number, 
+    operation: 'insert' | 'update' | 'delete'
+  ): Promise<IndividualDeviceHistory[]> {
+    return db.select()
+      .from(individualDevicesHistory)
+      .where(
+        and(
+          eq(individualDevicesHistory.individualDeviceId, individualDeviceId),
+          eq(individualDevicesHistory.operation, operation)
+        )
+      )
+      .orderBy(desc(individualDevicesHistory.recordedAt));
+  }
+  
+  async getAllDeviceHistory(limit: number = 100): Promise<IndividualDeviceHistory[]> {
+    return db.select()
+      .from(individualDevicesHistory)
+      .orderBy(desc(individualDevicesHistory.recordedAt))
+      .limit(limit);
   }
   
   async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {

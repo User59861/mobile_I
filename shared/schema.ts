@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, text, integer, boolean, timestamp, jsonb, unique, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -442,6 +442,116 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
 
 export type InsertIndividualDevice = z.infer<typeof insertIndividualDeviceSchema>;
 export type IndividualDevice = typeof individualDevices.$inferSelect;
+
+// Individual Devices History table - tracks ALL changes to individual devices over time
+// Captures complete snapshots for audit trails, fraud detection, and behavioral analysis
+export const individualDevicesHistory = pgTable("individual_devices_history", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id), // FK to parent device
+  
+  // Operation metadata
+  operation: varchar("operation", { length: 20 }).notNull(), // 'insert', 'update', 'delete'
+  changedFields: text("changed_fields").array(), // List of field names that changed (for updates)
+  changeReason: text("change_reason"), // Why the change occurred (e.g., "new scan", "IP address change", "risk score update")
+  
+  // Complete snapshot of device state at this point in time
+  deviceFingerprintHash: varchar("device_fingerprint_hash", { length: 64 }).notNull(),
+  stableFingerprintHash: varchar("stable_fingerprint_hash", { length: 64 }),
+  deviceTypeId: integer("device_type_id"),
+  deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }),
+  
+  // Browser information snapshot
+  browserName: varchar("browser_name"),
+  browserVersion: varchar("browser_version"),
+  
+  // Operating System, Kernel, and Architecture snapshot
+  operatingSystem: varchar("operating_system"),
+  osKernel: varchar("os_kernel"),
+  cpuArchitecture: varchar("cpu_architecture"),
+  
+  // Device fingerprint snapshot
+  individualFingerprint: jsonb("individual_fingerprint"),
+  
+  // Camera identifiers snapshot
+  cameraDeviceIds: text("camera_device_ids").array(),
+  cameraEnumeratedIds: text("camera_enumerated_ids").array(),
+  
+  // Camera data snapshot
+  cameraCapabilities: jsonb("camera_capabilities"),
+  optimalConstraints: jsonb("optimal_constraints"),
+  rawWebRtcResponse: jsonb("raw_webrtc_response"),
+  permissionFreeSnapshot: jsonb("permission_free_snapshot"),
+  
+  // Camera counts snapshot
+  cameraCount: integer("camera_count"),
+  rejectedCamerasCount: integer("rejected_cameras_count"),
+  
+  // Authentication token snapshot
+  currentToken: text("current_token"),
+  tokenCreatedAt: timestamp("token_created_at"),
+  
+  // IP address snapshot
+  currentIpAddress: varchar("current_ip_address"),
+  ipAddressesSeen: text("ip_addresses_seen").array(),
+  ipCity: varchar("ip_city"),
+  ipRegion: varchar("ip_region"),
+  ipCountry: varchar("ip_country"),
+  
+  // Fraud risk assessment snapshot
+  riskScore: integer("risk_score"),
+  isFlagged: boolean("is_flagged"),
+  flagReason: text("flag_reason"),
+  
+  // Scan count at this point in time
+  scanCount: integer("scan_count"),
+  
+  // When this history record was created (NOT the same as device timestamps)
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+}, (table) => ({
+  // Non-unique index on device ID and timestamp for efficient history lookups
+  deviceIdIdx: index("individual_devices_history_device_id_idx").on(table.individualDeviceId, table.recordedAt),
+}));
+
+// Insert schema for individual devices history
+export const insertIndividualDeviceHistorySchema = createInsertSchema(individualDevicesHistory).omit({
+  id: true,
+  recordedAt: true,
+}).extend({
+  operation: z.enum(['insert', 'update', 'delete']),
+  changedFields: z.array(z.string()).optional().nullable(),
+  changeReason: z.string().optional().nullable(),
+  stableFingerprintHash: z.string().optional().nullable(),
+  deviceTypeId: z.number().optional().nullable(),
+  deviceTypeFingerprintHash: z.string().optional().nullable(),
+  browserName: z.string().optional().nullable(),
+  browserVersion: z.string().optional().nullable(),
+  operatingSystem: z.string().optional().nullable(),
+  osKernel: z.string().optional().nullable(),
+  cpuArchitecture: z.string().optional().nullable(),
+  individualFingerprint: z.any().optional().nullable(),
+  cameraDeviceIds: z.array(z.string()).optional().nullable(),
+  cameraEnumeratedIds: z.array(z.string()).optional().nullable(),
+  cameraCapabilities: z.any().optional().nullable(),
+  optimalConstraints: z.any().optional().nullable(),
+  rawWebRtcResponse: z.any().optional().nullable(),
+  permissionFreeSnapshot: z.any().optional().nullable(),
+  cameraCount: z.number().optional().nullable(),
+  rejectedCamerasCount: z.number().optional().nullable(),
+  currentToken: z.string().optional().nullable(),
+  tokenCreatedAt: z.any().optional().nullable(),
+  currentIpAddress: z.string().optional().nullable(),
+  ipAddressesSeen: z.array(z.string()).optional().nullable(),
+  ipCity: z.string().optional().nullable(),
+  ipRegion: z.string().optional().nullable(),
+  ipCountry: z.string().optional().nullable(),
+  riskScore: z.number().optional().nullable(),
+  isFlagged: z.boolean().optional().nullable(),
+  flagReason: z.string().optional().nullable(),
+  scanCount: z.number().optional().nullable(),
+});
+
+export type InsertIndividualDeviceHistory = z.infer<typeof insertIndividualDeviceHistorySchema>;
+export type IndividualDeviceHistory = typeof individualDevicesHistory.$inferSelect;
 
 // Platforms table - tracks specific device platforms defined as:
 // Browser Type + Browser Version + Device Type + Device Model + OS Version
