@@ -18,6 +18,50 @@ import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice 
 import { TestingHierarchy } from "@/components/TestingHierarchy";
 import DeviceHistory from "@/components/DeviceHistory";
 
+// Extended type for individual device with normalized data included
+interface IndividualDeviceWithNormalized extends IndividualDevice {
+  deviceType?: string;
+  platform?: string | null;
+  userAgent?: string | null;
+  // WebGL data
+  webglVendor?: string | null;
+  webglRenderer?: string | null;
+  webglVersion?: string | null;
+  webglMaxTextureSize?: number | null;
+  webglMaxViewportDims?: string | null;
+  webglShadingLanguageVersion?: string | null;
+  // Screen data
+  screenWidth?: number | null;
+  screenHeight?: number | null;
+  screenAvailWidth?: number | null;
+  screenAvailHeight?: number | null;
+  screenColorDepth?: number | null;
+  screenPixelDepth?: number | null;
+  orientation?: string | null;
+  devicePixelRatio?: number | null;
+  // Battery data
+  batteryLevel?: number | null;
+  batteryCharging?: boolean | null;
+  batteryChargingTime?: number | null;
+  batteryDischargingTime?: number | null;
+  // Navigator data
+  hardwareConcurrency?: number | null;
+  deviceMemory?: number | null;
+  maxTouchPoints?: number | null;
+  navigatorPlatform?: string | null;
+  navigatorUserAgent?: string | null;
+  language?: string | null;
+  languages?: string[] | null;
+  vendor?: string | null;
+  onLine?: boolean | null;
+  // Window data
+  windowInnerWidth?: number | null;
+  windowInnerHeight?: number | null;
+  windowOuterWidth?: number | null;
+  windowOuterHeight?: number | null;
+  isSecureContext?: boolean | null;
+}
+
 const getDeviceIcon = (deviceType: string) => {
   switch (deviceType) {
     case 'iOS':
@@ -1926,7 +1970,7 @@ export default function Admin() {
     queryKey: ['/api/devices'],
   });
 
-  const { data: individualDevicesData, isLoading: individualDevicesLoading } = useQuery<{ devices: (IndividualDevice & { deviceType?: string })[]; count: number }>({
+  const { data: individualDevicesData, isLoading: individualDevicesLoading } = useQuery<{ devices: IndividualDeviceWithNormalized[]; count: number }>({
     queryKey: ['/api/individual-devices'],
   });
 
@@ -3711,7 +3755,7 @@ export default function Admin() {
 }
 
 function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { data: individualDevicesData } = useQuery<{ devices: (IndividualDevice & { deviceType?: string })[]; count: number }>({
+  const { data: individualDevicesData } = useQuery<{ devices: IndividualDeviceWithNormalized[]; count: number }>({
     queryKey: ['/api/individual-devices'],
   });
 

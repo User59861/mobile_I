@@ -680,7 +680,7 @@ export class DbStorage implements IStorage {
   }
   
   async getAllIndividualDevices(limit: number = 100): Promise<any[]> {
-    // Join with trackedDeviceTypes to include user agent and device metadata
+    // Join with trackedDeviceTypes and normalized tables to include all device data
     const results = await db
       .select({
         id: individualDevices.id,
@@ -716,9 +716,51 @@ export class DbStorage implements IStorage {
         rejectedCamerasCount: individualDevices.rejectedCamerasCount,
         // Permission-free snapshot data
         permissionFreeSnapshot: individualDevices.permissionFreeSnapshot,
+        // Include normalized WebGL data
+        webglVendor: deviceWebgl.vendor,
+        webglRenderer: deviceWebgl.renderer,
+        webglVersion: deviceWebgl.version,
+        webglMaxTextureSize: deviceWebgl.maxTextureSize,
+        webglMaxViewportDims: sql<string>`CONCAT(${deviceWebgl.maxViewportDimsWidth}, ' x ', ${deviceWebgl.maxViewportDimsHeight})`.as('webglMaxViewportDims'),
+        webglShadingLanguageVersion: deviceWebgl.shadingLanguageVersion,
+        // Include normalized Screen data
+        screenWidth: deviceScreen.width,
+        screenHeight: deviceScreen.height,
+        screenAvailWidth: deviceScreen.availWidth,
+        screenAvailHeight: deviceScreen.availHeight,
+        screenColorDepth: deviceScreen.colorDepth,
+        screenPixelDepth: deviceScreen.pixelDepth,
+        orientation: deviceScreen.orientation,
+        devicePixelRatio: deviceScreen.devicePixelRatio,
+        // Include normalized Battery data
+        batteryLevel: deviceBattery.level,
+        batteryCharging: deviceBattery.charging,
+        batteryChargingTime: deviceBattery.chargingTime,
+        batteryDischargingTime: deviceBattery.dischargingTime,
+        // Include normalized Navigator data
+        hardwareConcurrency: deviceNavigator.hardwareConcurrency,
+        deviceMemory: deviceNavigator.deviceMemory,
+        maxTouchPoints: deviceNavigator.maxTouchPoints,
+        navigatorPlatform: deviceNavigator.platform,
+        navigatorUserAgent: deviceNavigator.userAgent,
+        language: deviceNavigator.language,
+        languages: deviceNavigator.languages,
+        vendor: deviceNavigator.vendor,
+        onLine: deviceNavigator.onLine,
+        // Include normalized Window data
+        windowInnerWidth: deviceWindow.innerWidth,
+        windowInnerHeight: deviceWindow.innerHeight,
+        windowOuterWidth: deviceWindow.outerWidth,
+        windowOuterHeight: deviceWindow.outerHeight,
+        isSecureContext: deviceWindow.isSecureContext,
       })
       .from(individualDevices)
       .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))
+      .leftJoin(deviceWebgl, eq(deviceWebgl.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceScreen, eq(deviceScreen.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceBattery, eq(deviceBattery.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceNavigator, eq(deviceNavigator.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceWindow, eq(deviceWindow.individualDeviceId, individualDevices.id))
       .orderBy(desc(individualDevices.lastSeen))
       .limit(limit);
     
