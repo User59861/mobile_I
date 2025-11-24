@@ -3394,10 +3394,42 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
 
   const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
   
+  // Build Open Device Config data object from database fields
+  const openDeviceConfigData = deviceWithOpenConfig ? {
+    individualFingerprint: {
+      webglVendor: deviceWithOpenConfig.webglVendor,
+      webglVersion: deviceWithOpenConfig.webglVersion,
+      webglRenderer: deviceWithOpenConfig.webglRenderer,
+      webglMaxTextureSize: deviceWithOpenConfig.webglMaxTextureSize,
+      webglMaxViewportDims: deviceWithOpenConfig.webglMaxViewportDims,
+      webglShadingLanguageVersion: deviceWithOpenConfig.webglShadingLanguageVersion,
+      screenWidth: deviceWithOpenConfig.screenWidth,
+      screenHeight: deviceWithOpenConfig.screenHeight,
+      screenAvailWidth: deviceWithOpenConfig.screenAvailWidth,
+      screenAvailHeight: deviceWithOpenConfig.screenAvailHeight,
+      screenColorDepth: deviceWithOpenConfig.screenColorDepth,
+      screenPixelDepth: deviceWithOpenConfig.screenPixelDepth,
+      orientation: deviceWithOpenConfig.orientation,
+      devicePixelRatio: deviceWithOpenConfig.devicePixelRatio,
+      batteryLevel: deviceWithOpenConfig.batteryLevel,
+      batteryCharging: deviceWithOpenConfig.batteryCharging,
+      batteryChargingTime: deviceWithOpenConfig.batteryChargingTime,
+      batteryDischargingTime: deviceWithOpenConfig.batteryDischargingTime,
+      hardwareConcurrency: deviceWithOpenConfig.hardwareConcurrency,
+      deviceMemory: deviceWithOpenConfig.deviceMemory,
+      maxTouchPoints: deviceWithOpenConfig.maxTouchPoints,
+    },
+    browserName: deviceWithOpenConfig.browserName,
+    browserVersion: deviceWithOpenConfig.browserVersion,
+    userAgent: deviceWithOpenConfig.userAgent,
+    permissionFreeSnapshot: deviceWithOpenConfig.permissionFreeSnapshot,
+  } : null;
+  
   // Debug logging
   console.log('[Config00Mapping] Device with config00:', deviceWithConfig00?.id);
   console.log('[Config00Mapping] Device with open config:', deviceWithOpenConfig?.id);
   console.log('[Config00Mapping] permissionFreeData:', permissionFreeData);
+  console.log('[Config00Mapping] openDeviceConfigData:', openDeviceConfigData);
   console.log('[Config00Mapping] Has webgl?', !!permissionFreeData?.webgl);
   console.log('[Config00Mapping] webgl.vendor:', permissionFreeData?.webgl?.vendor);
 
@@ -3531,17 +3563,20 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[20%]">JSON Path (Permission Free)</TableHead>
-                          <TableHead className="w-[20%]">JSON Path (Open Device Config)</TableHead>
-                          <TableHead className="w-[20%]">JSON Path (Database)</TableHead>
-                          <TableHead className="w-[20%]">Database Field</TableHead>
-                          <TableHead className="w-[20%]">Actual Value</TableHead>
+                          <TableHead className="w-[16%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[16%]">JSON Path (Open Device Config)</TableHead>
+                          <TableHead className="w-[16%]">JSON Path (Database)</TableHead>
+                          <TableHead className="w-[16%]">Database Field</TableHead>
+                          <TableHead className="w-[18%]">Value (Permission Free)</TableHead>
+                          <TableHead className="w-[18%]">Value (Open Device Config)</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {group.items.map((item, itemIdx) => {
-                          const value = getValue(permissionFreeData, item.path);
-                          const isLongValue = value.length > 50;
+                          const permFreeValue = getValue(permissionFreeData, item.path);
+                          const openConfigValue = getValue(openDeviceConfigData, item.openConfigPath || '');
+                          const isPermFreeLong = permFreeValue.length > 50;
+                          const isOpenConfigLong = openConfigValue.length > 50;
                           
                           // Convert database field to JSON path format
                           // e.g., "individual_fingerprint.webgl_vendor" -> "individualFingerprint.webglVendor"
@@ -3576,18 +3611,34 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                 </code>
                               </TableCell>
                               <TableCell className="text-xs">
-                                {isLongValue ? (
+                                {isPermFreeLong ? (
                                   <details>
                                     <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                                      View data ({value.length} chars)
+                                      View data ({permFreeValue.length} chars)
                                     </summary>
                                     <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto max-h-48 overflow-y-auto">
-                                      {value}
+                                      {permFreeValue}
                                     </pre>
                                   </details>
                                 ) : (
                                   <code className="text-foreground bg-muted px-2 py-1 rounded">
-                                    {value}
+                                    {permFreeValue}
+                                  </code>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {isOpenConfigLong ? (
+                                  <details>
+                                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                                      View data ({openConfigValue.length} chars)
+                                    </summary>
+                                    <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto max-h-48 overflow-y-auto">
+                                      {openConfigValue}
+                                    </pre>
+                                  </details>
+                                ) : (
+                                  <code className="text-foreground bg-muted px-2 py-1 rounded">
+                                    {openConfigValue}
                                   </code>
                                 )}
                               </TableCell>
