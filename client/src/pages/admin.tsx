@@ -1749,6 +1749,7 @@ export default function Admin() {
   const [individualDeviceDetailOpen, setIndividualDeviceDetailOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("individual-devices");
   const [isLoadingAction, setIsLoadingAction] = useState(false);
+  const [showConfig00Mapping, setShowConfig00Mapping] = useState(false);
   const { toast } = useToast();
 
   const deleteIndividualDeviceMutation = useMutation({
@@ -2951,10 +2952,23 @@ export default function Admin() {
           <TabsContent value="testing" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Individual Device Testing Procedures</CardTitle>
-                <CardDescription>
-                  3-Level Testing Hierarchy: Main Rules → Sub Tests → Verification Steps
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Individual Device Testing Procedures</CardTitle>
+                    <CardDescription>
+                      3-Level Testing Hierarchy: Main Rules → Sub Tests → Verification Steps
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowConfig00Mapping(true)}
+                    data-testid="button-show-config00-mapping"
+                  >
+                    <FileText className="w-4 h-4 mr-2" />
+                    Device Config 0.0 Mapping
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg border p-4 bg-muted/50">
@@ -3354,7 +3368,214 @@ export default function Admin() {
             </DialogContent>
           </Dialog>
         )}
+
+        {/* Device Config 0.0 Mapping Dialog */}
+        <DeviceConfig00MappingDialog 
+          open={showConfig00Mapping} 
+          onOpenChange={setShowConfig00Mapping}
+        />
       </div>
     </div>
+  );
+}
+
+function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { data: individualDevicesData } = useQuery<{ devices: (IndividualDevice & { deviceType?: string })[]; count: number }>({
+    queryKey: ['/api/individual-devices'],
+  });
+
+  // Find most recent device with permission_free_snapshot data
+  const deviceWithConfig00 = individualDevicesData?.devices?.find(
+    device => device.permissionFreeSnapshot
+  );
+
+  const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
+
+  // Helper to safely get nested value
+  const getValue = (obj: any, path: string): string => {
+    try {
+      const value = path.split('.').reduce((acc, part) => {
+        if (acc === null || acc === undefined) return 'N/A';
+        return acc[part];
+      }, obj);
+      
+      if (value === null || value === undefined) return 'N/A';
+      if (typeof value === 'object') return JSON.stringify(value);
+      return String(value);
+    } catch {
+      return 'N/A';
+    }
+  };
+
+  // Mapping structure from DEVICE_CONFIG_00_MAPPING.md
+  const mappingGroups = [
+    {
+      category: "WebGL Data",
+      items: [
+        { path: "permissionFreeData.webgl.vendor", dbField: "individual_fingerprint.webgl_vendor" },
+        { path: "permissionFreeData.webgl.version", dbField: "individual_fingerprint.webgl_version" },
+        { path: "permissionFreeData.webgl.renderer", dbField: "individual_fingerprint.webgl_renderer" },
+        { path: "permissionFreeData.webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size" },
+        { path: "permissionFreeData.webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims" },
+        { path: "permissionFreeData.webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version" },
+      ]
+    },
+    {
+      category: "Screen Data",
+      items: [
+        { path: "permissionFreeData.screen.width", dbField: "individual_fingerprint.screen_width" },
+        { path: "permissionFreeData.screen.height", dbField: "individual_fingerprint.screen_height" },
+        { path: "permissionFreeData.screen.availWidth", dbField: "individual_fingerprint.screen_avail_width" },
+        { path: "permissionFreeData.screen.availHeight", dbField: "individual_fingerprint.screen_avail_height" },
+        { path: "permissionFreeData.screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth" },
+        { path: "permissionFreeData.screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth" },
+        { path: "permissionFreeData.screen.orientation", dbField: "individual_fingerprint.screen_orientation" },
+        { path: "permissionFreeData.screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio" },
+      ]
+    },
+    {
+      category: "Battery Data",
+      items: [
+        { path: "permissionFreeData.battery.level", dbField: "individual_fingerprint.battery_level" },
+        { path: "permissionFreeData.battery.charging", dbField: "individual_fingerprint.battery_charging" },
+        { path: "permissionFreeData.battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time" },
+        { path: "permissionFreeData.battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time" },
+      ]
+    },
+    {
+      category: "Hardware Data",
+      items: [
+        { path: "permissionFreeData.navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency" },
+        { path: "permissionFreeData.navigator.deviceMemory", dbField: "individual_fingerprint.device_memory" },
+        { path: "permissionFreeData.navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points" },
+      ]
+    },
+    {
+      category: "Device Identification",
+      items: [
+        { path: "permissionFreeData.computed.browser", dbField: "browser_name" },
+        { path: "permissionFreeData.computed.osVersion", dbField: "browser_version" },
+        { path: "permissionFreeData.navigator.userAgent", dbField: "user_agent" },
+      ]
+    },
+    {
+      category: "Complete Raw Snapshot",
+      items: [
+        { path: "permissionFreeData", dbField: "permission_free_snapshot" },
+      ]
+    },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="w-5 h-5" />
+            Device Config 0.0 Data Mapping
+          </DialogTitle>
+          <DialogDescription>
+            Shows how permission-free data is collected and stored in the database
+          </DialogDescription>
+        </DialogHeader>
+
+        {!deviceWithConfig00 ? (
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-center text-muted-foreground">
+                No Device Config 0.0 data available. Click "Collect Info" button on the Scan ID II page to collect data.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-6">
+            <Card className="bg-muted/50">
+              <CardHeader>
+                <CardTitle className="text-sm">Sample Device</CardTitle>
+                <CardDescription className="text-xs">
+                  Device ID: {deviceWithConfig00.id} | Fingerprint: {deviceWithConfig00.deviceFingerprintHash?.substring(0, 16)}...
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            {mappingGroups.map((group, idx) => (
+              <div key={idx}>
+                <h3 className="font-semibold mb-3 text-sm flex items-center gap-2">
+                  <div className={`w-2 h-2 rounded-full ${
+                    idx === 0 ? 'bg-blue-500' :
+                    idx === 1 ? 'bg-green-500' :
+                    idx === 2 ? 'bg-yellow-500' :
+                    idx === 3 ? 'bg-purple-500' :
+                    idx === 4 ? 'bg-pink-500' :
+                    'bg-gray-500'
+                  }`} />
+                  {group.category}
+                </h3>
+                <Card>
+                  <CardContent className="pt-4">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[35%]">JSON Path</TableHead>
+                          <TableHead className="w-[35%]">Database Field</TableHead>
+                          <TableHead className="w-[30%]">Actual Value</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {group.items.map((item, itemIdx) => {
+                          const value = getValue(permissionFreeData, item.path.replace('permissionFreeData.', ''));
+                          const isLongValue = value.length > 50;
+                          
+                          return (
+                            <TableRow key={itemIdx}>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-blue-600 dark:text-blue-400">
+                                  {item.path}
+                                </code>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-green-600 dark:text-green-400">
+                                  {item.dbField}
+                                </code>
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {isLongValue ? (
+                                  <details>
+                                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                                      View data ({value.length} chars)
+                                    </summary>
+                                    <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto max-h-48 overflow-y-auto">
+                                      {value}
+                                    </pre>
+                                  </details>
+                                ) : (
+                                  <code className="text-foreground bg-muted px-2 py-1 rounded">
+                                    {value}
+                                  </code>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-4">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            data-testid="button-close-config00-mapping"
+          >
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
