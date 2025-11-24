@@ -4079,9 +4079,13 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                           return (
                             <TableRow key={itemIdx}>
                               <TableCell className="font-mono text-xs">
-                                <code className="text-blue-600 dark:text-blue-400">
-                                  {item.path || '(root)'}
-                                </code>
+                                {item.path ? (
+                                  <code className="text-blue-600 dark:text-blue-400">
+                                    {item.path}
+                                  </code>
+                                ) : (
+                                  <span className="text-muted-foreground italic">Not Assigned</span>
+                                )}
                               </TableCell>
                               <TableCell className="text-xs">
                                 {isPermFreeLong ? (
@@ -4100,9 +4104,13 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                 )}
                               </TableCell>
                               <TableCell className="font-mono text-xs">
-                                <code className="text-orange-600 dark:text-orange-400">
-                                  {item.openConfigPath || '(not collected)'}
-                                </code>
+                                {item.openConfigPath ? (
+                                  <code className="text-orange-600 dark:text-orange-400">
+                                    {item.openConfigPath}
+                                  </code>
+                                ) : (
+                                  <span className="text-muted-foreground italic">Not Assigned</span>
+                                )}
                               </TableCell>
                               <TableCell className="text-xs">
                                 {isOpenConfigLong ? (
@@ -4121,9 +4129,13 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                 )}
                               </TableCell>
                               <TableCell className="font-mono text-xs">
-                                <code className="text-green-600 dark:text-green-400">
-                                  {item.dbField}
-                                </code>
+                                {item.dbField ? (
+                                  <code className="text-green-600 dark:text-green-400">
+                                    {item.dbField}
+                                  </code>
+                                ) : (
+                                  <span className="text-muted-foreground italic">Not Assigned</span>
+                                )}
                               </TableCell>
                               <TableCell className="text-xs">
                                 {isDbValueLong ? (
