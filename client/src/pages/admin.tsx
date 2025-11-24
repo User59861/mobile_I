@@ -3969,10 +3969,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       category: "Device Identification (individual_devices table)",
       items: [
         { path: "computed.browser", dbField: "browser_name", openConfigPath: "browserName" },
-        { path: "computed.osVersion", dbField: "browser_version", openConfigPath: "browserVersion" },
+        { path: "computed.osVersion", dbField: "", openConfigPath: "" },
         { path: "computed.deviceType", dbField: "operating_system", openConfigPath: "" },
         { path: "", dbField: "os_kernel", openConfigPath: "" },
         { path: "", dbField: "cpu_architecture", openConfigPath: "" },
+        { path: "", dbField: "browser_version", openConfigPath: "browserVersion" },
       ]
     },
     {
