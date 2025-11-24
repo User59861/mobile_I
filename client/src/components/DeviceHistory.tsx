@@ -1,12 +1,25 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Clock, AlertCircle, GitBranch, ChevronDown, ChevronRight } from "lucide-react";
+import { Clock, AlertCircle, GitBranch, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface DeviceHistoryRecord {
   id: number;
@@ -15,7 +28,6 @@ interface DeviceHistoryRecord {
   changedFields: string[] | null;
   changeReason: string | null;
   recordedAt: string;
-  changes: Record<string, { old: any; new: any }> | null;
   [key: string]: any;
 }
 
@@ -23,21 +35,53 @@ interface DeviceHistoryProps {
   deviceId: number;
 }
 
-function formatValue(value: any): string {
+function formatCellValue(value: any, maxLength: number = 30): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'object') {
     if (Array.isArray(value)) {
-      return value.length > 0 ? `[${value.length} items]` : '[]';
+      if (value.length === 0) return '[]';
+      return `[${value.length} items]`;
     }
     return '{...}';
   }
-  return String(value);
+  const str = String(value);
+  if (str.length > maxLength) return str.substring(0, maxLength) + '...';
+  return str;
+}
+
+function FullValuePopover({ value, label }: { value: any; label: string }) {
+  if (value === null || value === undefined || typeof value === 'boolean' || (typeof value !== 'object' && String(value).length < 30)) {
+    return <span>{formatCellValue(value, 1000)}</span>;
+  }
+
+  let displayContent: string;
+  if (typeof value === 'object') {
+    displayContent = JSON.stringify(value, null, 2);
+  } else {
+    displayContent = String(value);
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button className="text-left hover:underline cursor-pointer">
+          {formatCellValue(value)}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[500px] max-h-[400px] overflow-auto" align="start">
+        <div className="space-y-2">
+          <div className="font-semibold text-sm">{label}</div>
+          <pre className="text-xs bg-muted p-2 rounded overflow-auto">
+            {displayContent}
+          </pre>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
-  const [expandedRecords, setExpandedRecords] = useState<Set<number>>(new Set());
-  
   const { data, isLoading, error } = useQuery<{ history: DeviceHistoryRecord[]; count: number }>({
     queryKey: [`/api/individual-devices/${deviceId}/history`],
     enabled: !!deviceId,
@@ -81,17 +125,15 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     );
   }
 
-  const toggleExpand = (recordId: number) => {
-    setExpandedRecords(prev => {
-      const next = new Set(prev);
-      if (next.has(recordId)) {
-        next.delete(recordId);
-      } else {
-        next.add(recordId);
-      }
-      return next;
-    });
-  };
+  // Build comparison data: current record vs previous record
+  const rowsWithComparison = history.map((record, index) => {
+    const previousRecord = index < history.length - 1 ? history[index + 1] : null;
+    return {
+      current: record,
+      previous: previousRecord,
+      changedFields: new Set(record.changedFields || [])
+    };
+  });
 
   const operationColors = {
     insert: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400',
@@ -105,217 +147,181 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     delete: '×'
   };
 
+  // Define all columns we want to display
+  const columns = [
+    // Audit columns
+    { key: 'recordId', label: 'Record ID', group: 'Audit' },
+    { key: 'operation', label: 'Operation', group: 'Audit' },
+    { key: 'recordedAt', label: 'Timestamp', group: 'Audit' },
+    { key: 'changeReason', label: 'Reason', group: 'Audit' },
+    
+    // Identity columns
+    { key: 'deviceFingerprintHash', label: 'Device Fingerprint', group: 'Identity' },
+    { key: 'stableFingerprintHash', label: 'Stable Fingerprint', group: 'Identity' },
+    { key: 'deviceTypeId', label: 'Device Type ID', group: 'Identity' },
+    { key: 'deviceTypeFingerprintHash', label: 'Device Type Fingerprint', group: 'Identity' },
+    
+    // Browser columns
+    { key: 'browserName', label: 'Browser Name', group: 'Browser' },
+    { key: 'browserVersion', label: 'Browser Version', group: 'Browser' },
+    
+    // OS columns
+    { key: 'operatingSystem', label: 'Operating System', group: 'Operating System' },
+    { key: 'osKernel', label: 'OS Kernel', group: 'Operating System' },
+    { key: 'cpuArchitecture', label: 'CPU Architecture', group: 'Operating System' },
+    
+    // Camera columns
+    { key: 'cameraCount', label: 'Camera Count', group: 'Camera' },
+    { key: 'rejectedCamerasCount', label: 'Rejected Cameras', group: 'Camera' },
+    { key: 'cameraDeviceIds', label: 'Camera Device IDs', group: 'Camera' },
+    { key: 'cameraEnumeratedIds', label: 'Camera Enumerated IDs', group: 'Camera' },
+    { key: 'cameraCapabilities', label: 'Camera Capabilities', group: 'Camera' },
+    { key: 'optimalConstraints', label: 'Optimal Constraints', group: 'Camera' },
+    { key: 'rawWebRtcResponse', label: 'Raw WebRTC Response', group: 'Camera' },
+    { key: 'permissionFreeSnapshot', label: 'Permission-Free Snapshot', group: 'Camera' },
+    { key: 'individualFingerprint', label: 'Individual Fingerprint', group: 'Camera' },
+    
+    // Network columns
+    { key: 'currentIpAddress', label: 'Current IP', group: 'Network' },
+    { key: 'ipAddressesSeen', label: 'IP Addresses Seen', group: 'Network' },
+    { key: 'ipCity', label: 'IP City', group: 'Network' },
+    { key: 'ipRegion', label: 'IP Region', group: 'Network' },
+    { key: 'ipCountry', label: 'IP Country', group: 'Network' },
+    
+    // Security columns
+    { key: 'riskScore', label: 'Risk Score', group: 'Security' },
+    { key: 'isFlagged', label: 'Is Flagged', group: 'Security' },
+    { key: 'flagReason', label: 'Flag Reason', group: 'Security' },
+    { key: 'currentToken', label: 'Current Token', group: 'Security' },
+    { key: 'tokenCreatedAt', label: 'Token Created At', group: 'Security' },
+    
+    // Activity columns
+    { key: 'scanCount', label: 'Scan Count', group: 'Activity' },
+    { key: 'firstSeen', label: 'First Seen', group: 'Activity' },
+    { key: 'lastSeen', label: 'Last Seen', group: 'Activity' },
+  ];
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold text-lg">Change History</h3>
-          <p className="text-sm text-muted-foreground">
-            Complete audit trail showing {history.length} {history.length === 1 ? 'record' : 'records'} for device #{deviceId}
-          </p>
-        </div>
-        <Badge variant="outline">
-          <GitBranch className="w-3 h-3 mr-1" />
-          {history.length} records
-        </Badge>
-      </div>
-
-      <div className="space-y-3">
-        {history.map((record) => {
-          const isExpanded = expandedRecords.has(record.id);
-          const changedCount = record.changedFields?.length || 0;
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <GitBranch className="w-5 h-5" />
+                Change History
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Complete audit trail with {history.length} {history.length === 1 ? 'record' : 'records'} for device #{deviceId}
+              </p>
+            </div>
+            <Badge variant="outline">
+              {history.length} records
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded border">
+            <ScrollArea className="h-[600px] w-full">
+              <div className="min-w-max">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      {columns.map((col) => (
+                        <TableHead 
+                          key={col.key}
+                          className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-r last:border-r-0 min-w-[120px] font-semibold"
+                        >
+                          <div className="flex flex-col gap-1">
+                            <div className="text-xs text-muted-foreground">{col.group}</div>
+                            <div className="text-sm">{col.label}</div>
+                          </div>
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rowsWithComparison.map(({ current, previous, changedFields }) => {
+                      const isInsert = current.operation === 'insert';
+                      const isDelete = current.operation === 'delete';
+                      
+                      return (
+                        <TableRow 
+                          key={current.id}
+                          data-testid={`history-row-${current.id}`}
+                          className="hover-elevate"
+                        >
+                          {columns.map((col) => {
+                            let cellValue: any;
+                            let isChanged = false;
+                            
+                            // Handle special audit columns
+                            if (col.key === 'recordId') {
+                              cellValue = current.id;
+                            } else if (col.key === 'operation') {
+                              cellValue = (
+                                <Badge 
+                                  variant="outline" 
+                                  className={`${operationColors[current.operation]} font-mono text-xs`}
+                                >
+                                  {operationIcons[current.operation]} {current.operation.toUpperCase()}
+                                </Badge>
+                              );
+                            } else if (col.key === 'recordedAt') {
+                              cellValue = format(new Date(current.recordedAt), 'MMM d, yyyy h:mm:ss a');
+                            } else if (col.key === 'changeReason') {
+                              cellValue = current.changeReason;
+                            } else {
+                              // Regular data column - show current value
+                              cellValue = current[col.key];
+                              isChanged = changedFields.has(col.key);
+                              
+                              // Format special values
+                              if (col.key === 'currentToken' && cellValue) {
+                                cellValue = '••••••';
+                              } else if ((col.key === 'tokenCreatedAt' || col.key === 'firstSeen' || col.key === 'lastSeen') && cellValue) {
+                                cellValue = format(new Date(cellValue), 'MMM d, yyyy h:mm a');
+                              }
+                            }
+                            
+                            return (
+                              <TableCell 
+                                key={col.key}
+                                className={`border-r last:border-r-0 ${
+                                  isChanged ? 'bg-amber-500/10 border-amber-500/20' : ''
+                                }`}
+                              >
+                                {col.key === 'operation' ? (
+                                  cellValue
+                                ) : (
+                                  <FullValuePopover value={cellValue} label={col.label} />
+                                )}
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </ScrollArea>
+          </div>
           
-          return (
-            <Card key={record.id} data-testid={`history-record-${record.id}`}>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <Badge 
-                      variant="outline" 
-                      className={`${operationColors[record.operation]} font-mono text-xs`}
-                    >
-                      {operationIcons[record.operation]} {record.operation.toUpperCase()}
-                    </Badge>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Clock className="w-3 h-3" />
-                      {format(new Date(record.recordedAt), 'MMM d, yyyy h:mm:ss a')}
-                    </div>
-                    {changedCount > 0 && (
-                      <Badge variant="secondary" className="text-xs">
-                        {changedCount} {changedCount === 1 ? 'change' : 'changes'}
-                      </Badge>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggleExpand(record.id)}
-                    data-testid={`button-toggle-record-${record.id}`}
-                  >
-                    {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                    {isExpanded ? 'Collapse' : 'Expand'}
-                  </Button>
-                </div>
-
-                {record.changeReason && (
-                  <div className="text-sm text-muted-foreground italic mb-3 bg-muted/50 rounded p-2">
-                    {record.changeReason}
-                  </div>
-                )}
-
-                {isExpanded && (
-                  <ScrollArea className="h-[500px] rounded border">
-                    <div className="p-4 space-y-3">
-                      <div className="grid grid-cols-2 gap-4">
-                        {/* Identity */}
-                        <div className="col-span-2">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Identity
-                          </h4>
-                        </div>
-                        <DataField label="Device Fingerprint" value={record.deviceFingerprintHash} isChanged={record.changedFields?.includes('deviceFingerprintHash')} />
-                        <DataField label="Stable Fingerprint" value={record.stableFingerprintHash} isChanged={record.changedFields?.includes('stableFingerprintHash')} />
-                        <DataField label="Device Type ID" value={record.deviceTypeId} isChanged={record.changedFields?.includes('deviceTypeId')} />
-                        <DataField label="Device Type Fingerprint" value={record.deviceTypeFingerprintHash} isChanged={record.changedFields?.includes('deviceTypeFingerprintHash')} />
-
-                        {/* Browser */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Browser
-                          </h4>
-                        </div>
-                        <DataField label="Browser Name" value={record.browserName} isChanged={record.changedFields?.includes('browserName')} />
-                        <DataField label="Browser Version" value={record.browserVersion} isChanged={record.changedFields?.includes('browserVersion')} />
-
-                        {/* Operating System */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Operating System
-                          </h4>
-                        </div>
-                        <DataField label="Operating System" value={record.operatingSystem} isChanged={record.changedFields?.includes('operatingSystem')} />
-                        <DataField label="OS Kernel" value={record.osKernel} isChanged={record.changedFields?.includes('osKernel')} />
-                        <DataField label="CPU Architecture" value={record.cpuArchitecture} isChanged={record.changedFields?.includes('cpuArchitecture')} />
-
-                        {/* Camera Information */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Camera Information
-                          </h4>
-                        </div>
-                        <DataField label="Camera Count" value={record.cameraCount} isChanged={record.changedFields?.includes('cameraCount')} />
-                        <DataField label="Rejected Cameras" value={record.rejectedCamerasCount} isChanged={record.changedFields?.includes('rejectedCamerasCount')} />
-                        <DataField label="Camera Device IDs" value={record.cameraDeviceIds} isChanged={record.changedFields?.includes('cameraDeviceIds')} isArray />
-                        <DataField label="Camera Enumerated IDs" value={record.cameraEnumeratedIds} isChanged={record.changedFields?.includes('cameraEnumeratedIds')} isArray />
-                        <DataField label="Camera Capabilities" value={record.cameraCapabilities} isChanged={record.changedFields?.includes('cameraCapabilities')} isJson />
-                        <DataField label="Optimal Constraints" value={record.optimalConstraints} isChanged={record.changedFields?.includes('optimalConstraints')} isJson />
-                        <DataField label="Raw WebRTC Response" value={record.rawWebRtcResponse} isChanged={record.changedFields?.includes('rawWebRtcResponse')} isJson />
-                        <DataField label="Permission-Free Snapshot" value={record.permissionFreeSnapshot} isChanged={record.changedFields?.includes('permissionFreeSnapshot')} isJson />
-                        <DataField label="Individual Fingerprint" value={record.individualFingerprint} isChanged={record.changedFields?.includes('individualFingerprint')} isJson />
-
-                        {/* Network & Location */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Network & Location
-                          </h4>
-                        </div>
-                        <DataField label="Current IP Address" value={record.currentIpAddress} isChanged={record.changedFields?.includes('currentIpAddress')} />
-                        <DataField label="IP Addresses Seen" value={record.ipAddressesSeen} isChanged={record.changedFields?.includes('ipAddressesSeen')} isArray />
-                        <DataField label="IP City" value={record.ipCity} isChanged={record.changedFields?.includes('ipCity')} />
-                        <DataField label="IP Region" value={record.ipRegion} isChanged={record.changedFields?.includes('ipRegion')} />
-                        <DataField label="IP Country" value={record.ipCountry} isChanged={record.changedFields?.includes('ipCountry')} />
-
-                        {/* Security */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Security & Risk
-                          </h4>
-                        </div>
-                        <DataField label="Risk Score" value={record.riskScore} isChanged={record.changedFields?.includes('riskScore')} />
-                        <DataField label="Is Flagged" value={record.isFlagged} isChanged={record.changedFields?.includes('isFlagged')} />
-                        <DataField label="Flag Reason" value={record.flagReason} isChanged={record.changedFields?.includes('flagReason')} />
-                        <DataField label="Current Token" value={record.currentToken ? '••••••' : null} isChanged={record.changedFields?.includes('currentToken')} />
-                        <DataField label="Token Created At" value={record.tokenCreatedAt ? format(new Date(record.tokenCreatedAt), 'MMM d, yyyy h:mm a') : null} isChanged={record.changedFields?.includes('tokenCreatedAt')} />
-
-                        {/* Activity */}
-                        <div className="col-span-2 mt-4">
-                          <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-                            <div className="h-1 w-8 bg-primary rounded" />
-                            Activity
-                          </h4>
-                        </div>
-                        <DataField label="Scan Count" value={record.scanCount} isChanged={record.changedFields?.includes('scanCount')} />
-                        <DataField label="First Seen" value={record.firstSeen ? format(new Date(record.firstSeen), 'MMM d, yyyy h:mm a') : null} isChanged={record.changedFields?.includes('firstSeen')} />
-                        <DataField label="Last Seen" value={record.lastSeen ? format(new Date(record.lastSeen), 'MMM d, yyyy h:mm a') : null} isChanged={record.changedFields?.includes('lastSeen')} />
-                      </div>
-                    </div>
-                  </ScrollArea>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function DataField({ 
-  label, 
-  value, 
-  isChanged, 
-  isJson = false, 
-  isArray = false 
-}: { 
-  label: string; 
-  value: any; 
-  isChanged?: boolean; 
-  isJson?: boolean; 
-  isArray?: boolean;
-}) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  
-  let displayValue = formatValue(value);
-  
-  if (isJson && value && typeof value === 'object') {
-    if (isExpanded) {
-      displayValue = JSON.stringify(value, null, 2);
-    }
-  } else if (isArray && Array.isArray(value) && value.length > 0) {
-    if (isExpanded) {
-      displayValue = value.join(', ');
-    }
-  }
-  
-  const hasExpandable = (isJson || isArray) && value && (typeof value === 'object' || (Array.isArray(value) && value.length > 0));
-  
-  return (
-    <div className={`rounded border p-3 ${isChanged ? 'bg-amber-500/10 border-amber-500/30' : 'bg-muted/30'}`}>
-      <div className="flex items-center justify-between mb-1">
-        <div className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
-          {label}
-          {isChanged && <Badge variant="default" className="text-xs bg-amber-500">Changed</Badge>}
-        </div>
-        {hasExpandable && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-5 px-2"
-            onClick={() => setIsExpanded(!isExpanded)}
-          >
-            {isExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-          </Button>
-        )}
-      </div>
-      <div className={`text-sm ${isExpanded ? 'font-mono whitespace-pre-wrap' : 'truncate'}`}>
-        {displayValue}
-      </div>
+          <div className="flex items-start gap-2 mt-4 text-xs text-muted-foreground bg-muted/30 rounded p-3">
+            <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            <div>
+              <div className="font-semibold mb-1">How to use this table:</div>
+              <ul className="list-disc list-inside space-y-1">
+                <li>Scroll horizontally to view all {columns.length} columns</li>
+                <li>Changed fields are highlighted with amber background</li>
+                <li>Click on truncated values to see full content in a popup</li>
+                <li>Each row represents one complete snapshot of the device at that point in time</li>
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
