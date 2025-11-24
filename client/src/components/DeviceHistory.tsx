@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Clock, AlertCircle, GitBranch, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
@@ -25,12 +26,12 @@ interface DeviceHistoryProps {
 // Fields that contain large blobs of data
 const LARGE_BLOB_FIELDS = ['rawWebRtcResponse', 'permissionFreeSnapshot', 'individualFingerprint', 'cameraCapabilities'];
 
-function formatValue(value: any, fieldName?: string): string {
+function formatValue(value: any, fieldName?: string, forceFullJson?: boolean): string {
   if (value === null || value === undefined) return 'null';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'object') {
-    // For large blob fields, show a summary instead of full JSON
-    if (fieldName && LARGE_BLOB_FIELDS.includes(fieldName)) {
+    // For large blob fields, show a summary instead of full JSON (unless expanded)
+    if (fieldName && LARGE_BLOB_FIELDS.includes(fieldName) && !forceFullJson) {
       if (Array.isArray(value)) {
         return `Array with ${value.length} items`;
       }
@@ -42,61 +43,9 @@ function formatValue(value: any, fieldName?: string): string {
   return String(value);
 }
 
-function shouldExpandByDefault(fieldName: string): boolean {
-  // Don't expand large blob fields by default
-  return !LARGE_BLOB_FIELDS.includes(fieldName);
-}
-
-function ChangeHighlight({ oldValue, newValue, fieldName }: { oldValue: any; newValue: any; fieldName: string }) {
-  const [expanded, setExpanded] = useState(shouldExpandByDefault(fieldName));
-  
-  const isComplex = typeof newValue === 'object' || typeof oldValue === 'object';
-  const isLargeBlob = LARGE_BLOB_FIELDS.includes(fieldName);
-  
-  return (
-    <div className="border rounded-lg p-3 bg-muted/30">
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <code className="text-sm font-semibold text-primary">{fieldName}</code>
-          <Badge variant="outline" className="text-xs">Changed</Badge>
-          {isLargeBlob && <Badge variant="secondary" className="text-xs">Large Data</Badge>}
-        </div>
-        {isComplex && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setExpanded(!expanded)}
-            data-testid={`button-toggle-${fieldName}`}
-          >
-            {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            {expanded ? 'Collapse' : 'Expand'}
-          </Button>
-        )}
-      </div>
-      
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-xs text-muted-foreground mb-1 font-semibold">Old Value</div>
-          <div className={`p-2 rounded border ${isComplex && !expanded ? 'truncate' : ''} bg-destructive/10 border-destructive/30 max-h-64 overflow-y-auto`}>
-            <code className="text-xs text-destructive break-all whitespace-pre-wrap">
-              {expanded || !isComplex ? formatValue(oldValue, fieldName) : formatValue(oldValue, fieldName).substring(0, 100) + '...'}
-            </code>
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-muted-foreground mb-1 font-semibold">New Value</div>
-          <div className={`p-2 rounded border ${isComplex && !expanded ? 'truncate' : ''} bg-green-500/10 border-green-500/30 max-h-64 overflow-y-auto`}>
-            <code className="text-xs text-green-700 dark:text-green-400 break-all whitespace-pre-wrap">
-              {expanded || !isComplex ? formatValue(newValue, fieldName) : formatValue(newValue, fieldName).substring(0, 100) + '...'}
-            </code>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
+  const [expandedFields, setExpandedFields] = useState<Set<string>>(new Set());
+  
   const { data, isLoading, error } = useQuery<{ history: DeviceHistoryRecord[]; count: number }>({
     queryKey: [`/api/individual-devices/${deviceId}/history`],
     enabled: !!deviceId,
@@ -140,99 +89,198 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     );
   }
 
+  // Flatten history into individual field changes for table view
+  const flattenedChanges: Array<{
+    id: string;
+    timestamp: Date;
+    operation: 'insert' | 'update' | 'delete';
+    changeReason: string | null;
+    fieldName: string;
+    oldValue: any;
+    newValue: any;
+    isLargeBlob: boolean;
+  }> = [];
+
+  history.forEach((record) => {
+    if (record.changes) {
+      Object.entries(record.changes).forEach(([fieldName, { old: oldValue, new: newValue }]) => {
+        flattenedChanges.push({
+          id: `${record.id}-${fieldName}`,
+          timestamp: new Date(record.recordedAt),
+          operation: record.operation,
+          changeReason: record.changeReason,
+          fieldName,
+          oldValue,
+          newValue,
+          isLargeBlob: LARGE_BLOB_FIELDS.includes(fieldName)
+        });
+      });
+    } else if (record.operation === 'insert') {
+      // Show insert operations even without changes
+      flattenedChanges.push({
+        id: `${record.id}-initial`,
+        timestamp: new Date(record.recordedAt),
+        operation: record.operation,
+        changeReason: record.changeReason,
+        fieldName: '—',
+        oldValue: null,
+        newValue: null,
+        isLargeBlob: false
+      });
+    }
+  });
+
+  const toggleExpand = (id: string) => {
+    setExpandedFields(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const operationColors = {
+    insert: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400',
+    update: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400',
+    delete: 'bg-destructive/10 border-destructive/30 text-destructive'
+  };
+
+  const operationIcons = {
+    insert: '+',
+    update: '~',
+    delete: '×'
+  };
+
+  const totalChanges = flattenedChanges.filter(c => c.fieldName !== '—').length;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-lg">Change History</h3>
           <p className="text-sm text-muted-foreground">
-            Complete audit trail of all modifications to this device ({history.length} records)
+            Complete audit trail showing {totalChanges} field {totalChanges === 1 ? 'change' : 'changes'} across {history.length} {history.length === 1 ? 'record' : 'records'}
           </p>
         </div>
         <Badge variant="outline">
           <GitBranch className="w-3 h-3 mr-1" />
-          {history.length} changes
+          {totalChanges} changes
         </Badge>
       </div>
 
-      <div className="space-y-3">
-        {history.map((record, index) => {
-          const operationColors = {
-            insert: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400',
-            update: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400',
-            delete: 'bg-destructive/10 border-destructive/30 text-destructive'
-          };
-          
-          const operationIcons = {
-            insert: '+',
-            update: '~',
-            delete: '×'
-          };
-
-          const changeCount = record.changes ? Object.keys(record.changes).length : 0;
-          const hasChanges = changeCount > 0;
-
-          return (
-            <Card key={record.id} className="overflow-hidden" data-testid={`history-record-${record.id}`}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <Badge 
-                      variant="outline" 
-                      className={`${operationColors[record.operation]} font-mono font-semibold`}
-                      data-testid={`badge-operation-${record.operation}`}
-                    >
-                      {operationIcons[record.operation]} {record.operation.toUpperCase()}
-                    </Badge>
-                    {hasChanges && (
-                      <Badge variant="secondary" data-testid={`badge-changes-count`}>
-                        {changeCount} {changeCount === 1 ? 'field' : 'fields'} changed
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Clock className="w-3 h-3" />
-                      <span data-testid={`text-recorded-at`}>
-                        {format(new Date(record.recordedAt), 'MMM d, yyyy h:mm:ss a')}
-                      </span>
-                    </div>
-                    {record.changeReason && (
-                      <div className="text-xs text-muted-foreground italic" data-testid={`text-change-reason`}>
-                        "{record.changeReason}"
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              
-              {hasChanges && (
-                <CardContent className="space-y-3 pt-0">
-                  <div className="text-sm font-semibold text-muted-foreground mb-2">
-                    Changes from previous state:
-                  </div>
-                  {Object.entries(record.changes).map(([field, { old: oldValue, new: newValue }]) => (
-                    <ChangeHighlight
-                      key={field}
-                      fieldName={field}
-                      oldValue={oldValue}
-                      newValue={newValue}
-                    />
-                  ))}
-                </CardContent>
-              )}
-              
-              {!hasChanges && record.operation === 'insert' && (
-                <CardContent className="pt-0">
-                  <div className="text-sm text-muted-foreground italic">
-                    Initial device record created
-                  </div>
-                </CardContent>
-              )}
-            </Card>
-          );
-        })}
-      </div>
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[180px]">Timestamp</TableHead>
+                  <TableHead className="w-[100px]">Operation</TableHead>
+                  <TableHead className="w-[200px]">Field</TableHead>
+                  <TableHead className="w-[35%]">Old Value</TableHead>
+                  <TableHead className="w-[35%]">New Value</TableHead>
+                  <TableHead className="w-[60px]"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {flattenedChanges.map((change) => {
+                  const isExpanded = expandedFields.has(change.id);
+                  const isComplex = typeof change.newValue === 'object' || typeof change.oldValue === 'object';
+                  
+                  return (
+                    <TableRow key={change.id} data-testid={`change-row-${change.id}`}>
+                      <TableCell className="text-xs">
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-3 h-3 text-muted-foreground" />
+                          {format(change.timestamp, 'MMM d, h:mm:ss a')}
+                        </div>
+                        {change.changeReason && (
+                          <div className="text-xs text-muted-foreground italic mt-1">
+                            {change.changeReason}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge 
+                          variant="outline" 
+                          className={`${operationColors[change.operation]} font-mono text-xs`}
+                        >
+                          {operationIcons[change.operation]} {change.operation.toUpperCase()}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <code className="text-xs font-semibold">{change.fieldName}</code>
+                          {change.isLargeBlob && <Badge variant="secondary" className="text-xs">Large</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {change.fieldName === '—' ? (
+                          <span className="text-xs text-muted-foreground italic">Initial record</span>
+                        ) : (
+                          <div className="bg-destructive/10 border border-destructive/30 rounded p-2 max-h-32 overflow-y-auto">
+                            <code className="text-xs text-destructive break-all whitespace-pre-wrap">
+                              {(() => {
+                                if (!isComplex) {
+                                  return formatValue(change.oldValue, change.fieldName);
+                                }
+                                // For complex values, show full JSON when expanded
+                                const fullValue = formatValue(change.oldValue, change.fieldName, isExpanded);
+                                if (isExpanded) {
+                                  return fullValue;
+                                }
+                                // Truncate collapsed values
+                                return fullValue.length > 80 ? fullValue.substring(0, 80) + '...' : fullValue;
+                              })()}
+                            </code>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {change.fieldName === '—' ? (
+                          <span className="text-xs text-muted-foreground italic">—</span>
+                        ) : (
+                          <div className="bg-green-500/10 border border-green-500/30 rounded p-2 max-h-32 overflow-y-auto">
+                            <code className="text-xs text-green-700 dark:text-green-400 break-all whitespace-pre-wrap">
+                              {(() => {
+                                if (!isComplex) {
+                                  return formatValue(change.newValue, change.fieldName);
+                                }
+                                // For complex values, show full JSON when expanded
+                                const fullValue = formatValue(change.newValue, change.fieldName, isExpanded);
+                                if (isExpanded) {
+                                  return fullValue;
+                                }
+                                // Truncate collapsed values
+                                return fullValue.length > 80 ? fullValue.substring(0, 80) + '...' : fullValue;
+                              })()}
+                            </code>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {isComplex && change.fieldName !== '—' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleExpand(change.id)}
+                            data-testid={`button-toggle-${change.id}`}
+                          >
+                            {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
