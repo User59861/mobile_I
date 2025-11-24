@@ -2273,7 +2273,14 @@ export default function Admin() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {individualDevicesData.devices.map((device: any) => (
+                        {individualDevicesData.devices.map((device: any) => {
+                          const permFreeData = device.permissionFreeSnapshot as any;
+                          const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
+                          const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
+                          const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || device.userAgent || '';
+                          const osVersionFromSnapshot = permFreeData?.computed?.osVersion || device.osVersion || extractOsVersion(userAgentFromSnapshot);
+                          
+                          return (
                           <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
                             <TableCell>
                               <Badge variant="outline" data-testid={`badge-individual-device-id-${device.id}`}>
@@ -2282,10 +2289,10 @@ export default function Admin() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">
-                                <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
-                                  {getDeviceIcon(device.deviceType)}
+                                <div className={`p-1.5 rounded ${getDeviceTypeColor(deviceTypeFromSnapshot)}`}>
+                                  {getDeviceIcon(deviceTypeFromSnapshot)}
                                 </div>
-                                <span className="font-medium">{device.deviceType || 'Unknown'}</span>
+                                <span className="font-medium">{deviceTypeFromSnapshot}</span>
                               </div>
                             </TableCell>
                             <TableCell>
@@ -2300,12 +2307,12 @@ export default function Admin() {
                             </TableCell>
                             <TableCell>
                               <span className="text-sm text-muted-foreground">
-                                {device.platform || "Unknown"}
+                                {platformFromSnapshot}
                               </span>
                             </TableCell>
                             <TableCell>
                               <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
-                                {device.osVersion || extractOsVersion(device.userAgent)}
+                                {osVersionFromSnapshot}
                               </span>
                             </TableCell>
                             <TableCell>
@@ -2382,7 +2389,8 @@ export default function Admin() {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))}
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
