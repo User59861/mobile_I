@@ -4049,19 +4049,22 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[20%]">JSON Path (Permission Free)</TableHead>
-                          <TableHead className="w-[20%]">Value (Permission Free)</TableHead>
-                          <TableHead className="w-[20%]">JSON Path (Open Device Config)</TableHead>
-                          <TableHead className="w-[20%]">Value (Open Device Config)</TableHead>
+                          <TableHead className="w-[15%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[15%]">Value (Permission Free)</TableHead>
+                          <TableHead className="w-[15%]">JSON Path (Open Device Config)</TableHead>
+                          <TableHead className="w-[15%]">Value (Open Device Config)</TableHead>
                           <TableHead className="w-[20%]">Database Field</TableHead>
+                          <TableHead className="w-[20%]">Database Value</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {group.items.map((item, itemIdx) => {
                           const permFreeValue = getValue(permissionFreeData, item.path);
                           const openConfigValue = getValue(openDeviceConfigData, item.openConfigPath || '');
+                          const dbValue = getValue(openDeviceConfigData, item.dbField);
                           const isPermFreeLong = permFreeValue.length > 50;
                           const isOpenConfigLong = openConfigValue.length > 50;
+                          const isDbValueLong = dbValue.length > 50;
                           
                           return (
                             <TableRow key={itemIdx}>
@@ -4111,6 +4114,22 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                 <code className="text-green-600 dark:text-green-400">
                                   {item.dbField}
                                 </code>
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {isDbValueLong ? (
+                                  <details>
+                                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                                      View data ({dbValue.length} chars)
+                                    </summary>
+                                    <pre className="mt-2 text-xs bg-muted p-2 rounded overflow-x-auto max-h-48 overflow-y-auto">
+                                      {dbValue}
+                                    </pre>
+                                  </details>
+                                ) : (
+                                  <code className="text-foreground bg-muted px-2 py-1 rounded">
+                                    {dbValue}
+                                  </code>
+                                )}
                               </TableCell>
                             </TableRow>
                           );
