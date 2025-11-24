@@ -672,7 +672,7 @@ export class DbStorage implements IStorage {
     // First, get the device to record deletion history
     const [device] = await db.select().from(individualDevices).where(eq(individualDevices.id, id));
     
-    // Record deletion history
+    // Record deletion history (will be auto-deleted by CASCADE when device is deleted)
     if (device) {
       await recordDeviceHistory(device, 'delete', undefined, 'Device deleted');
     }
@@ -680,7 +680,7 @@ export class DbStorage implements IStorage {
     // Delete all related device config sessions
     await db.delete(deviceConfigSessions).where(eq(deviceConfigSessions.individualDeviceId, id));
     
-    // Then delete the individual device
+    // Delete the individual device (CASCADE will auto-delete history records)
     const result = await db.delete(individualDevices).where(eq(individualDevices.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }

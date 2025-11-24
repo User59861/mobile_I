@@ -447,7 +447,7 @@ export type IndividualDevice = typeof individualDevices.$inferSelect;
 // Captures complete snapshots for audit trails, fraud detection, and behavioral analysis
 export const individualDevicesHistory = pgTable("individual_devices_history", {
   id: serial("id").primaryKey(),
-  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id), // FK to parent device
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }), // FK to parent device with CASCADE delete
   
   // Operation metadata
   operation: varchar("operation", { length: 20 }).notNull(), // 'insert', 'update', 'delete'
