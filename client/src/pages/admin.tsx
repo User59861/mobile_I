@@ -2020,36 +2020,47 @@ export default function Admin() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-6">
-            <TabsTrigger value="individual-devices" className="gap-2">
-              <Fingerprint className="w-4 h-4" />
-              Individual Devices
-            </TabsTrigger>
-            <TabsTrigger value="device-types" className="gap-2">
-              <Database className="w-4 h-4" />
-              Device Types
-            </TabsTrigger>
-            <TabsTrigger value="platforms" className="gap-2">
-              <Camera className="w-4 h-4" />
-              Platforms
-            </TabsTrigger>
-            <TabsTrigger value="scans" className="gap-2">
-              <History className="w-4 h-4" />
-              Scan History
-            </TabsTrigger>
-            <TabsTrigger value="fraud" className="gap-2">
-              <Shield className="w-4 h-4" />
-              Fraud Detection
-            </TabsTrigger>
-            <TabsTrigger value="device-configs" className="gap-2">
-              <Database className="w-4 h-4" />
-              Device Configurations
-            </TabsTrigger>
-            <TabsTrigger value="testing" className="gap-2" data-testid="tab-testing">
-              <FileText className="w-4 h-4" />
-              Testing
-            </TabsTrigger>
-          </TabsList>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-muted-foreground mb-2 px-1">Scan Records</h2>
+              <TabsList className="mb-2">
+                <TabsTrigger value="scans" className="gap-2" data-testid="tab-scan-history">
+                  <History className="w-4 h-4" />
+                  Scan History
+                </TabsTrigger>
+              </TabsList>
+            </div>
+            
+            <div>
+              <h2 className="text-sm font-semibold text-muted-foreground mb-2 px-1">Device Management</h2>
+              <TabsList className="mb-2">
+                <TabsTrigger value="individual-devices" className="gap-2">
+                  <Fingerprint className="w-4 h-4" />
+                  Individual Devices
+                </TabsTrigger>
+                <TabsTrigger value="device-types" className="gap-2">
+                  <Database className="w-4 h-4" />
+                  Device Types
+                </TabsTrigger>
+                <TabsTrigger value="platforms" className="gap-2">
+                  <Camera className="w-4 h-4" />
+                  Platforms
+                </TabsTrigger>
+                <TabsTrigger value="device-configs" className="gap-2">
+                  <Wrench className="w-4 h-4" />
+                  Device Configurations
+                </TabsTrigger>
+                <TabsTrigger value="fraud" className="gap-2">
+                  <Shield className="w-4 h-4" />
+                  Fraud Detection
+                </TabsTrigger>
+                <TabsTrigger value="testing" className="gap-2" data-testid="tab-testing">
+                  <FileText className="w-4 h-4" />
+                  Testing
+                </TabsTrigger>
+              </TabsList>
+            </div>
+          </div>
 
           <TabsContent value="scans" className="space-y-6">
             <Card>
