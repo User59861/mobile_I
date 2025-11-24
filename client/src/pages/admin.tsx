@@ -1803,11 +1803,15 @@ export default function Admin() {
   const platforms = platformsData?.platforms || [];
   const deviceConfigurations = deviceConfigsData?.configurations || [];
   
-  const filteredDevices = devices.filter(device => 
-    device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    device.deviceType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (device.platform || "").toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredDevices = devices.filter(device => {
+    const permFreeData = device.permissionFreeSnapshot as any;
+    const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || '';
+    const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || '';
+    
+    return device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      deviceTypeFromSnapshot.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      platformFromSnapshot.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   // Calculate stats
   const stats = {
@@ -2080,53 +2084,60 @@ export default function Admin() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredDevices.map((device) => (
-                      <TableRow key={device.id} data-testid={`row-device-${device.id}`}>
-                        <TableCell>
-                          <Badge variant="outline" data-testid={`badge-device-id-${device.id}`}>
-                            {device.id}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
-                              {getDeviceIcon(device.deviceType)}
-                            </div>
-                            <span className="font-medium">{device.deviceType}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <div className="font-medium text-sm" data-testid={`text-device-model-${device.id}`}>
-                              {device.model || <span className="text-muted-foreground italic">Unknown</span>}
-                            </div>
-                            {device.commonName && (
-                              <div className="text-xs text-muted-foreground">
-                                {device.commonName}
+                    {filteredDevices.map((device) => {
+                      // Extract from permission-free snapshot
+                      const permFreeData = device.permissionFreeSnapshot as any;
+                      const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
+                      const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
+                      const osVersionFromSnapshot = permFreeData?.computed?.osVersion || device.osVersion || extractOsVersion(device.userAgent) || 'Unknown';
+                      
+                      return (
+                        <TableRow key={device.id} data-testid={`row-device-${device.id}`}>
+                          <TableCell>
+                            <Badge variant="outline" data-testid={`badge-device-id-${device.id}`}>
+                              {device.id}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className={`p-1.5 rounded ${getDeviceTypeColor(deviceTypeFromSnapshot)}`}>
+                                {getDeviceIcon(deviceTypeFromSnapshot)}
                               </div>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <div className="font-medium">{device.browserName || <span className="text-muted-foreground">Unknown</span>}</div>
-                            {device.browserVersion && (
-                              <Badge variant="outline" className="text-xs font-mono">
-                                {device.browserVersion}
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-muted-foreground">
-                            {device.platform || "Unknown"}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
-                            {device.osVersion || extractOsVersion(device.userAgent) || <span className="text-muted-foreground italic">Unknown</span>}
-                          </span>
-                        </TableCell>
+                              <span className="font-medium">{deviceTypeFromSnapshot}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <div className="font-medium text-sm" data-testid={`text-device-model-${device.id}`}>
+                                {device.model || <span className="text-muted-foreground italic">Unknown</span>}
+                              </div>
+                              {device.commonName && (
+                                <div className="text-xs text-muted-foreground">
+                                  {device.commonName}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <div className="font-medium">{device.browserName || <span className="text-muted-foreground">Unknown</span>}</div>
+                              {device.browserVersion && (
+                                <Badge variant="outline" className="text-xs font-mono">
+                                  {device.browserVersion}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-sm text-muted-foreground">
+                              {platformFromSnapshot}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
+                              {osVersionFromSnapshot === 'Unknown' ? <span className="text-muted-foreground italic">Unknown</span> : osVersionFromSnapshot}
+                            </span>
+                          </TableCell>
                         <TableCell>
                           {device.cameraCount !== null && device.cameraCount !== undefined ? (
                             <Badge variant="outline" data-testid={`badge-camera-count-${device.id}`}>
@@ -2154,7 +2165,8 @@ export default function Admin() {
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    );
+                    })}
                   </TableBody>
                 </Table>
               </div>
