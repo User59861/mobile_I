@@ -116,6 +116,8 @@ async function recordDeviceHistory(
       flagReason: device.flagReason,
       
       scanCount: device.scanCount,
+      firstSeen: device.firstSeen,
+      lastSeen: device.lastSeen,
     };
     
     await db.insert(individualDevicesHistory).values(historyRecord);

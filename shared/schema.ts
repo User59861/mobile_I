@@ -505,6 +505,10 @@ export const individualDevicesHistory = pgTable("individual_devices_history", {
   // Scan count at this point in time
   scanCount: integer("scan_count"),
   
+  // Device timestamps snapshot
+  firstSeen: timestamp("first_seen"),
+  lastSeen: timestamp("last_seen"),
+  
   // When this history record was created (NOT the same as device timestamps)
   recordedAt: timestamp("recorded_at").notNull().defaultNow(),
 }, (table) => ({
@@ -548,6 +552,8 @@ export const insertIndividualDeviceHistorySchema = createInsertSchema(individual
   isFlagged: z.boolean().optional().nullable(),
   flagReason: z.string().optional().nullable(),
   scanCount: z.number().optional().nullable(),
+  firstSeen: z.any().optional().nullable(),
+  lastSeen: z.any().optional().nullable(),
 });
 
 export type InsertIndividualDeviceHistory = z.infer<typeof insertIndividualDeviceHistorySchema>;
