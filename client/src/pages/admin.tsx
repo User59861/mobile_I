@@ -3769,8 +3769,75 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
 
   const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
   
-  // Build Open Device Config data object from database fields
+  // Build Open Device Config data object from database fields (includes normalized tables)
   const openDeviceConfigData = deviceWithOpenConfig ? {
+    // Data from device_webgl table
+    device_webgl: {
+      vendor: deviceWithOpenConfig.webglVendor,
+      renderer: deviceWithOpenConfig.webglRenderer,
+      version: deviceWithOpenConfig.webglVersion,
+      max_texture_size: deviceWithOpenConfig.webglMaxTextureSize,
+      max_viewport_dims_width: deviceWithOpenConfig.webglMaxViewportDims?.[0],
+      max_viewport_dims_height: deviceWithOpenConfig.webglMaxViewportDims?.[1],
+      shading_language_version: deviceWithOpenConfig.webglShadingLanguageVersion,
+    },
+    // Data from device_screen table
+    device_screen: {
+      width: deviceWithOpenConfig.screenWidth,
+      height: deviceWithOpenConfig.screenHeight,
+      avail_width: deviceWithOpenConfig.screenAvailWidth,
+      avail_height: deviceWithOpenConfig.screenAvailHeight,
+      color_depth: deviceWithOpenConfig.screenColorDepth,
+      pixel_depth: deviceWithOpenConfig.screenPixelDepth,
+      orientation: deviceWithOpenConfig.orientation,
+      device_pixel_ratio: deviceWithOpenConfig.devicePixelRatio,
+    },
+    // Data from device_battery table
+    device_battery: {
+      level: deviceWithOpenConfig.batteryLevel,
+      charging: deviceWithOpenConfig.batteryCharging,
+      charging_time: deviceWithOpenConfig.batteryChargingTime,
+      discharging_time: deviceWithOpenConfig.batteryDischargingTime,
+    },
+    // Data from device_navigator table
+    device_navigator: {
+      hardware_concurrency: deviceWithOpenConfig.hardwareConcurrency,
+      device_memory: deviceWithOpenConfig.deviceMemory,
+      max_touch_points: deviceWithOpenConfig.maxTouchPoints,
+      platform: deviceWithOpenConfig.platform,
+      user_agent: deviceWithOpenConfig.userAgent,
+      language: deviceWithOpenConfig.language,
+      languages: deviceWithOpenConfig.languages,
+      vendor: deviceWithOpenConfig.vendor,
+      on_line: deviceWithOpenConfig.onLine,
+    },
+    // Data from device_window table
+    device_window: {
+      inner_width: deviceWithOpenConfig.windowInnerWidth,
+      inner_height: deviceWithOpenConfig.windowInnerHeight,
+      outer_width: deviceWithOpenConfig.windowOuterWidth,
+      outer_height: deviceWithOpenConfig.windowOuterHeight,
+      is_secure_context: deviceWithOpenConfig.isSecureContext,
+    },
+    // Data from individual_devices table
+    browser_name: deviceWithOpenConfig.browserName,
+    browser_version: deviceWithOpenConfig.browserVersion,
+    operating_system: deviceWithOpenConfig.operatingSystem,
+    os_kernel: deviceWithOpenConfig.osKernel,
+    cpu_architecture: deviceWithOpenConfig.cpuArchitecture,
+    device_fingerprint_hash: deviceWithOpenConfig.deviceFingerprintHash,
+    stable_fingerprint_hash: deviceWithOpenConfig.stableFingerprintHash,
+    device_type_fingerprint_hash: deviceWithOpenConfig.deviceTypeFingerprintHash,
+    camera_device_ids: deviceWithOpenConfig.cameraDeviceIds,
+    camera_enumerated_ids: deviceWithOpenConfig.cameraEnumeratedIds,
+    camera_count: deviceWithOpenConfig.cameraCount,
+    rejected_cameras_count: deviceWithOpenConfig.rejectedCamerasCount ?? 0,
+    permission_free_snapshot: deviceWithOpenConfig.permissionFreeSnapshot,
+    individual_fingerprint: deviceWithOpenConfig.individualFingerprint,
+    camera_capabilities: deviceWithOpenConfig.cameraCapabilities,
+    optimal_constraints: deviceWithOpenConfig.optimalConstraints,
+    raw_webrtc_response: deviceWithOpenConfig.rawWebRtcResponse,
+    // Legacy format for backward compatibility
     individualFingerprint: {
       webglVendor: deviceWithOpenConfig.webglVendor,
       webglVersion: deviceWithOpenConfig.webglVersion,
@@ -3829,61 +3896,101 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
     }
   };
 
-  // Mapping structure from DEVICE_CONFIG_00_MAPPING.md
+  // Mapping structure - ALL database fields from individual_devices and normalized tables
   const mappingGroups = [
     {
-      category: "WebGL Data",
+      category: "WebGL Data (device_webgl table)",
       items: [
-        { path: "webgl.vendor", dbField: "individual_fingerprint.webgl_vendor", openConfigPath: "individualFingerprint.webglVendor" },
-        { path: "webgl.version", dbField: "individual_fingerprint.webgl_version", openConfigPath: "individualFingerprint.webglVersion" },
-        { path: "webgl.renderer", dbField: "individual_fingerprint.webgl_renderer", openConfigPath: "individualFingerprint.webglRenderer" },
-        { path: "webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size", openConfigPath: "individualFingerprint.webglMaxTextureSize" },
-        { path: "webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims", openConfigPath: "individualFingerprint.webglMaxViewportDims" },
-        { path: "webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version", openConfigPath: "individualFingerprint.webglShadingLanguageVersion" },
+        { path: "webgl.vendor", dbField: "device_webgl.vendor", openConfigPath: "individualFingerprint.webglVendor" },
+        { path: "webgl.renderer", dbField: "device_webgl.renderer", openConfigPath: "individualFingerprint.webglRenderer" },
+        { path: "webgl.version", dbField: "device_webgl.version", openConfigPath: "individualFingerprint.webglVersion" },
+        { path: "webgl.maxTextureSize", dbField: "device_webgl.max_texture_size", openConfigPath: "individualFingerprint.webglMaxTextureSize" },
+        { path: "webgl.maxViewportDims[0]", dbField: "device_webgl.max_viewport_dims_width", openConfigPath: "individualFingerprint.webglMaxViewportDims[0]" },
+        { path: "webgl.maxViewportDims[1]", dbField: "device_webgl.max_viewport_dims_height", openConfigPath: "individualFingerprint.webglMaxViewportDims[1]" },
+        { path: "webgl.shadingLanguageVersion", dbField: "device_webgl.shading_language_version", openConfigPath: "individualFingerprint.webglShadingLanguageVersion" },
       ]
     },
     {
-      category: "Screen Data",
+      category: "Screen Data (device_screen table)",
       items: [
-        { path: "screen.width", dbField: "individual_fingerprint.screen_width", openConfigPath: "individualFingerprint.screenWidth" },
-        { path: "screen.height", dbField: "individual_fingerprint.screen_height", openConfigPath: "individualFingerprint.screenHeight" },
-        { path: "screen.availWidth", dbField: "individual_fingerprint.screen_avail_width", openConfigPath: "individualFingerprint.screenAvailWidth" },
-        { path: "screen.availHeight", dbField: "individual_fingerprint.screen_avail_height", openConfigPath: "individualFingerprint.screenAvailHeight" },
-        { path: "screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth", openConfigPath: "individualFingerprint.screenColorDepth" },
-        { path: "screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth", openConfigPath: "individualFingerprint.screenPixelDepth" },
-        { path: "screen.orientation", dbField: "individual_fingerprint.screen_orientation", openConfigPath: "individualFingerprint.orientation" },
-        { path: "screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio", openConfigPath: "individualFingerprint.devicePixelRatio" },
+        { path: "screen.width", dbField: "device_screen.width", openConfigPath: "individualFingerprint.screenWidth" },
+        { path: "screen.height", dbField: "device_screen.height", openConfigPath: "individualFingerprint.screenHeight" },
+        { path: "screen.availWidth", dbField: "device_screen.avail_width", openConfigPath: "individualFingerprint.screenAvailWidth" },
+        { path: "screen.availHeight", dbField: "device_screen.avail_height", openConfigPath: "individualFingerprint.screenAvailHeight" },
+        { path: "screen.colorDepth", dbField: "device_screen.color_depth", openConfigPath: "individualFingerprint.screenColorDepth" },
+        { path: "screen.pixelDepth", dbField: "device_screen.pixel_depth", openConfigPath: "individualFingerprint.screenPixelDepth" },
+        { path: "screen.orientation", dbField: "device_screen.orientation", openConfigPath: "individualFingerprint.orientation" },
+        { path: "screen.devicePixelRatio", dbField: "device_screen.device_pixel_ratio", openConfigPath: "individualFingerprint.devicePixelRatio" },
       ]
     },
     {
-      category: "Battery Data",
+      category: "Battery Data (device_battery table)",
       items: [
-        { path: "battery.level", dbField: "individual_fingerprint.battery_level", openConfigPath: "individualFingerprint.batteryLevel" },
-        { path: "battery.charging", dbField: "individual_fingerprint.battery_charging", openConfigPath: "individualFingerprint.batteryCharging" },
-        { path: "battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time", openConfigPath: "individualFingerprint.batteryChargingTime" },
-        { path: "battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time", openConfigPath: "individualFingerprint.batteryDischargingTime" },
+        { path: "battery.level", dbField: "device_battery.level", openConfigPath: "individualFingerprint.batteryLevel" },
+        { path: "battery.charging", dbField: "device_battery.charging", openConfigPath: "individualFingerprint.batteryCharging" },
+        { path: "battery.chargingTime", dbField: "device_battery.charging_time", openConfigPath: "individualFingerprint.batteryChargingTime" },
+        { path: "battery.dischargingTime", dbField: "device_battery.discharging_time", openConfigPath: "individualFingerprint.batteryDischargingTime" },
       ]
     },
     {
-      category: "Hardware Data",
+      category: "Navigator Data (device_navigator table)",
       items: [
-        { path: "navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency", openConfigPath: "individualFingerprint.hardwareConcurrency" },
-        { path: "navigator.deviceMemory", dbField: "individual_fingerprint.device_memory", openConfigPath: "individualFingerprint.deviceMemory" },
-        { path: "navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points", openConfigPath: "individualFingerprint.maxTouchPoints" },
+        { path: "navigator.hardwareConcurrency", dbField: "device_navigator.hardware_concurrency", openConfigPath: "individualFingerprint.hardwareConcurrency" },
+        { path: "navigator.deviceMemory", dbField: "device_navigator.device_memory", openConfigPath: "individualFingerprint.deviceMemory" },
+        { path: "navigator.maxTouchPoints", dbField: "device_navigator.max_touch_points", openConfigPath: "individualFingerprint.maxTouchPoints" },
+        { path: "navigator.platform", dbField: "device_navigator.platform", openConfigPath: "" },
+        { path: "navigator.userAgent", dbField: "device_navigator.user_agent", openConfigPath: "userAgent" },
+        { path: "navigator.language", dbField: "device_navigator.language", openConfigPath: "" },
+        { path: "navigator.languages", dbField: "device_navigator.languages", openConfigPath: "" },
+        { path: "navigator.vendor", dbField: "device_navigator.vendor", openConfigPath: "" },
+        { path: "navigator.onLine", dbField: "device_navigator.on_line", openConfigPath: "" },
       ]
     },
     {
-      category: "Device Identification",
+      category: "Window Data (device_window table)",
+      items: [
+        { path: "window.innerWidth", dbField: "device_window.inner_width", openConfigPath: "" },
+        { path: "window.innerHeight", dbField: "device_window.inner_height", openConfigPath: "" },
+        { path: "window.outerWidth", dbField: "device_window.outer_width", openConfigPath: "" },
+        { path: "window.outerHeight", dbField: "device_window.outer_height", openConfigPath: "" },
+        { path: "window.isSecureContext", dbField: "device_window.is_secure_context", openConfigPath: "" },
+      ]
+    },
+    {
+      category: "Device Identification (individual_devices table)",
       items: [
         { path: "computed.browser", dbField: "browser_name", openConfigPath: "browserName" },
         { path: "computed.osVersion", dbField: "browser_version", openConfigPath: "browserVersion" },
-        { path: "navigator.userAgent", dbField: "user_agent", openConfigPath: "userAgent" },
+        { path: "computed.deviceType", dbField: "operating_system", openConfigPath: "" },
+        { path: "", dbField: "os_kernel", openConfigPath: "" },
+        { path: "", dbField: "cpu_architecture", openConfigPath: "" },
       ]
     },
     {
-      category: "Complete Raw Snapshot",
+      category: "Device Fingerprints (individual_devices table)",
+      items: [
+        { path: "", dbField: "device_fingerprint_hash", openConfigPath: "" },
+        { path: "", dbField: "stable_fingerprint_hash", openConfigPath: "" },
+        { path: "", dbField: "device_type_fingerprint_hash", openConfigPath: "" },
+      ]
+    },
+    {
+      category: "Camera Data (individual_devices table)",
+      items: [
+        { path: "", dbField: "camera_device_ids", openConfigPath: "" },
+        { path: "", dbField: "camera_enumerated_ids", openConfigPath: "" },
+        { path: "", dbField: "camera_count", openConfigPath: "" },
+        { path: "", dbField: "rejected_cameras_count", openConfigPath: "" },
+      ]
+    },
+    {
+      category: "Complete Raw Snapshots (individual_devices table - JSON fields)",
       items: [
         { path: "", dbField: "permission_free_snapshot", openConfigPath: "permissionFreeSnapshot" },
+        { path: "", dbField: "individual_fingerprint", openConfigPath: "individualFingerprint" },
+        { path: "", dbField: "camera_capabilities", openConfigPath: "" },
+        { path: "", dbField: "optimal_constraints", openConfigPath: "" },
+        { path: "", dbField: "raw_webrtc_response", openConfigPath: "" },
       ]
     },
   ];
@@ -3929,6 +4036,10 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     idx === 2 ? 'bg-yellow-500' :
                     idx === 3 ? 'bg-purple-500' :
                     idx === 4 ? 'bg-pink-500' :
+                    idx === 5 ? 'bg-orange-500' :
+                    idx === 6 ? 'bg-red-500' :
+                    idx === 7 ? 'bg-cyan-500' :
+                    idx === 8 ? 'bg-indigo-500' :
                     'bg-gray-500'
                   }`} />
                   {group.category}
