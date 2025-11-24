@@ -3001,30 +3001,124 @@ export default function Admin() {
               </DialogHeader>
               
               <div className="space-y-6">
+                {/* Hierarchy Mapping */}
+                <div>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Database className="w-4 h-4" />
+                    Data Hierarchy Mapping
+                  </h3>
+                  <Card className="bg-muted/30">
+                    <CardContent className="pt-4">
+                      <div className="space-y-3">
+                        {/* Individual Device */}
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Individual Device:</div>
+                          <div className="flex-1">
+                            <code className="text-xs bg-background px-2 py-1 rounded border">
+                              ID: {selectedIndividualDevice.id}
+                            </code>
+                          </div>
+                        </div>
+
+                        {/* Arrow */}
+                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                          <ChevronRight className="w-4 h-4" />
+                          <span className="text-xs">maps to</span>
+                        </div>
+
+                        {/* User Agent */}
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-40 font-semibold text-sm">User Agent:</div>
+                          <div className="flex-1">
+                            <code className="text-xs bg-background px-2 py-1 rounded border break-all block">
+                              {selectedIndividualDevice.userAgent || 'Not available'}
+                            </code>
+                          </div>
+                        </div>
+
+                        {/* Arrow */}
+                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                          <ChevronRight className="w-4 h-4" />
+                          <span className="text-xs">belongs to</span>
+                        </div>
+
+                        {/* Device Type */}
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Type:</div>
+                          <div className="flex-1 flex items-center gap-2">
+                            <Badge variant="outline">
+                              {selectedIndividualDevice.deviceTypeId ? `Type ID: ${selectedIndividualDevice.deviceTypeId}` : 'Not assigned'}
+                            </Badge>
+                            {selectedIndividualDevice.deviceTypeId && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setIndividualDeviceDetailOpen(false);
+                                  setActiveTab('device-types');
+                                }}
+                                data-testid="button-view-device-type-hierarchy"
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                View
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Arrow */}
+                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                          <ChevronRight className="w-4 h-4" />
+                          <span className="text-xs">runs on</span>
+                        </div>
+
+                        {/* Platform */}
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Platform:</div>
+                          <div className="flex-1 flex items-center gap-2">
+                            {getDeviceIcon(selectedIndividualDevice.deviceType || 'Unknown')}
+                            <Badge variant="secondary">{selectedIndividualDevice.platform || 'Unknown'}</Badge>
+                          </div>
+                        </div>
+
+                        {/* Arrow */}
+                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                          <ChevronRight className="w-4 h-4" />
+                          <span className="text-xs">with version</span>
+                        </div>
+
+                        {/* OS Version */}
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-40 font-semibold text-sm">OS Version:</div>
+                          <div className="flex-1">
+                            <Badge>{extractOsVersion(selectedIndividualDevice.userAgent) || 'Unknown'}</Badge>
+                          </div>
+                        </div>
+
+                        {/* Device Model (if available) */}
+                        {selectedIndividualDevice.deviceModel && (
+                          <>
+                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              <span className="text-xs">identified as</span>
+                            </div>
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Model:</div>
+                              <div className="flex-1">
+                                <Badge variant="default">{selectedIndividualDevice.deviceModel}</Badge>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+
                 {/* Device Identification */}
                 <div>
                   <h3 className="font-semibold mb-3">Device Identification</h3>
                   <div className="space-y-2">
-                    <div className="flex items-start justify-between py-2 border-b">
-                      <span className="text-muted-foreground">User Agent:</span>
-                      <div className="text-right max-w-md">
-                        <code className="text-xs text-foreground bg-muted px-2 py-1 rounded break-all">
-                          {selectedIndividualDevice.userAgent || 'Not available'}
-                        </code>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between py-2 border-b">
-                      <span className="text-muted-foreground">Device Type:</span>
-                      <Badge variant="outline">{selectedIndividualDevice.deviceType || 'Unknown'}</Badge>
-                    </div>
-                    <div className="flex items-center justify-between py-2 border-b">
-                      <span className="text-muted-foreground">Platform:</span>
-                      <span className="text-sm text-foreground font-medium">{selectedIndividualDevice.platform || 'Unknown'}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2 border-b">
-                      <span className="text-muted-foreground">OS Version:</span>
-                      <Badge>{extractOsVersion(selectedIndividualDevice.userAgent) || 'Unknown'}</Badge>
-                    </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Camera Count:</span>
                       <Badge variant="secondary">{selectedIndividualDevice.cameraCount || 0} cameras</Badge>
@@ -3047,11 +3141,19 @@ export default function Admin() {
                   <h3 className="font-semibold mb-3">Device Fingerprint & Tracking</h3>
                   <div className="space-y-2">
                     <div className="flex items-start justify-between py-2 border-b">
-                      <span className="text-muted-foreground">Fingerprint Hash:</span>
+                      <span className="text-muted-foreground">Full Fingerprint Hash:</span>
                       <code className="text-xs text-foreground font-mono bg-muted px-2 py-1 rounded break-all">
                         {selectedIndividualDevice.deviceFingerprintHash}
                       </code>
                     </div>
+                    {selectedIndividualDevice.stableFingerprintHash && (
+                      <div className="flex items-start justify-between py-2 border-b">
+                        <span className="text-muted-foreground">Stable Fingerprint Hash:</span>
+                        <code className="text-xs text-foreground font-mono bg-muted px-2 py-1 rounded break-all">
+                          {selectedIndividualDevice.stableFingerprintHash}
+                        </code>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Device Type ID:</span>
                       <div className="flex items-center gap-2">
