@@ -3564,11 +3564,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-[16%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[18%]">Value (Permission Free)</TableHead>
                           <TableHead className="w-[16%]">JSON Path (Open Device Config)</TableHead>
+                          <TableHead className="w-[18%]">Value (Open Device Config)</TableHead>
                           <TableHead className="w-[16%]">JSON Path (Database)</TableHead>
                           <TableHead className="w-[16%]">Database Field</TableHead>
-                          <TableHead className="w-[18%]">Value (Permission Free)</TableHead>
-                          <TableHead className="w-[18%]">Value (Open Device Config)</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -3595,21 +3595,6 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                   {item.path || '(root)'}
                                 </code>
                               </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                <code className="text-orange-600 dark:text-orange-400">
-                                  {item.openConfigPath || '(not collected)'}
-                                </code>
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                <code className="text-purple-600 dark:text-purple-400">
-                                  {dbJsonPath}
-                                </code>
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                <code className="text-green-600 dark:text-green-400">
-                                  {item.dbField}
-                                </code>
-                              </TableCell>
                               <TableCell className="text-xs">
                                 {isPermFreeLong ? (
                                   <details>
@@ -3626,6 +3611,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                   </code>
                                 )}
                               </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-orange-600 dark:text-orange-400">
+                                  {item.openConfigPath || '(not collected)'}
+                                </code>
+                              </TableCell>
                               <TableCell className="text-xs">
                                 {isOpenConfigLong ? (
                                   <details>
@@ -3641,6 +3631,16 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                     {openConfigValue}
                                   </code>
                                 )}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-purple-600 dark:text-purple-400">
+                                  {dbJsonPath}
+                                </code>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-green-600 dark:text-green-400">
+                                  {item.dbField}
+                                </code>
                               </TableCell>
                             </TableRow>
                           );
