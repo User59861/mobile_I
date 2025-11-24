@@ -177,11 +177,12 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-[100px]">Device ID</TableHead>
                   <TableHead className="w-[180px]">Timestamp</TableHead>
                   <TableHead className="w-[100px]">Operation</TableHead>
                   <TableHead className="w-[200px]">Field</TableHead>
-                  <TableHead className="w-[35%]">Old Value</TableHead>
-                  <TableHead className="w-[35%]">New Value</TableHead>
+                  <TableHead className="w-[30%]">Old Value</TableHead>
+                  <TableHead className="w-[30%]">New Value</TableHead>
                   <TableHead className="w-[60px]"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -192,6 +193,11 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
                   
                   return (
                     <TableRow key={change.id} data-testid={`change-row-${change.id}`}>
+                      <TableCell className="text-xs">
+                        <code className="text-xs font-mono font-semibold text-primary">
+                          {deviceId}
+                        </code>
+                      </TableCell>
                       <TableCell className="text-xs">
                         <div className="flex items-center gap-2">
                           <Clock className="w-3 h-3 text-muted-foreground" />
