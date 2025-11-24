@@ -716,18 +716,65 @@ export class DbStorage implements IStorage {
   }
   
   async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {
-    const result = await db
+    // Fetch devices before update to compare changes
+    const devicesBeforeUpdate = await db
+      .select()
+      .from(individualDevices)
+      .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash));
+    
+    // Create a map of old device states by fingerprint hash for efficient lookup
+    const oldDeviceMap = new Map(
+      devicesBeforeUpdate.map(d => [d.deviceFingerprintHash, d])
+    );
+    
+    // Perform the update and get new states
+    const updatedDevices = await db
       .update(individualDevices)
       .set({ deviceTypeId })
-      .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash));
-    return result.rowCount || 0;
+      .where(eq(individualDevices.deviceTypeFingerprintHash, deviceTypeFingerprintHash))
+      .returning();
+    
+    // Record history only for devices where deviceTypeId actually changed
+    for (const updatedDevice of updatedDevices) {
+      const oldDevice = oldDeviceMap.get(updatedDevice.deviceFingerprintHash);
+      if (oldDevice && oldDevice.deviceTypeId !== updatedDevice.deviceTypeId) {
+        // Only record if the value actually changed
+        await recordDeviceHistory(
+          updatedDevice, 
+          'update', 
+          ['deviceTypeId'], 
+          'Device linked to device type'
+        );
+      }
+    }
+    
+    return updatedDevices.length;
   }
 
   async updateIndividualDevicePermissionFreeSnapshot(fingerprintHash: string, permissionFreeData: any): Promise<void> {
-    await db
+    // Fetch the device before update to detect actual changes
+    const existingDevice = await this.getIndividualDevice(fingerprintHash);
+    if (!existingDevice) return;
+    
+    // Perform the update
+    const [updatedDevice] = await db
       .update(individualDevices)
       .set({ permissionFreeSnapshot: permissionFreeData })
-      .where(eq(individualDevices.deviceFingerprintHash, fingerprintHash));
+      .where(eq(individualDevices.deviceFingerprintHash, fingerprintHash))
+      .returning();
+    
+    // Only record history if the permission-free snapshot actually changed
+    if (updatedDevice) {
+      const changedFields = getChangedFields(existingDevice, { permissionFreeSnapshot: permissionFreeData });
+      if (changedFields.length > 0) {
+        await recordDeviceHistory(
+          updatedDevice,
+          'update',
+          changedFields,
+          'Permission-free snapshot updated'
+        );
+      }
+    }
   }
   
   // Platform operations
