@@ -2644,6 +2644,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`[Individual Device] Updated camera capabilities for device ${updatedDevice.id}`);
       
+      // Populate normalized camera data tables
+      if (cameraCapabilities && Array.isArray(cameraCapabilities) && cameraCapabilities.length > 0) {
+        try {
+          await storage.populateCameraData(updatedDevice.id, cameraCapabilities);
+          console.log(`[Individual Device] ✓ Populated normalized camera data for device ${updatedDevice.id}`);
+        } catch (error) {
+          console.error(`[Individual Device] ✗ Failed to populate normalized camera data:`, error);
+          // Non-critical - continue anyway
+        }
+      }
+      
       // Create encrypted cookies for camera capabilities and optimal constraints
       try {
         const cookies: string[] = [];
@@ -2869,6 +2880,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         createdDevice = await storage.upsertIndividualDevice(individualDeviceData);
         console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}..., stable: ${stableFingerprintHash?.substring(0, 12) || 'none'}..., IP: ${serverIp})`);
+        
+        // Populate normalized device data tables from permissionFreeSnapshot
+        if (permissionFreeData && createdDevice) {
+          try {
+            await storage.populateNormalizedDeviceData(createdDevice.id, permissionFreeData);
+            console.log(`[DeviceConfig00] ✓ Populated normalized device data for device ${createdDevice.id}`);
+          } catch (error) {
+            console.error(`[DeviceConfig00] ✗ Failed to populate normalized device data:`, error);
+            // Non-critical - continue anyway
+          }
+        }
       }
 
       // Save device type with permission-free profile (if we have enough info)

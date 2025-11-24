@@ -776,6 +776,174 @@ export class DbStorage implements IStorage {
   // NORMALIZED DEVICE DATA OPERATIONS
   // ============================================================================
   
+  /**
+   * Populate normalized device data tables from permissionFreeSnapshot
+   * Extracts WebGL, Screen, Battery, Navigator, and Window data
+   */
+  async populateNormalizedDeviceData(individualDeviceId: number, permissionFreeSnapshot: any): Promise<void> {
+    if (!permissionFreeSnapshot) {
+      console.log(`[Normalized Data] No permissionFreeSnapshot provided for device ${individualDeviceId}`);
+      return;
+    }
+    
+    try {
+      // Populate WebGL data
+      if (permissionFreeSnapshot.webgl) {
+        await this.upsertDeviceWebgl({
+          individualDeviceId,
+          vendor: permissionFreeSnapshot.webgl.vendor || null,
+          renderer: permissionFreeSnapshot.webgl.renderer || null,
+          version: permissionFreeSnapshot.webgl.version || null,
+          maxTextureSize: permissionFreeSnapshot.webgl.maxTextureSize || null,
+          maxViewportDimsWidth: permissionFreeSnapshot.webgl.maxViewportDims?.[0] || null,
+          maxViewportDimsHeight: permissionFreeSnapshot.webgl.maxViewportDims?.[1] || null,
+          shadingLanguageVersion: permissionFreeSnapshot.webgl.shadingLanguageVersion || null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted WebGL data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Screen data
+      if (permissionFreeSnapshot.screen) {
+        await this.upsertDeviceScreen({
+          individualDeviceId,
+          width: permissionFreeSnapshot.screen.width || null,
+          height: permissionFreeSnapshot.screen.height || null,
+          availWidth: permissionFreeSnapshot.screen.availWidth || null,
+          availHeight: permissionFreeSnapshot.screen.availHeight || null,
+          colorDepth: permissionFreeSnapshot.screen.colorDepth || null,
+          pixelDepth: permissionFreeSnapshot.screen.pixelDepth || null,
+          orientation: permissionFreeSnapshot.screen.orientation || null,
+          devicePixelRatio: permissionFreeSnapshot.screen.devicePixelRatio || null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Screen data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Battery data
+      if (permissionFreeSnapshot.battery) {
+        await this.upsertDeviceBattery({
+          individualDeviceId,
+          level: permissionFreeSnapshot.battery.level !== undefined ? permissionFreeSnapshot.battery.level : null,
+          charging: permissionFreeSnapshot.battery.charging !== undefined ? permissionFreeSnapshot.battery.charging : null,
+          chargingTime: permissionFreeSnapshot.battery.chargingTime !== undefined ? permissionFreeSnapshot.battery.chargingTime : null,
+          dischargingTime: permissionFreeSnapshot.battery.dischargingTime !== undefined ? permissionFreeSnapshot.battery.dischargingTime : null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Battery data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Navigator data
+      if (permissionFreeSnapshot.navigator) {
+        await this.upsertDeviceNavigator({
+          individualDeviceId,
+          hardwareConcurrency: permissionFreeSnapshot.navigator.hardwareConcurrency || null,
+          deviceMemory: permissionFreeSnapshot.navigator.deviceMemory || null,
+          maxTouchPoints: permissionFreeSnapshot.navigator.maxTouchPoints || null,
+          platform: permissionFreeSnapshot.navigator.platform || null,
+          userAgent: permissionFreeSnapshot.navigator.userAgent || null,
+          language: permissionFreeSnapshot.navigator.language || null,
+          languages: permissionFreeSnapshot.navigator.languages || null,
+          vendor: permissionFreeSnapshot.navigator.vendor || null,
+          onLine: permissionFreeSnapshot.navigator.onLine !== undefined ? permissionFreeSnapshot.navigator.onLine : null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Navigator data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Window data
+      if (permissionFreeSnapshot.window) {
+        await this.upsertDeviceWindow({
+          individualDeviceId,
+          innerWidth: permissionFreeSnapshot.window.innerWidth || null,
+          innerHeight: permissionFreeSnapshot.window.innerHeight || null,
+          outerWidth: permissionFreeSnapshot.window.outerWidth || null,
+          outerHeight: permissionFreeSnapshot.window.outerHeight || null,
+          isSecureContext: permissionFreeSnapshot.window.isSecureContext !== undefined ? permissionFreeSnapshot.window.isSecureContext : null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Window data for device ${individualDeviceId}`);
+      }
+      
+      console.log(`[Normalized Data] ✓ Successfully populated all normalized data for device ${individualDeviceId}`);
+    } catch (error) {
+      console.error(`[Normalized Data] ✗ Failed to populate normalized data for device ${individualDeviceId}:`, error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Populate camera data from cameraCapabilities array
+   * Replaces all existing cameras for this device
+   */
+  async populateCameraData(individualDeviceId: number, cameraCapabilities: any[]): Promise<void> {
+    if (!cameraCapabilities || !Array.isArray(cameraCapabilities) || cameraCapabilities.length === 0) {
+      console.log(`[Normalized Data] No camera capabilities provided for device ${individualDeviceId}`);
+      return;
+    }
+    
+    try {
+      // Delete existing cameras for this device
+      await this.deleteAllDeviceCameras(individualDeviceId);
+      console.log(`[Normalized Data] Deleted existing cameras for device ${individualDeviceId}`);
+      
+      // Insert new camera data
+      for (let i = 0; i < cameraCapabilities.length; i++) {
+        const cam = cameraCapabilities[i];
+        await this.upsertDeviceCamera({
+          individualDeviceId,
+          cameraIndex: i,
+          deviceId: cam.deviceId || null,
+          enumeratedId: cam.enumeratedId || null,
+          label: cam.label || null,
+          widthMin: cam.capabilities?.width?.min || null,
+          widthMax: cam.capabilities?.width?.max || null,
+          heightMin: cam.capabilities?.height?.min || null,
+          heightMax: cam.capabilities?.height?.max || null,
+          aspectRatioMin: cam.capabilities?.aspectRatio?.min || null,
+          aspectRatioMax: cam.capabilities?.aspectRatio?.max || null,
+          frameRateMin: cam.capabilities?.frameRate?.min || null,
+          frameRateMax: cam.capabilities?.frameRate?.max || null,
+          focusMode: cam.capabilities?.focusMode || null,
+          focusDistanceMin: cam.capabilities?.focusDistance?.min || null,
+          focusDistanceMax: cam.capabilities?.focusDistance?.max || null,
+          exposureMode: cam.capabilities?.exposureMode || null,
+          exposureCompensationMin: cam.capabilities?.exposureCompensation?.min || null,
+          exposureCompensationMax: cam.capabilities?.exposureCompensation?.max || null,
+          exposureCompensationStep: cam.capabilities?.exposureCompensation?.step || null,
+          exposureTimeMin: cam.capabilities?.exposureTime?.min || null,
+          exposureTimeMax: cam.capabilities?.exposureTime?.max || null,
+          isoMin: cam.capabilities?.iso?.min || null,
+          isoMax: cam.capabilities?.iso?.max || null,
+          isoStep: cam.capabilities?.iso?.step || null,
+          whiteBalanceMode: cam.capabilities?.whiteBalanceMode || null,
+          colorTemperatureMin: cam.capabilities?.colorTemperature?.min || null,
+          colorTemperatureMax: cam.capabilities?.colorTemperature?.max || null,
+          colorTemperatureStep: cam.capabilities?.colorTemperature?.step || null,
+          torch: cam.capabilities?.torch || null,
+          zoomMin: cam.capabilities?.zoom?.min || null,
+          zoomMax: cam.capabilities?.zoom?.max || null,
+          zoomStep: cam.capabilities?.zoom?.step || null,
+          brightnessMin: cam.capabilities?.brightness?.min || null,
+          brightnessMax: cam.capabilities?.brightness?.max || null,
+          brightnessStep: cam.capabilities?.brightness?.step || null,
+          contrastMin: cam.capabilities?.contrast?.min || null,
+          contrastMax: cam.capabilities?.contrast?.max || null,
+          contrastStep: cam.capabilities?.contrast?.step || null,
+          saturationMin: cam.capabilities?.saturation?.min || null,
+          saturationMax: cam.capabilities?.saturation?.max || null,
+          saturationStep: cam.capabilities?.saturation?.step || null,
+          sharpnessMin: cam.capabilities?.sharpness?.min || null,
+          sharpnessMax: cam.capabilities?.sharpness?.max || null,
+          sharpnessStep: cam.capabilities?.sharpness?.step || null,
+          rawCapabilities: cam.capabilities || null,
+          rawSettings: cam.settings || null,
+        });
+        console.log(`[Normalized Data] ✓ Inserted camera ${i} for device ${individualDeviceId}`);
+      }
+      
+      console.log(`[Normalized Data] ✓ Successfully populated ${cameraCapabilities.length} cameras for device ${individualDeviceId}`);
+    } catch (error) {
+      console.error(`[Normalized Data] ✗ Failed to populate camera data for device ${individualDeviceId}:`, error);
+      throw error;
+    }
+  }
+  
   async upsertDeviceWebgl(data: InsertDeviceWebgl): Promise<DeviceWebgl> {
     const [result] = await db
       .insert(deviceWebgl)
