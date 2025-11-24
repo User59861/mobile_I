@@ -3389,10 +3389,14 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
     device => device.permissionFreeSnapshot
   );
 
+  // Find most recent device with full authentication (Open Device Config)
+  const deviceWithOpenConfig = individualDevicesData?.devices?.[0]; // Most recent device
+
   const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
   
   // Debug logging
   console.log('[Config00Mapping] Device with config00:', deviceWithConfig00?.id);
+  console.log('[Config00Mapping] Device with open config:', deviceWithOpenConfig?.id);
   console.log('[Config00Mapping] permissionFreeData:', permissionFreeData);
   console.log('[Config00Mapping] Has webgl?', !!permissionFreeData?.webgl);
   console.log('[Config00Mapping] webgl.vendor:', permissionFreeData?.webgl?.vendor);
@@ -3423,56 +3427,56 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
     {
       category: "WebGL Data",
       items: [
-        { path: "webgl.vendor", dbField: "individual_fingerprint.webgl_vendor" },
-        { path: "webgl.version", dbField: "individual_fingerprint.webgl_version" },
-        { path: "webgl.renderer", dbField: "individual_fingerprint.webgl_renderer" },
-        { path: "webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size" },
-        { path: "webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims" },
-        { path: "webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version" },
+        { path: "webgl.vendor", dbField: "individual_fingerprint.webgl_vendor", openConfigPath: "individualFingerprint.webglVendor" },
+        { path: "webgl.version", dbField: "individual_fingerprint.webgl_version", openConfigPath: "individualFingerprint.webglVersion" },
+        { path: "webgl.renderer", dbField: "individual_fingerprint.webgl_renderer", openConfigPath: "individualFingerprint.webglRenderer" },
+        { path: "webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size", openConfigPath: "individualFingerprint.webglMaxTextureSize" },
+        { path: "webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims", openConfigPath: "individualFingerprint.webglMaxViewportDims" },
+        { path: "webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version", openConfigPath: "individualFingerprint.webglShadingLanguageVersion" },
       ]
     },
     {
       category: "Screen Data",
       items: [
-        { path: "screen.width", dbField: "individual_fingerprint.screen_width" },
-        { path: "screen.height", dbField: "individual_fingerprint.screen_height" },
-        { path: "screen.availWidth", dbField: "individual_fingerprint.screen_avail_width" },
-        { path: "screen.availHeight", dbField: "individual_fingerprint.screen_avail_height" },
-        { path: "screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth" },
-        { path: "screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth" },
-        { path: "screen.orientation", dbField: "individual_fingerprint.screen_orientation" },
-        { path: "screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio" },
+        { path: "screen.width", dbField: "individual_fingerprint.screen_width", openConfigPath: "individualFingerprint.screenWidth" },
+        { path: "screen.height", dbField: "individual_fingerprint.screen_height", openConfigPath: "individualFingerprint.screenHeight" },
+        { path: "screen.availWidth", dbField: "individual_fingerprint.screen_avail_width", openConfigPath: "individualFingerprint.screenAvailWidth" },
+        { path: "screen.availHeight", dbField: "individual_fingerprint.screen_avail_height", openConfigPath: "individualFingerprint.screenAvailHeight" },
+        { path: "screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth", openConfigPath: "individualFingerprint.screenColorDepth" },
+        { path: "screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth", openConfigPath: "individualFingerprint.screenPixelDepth" },
+        { path: "screen.orientation", dbField: "individual_fingerprint.screen_orientation", openConfigPath: "individualFingerprint.orientation" },
+        { path: "screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio", openConfigPath: "individualFingerprint.devicePixelRatio" },
       ]
     },
     {
       category: "Battery Data",
       items: [
-        { path: "battery.level", dbField: "individual_fingerprint.battery_level" },
-        { path: "battery.charging", dbField: "individual_fingerprint.battery_charging" },
-        { path: "battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time" },
-        { path: "battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time" },
+        { path: "battery.level", dbField: "individual_fingerprint.battery_level", openConfigPath: "individualFingerprint.batteryLevel" },
+        { path: "battery.charging", dbField: "individual_fingerprint.battery_charging", openConfigPath: "individualFingerprint.batteryCharging" },
+        { path: "battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time", openConfigPath: "individualFingerprint.batteryChargingTime" },
+        { path: "battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time", openConfigPath: "individualFingerprint.batteryDischargingTime" },
       ]
     },
     {
       category: "Hardware Data",
       items: [
-        { path: "navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency" },
-        { path: "navigator.deviceMemory", dbField: "individual_fingerprint.device_memory" },
-        { path: "navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points" },
+        { path: "navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency", openConfigPath: "individualFingerprint.hardwareConcurrency" },
+        { path: "navigator.deviceMemory", dbField: "individual_fingerprint.device_memory", openConfigPath: "individualFingerprint.deviceMemory" },
+        { path: "navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points", openConfigPath: "individualFingerprint.maxTouchPoints" },
       ]
     },
     {
       category: "Device Identification",
       items: [
-        { path: "computed.browser", dbField: "browser_name" },
-        { path: "computed.osVersion", dbField: "browser_version" },
-        { path: "navigator.userAgent", dbField: "user_agent" },
+        { path: "computed.browser", dbField: "browser_name", openConfigPath: "browserName" },
+        { path: "computed.osVersion", dbField: "browser_version", openConfigPath: "browserVersion" },
+        { path: "navigator.userAgent", dbField: "user_agent", openConfigPath: "userAgent" },
       ]
     },
     {
       category: "Complete Raw Snapshot",
       items: [
-        { path: "", dbField: "permission_free_snapshot" },
+        { path: "", dbField: "permission_free_snapshot", openConfigPath: "permissionFreeSnapshot" },
       ]
     },
   ];
@@ -3527,10 +3531,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[25%]">JSON Path (Permission Free)</TableHead>
-                          <TableHead className="w-[25%]">JSON Path (Database)</TableHead>
-                          <TableHead className="w-[25%]">Database Field</TableHead>
-                          <TableHead className="w-[25%]">Actual Value</TableHead>
+                          <TableHead className="w-[20%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[20%]">JSON Path (Open Device Config)</TableHead>
+                          <TableHead className="w-[20%]">JSON Path (Database)</TableHead>
+                          <TableHead className="w-[20%]">Database Field</TableHead>
+                          <TableHead className="w-[20%]">Actual Value</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -3553,6 +3558,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                               <TableCell className="font-mono text-xs">
                                 <code className="text-blue-600 dark:text-blue-400">
                                   {item.path || '(root)'}
+                                </code>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-orange-600 dark:text-orange-400">
+                                  {item.openConfigPath || '(not collected)'}
                                 </code>
                               </TableCell>
                               <TableCell className="font-mono text-xs">
