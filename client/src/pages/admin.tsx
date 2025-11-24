@@ -3527,9 +3527,10 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[35%]">JSON Path</TableHead>
-                          <TableHead className="w-[35%]">Database Field</TableHead>
-                          <TableHead className="w-[30%]">Actual Value</TableHead>
+                          <TableHead className="w-[25%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[25%]">JSON Path (Database)</TableHead>
+                          <TableHead className="w-[25%]">Database Field</TableHead>
+                          <TableHead className="w-[25%]">Actual Value</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -3537,11 +3538,26 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                           const value = getValue(permissionFreeData, item.path);
                           const isLongValue = value.length > 50;
                           
+                          // Convert database field to JSON path format
+                          // e.g., "individual_fingerprint.webgl_vendor" -> "individualFingerprint.webglVendor"
+                          const dbJsonPath = item.dbField
+                            .split('.')
+                            .map(part => {
+                              // Convert snake_case to camelCase
+                              return part.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+                            })
+                            .join('.');
+                          
                           return (
                             <TableRow key={itemIdx}>
                               <TableCell className="font-mono text-xs">
                                 <code className="text-blue-600 dark:text-blue-400">
-                                  {item.path}
+                                  {item.path || '(root)'}
+                                </code>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">
+                                <code className="text-purple-600 dark:text-purple-400">
+                                  {dbJsonPath}
                                 </code>
                               </TableCell>
                               <TableCell className="font-mono text-xs">
