@@ -14,11 +14,15 @@ export interface ParsedUserAgent {
   make: string;
   model: string;
   commonName: string;
-  platform: string;
+  platform: string; // DEPRECATED: Use operatingSystem instead
   browserName: string;
   browserVersion: string;
   osVersion: string;
   needsManualReview: boolean;
+  // NEW: Clear distinction between OS, Kernel, and Architecture
+  operatingSystem: string; // User-facing OS: 'Android', 'iOS', 'iPadOS', 'Windows', 'macOS', 'ChromeOS', 'Linux'
+  osKernel: string; // Underlying kernel: 'Linux', 'NT', 'Darwin', 'BSD'
+  cpuArchitecture: string; // CPU instruction set: 'armv8l', 'aarch64', 'x86_64', 'x86', 'arm64'
 }
 
 /**
@@ -240,6 +244,139 @@ export function getCommonName(make: string, model: string): string {
   
   // Return empty string if no mapping found (will be shown as "Not set" in UI)
   return '';
+}
+
+/**
+ * Extract Operating System, Kernel, and CPU Architecture from user agent and client hints
+ * This creates clear distinctions between:
+ * - Operating System (Android, iOS, Windows) - The user-facing OS
+ * - OS Kernel (Linux, NT, Darwin) - The underlying kernel
+ * - CPU Architecture (armv8l, aarch64, x86_64) - The instruction set
+ */
+function extractOsKernelArchitecture(
+  userAgent: string,
+  platform: string,
+  clientHints?: UserAgentClientHints | null
+): { operatingSystem: string; osKernel: string; cpuArchitecture: string } {
+  const ua = userAgent.toLowerCase();
+  let operatingSystem = 'Unknown';
+  let osKernel = 'Unknown';
+  let cpuArchitecture = 'Unknown';
+  
+  // PRIORITY 1: Use Client Hints for architecture if available
+  if (clientHints?.architecture) {
+    cpuArchitecture = clientHints.architecture; // e.g., "x86", "arm", "x86_64", "arm64"
+  }
+  
+  // Extract from user agent if not already determined
+  
+  // Android detection
+  if (ua.includes('android') || platform === 'Android') {
+    operatingSystem = 'Android';
+    osKernel = 'Linux';
+    
+    // Extract architecture from user agent
+    if (cpuArchitecture === 'Unknown') {
+      if (ua.includes('armv8l') || ua.includes('aarch64') || ua.includes('arm64')) {
+        cpuArchitecture = ua.includes('armv8l') ? 'armv8l' : 
+                          ua.includes('aarch64') ? 'aarch64' : 'arm64';
+      } else if (ua.includes('armv7')) {
+        cpuArchitecture = 'armv7l';
+      } else if (ua.includes('x86_64') || ua.includes('x86-64')) {
+        cpuArchitecture = 'x86_64';
+      } else if (ua.includes('i686') || ua.includes('x86')) {
+        cpuArchitecture = 'x86';
+      }
+    }
+  }
+  // iOS/iPadOS detection
+  else if (ua.includes('iphone') || platform === 'iPhone') {
+    operatingSystem = 'iOS';
+    osKernel = 'Darwin';
+    cpuArchitecture = 'arm64'; // All modern iPhones are arm64
+  }
+  else if (ua.includes('ipad') || platform === 'iPad') {
+    operatingSystem = 'iPadOS';
+    osKernel = 'Darwin';
+    cpuArchitecture = 'arm64'; // All modern iPads are arm64
+  }
+  // macOS detection
+  else if (ua.includes('mac os x') || ua.includes('macintosh') || platform === 'macOS') {
+    operatingSystem = 'macOS';
+    osKernel = 'Darwin';
+    
+    // macOS can be Intel (x86_64) or Apple Silicon (arm64)
+    if (cpuArchitecture === 'Unknown') {
+      if (ua.includes('arm64')) {
+        cpuArchitecture = 'arm64'; // Apple Silicon
+      } else {
+        cpuArchitecture = 'x86_64'; // Intel Mac (default assumption)
+      }
+    }
+  }
+  // Windows detection
+  else if (ua.includes('windows') || platform === 'Windows') {
+    operatingSystem = 'Windows';
+    osKernel = 'NT';
+    
+    // Windows architecture detection
+    if (cpuArchitecture === 'Unknown') {
+      if (ua.includes('win64') || ua.includes('x64') || ua.includes('amd64')) {
+        cpuArchitecture = 'x86_64';
+      } else if (ua.includes('wow64')) {
+        cpuArchitecture = 'x86_64'; // 32-bit app on 64-bit Windows
+      } else if (ua.includes('arm64')) {
+        cpuArchitecture = 'arm64'; // Windows on ARM
+      } else {
+        cpuArchitecture = 'x86'; // 32-bit Windows
+      }
+    }
+  }
+  // ChromeOS detection
+  else if (ua.includes('cros')) {
+    operatingSystem = 'ChromeOS';
+    osKernel = 'Linux';
+    
+    if (cpuArchitecture === 'Unknown') {
+      if (ua.includes('x86_64')) {
+        cpuArchitecture = 'x86_64';
+      } else if (ua.includes('armv7') || ua.includes('arm')) {
+        cpuArchitecture = 'armv7l';
+      } else {
+        cpuArchitecture = 'x86_64'; // Most Chromebooks are x86_64
+      }
+    }
+  }
+  // Generic Linux detection (not Android or ChromeOS)
+  else if (ua.includes('linux')) {
+    operatingSystem = 'Linux';
+    osKernel = 'Linux';
+    
+    if (cpuArchitecture === 'Unknown') {
+      if (ua.includes('x86_64') || ua.includes('amd64')) {
+        cpuArchitecture = 'x86_64';
+      } else if (ua.includes('i686') || ua.includes('i386')) {
+        cpuArchitecture = 'x86';
+      } else if (ua.includes('armv8l') || ua.includes('aarch64') || ua.includes('arm64')) {
+        cpuArchitecture = ua.includes('armv8l') ? 'armv8l' :
+                          ua.includes('aarch64') ? 'aarch64' : 'arm64';
+      } else if (ua.includes('armv7')) {
+        cpuArchitecture = 'armv7l';
+      }
+    }
+  }
+  
+  // Normalize architecture values from Client Hints
+  if (cpuArchitecture === 'arm') {
+    cpuArchitecture = 'arm64'; // Client Hints "arm" typically means arm64
+  } else if (cpuArchitecture === 'x86') {
+    // Check if it's actually 64-bit
+    if (ua.includes('x86_64') || ua.includes('win64') || ua.includes('wow64')) {
+      cpuArchitecture = 'x86_64';
+    }
+  }
+  
+  return { operatingSystem, osKernel, cpuArchitecture };
 }
 
 /**
@@ -570,6 +707,13 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
   // Generate common name from make and model
   const commonName = getCommonName(make, model);
   
+  // Extract Operating System, Kernel, and CPU Architecture
+  const { operatingSystem, osKernel, cpuArchitecture } = extractOsKernelArchitecture(
+    userAgent,
+    platform,
+    clientHints
+  );
+  
   return {
     make,
     model,
@@ -579,6 +723,10 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
     browserVersion,
     osVersion,
     needsManualReview,
+    // NEW: Clear OS/Kernel/Architecture distinction
+    operatingSystem,
+    osKernel,
+    cpuArchitecture,
   };
 }
 

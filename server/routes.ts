@@ -475,10 +475,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fingerprintSample: req.body.cameraFingerprints?.[0]
       });
       
-      // Validate request body against schema and add normalized server IP
+      // Parse user agent to extract OS/Kernel/Architecture with Client Hints
+      let parsedUAFields = {};
+      if (req.body.userAgent) {
+        const clientHints = req.body.clientHints || null;
+        const parsedUA = parseUserAgent(req.body.userAgent, clientHints);
+        parsedUAFields = {
+          operatingSystem: parsedUA.operatingSystem || undefined,
+          osKernel: parsedUA.osKernel || undefined,
+          cpuArchitecture: parsedUA.cpuArchitecture || undefined,
+        };
+      }
+      
+      // Validate request body against schema and add normalized server IP + parsed UA fields
       const scanData = insertScanSchema.parse({
         ...req.body,
         serverIp,
+        ...parsedUAFields,
       });
       
       // DEBUG: Log camera fingerprints after validation
@@ -525,6 +538,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             deviceType: parsedUA.platform || 'Unknown',
             platform: parsedUA.platform || 'Unknown',
             osVersion: parsedUA.osVersion,
+            // NEW: OS/Kernel/Architecture distinction
+            operatingSystem: parsedUA.operatingSystem || 'Unknown',
+            osKernel: parsedUA.osKernel || 'Unknown',
+            cpuArchitecture: parsedUA.cpuArchitecture || 'Unknown',
             make: parsedUA.make,
             model: parsedUA.model,
             commonName: parsedUA.commonName,
@@ -535,7 +552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             cameraCount: scan.cameraCount,
           };
           deviceType = await storage.upsertDeviceType(deviceTypeData);
-          console.log(`[POST Individual Device] Created device type ${deviceType.id} (${deviceType.platform} ${deviceType.make} ${deviceType.model})`);
+          console.log(`[POST Individual Device] Created device type ${deviceType.id} (${parsedUA.operatingSystem} ${parsedUA.make} ${parsedUA.model} ${parsedUA.cpuArchitecture})`);
         } else {
           console.log(`[POST Individual Device] Device type lookup: ${deviceType ? `found ID ${deviceType.id}` : 'not found'}`);
         }
@@ -695,6 +712,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deviceType: deviceData.deviceType,
         platform: detectedPlatform, // Use detected platform (Android/iOS) not navigator.platform (Linux armv8l)
         osVersion: parsedUA.osVersion || undefined,
+        // NEW: OS/Kernel/Architecture distinction
+        operatingSystem: parsedUA.operatingSystem || undefined,
+        osKernel: parsedUA.osKernel || undefined,
+        cpuArchitecture: parsedUA.cpuArchitecture || undefined,
         make: parsedUA.make,
         model: parsedUA.model,
         commonName: parsedUA.commonName || undefined,
@@ -1242,6 +1263,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               deviceType: detectedDeviceType,
               platform: parsedUA.platform,
               osVersion: parsedUA.osVersion || undefined,
+              // NEW: OS/Kernel/Architecture distinction
+              operatingSystem: parsedUA.operatingSystem || undefined,
+              osKernel: parsedUA.osKernel || undefined,
+              cpuArchitecture: parsedUA.cpuArchitecture || undefined,
               make: parsedUA.make,
               model: parsedUA.model,
               commonName: parsedUA.commonName || undefined,
@@ -2678,6 +2703,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           deviceType: parsedUA.platform || 'Unknown',
           platform: parsedUA.platform || 'Unknown',
           osVersion: parsedUA.osVersion,
+          // NEW: OS/Kernel/Architecture distinction
+          operatingSystem: parsedUA.operatingSystem || undefined,
+          osKernel: parsedUA.osKernel || undefined,
+          cpuArchitecture: parsedUA.cpuArchitecture || undefined,
           make: parsedUA.make,
           model: parsedUA.model,
           commonName: parsedUA.commonName,

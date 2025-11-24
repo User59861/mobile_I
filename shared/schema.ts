@@ -34,7 +34,12 @@ export const scans = pgTable("scans", {
   pixelRatio: varchar("pixel_ratio"),
   language: varchar("language"),
   timezone: varchar("timezone"),
-  platform: varchar("platform"), // 'iOS', 'Android', 'Windows', etc.
+  platform: varchar("platform"), // DEPRECATED: Use operatingSystem instead (kept for backward compatibility)
+  
+  // Operating System, Kernel, and Architecture (NEW - clear distinction)
+  operatingSystem: varchar("operating_system"), // User-facing OS: 'Android', 'iOS', 'iPadOS', 'Windows', 'macOS', 'ChromeOS', 'Linux'
+  osKernel: varchar("os_kernel"), // Underlying kernel: 'Linux', 'NT', 'Darwin', 'BSD'
+  cpuArchitecture: varchar("cpu_architecture"), // CPU instruction set: 'armv8l', 'aarch64', 'x86_64', 'x86', 'arm64'
   
   // Hardware fingerprinting (fraud detection)
   hardwareConcurrency: integer("hardware_concurrency"), // CPU cores
@@ -159,6 +164,10 @@ export const insertScanSchema = createInsertSchema(scans).omit({
   language: z.string().optional().nullable(),
   timezone: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
+  // New OS/Kernel/Architecture fields
+  operatingSystem: z.string().optional().nullable(),
+  osKernel: z.string().optional().nullable(),
+  cpuArchitecture: z.string().optional().nullable(),
   cameraResolution: z.string().optional().nullable(),
   cameraFacing: z.string().optional().nullable(),
   autofocusDuration: z.number().optional().nullable(),
@@ -251,8 +260,13 @@ export const trackedDeviceTypes = pgTable("tracked_device_types", {
   id: serial("id").primaryKey(),
   userAgent: text("user_agent").notNull(), // User agent string (not unique - same UA can have different camera counts)
   deviceType: varchar("device_type").notNull(), // 'iOS', 'Android', 'Windows', 'macOS', 'Linux'
-  platform: varchar("platform"), // More detailed platform info
-  osVersion: varchar("os_version"), // Extracted OS version (e.g., "17.2.1", "Android 13")
+  platform: varchar("platform"), // DEPRECATED: Use operatingSystem instead (kept for backward compatibility)
+  osVersion: varchar("os_version"), // Extracted OS version (e.g., "17.2.1", "13")
+  
+  // Operating System, Kernel, and Architecture (NEW - clear distinction)
+  operatingSystem: varchar("operating_system"), // User-facing OS: 'Android', 'iOS', 'iPadOS', 'Windows', 'macOS', 'ChromeOS', 'Linux'
+  osKernel: varchar("os_kernel"), // Underlying kernel: 'Linux', 'NT', 'Darwin', 'BSD'
+  cpuArchitecture: varchar("cpu_architecture"), // CPU instruction set: 'armv8l', 'aarch64', 'x86_64', 'x86', 'arm64'
   
   // Device identification (parsed from user agent)
   make: varchar("make"), // Device manufacturer (e.g., "Apple", "Samsung", "Google", "Unknown")
@@ -301,14 +315,21 @@ export const insertTrackedDeviceTypeSchema = createInsertSchema(trackedDeviceTyp
   instructionText: z.string().optional().nullable(),
   platform: z.string().optional().nullable(),
   osVersion: z.string().optional().nullable(),
+  // New OS/Kernel/Architecture fields
+  operatingSystem: z.string().optional().nullable(),
+  osKernel: z.string().optional().nullable(),
+  cpuArchitecture: z.string().optional().nullable(),
+  // Device identification
   make: z.string().optional().nullable(),
   model: z.string().optional().nullable(),
+  commonName: z.string().optional().nullable(),
   browserName: z.string().optional().nullable(),
   browserVersion: z.string().optional().nullable(),
   deviceTypeFingerprintHash: z.string().optional().nullable(),
   deviceTypeFingerprint: z.any().optional().nullable(),
   cameraCapabilities: z.any().optional().nullable(),
   optimalConstraints: z.any().optional().nullable(),
+  permissionFreeProfile: z.any().optional().nullable(),
 });
 
 export type InsertTrackedDeviceType = z.infer<typeof insertTrackedDeviceTypeSchema>;
@@ -331,6 +352,11 @@ export const individualDevices = pgTable("individual_devices", {
   // Browser information
   browserName: varchar("browser_name"), // Browser name (e.g., "Safari", "Chrome", "Firefox")
   browserVersion: varchar("browser_version"), // Browser version (e.g., "16.0", "119.0.0.0")
+  
+  // Operating System, Kernel, and Architecture (same as tracked_device_types)
+  operatingSystem: varchar("operating_system"), // User-facing OS: 'Android', 'iOS', 'iPadOS', 'Windows', 'macOS'
+  osKernel: varchar("os_kernel"), // Underlying kernel: 'Linux', 'NT', 'Darwin'
+  cpuArchitecture: varchar("cpu_architecture"), // CPU instruction set: 'armv8l', 'aarch64', 'x86_64', 'x86', 'arm64'
   
   // Individual device fingerprint - unique identifiers that distinguish this physical device
   individualFingerprint: jsonb("individual_fingerprint"), // {
@@ -392,6 +418,10 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   deviceTypeFingerprintHash: z.string().optional().nullable(),
   browserName: z.string().optional().nullable(),
   browserVersion: z.string().optional().nullable(),
+  // NEW: OS/Kernel/Architecture fields
+  operatingSystem: z.string().optional().nullable(),
+  osKernel: z.string().optional().nullable(),
+  cpuArchitecture: z.string().optional().nullable(),
   individualFingerprint: z.any().optional().nullable(),
   cameraDeviceIds: z.array(z.string().nullable()).optional().default([]), // Allow null to preserve array alignment
   cameraEnumeratedIds: z.array(z.string().nullable()).optional().default([]), // Allow null to preserve array alignment

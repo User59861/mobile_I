@@ -306,6 +306,10 @@ export class DbStorage implements IStorage {
     
     if (device.platform !== undefined) updateFields.platform = device.platform;
     if (device.osVersion !== undefined) updateFields.osVersion = device.osVersion;
+    // NEW: OS/Kernel/Architecture fields
+    if (device.operatingSystem !== undefined) updateFields.operatingSystem = device.operatingSystem;
+    if (device.osKernel !== undefined) updateFields.osKernel = device.osKernel;
+    if (device.cpuArchitecture !== undefined) updateFields.cpuArchitecture = device.cpuArchitecture;
     if (device.make !== undefined) updateFields.make = device.make;
     if (device.model !== undefined) updateFields.model = device.model;
     if (device.commonName !== undefined) updateFields.commonName = device.commonName;
@@ -428,6 +432,10 @@ export class DbStorage implements IStorage {
     if (device.deviceTypeFingerprintHash !== undefined) setClause.deviceTypeFingerprintHash = device.deviceTypeFingerprintHash;
     if (device.browserName !== undefined) setClause.browserName = device.browserName;
     if (device.browserVersion !== undefined) setClause.browserVersion = device.browserVersion;
+    // NEW: OS/Kernel/Architecture fields
+    if (device.operatingSystem !== undefined) setClause.operatingSystem = device.operatingSystem;
+    if (device.osKernel !== undefined) setClause.osKernel = device.osKernel;
+    if (device.cpuArchitecture !== undefined) setClause.cpuArchitecture = device.cpuArchitecture;
     if (device.individualFingerprint !== undefined) setClause.individualFingerprint = device.individualFingerprint;
     if (device.permissionFreeSnapshot !== undefined) setClause.permissionFreeSnapshot = device.permissionFreeSnapshot;
     if (device.cameraCapabilities !== undefined) setClause.cameraCapabilities = device.cameraCapabilities;
