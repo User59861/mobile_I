@@ -2033,31 +2033,31 @@ export default function Admin() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Device Types</CardDescription>
-              <CardTitle className="text-3xl">{stats.total}</CardTitle>
+              <CardTitle className="text-3xl">{deviceTypeStats.total}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>iOS Devices</CardDescription>
-              <CardTitle className="text-3xl">{stats.ios}</CardTitle>
+              <CardTitle className="text-3xl">{deviceTypeStats.ios}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Android Devices</CardDescription>
-              <CardTitle className="text-3xl">{stats.android}</CardTitle>
+              <CardTitle className="text-3xl">{deviceTypeStats.android}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Desktop Devices</CardDescription>
-              <CardTitle className="text-3xl">{stats.desktop}</CardTitle>
+              <CardTitle className="text-3xl">{deviceTypeStats.desktop}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>Total Accesses</CardDescription>
-              <CardTitle className="text-3xl">{stats.totalAccesses}</CardTitle>
+              <CardTitle className="text-3xl">{deviceTypeStats.totalAccesses}</CardTitle>
             </CardHeader>
           </Card>
         </div>
