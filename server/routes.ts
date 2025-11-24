@@ -2550,6 +2550,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const {
         permissionFreeData,
         deviceFingerprintHash,
+        stableFingerprintHash,
       } = req.body;
 
       if (!permissionFreeData) {
@@ -2680,6 +2681,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Upsert individual device (create if new, update if exists)
         const individualDeviceData: any = {
           deviceFingerprintHash,
+          stableFingerprintHash: stableFingerprintHash || null,
           deviceTypeFingerprintHash: deviceTypeFingerprint,
           browserName: parsedUA.browserName || 'Unknown',
           browserVersion: parsedUA.browserVersion || 'Unknown',
@@ -2693,7 +2695,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
 
         createdDevice = await storage.upsertIndividualDevice(individualDeviceData);
-        console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}..., IP: ${serverIp})`);
+        console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}..., stable: ${stableFingerprintHash?.substring(0, 12) || 'none'}..., IP: ${serverIp})`);
       }
 
       // Save device type with permission-free profile (if we have enough info)

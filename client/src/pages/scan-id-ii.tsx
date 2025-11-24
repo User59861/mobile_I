@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, X, ScanLine, FileSearch, Save } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
-import { collectFingerprintComponents, generateDeviceFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
+import { collectFingerprintComponents, generateDeviceFingerprintHash, generateStableFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
 import { 
   CaptureVisionRouter,
@@ -974,11 +974,16 @@ export default function ScanIdII() {
       // Automatically save to database
       console.log("[DeviceConfig00] Automatically saving to database...");
       try {
-        // Try to generate device fingerprint hash if possible
+        // Try to generate both stable and full fingerprint hashes
         let deviceFingerprintHash: string | null = null;
+        let stableFingerprintHash: string | null = null;
         try {
           const components = await collectFingerprintComponents();
+          // Generate stable fingerprint (no camera IDs)
+          stableFingerprintHash = await generateStableFingerprintHash(components);
+          // Generate full fingerprint (with camera IDs if available)
           deviceFingerprintHash = await generateDeviceFingerprintHash(components);
+          console.log("[DeviceConfig00] Fingerprints generated - stable:", stableFingerprintHash?.substring(0, 12), "full:", deviceFingerprintHash?.substring(0, 12));
         } catch (error) {
           console.warn("[DeviceConfig00] Could not generate fingerprint hash:", error);
         }
@@ -990,6 +995,7 @@ export default function ScanIdII() {
           body: JSON.stringify({
             permissionFreeData: info,
             deviceFingerprintHash,
+            stableFingerprintHash,
           }),
         });
 
