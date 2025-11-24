@@ -12,6 +12,13 @@ import {
   testResults,
   authenticationLogs,
   baselineTestDevice,
+  // Normalized device data tables
+  deviceWebgl,
+  deviceScreen,
+  deviceBattery,
+  deviceNavigator,
+  deviceWindow,
+  deviceCameras,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -36,6 +43,19 @@ import {
   type InsertAuthenticationLog,
   type BaselineTestDevice,
   type InsertBaselineTestDevice,
+  // Normalized device data types
+  type DeviceWebgl,
+  type InsertDeviceWebgl,
+  type DeviceScreen,
+  type InsertDeviceScreen,
+  type DeviceBattery,
+  type InsertDeviceBattery,
+  type DeviceNavigator,
+  type InsertDeviceNavigator,
+  type DeviceWindow,
+  type InsertDeviceWindow,
+  type DeviceCamera,
+  type InsertDeviceCamera,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -209,6 +229,27 @@ export interface IStorage {
   getDeviceHistory(individualDeviceId: number, limit?: number): Promise<IndividualDeviceHistory[]>;
   getDeviceHistoryByOperation(individualDeviceId: number, operation: 'insert' | 'update' | 'delete'): Promise<IndividualDeviceHistory[]>;
   getAllDeviceHistory(limit?: number): Promise<IndividualDeviceHistory[]>;
+  
+  // Normalized Device Data operations (WebGL, Screen, Battery, Navigator, Window, Cameras)
+  upsertDeviceWebgl(data: InsertDeviceWebgl): Promise<DeviceWebgl>;
+  getDeviceWebgl(individualDeviceId: number): Promise<DeviceWebgl | undefined>;
+  
+  upsertDeviceScreen(data: InsertDeviceScreen): Promise<DeviceScreen>;
+  getDeviceScreen(individualDeviceId: number): Promise<DeviceScreen | undefined>;
+  
+  upsertDeviceBattery(data: InsertDeviceBattery): Promise<DeviceBattery>;
+  getDeviceBattery(individualDeviceId: number): Promise<DeviceBattery | undefined>;
+  
+  upsertDeviceNavigator(data: InsertDeviceNavigator): Promise<DeviceNavigator>;
+  getDeviceNavigator(individualDeviceId: number): Promise<DeviceNavigator | undefined>;
+  
+  upsertDeviceWindow(data: InsertDeviceWindow): Promise<DeviceWindow>;
+  getDeviceWindow(individualDeviceId: number): Promise<DeviceWindow | undefined>;
+  
+  upsertDeviceCamera(data: InsertDeviceCamera): Promise<DeviceCamera>;
+  getDeviceCameras(individualDeviceId: number): Promise<DeviceCamera[]>;
+  deleteDeviceCamera(id: number): Promise<boolean>;
+  deleteAllDeviceCameras(individualDeviceId: number): Promise<number>;
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
@@ -729,6 +770,239 @@ export class DbStorage implements IStorage {
       .from(individualDevicesHistory)
       .orderBy(desc(individualDevicesHistory.recordedAt))
       .limit(limit);
+  }
+  
+  // ============================================================================
+  // NORMALIZED DEVICE DATA OPERATIONS
+  // ============================================================================
+  
+  async upsertDeviceWebgl(data: InsertDeviceWebgl): Promise<DeviceWebgl> {
+    const [result] = await db
+      .insert(deviceWebgl)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceWebgl.individualDeviceId,
+        set: {
+          vendor: data.vendor,
+          renderer: data.renderer,
+          version: data.version,
+          maxTextureSize: data.maxTextureSize,
+          maxViewportDimsWidth: data.maxViewportDimsWidth,
+          maxViewportDimsHeight: data.maxViewportDimsHeight,
+          shadingLanguageVersion: data.shadingLanguageVersion,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceWebgl(individualDeviceId: number): Promise<DeviceWebgl | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceWebgl)
+      .where(eq(deviceWebgl.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceScreen(data: InsertDeviceScreen): Promise<DeviceScreen> {
+    const [result] = await db
+      .insert(deviceScreen)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceScreen.individualDeviceId,
+        set: {
+          width: data.width,
+          height: data.height,
+          availWidth: data.availWidth,
+          availHeight: data.availHeight,
+          colorDepth: data.colorDepth,
+          pixelDepth: data.pixelDepth,
+          orientation: data.orientation,
+          devicePixelRatio: data.devicePixelRatio,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceScreen(individualDeviceId: number): Promise<DeviceScreen | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceScreen)
+      .where(eq(deviceScreen.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceBattery(data: InsertDeviceBattery): Promise<DeviceBattery> {
+    const [result] = await db
+      .insert(deviceBattery)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceBattery.individualDeviceId,
+        set: {
+          level: data.level,
+          charging: data.charging,
+          chargingTime: data.chargingTime,
+          dischargingTime: data.dischargingTime,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceBattery(individualDeviceId: number): Promise<DeviceBattery | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceBattery)
+      .where(eq(deviceBattery.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceNavigator(data: InsertDeviceNavigator): Promise<DeviceNavigator> {
+    const [result] = await db
+      .insert(deviceNavigator)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceNavigator.individualDeviceId,
+        set: {
+          hardwareConcurrency: data.hardwareConcurrency,
+          deviceMemory: data.deviceMemory,
+          maxTouchPoints: data.maxTouchPoints,
+          platform: data.platform,
+          userAgent: data.userAgent,
+          language: data.language,
+          languages: data.languages,
+          vendor: data.vendor,
+          onLine: data.onLine,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceNavigator(individualDeviceId: number): Promise<DeviceNavigator | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceNavigator)
+      .where(eq(deviceNavigator.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceWindow(data: InsertDeviceWindow): Promise<DeviceWindow> {
+    const [result] = await db
+      .insert(deviceWindow)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceWindow.individualDeviceId,
+        set: {
+          innerWidth: data.innerWidth,
+          innerHeight: data.innerHeight,
+          outerWidth: data.outerWidth,
+          outerHeight: data.outerHeight,
+          isSecureContext: data.isSecureContext,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceWindow(individualDeviceId: number): Promise<DeviceWindow | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceWindow)
+      .where(eq(deviceWindow.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceCamera(data: InsertDeviceCamera): Promise<DeviceCamera> {
+    const [result] = await db
+      .insert(deviceCameras)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [deviceCameras.individualDeviceId, deviceCameras.cameraIndex],
+        set: {
+          deviceId: data.deviceId,
+          enumeratedId: data.enumeratedId,
+          label: data.label,
+          widthMin: data.widthMin,
+          widthMax: data.widthMax,
+          heightMin: data.heightMin,
+          heightMax: data.heightMax,
+          aspectRatioMin: data.aspectRatioMin,
+          aspectRatioMax: data.aspectRatioMax,
+          frameRateMin: data.frameRateMin,
+          frameRateMax: data.frameRateMax,
+          focusMode: data.focusMode,
+          focusDistanceMin: data.focusDistanceMin,
+          focusDistanceMax: data.focusDistanceMax,
+          exposureMode: data.exposureMode,
+          exposureCompensationMin: data.exposureCompensationMin,
+          exposureCompensationMax: data.exposureCompensationMax,
+          exposureCompensationStep: data.exposureCompensationStep,
+          exposureTimeMin: data.exposureTimeMin,
+          exposureTimeMax: data.exposureTimeMax,
+          isoMin: data.isoMin,
+          isoMax: data.isoMax,
+          isoStep: data.isoStep,
+          whiteBalanceMode: data.whiteBalanceMode,
+          colorTemperatureMin: data.colorTemperatureMin,
+          colorTemperatureMax: data.colorTemperatureMax,
+          colorTemperatureStep: data.colorTemperatureStep,
+          torch: data.torch,
+          zoomMin: data.zoomMin,
+          zoomMax: data.zoomMax,
+          zoomStep: data.zoomStep,
+          brightnessMin: data.brightnessMin,
+          brightnessMax: data.brightnessMax,
+          brightnessStep: data.brightnessStep,
+          contrastMin: data.contrastMin,
+          contrastMax: data.contrastMax,
+          contrastStep: data.contrastStep,
+          saturationMin: data.saturationMin,
+          saturationMax: data.saturationMax,
+          saturationStep: data.saturationStep,
+          sharpnessMin: data.sharpnessMin,
+          sharpnessMax: data.sharpnessMax,
+          sharpnessStep: data.sharpnessStep,
+          rawCapabilities: data.rawCapabilities,
+          rawSettings: data.rawSettings,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceCameras(individualDeviceId: number): Promise<DeviceCamera[]> {
+    return db
+      .select()
+      .from(deviceCameras)
+      .where(eq(deviceCameras.individualDeviceId, individualDeviceId))
+      .orderBy(deviceCameras.cameraIndex);
+  }
+  
+  async deleteDeviceCamera(id: number): Promise<boolean> {
+    const result = await db
+      .delete(deviceCameras)
+      .where(eq(deviceCameras.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async deleteAllDeviceCameras(individualDeviceId: number): Promise<number> {
+    const result = await db
+      .delete(deviceCameras)
+      .where(eq(deviceCameras.individualDeviceId, individualDeviceId));
+    return result.rowCount || 0;
   }
   
   async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {
