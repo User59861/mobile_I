@@ -506,6 +506,8 @@ export class DbStorage implements IStorage {
         // Camera counts from individual device
         cameraCount: individualDevices.cameraCount,
         rejectedCamerasCount: individualDevices.rejectedCamerasCount,
+        // Permission-free snapshot data
+        permissionFreeSnapshot: individualDevices.permissionFreeSnapshot,
       })
       .from(individualDevices)
       .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))

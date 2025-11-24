@@ -3390,10 +3390,21 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
   );
 
   const permissionFreeData = deviceWithConfig00?.permissionFreeSnapshot as any;
+  
+  // Debug logging
+  console.log('[Config00Mapping] Device with config00:', deviceWithConfig00?.id);
+  console.log('[Config00Mapping] permissionFreeData:', permissionFreeData);
+  console.log('[Config00Mapping] Has webgl?', !!permissionFreeData?.webgl);
+  console.log('[Config00Mapping] webgl.vendor:', permissionFreeData?.webgl?.vendor);
 
   // Helper to safely get nested value
   const getValue = (obj: any, path: string): string => {
     try {
+      // Handle empty path (return entire object as JSON)
+      if (!path || path === '') {
+        return JSON.stringify(obj, null, 2);
+      }
+      
       const value = path.split('.').reduce((acc, part) => {
         if (acc === null || acc === undefined) return 'N/A';
         return acc[part];
@@ -3412,56 +3423,56 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
     {
       category: "WebGL Data",
       items: [
-        { path: "permissionFreeData.webgl.vendor", dbField: "individual_fingerprint.webgl_vendor" },
-        { path: "permissionFreeData.webgl.version", dbField: "individual_fingerprint.webgl_version" },
-        { path: "permissionFreeData.webgl.renderer", dbField: "individual_fingerprint.webgl_renderer" },
-        { path: "permissionFreeData.webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size" },
-        { path: "permissionFreeData.webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims" },
-        { path: "permissionFreeData.webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version" },
+        { path: "webgl.vendor", dbField: "individual_fingerprint.webgl_vendor" },
+        { path: "webgl.version", dbField: "individual_fingerprint.webgl_version" },
+        { path: "webgl.renderer", dbField: "individual_fingerprint.webgl_renderer" },
+        { path: "webgl.maxTextureSize", dbField: "individual_fingerprint.webgl_max_texture_size" },
+        { path: "webgl.maxViewportDims", dbField: "individual_fingerprint.webgl_max_viewport_dims" },
+        { path: "webgl.shadingLanguageVersion", dbField: "individual_fingerprint.webgl_shading_language_version" },
       ]
     },
     {
       category: "Screen Data",
       items: [
-        { path: "permissionFreeData.screen.width", dbField: "individual_fingerprint.screen_width" },
-        { path: "permissionFreeData.screen.height", dbField: "individual_fingerprint.screen_height" },
-        { path: "permissionFreeData.screen.availWidth", dbField: "individual_fingerprint.screen_avail_width" },
-        { path: "permissionFreeData.screen.availHeight", dbField: "individual_fingerprint.screen_avail_height" },
-        { path: "permissionFreeData.screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth" },
-        { path: "permissionFreeData.screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth" },
-        { path: "permissionFreeData.screen.orientation", dbField: "individual_fingerprint.screen_orientation" },
-        { path: "permissionFreeData.screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio" },
+        { path: "screen.width", dbField: "individual_fingerprint.screen_width" },
+        { path: "screen.height", dbField: "individual_fingerprint.screen_height" },
+        { path: "screen.availWidth", dbField: "individual_fingerprint.screen_avail_width" },
+        { path: "screen.availHeight", dbField: "individual_fingerprint.screen_avail_height" },
+        { path: "screen.colorDepth", dbField: "individual_fingerprint.screen_color_depth" },
+        { path: "screen.pixelDepth", dbField: "individual_fingerprint.screen_pixel_depth" },
+        { path: "screen.orientation", dbField: "individual_fingerprint.screen_orientation" },
+        { path: "screen.devicePixelRatio", dbField: "individual_fingerprint.device_pixel_ratio" },
       ]
     },
     {
       category: "Battery Data",
       items: [
-        { path: "permissionFreeData.battery.level", dbField: "individual_fingerprint.battery_level" },
-        { path: "permissionFreeData.battery.charging", dbField: "individual_fingerprint.battery_charging" },
-        { path: "permissionFreeData.battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time" },
-        { path: "permissionFreeData.battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time" },
+        { path: "battery.level", dbField: "individual_fingerprint.battery_level" },
+        { path: "battery.charging", dbField: "individual_fingerprint.battery_charging" },
+        { path: "battery.chargingTime", dbField: "individual_fingerprint.battery_charging_time" },
+        { path: "battery.dischargingTime", dbField: "individual_fingerprint.battery_discharging_time" },
       ]
     },
     {
       category: "Hardware Data",
       items: [
-        { path: "permissionFreeData.navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency" },
-        { path: "permissionFreeData.navigator.deviceMemory", dbField: "individual_fingerprint.device_memory" },
-        { path: "permissionFreeData.navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points" },
+        { path: "navigator.hardwareConcurrency", dbField: "individual_fingerprint.hardware_concurrency" },
+        { path: "navigator.deviceMemory", dbField: "individual_fingerprint.device_memory" },
+        { path: "navigator.maxTouchPoints", dbField: "individual_fingerprint.max_touch_points" },
       ]
     },
     {
       category: "Device Identification",
       items: [
-        { path: "permissionFreeData.computed.browser", dbField: "browser_name" },
-        { path: "permissionFreeData.computed.osVersion", dbField: "browser_version" },
-        { path: "permissionFreeData.navigator.userAgent", dbField: "user_agent" },
+        { path: "computed.browser", dbField: "browser_name" },
+        { path: "computed.osVersion", dbField: "browser_version" },
+        { path: "navigator.userAgent", dbField: "user_agent" },
       ]
     },
     {
       category: "Complete Raw Snapshot",
       items: [
-        { path: "permissionFreeData", dbField: "permission_free_snapshot" },
+        { path: "", dbField: "permission_free_snapshot" },
       ]
     },
   ];
@@ -3523,7 +3534,7 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                       </TableHeader>
                       <TableBody>
                         {group.items.map((item, itemIdx) => {
-                          const value = getValue(permissionFreeData, item.path.replace('permissionFreeData.', ''));
+                          const value = getValue(permissionFreeData, item.path);
                           const isLongValue = value.length > 50;
                           
                           return (
