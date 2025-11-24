@@ -320,6 +320,10 @@ export const individualDevices = pgTable("individual_devices", {
   id: serial("id").primaryKey(),
   deviceFingerprintHash: varchar("device_fingerprint_hash", { length: 64 }).notNull().unique(), // SHA-256 hash of unique identifiers
   
+  // Stable fingerprint (permission-free components only - no camera IDs)
+  // Used to link Device Config 0.0 and Open Device Config for the same physical device
+  stableFingerprintHash: varchar("stable_fingerprint_hash", { length: 64 }), // SHA-256 hash without camera IDs
+  
   // Link to device type (foreign key for referential integrity)
   deviceTypeId: integer("device_type_id").references(() => trackedDeviceTypes.id),
   deviceTypeFingerprintHash: varchar("device_type_fingerprint_hash", { length: 64 }), // Hash of device type for linking
@@ -383,6 +387,7 @@ export const insertIndividualDeviceSchema = createInsertSchema(individualDevices
   lastSeen: true,
   scanCount: true,
 }).extend({
+  stableFingerprintHash: z.string().optional().nullable(),
   deviceTypeId: z.number().optional().nullable(),
   deviceTypeFingerprintHash: z.string().optional().nullable(),
   browserName: z.string().optional().nullable(),

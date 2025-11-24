@@ -36,6 +36,60 @@ export interface DeviceTypeComponents {
   deviceModel?: string; // Device model from Client Hints (e.g., "SM-F936U1", "SM-G988U")
 }
 
+/**
+ * Generate STABLE device fingerprint hash (permission-free components only)
+ * This fingerprint excludes camera IDs so it remains consistent whether or not
+ * camera permissions have been granted. Used to link Device Config 0.0 and
+ * Open Device Config for the same physical device.
+ */
+export async function generateStableFingerprintHash(components: FingerprintComponents): Promise<string | null> {
+  const parts: string[] = [];
+  
+  if (components.userAgent) {
+    parts.push(`ua:${components.userAgent}`);
+  }
+  
+  if (components.webglRenderer) {
+    parts.push(`gpu:${components.webglRenderer}`);
+  }
+  
+  if (components.webglVendor) {
+    parts.push(`vendor:${components.webglVendor}`);
+  }
+  
+  if (components.hardwareConcurrency !== null && components.hardwareConcurrency !== undefined) {
+    parts.push(`cores:${components.hardwareConcurrency}`);
+  }
+  
+  if (components.maxTouchPoints !== null && components.maxTouchPoints !== undefined) {
+    parts.push(`touch:${components.maxTouchPoints}`);
+  }
+  
+  // DO NOT include camera IDs - this ensures stability across permission states
+  // cameraDeviceIds and cameraEnumeratedIds are intentionally excluded
+  
+  // Require minimum 3 components for reliable fingerprinting
+  if (parts.length < 3) {
+    return null;
+  }
+  
+  const fingerprintString = parts.sort().join('|');
+  
+  // Generate SHA-256 hash using Web Crypto API
+  const encoder = new TextEncoder();
+  const data = encoder.encode(fingerprintString);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  
+  return hashHex;
+}
+
+/**
+ * Generate FULL device fingerprint hash (includes camera IDs)
+ * This fingerprint includes camera IDs when available, providing maximum uniqueness
+ * for identifying individual physical devices with camera permissions granted.
+ */
 export async function generateDeviceFingerprintHash(components: FingerprintComponents): Promise<string | null> {
   const parts: string[] = [];
   
