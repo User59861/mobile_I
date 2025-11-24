@@ -263,19 +263,31 @@ export default function ScanIdII() {
             setDeviceInfo(combinedDeviceInfo);
             setIsRegistered(true);
           } else {
-            console.log("[ScanIdII] Device not authenticated");
+            console.log("[ScanIdII] Device not authenticated, auto-starting device configuration");
             setDeviceInfo(null);
             setIsRegistered(false);
+            // Automatically trigger device configuration
+            setWasAutoTriggered(true);
+            setShowDeviceConfig(true);
+            setTimeout(() => handleDeviceConfig(), 100);
           }
         } else {
-          console.log("[ScanIdII] Auth verification failed");
+          console.log("[ScanIdII] Auth verification failed, auto-starting device configuration");
           setDeviceInfo(null);
           setIsRegistered(false);
+          // Automatically trigger device configuration
+          setWasAutoTriggered(true);
+          setShowDeviceConfig(true);
+          setTimeout(() => handleDeviceConfig(), 100);
         }
       } catch (error) {
         console.error("[ScanIdII] Auth check error:", error);
         setDeviceInfo(null);
         setIsRegistered(false);
+        // Automatically trigger device configuration
+        setWasAutoTriggered(true);
+        setShowDeviceConfig(true);
+        setTimeout(() => handleDeviceConfig(), 100);
       } finally {
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
@@ -911,8 +923,10 @@ export default function ScanIdII() {
     if (isIOS) {
       setShowIosPermissionInfo(true);
     } else {
-      // Non-iOS: Open main dialog (user must start configuration manually)
+      // Non-iOS: Open main dialog and start authentication
       setShowDeviceConfig(true);
+      setIsAuthenticating(true);
+      setTimeout(() => handleDeviceConfig(), 100);
     }
   };
 
@@ -923,8 +937,10 @@ export default function ScanIdII() {
   const handleIosPermissionAcknowledged = () => {
     setShowIosPermissionInfo(false);
     setPermissionInfoAcknowledged(true);
-    // Now open the main dialog (user must start configuration manually)
+    // Now open the main dialog and start authentication
     setShowDeviceConfig(true);
+    setIsAuthenticating(true);
+    setTimeout(() => handleDeviceConfig(), 500);
   };
 
   const handleCloseSuccess = () => {
