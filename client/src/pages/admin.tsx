@@ -3938,12 +3938,11 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[16%]">JSON Path (Permission Free)</TableHead>
-                          <TableHead className="w-[18%]">Value (Permission Free)</TableHead>
-                          <TableHead className="w-[16%]">JSON Path (Open Device Config)</TableHead>
-                          <TableHead className="w-[18%]">Value (Open Device Config)</TableHead>
-                          <TableHead className="w-[16%]">JSON Path (Database)</TableHead>
-                          <TableHead className="w-[16%]">Database Field</TableHead>
+                          <TableHead className="w-[20%]">JSON Path (Permission Free)</TableHead>
+                          <TableHead className="w-[20%]">Value (Permission Free)</TableHead>
+                          <TableHead className="w-[20%]">JSON Path (Open Device Config)</TableHead>
+                          <TableHead className="w-[20%]">Value (Open Device Config)</TableHead>
+                          <TableHead className="w-[20%]">Database Field</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -3952,16 +3951,6 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                           const openConfigValue = getValue(openDeviceConfigData, item.openConfigPath || '');
                           const isPermFreeLong = permFreeValue.length > 50;
                           const isOpenConfigLong = openConfigValue.length > 50;
-                          
-                          // Convert database field to JSON path format
-                          // e.g., "individual_fingerprint.webgl_vendor" -> "individualFingerprint.webglVendor"
-                          const dbJsonPath = item.dbField
-                            .split('.')
-                            .map(part => {
-                              // Convert snake_case to camelCase
-                              return part.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-                            })
-                            .join('.');
                           
                           return (
                             <TableRow key={itemIdx}>
@@ -4006,11 +3995,6 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
                                     {openConfigValue}
                                   </code>
                                 )}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                <code className="text-purple-600 dark:text-purple-400">
-                                  {dbJsonPath}
-                                </code>
                               </TableCell>
                               <TableCell className="font-mono text-xs">
                                 <code className="text-green-600 dark:text-green-400">
