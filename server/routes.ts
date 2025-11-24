@@ -980,6 +980,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get device history by device ID with change highlighting
+  app.get("/api/individual-devices/:deviceId/history", async (req, res) => {
+    try {
+      const deviceId = parseInt(req.params.deviceId);
+      const limit = parseInt(req.query.limit as string) || 100;
+      
+      if (isNaN(deviceId)) {
+        return res.status(400).json({ error: "Invalid device ID" });
+      }
+      
+      // History is returned newest-first (DESC order by recordedAt)
+      const history = await storage.getDeviceHistory(deviceId, limit);
+      
+      // Add change comparisons between consecutive records
+      // history[0] = newest, history[n-1] = oldest
+      const historyWithChanges = history.map((record, index) => {
+        if (index === history.length - 1) {
+          // Oldest record, no previous state to compare against
+          return { ...record, changes: null };
+        }
+        
+        // Previous record in time (next in array since we're DESC ordered)
+        const previousRecord = history[index + 1];
+        const changes: Record<string, { old: any; new: any }> = {};
+        
+        // Compare all tracked fields
+        const fieldsToCompare = [
+          'deviceTypeId', 'stableFingerprintHash', 'deviceTypeFingerprintHash',
+          'browserName', 'browserVersion',
+          'operatingSystem', 'osKernel', 'cpuArchitecture',
+          'individualFingerprint', 'cameraCapabilities', 'optimalConstraints',
+          'rawWebRtcResponse', 'permissionFreeSnapshot',
+          'cameraCount', 'rejectedCamerasCount',
+          'currentToken', 'currentIpAddress', 'ipCity', 'ipRegion', 'ipCountry',
+          'riskScore', 'isFlagged', 'flagReason',
+          'cameraDeviceIds', 'cameraEnumeratedIds', 'ipAddressesSeen',
+          'scanCount'
+        ];
+        
+        for (const field of fieldsToCompare) {
+          const oldValue = (previousRecord as any)[field];
+          const newValue = (record as any)[field];
+          
+          // Compare using JSON to handle objects and arrays
+          if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+            changes[field] = { old: oldValue, new: newValue };
+          }
+        }
+        
+        // Only attach changes if there are actual differences
+        return { 
+          ...record, 
+          changes: Object.keys(changes).length > 0 ? changes : null 
+        };
+      });
+      
+      res.json({ history: historyWithChanges, count: history.length });
+    } catch (error) {
+      console.error("Error fetching device history:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device history",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Backfill individual devices from historical scans
   app.post("/api/individual-devices/backfill", async (req, res) => {
     try {

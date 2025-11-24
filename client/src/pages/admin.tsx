@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice } from "@shared/schema";
 import { TestingHierarchy } from "@/components/TestingHierarchy";
+import DeviceHistory from "@/components/DeviceHistory";
 
 const getDeviceIcon = (deviceType: string) => {
   switch (deviceType) {
@@ -3191,7 +3192,18 @@ export default function Admin() {
                 </DialogDescription>
               </DialogHeader>
               
-              <div className="space-y-6">
+              <Tabs defaultValue="details" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="details" data-testid="tab-device-details">
+                    Device Details
+                  </TabsTrigger>
+                  <TabsTrigger value="history" data-testid="tab-device-history">
+                    <History className="w-4 h-4 mr-2" />
+                    Change History
+                  </TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="details" className="space-y-6 mt-4">
                 {/* Hierarchy Mapping */}
                 <div>
                   <h3 className="font-semibold mb-3 flex items-center gap-2">
@@ -3657,17 +3669,22 @@ export default function Admin() {
                     </Card>
                   )}
                 </div>
-              </div>
+              </TabsContent>
               
-              <div className="flex justify-end gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => setIndividualDeviceDetailOpen(false)}
-                  data-testid="button-close-device-detail"
-                >
-                  Close
-                </Button>
-              </div>
+              <TabsContent value="history" className="mt-4">
+                <DeviceHistory deviceId={selectedIndividualDevice.id} />
+              </TabsContent>
+            </Tabs>
+              
+            <div className="flex justify-end gap-2 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setIndividualDeviceDetailOpen(false)}
+                data-testid="button-close-device-detail"
+              >
+                Close
+              </Button>
+            </div>
             </DialogContent>
           </Dialog>
         )}
