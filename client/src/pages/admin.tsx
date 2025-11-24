@@ -3887,9 +3887,9 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
   // Helper to safely get nested value
   const getValue = (obj: any, path: string): string => {
     try {
-      // Handle empty path (return entire object as JSON)
+      // Handle empty path - return N/A when no path is assigned
       if (!path || path === '') {
-        return JSON.stringify(obj, null, 2);
+        return 'N/A';
       }
       
       const value = path.split('.').reduce((acc, part) => {
