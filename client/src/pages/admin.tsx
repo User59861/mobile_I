@@ -3318,6 +3318,28 @@ export default function Admin() {
                     Detailed scan list coming soon - use Scan History tab to view scans for this device.
                   </div>
                 </div>
+
+                {/* Permission Free Data */}
+                <div>
+                  <h3 className="font-semibold mb-3">Permission Free Data</h3>
+                  {selectedIndividualDevice.permissionFreeSnapshot ? (
+                    <Card>
+                      <CardContent className="pt-4">
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto max-h-96 overflow-y-auto">
+                          {JSON.stringify(selectedIndividualDevice.permissionFreeSnapshot, null, 2)}
+                        </pre>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <Card>
+                      <CardContent className="pt-4">
+                        <p className="text-sm text-muted-foreground italic">
+                          No permission-free data available. This data is collected when Device Config 0.0 is run.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
               </div>
               
               <div className="flex justify-end gap-2 pt-4">
