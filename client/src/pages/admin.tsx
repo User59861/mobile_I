@@ -1796,30 +1796,59 @@ export default function Admin() {
     queryKey: ['/api/device-configurations'],
   });
 
-  const devices = deviceData?.devices || [];
+  const deviceTypes = deviceData?.devices || [];
+  const individualDevices = individualDevicesData?.devices || [];
   const scans = scanData?.scans || [];
   const fraudAnalyses = fraudData?.analyses || [];
   const fraudSummary = fraudData?.summary;
   const platforms = platformsData?.platforms || [];
   const deviceConfigurations = deviceConfigsData?.configurations || [];
   
-  const filteredDevices = devices.filter(device => {
+  const filteredDeviceTypes = deviceTypes.filter(device => 
+    device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    device.deviceType.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (device.platform || "").toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  
+  const filteredIndividualDevices = individualDevices.filter(device => {
     const permFreeData = device.permissionFreeSnapshot as any;
     const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || '';
     const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || '';
+    const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || '';
     
-    return device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    return userAgentFromSnapshot.toLowerCase().includes(searchTerm.toLowerCase()) ||
       deviceTypeFromSnapshot.toLowerCase().includes(searchTerm.toLowerCase()) ||
       platformFromSnapshot.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
-  // Calculate stats
-  const stats = {
-    total: devices.length,
-    ios: devices.filter(d => d.deviceType === 'iOS').length,
-    android: devices.filter(d => d.deviceType === 'Android').length,
-    desktop: devices.filter(d => ['Windows', 'macOS', 'Linux'].includes(d.deviceType)).length,
-    totalAccesses: devices.reduce((sum, d) => sum + d.accessCount, 0),
+  // Calculate stats for device types
+  const deviceTypeStats = {
+    total: deviceTypes.length,
+    ios: deviceTypes.filter(d => d.deviceType === 'iOS').length,
+    android: deviceTypes.filter(d => d.deviceType === 'Android').length,
+    desktop: deviceTypes.filter(d => ['Windows', 'macOS', 'Linux'].includes(d.deviceType)).length,
+    totalAccesses: deviceTypes.reduce((sum, d) => sum + d.accessCount, 0),
+  };
+  
+  // Calculate stats for individual devices
+  const individualDeviceStats = {
+    total: individualDevices.length,
+    ios: individualDevices.filter(d => {
+      const permFreeData = d.permissionFreeSnapshot as any;
+      const deviceType = permFreeData?.computed?.deviceType || d.deviceType;
+      return deviceType === 'iOS';
+    }).length,
+    android: individualDevices.filter(d => {
+      const permFreeData = d.permissionFreeSnapshot as any;
+      const deviceType = permFreeData?.computed?.deviceType || d.deviceType;
+      return deviceType === 'Android';
+    }).length,
+    desktop: individualDevices.filter(d => {
+      const permFreeData = d.permissionFreeSnapshot as any;
+      const deviceType = permFreeData?.computed?.deviceType || d.deviceType;
+      return ['Windows', 'macOS', 'Linux'].includes(deviceType);
+    }).length,
+    totalScans: individualDevices.reduce((sum, d) => sum + (d.scanCount || 0), 0),
   };
 
   return (
@@ -2052,7 +2081,7 @@ export default function Admin() {
         {/* Device Table */}
         <Card>
           <CardHeader>
-            <CardTitle>Tracked Device Types ({filteredDevices.length})</CardTitle>
+            <CardTitle>Tracked Device Types ({filteredDeviceTypes.length})</CardTitle>
             <CardDescription>
               Device types grouped by hardware and software configuration
             </CardDescription>
@@ -2062,7 +2091,7 @@ export default function Admin() {
               <div className="text-center py-8 text-muted-foreground">
                 Loading devices...
               </div>
-            ) : filteredDevices.length === 0 ? (
+            ) : filteredDeviceTypes.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 {searchTerm ? "No devices match your search" : "No devices tracked yet"}
               </div>
@@ -2084,14 +2113,7 @@ export default function Admin() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredDevices.map((device) => {
-                      // Extract from permission-free snapshot
-                      const permFreeData = device.permissionFreeSnapshot as any;
-                      const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
-                      const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
-                      const osVersionFromSnapshot = permFreeData?.computed?.osVersion || device.osVersion || extractOsVersion(device.userAgent) || 'Unknown';
-                      
-                      return (
+                    {filteredDeviceTypes.map((device) => (
                         <TableRow key={device.id} data-testid={`row-device-${device.id}`}>
                           <TableCell>
                             <Badge variant="outline" data-testid={`badge-device-id-${device.id}`}>
@@ -2100,10 +2122,10 @@ export default function Admin() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <div className={`p-1.5 rounded ${getDeviceTypeColor(deviceTypeFromSnapshot)}`}>
-                                {getDeviceIcon(deviceTypeFromSnapshot)}
+                              <div className={`p-1.5 rounded ${getDeviceTypeColor(device.deviceType)}`}>
+                                {getDeviceIcon(device.deviceType)}
                               </div>
-                              <span className="font-medium">{deviceTypeFromSnapshot}</span>
+                              <span className="font-medium">{device.deviceType}</span>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -2130,12 +2152,12 @@ export default function Admin() {
                           </TableCell>
                           <TableCell>
                             <span className="text-sm text-muted-foreground">
-                              {platformFromSnapshot}
+                              {device.platform || 'Unknown'}
                             </span>
                           </TableCell>
                           <TableCell>
                             <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
-                              {osVersionFromSnapshot === 'Unknown' ? <span className="text-muted-foreground italic">Unknown</span> : osVersionFromSnapshot}
+                              {device.osVersion ? device.osVersion : <span className="text-muted-foreground italic">Unknown</span>}
                             </span>
                           </TableCell>
                         <TableCell>
@@ -2165,8 +2187,7 @@ export default function Admin() {
                           </div>
                         </TableCell>
                       </TableRow>
-                    );
-                    })}
+                    ))}
                   </TableBody>
                 </Table>
               </div>
