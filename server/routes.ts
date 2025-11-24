@@ -396,7 +396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // Look up device type by fingerprint
-        const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+        const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
           userAgent: scan.userAgent || '',
           cameraCount: scan.cameraCount ?? undefined,
           hardwareConcurrency: scan.hardwareConcurrency ?? undefined,
@@ -506,17 +506,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
-        // Look up device type by fingerprint
-        const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+        // Look up or create device type by fingerprint
+        const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
           userAgent: scan.userAgent || '',
           cameraCount: scan.cameraCount ?? undefined,
           hardwareConcurrency: scan.hardwareConcurrency ?? undefined,
           maxTouchPoints: scan.maxTouchPoints ?? undefined,
         });
         
-        const deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
+        let deviceType = await storage.getDeviceTypeByFingerprint(deviceTypeFingerprintHash);
         
-        console.log(`[POST Individual Device] Device type lookup: ${deviceType ? `found ID ${deviceType.id}` : 'not found'}`);
+        // If device type not found, create it from scan data
+        if (!deviceType && scan.userAgent) {
+          console.log(`[POST Individual Device] Device type not found, creating from scan data`);
+          const parsedUA = parseUserAgent(scan.userAgent);
+          const deviceTypeData = {
+            userAgent: scan.userAgent,
+            deviceType: parsedUA.platform || 'Unknown',
+            platform: parsedUA.platform || 'Unknown',
+            osVersion: parsedUA.osVersion,
+            make: parsedUA.make,
+            model: parsedUA.model,
+            commonName: parsedUA.commonName,
+            browserName: parsedUA.browserName,
+            browserVersion: parsedUA.browserVersion,
+            deviceTypeFingerprintHash,
+            deviceTypeFingerprint: `${parsedUA.platform}-${parsedUA.make}-${parsedUA.model}-${parsedUA.osVersion}-${parsedUA.browserName}-${parsedUA.browserVersion}`,
+            cameraCount: scan.cameraCount,
+          };
+          deviceType = await storage.upsertDeviceType(deviceTypeData);
+          console.log(`[POST Individual Device] Created device type ${deviceType.id} (${deviceType.platform} ${deviceType.make} ${deviceType.model})`);
+        } else {
+          console.log(`[POST Individual Device] Device type lookup: ${deviceType ? `found ID ${deviceType.id}` : 'not found'}`);
+        }
         
         // Upsert individual device record
         const currentIp = scan.ipAddress || scan.serverIp || undefined;
@@ -623,7 +645,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // ALWAYS recompute device type fingerprint hash on server using latest Client Hints
       // DO NOT trust client-provided hash to ensure OS version and model are always included
       // This prevents devices with different OS/model from sharing the same device type
-      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+      const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
         userAgent: deviceData.userAgent,
         cameraCount: req.body.cameraCount,
         hardwareConcurrency: req.body.hardwareConcurrency,
@@ -1201,7 +1223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           // Generate device type fingerprint (matches frontend logic)
-          const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+          const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
             userAgent,
             cameraCount,
             hardwareConcurrency,
@@ -2079,7 +2101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // ALWAYS recompute device type fingerprint using latest Client Hints
       // DO NOT preserve old hash to ensure OS version and model are always included
       // This prevents devices with different OS/model from sharing the same device type
-      const deviceTypeFingerprintHash = generateDeviceTypeFingerprint({
+      const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
         userAgent,
         cameraCount,
         hardwareConcurrency,
@@ -2642,6 +2664,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         const deviceTypeFingerprint = `${deviceTypeComponents.platform}-${deviceTypeComponents.deviceMake}-${deviceTypeComponents.deviceModel}-${deviceTypeComponents.osVersion}-${deviceTypeComponents.browserName}-${deviceTypeComponents.browserVersion}`;
 
+        // Generate device type fingerprint hash
+        const deviceTypeFingerprintHash = await generateDeviceTypeFingerprint({
+          userAgent,
+          cameraCount: undefined,
+          hardwareConcurrency: permissionFreeData.navigator?.hardwareConcurrency,
+          maxTouchPoints: permissionFreeData.navigator?.maxTouchPoints,
+        });
+
+        // Upsert TrackedDeviceType record (create/update device type from permission-free snapshot)
+        const trackedDeviceType = await storage.upsertDeviceType({
+          userAgent,
+          deviceType: parsedUA.platform || 'Unknown',
+          platform: parsedUA.platform || 'Unknown',
+          osVersion: parsedUA.osVersion,
+          make: parsedUA.make,
+          model: parsedUA.model,
+          commonName: parsedUA.commonName,
+          browserName: parsedUA.browserName,
+          browserVersion: parsedUA.browserVersion,
+          deviceTypeFingerprintHash,
+          deviceTypeFingerprint,
+          permissionFreeProfile: permissionFreeData,
+        });
+        console.log(`[DeviceConfig00] Upserted device type ${trackedDeviceType.id} (${trackedDeviceType.platform} ${trackedDeviceType.make} ${trackedDeviceType.model})`);
+
         // Extract individual fingerprint data from permission-free snapshot
         const individualFingerprint: any = {};
         
@@ -2712,6 +2759,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const individualDeviceData: any = {
           deviceFingerprintHash,
           stableFingerprintHash: stableFingerprintHash || null,
+          deviceTypeId: trackedDeviceType.id,
           deviceTypeFingerprintHash: deviceTypeFingerprint,
           browserName: parsedUA.browserName || 'Unknown',
           browserVersion: parsedUA.browserVersion || 'Unknown',
