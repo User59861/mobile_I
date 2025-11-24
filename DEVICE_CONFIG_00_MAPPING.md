@@ -261,3 +261,204 @@ LIMIT 1;
 - **2025-11-24**: Fixed `upsertIndividualDevice` to include `browserName`, `browserVersion`, `permissionFreeSnapshot`, and `individualFingerprint` in update clause
 - **2025-11-24**: Added IP geolocation via ipinfo.io API
 - **2025-11-24**: Implemented auto-save behavior (no manual "Save" button required)
+
+---
+
+## Complete JSON Structure → Database Mapping (Exact Order)
+
+Below is the **exact structure** of the Device Config 0.0 JSON payload in the order it's collected, with precise database column mappings.
+
+### JSON Payload Structure
+
+```json
+{
+  "webgl": {
+    "vendor": "Qualcomm",
+    "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+    "renderer": "Adreno (TM) 730",
+    "maxTextureSize": 8192,
+    "maxViewportDims": {
+      "0": 16384,
+      "1": 16384
+    },
+    "shadingLanguageVersion": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+  },
+  "screen": {
+    "width": 345,
+    "height": 883,
+    "availWidth": 345,
+    "colorDepth": 24,
+    "pixelDepth": 24,
+    "availHeight": 883,
+    "orientation": "portrait-primary",
+    "devicePixelRatio": 2.625
+  },
+  "window": {
+    "innerWidth": 344,
+    "outerWidth": 345,
+    "innerHeight": 801,
+    "outerHeight": 802,
+    "isSecureContext": true
+  },
+  "battery": {
+    "level": 0.79,
+    "charging": false,
+    "chargingTime": null,
+    "dischargingTime": 42849600
+  },
+  "computed": {
+    "browser": "Chrome",
+    "osVersion": "10",
+    "deviceType": "Android"
+  },
+  "navigator": {
+    "onLine": true,
+    "vendor": "Google Inc.",
+    "appName": "Netscape",
+    "language": "en-US",
+    "platform": "Linux armv81",
+    "languages": ["en-US", "en"],
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36...",
+    "vendorSub": "",
+    "appVersion": "5.0 (Linux; Android 10; K) AppleWebKit/537.36...",
+    "doNotTrack": null,
+    "productSub": "20030107",
+    "appCodeName": "Mozilla",
+    "deviceMemory": 8,
+    "cookieEnabled": true,
+    "maxTouchPoints": 5,
+    "hardwareConcurrency": 8
+  },
+  "timestamp": "2025-11-24T13:05:35.154Z",
+  "connection": {
+    "rtt": 100,
+    "downlink": 10,
+    "saveData": false,
+    "effectiveType": "4g"
+  },
+  "clientHints": {
+    "model": "SM-F936U1",
+    "brands": [
+      { "brand": "Chromium", "version": "142" },
+      { "brand": "Google Chrome", "version": "142" },
+      { "brand": "Not_A Brand", "version": "99" }
+    ],
+    "mobile": true,
+    "bitness": "",
+    "platform": "Android",
+    "architecture": "",
+    "uaFullVersion": "142.0.7444.171",
+    "fullVersionList": [
+      { "brand": "Chromium", "version": "142.0.7444.171" },
+      { "brand": "Google Chrome", "version": "142.0.7444.171" },
+      { "brand": "Not_A Brand", "version": "99.0.0.0" }
+    ],
+    "platformVersion": "16.0.0"
+  }
+}
+```
+
+---
+
+### Field-by-Field Database Mapping
+
+| JSON Path | Database Column | Database Field Path | Extracted? |
+|-----------|----------------|---------------------|-----------|
+| **Complete JSON** | `permission_free_snapshot` | *(entire object stored as-is)* | ✅ Raw Storage |
+| | | | |
+| **webgl.vendor** | `individual_fingerprint` | `individualFingerprint.webglVendor` | ✅ Extracted |
+| **webgl.version** | `individual_fingerprint` | `individualFingerprint.webglVersion` | ✅ Extracted |
+| **webgl.renderer** | `individual_fingerprint` | `individualFingerprint.webglRenderer` | ✅ Extracted |
+| **webgl.maxTextureSize** | `individual_fingerprint` | `individualFingerprint.webglMaxTextureSize` | ✅ Extracted |
+| webgl.maxViewportDims | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| webgl.shadingLanguageVersion | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| | | | |
+| **screen.width** | `individual_fingerprint` | `individualFingerprint.screenWidth` | ✅ Extracted |
+| **screen.height** | `individual_fingerprint` | `individualFingerprint.screenHeight` | ✅ Extracted |
+| screen.availWidth | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| screen.colorDepth | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| screen.pixelDepth | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| screen.availHeight | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| **screen.orientation** | `individual_fingerprint` | `individualFingerprint.orientation` | ✅ Extracted |
+| **screen.devicePixelRatio** | `individual_fingerprint` | `individualFingerprint.devicePixelRatio` | ✅ Extracted |
+| | | | |
+| window.innerWidth | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| window.outerWidth | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| window.innerHeight | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| window.outerHeight | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| window.isSecureContext | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| | | | |
+| **battery.level** | `individual_fingerprint` | `individualFingerprint.batteryLevel` | ✅ Extracted |
+| **battery.charging** | `individual_fingerprint` | `individualFingerprint.batteryCharging` | ✅ Extracted |
+| **battery.chargingTime** | `individual_fingerprint` | `individualFingerprint.batteryChargingTime` | ✅ Extracted |
+| **battery.dischargingTime** | `individual_fingerprint` | `individualFingerprint.batteryDischargingTime` | ✅ Extracted |
+| | | | |
+| computed.browser | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| computed.osVersion | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| computed.deviceType | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| | | | |
+| navigator.onLine | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.vendor | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.appName | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.language | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.platform | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.languages | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| **navigator.userAgent** | *(parsed separately)* | → `browser_name`, `browser_version` | ✅ Parsed & Extracted |
+| navigator.vendorSub | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.appVersion | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.doNotTrack | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.productSub | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| navigator.appCodeName | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| **navigator.deviceMemory** | `individual_fingerprint` | `individualFingerprint.deviceMemory` | ✅ Extracted |
+| navigator.cookieEnabled | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| **navigator.maxTouchPoints** | `individual_fingerprint` | `individualFingerprint.maxTouchPoints` | ✅ Extracted |
+| **navigator.hardwareConcurrency** | `individual_fingerprint` | `individualFingerprint.hardwareConcurrency` | ✅ Extracted |
+| | | | |
+| timestamp | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| | | | |
+| connection.rtt | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| connection.downlink | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| connection.saveData | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| connection.effectiveType | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| | | | |
+| **clientHints** | *(parsed separately)* | → used for parsing `browser_name`, `browser_version` | ✅ Used for Parsing |
+| clientHints.model | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.brands | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.mobile | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.bitness | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.platform | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.architecture | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.uaFullVersion | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.fullVersionList | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+| clientHints.platformVersion | `permission_free_snapshot` | *(raw storage only)* | ❌ Not Extracted |
+
+---
+
+### Server-Side Additions (Not in JSON Payload)
+
+These fields are added by the server and stored in the database:
+
+| Data Source | Database Column | Type | Notes |
+|------------|----------------|------|-------|
+| `req.headers['x-forwarded-for']` | `current_ip_address` | VARCHAR | Server IP address |
+| ipinfo.io API lookup | `ip_city` | VARCHAR | City from IP geolocation |
+| ipinfo.io API lookup | `ip_region` | VARCHAR | Region/State from IP |
+| ipinfo.io API lookup | `ip_country` | VARCHAR | Country code (e.g., "US") |
+| Server tracking | `ip_addresses_seen` | TEXT[] | Historical IP addresses |
+
+---
+
+### Summary
+
+**Total Fields Collected:** ~50+ fields in JSON payload
+
+**Extraction Strategy:**
+- ✅ **16 fields extracted** to `individual_fingerprint` JSONB for fast querying
+- ✅ **2 fields parsed** to direct columns (`browser_name`, `browser_version`)
+- ✅ **4 fields added** by server (IP geolocation)
+- ✅ **100% of raw data** stored in `permission_free_snapshot` for complete debugging/analysis
+
+**Why Not Extract Everything?**
+- Only **high-value fingerprinting fields** are extracted to `individual_fingerprint`
+- Fields like `window.innerWidth`, `connection.rtt`, and `navigator.platform` are available in raw storage but not needed for quick database queries
+- This keeps the extracted fingerprint focused on device identification while preserving complete data access
