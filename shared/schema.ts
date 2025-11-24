@@ -855,6 +855,208 @@ export const insertBaselineTestDeviceSchema = createInsertSchema(baselineTestDev
 export type InsertBaselineTestDevice = z.infer<typeof insertBaselineTestDeviceSchema>;
 export type BaselineTestDevice = typeof baselineTestDevice.$inferSelect;
 
+// ============================================================================
+// NORMALIZED DEVICE DATA TABLES
+// Separate tables for nested JSON data from individual_devices
+// ============================================================================
+
+// Device WebGL table - WebGL fingerprint data
+export const deviceWebgl = pgTable("device_webgl", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  vendor: varchar("vendor"), // GPU vendor (e.g., "Qualcomm", "Apple Inc.")
+  renderer: varchar("renderer"), // GPU model (e.g., "Adreno (TM) 730", "Apple GPU")
+  version: varchar("version"), // WebGL version (e.g., "WebGL 1.0 (OpenGL ES 2.0 Chromium)")
+  maxTextureSize: integer("max_texture_size"), // Maximum texture size in pixels
+  maxViewportDimsWidth: integer("max_viewport_dims_width"), // Maximum viewport width
+  maxViewportDimsHeight: integer("max_viewport_dims_height"), // Maximum viewport height
+  shadingLanguageVersion: varchar("shading_language_version"), // GLSL version
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceWebglSchema = createInsertSchema(deviceWebgl).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceWebgl = z.infer<typeof insertDeviceWebglSchema>;
+export type DeviceWebgl = typeof deviceWebgl.$inferSelect;
+
+// Device Screen table - Screen capabilities
+export const deviceScreen = pgTable("device_screen", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  width: integer("width"), // Screen width in pixels
+  height: integer("height"), // Screen height in pixels
+  availWidth: integer("avail_width"), // Available width (excluding toolbars)
+  availHeight: integer("avail_height"), // Available height (excluding toolbars)
+  colorDepth: integer("color_depth"), // Color depth in bits
+  pixelDepth: integer("pixel_depth"), // Pixel depth in bits
+  orientation: varchar("orientation"), // Screen orientation (e.g., "portrait-primary", "landscape-primary")
+  devicePixelRatio: varchar("device_pixel_ratio"), // Device pixel ratio (e.g., "2.625", "3")
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceScreenSchema = createInsertSchema(deviceScreen).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceScreen = z.infer<typeof insertDeviceScreenSchema>;
+export type DeviceScreen = typeof deviceScreen.$inferSelect;
+
+// Device Battery table - Battery status
+export const deviceBattery = pgTable("device_battery", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  level: varchar("level"), // Battery level (0.0 to 1.0)
+  charging: boolean("charging"), // Is battery charging
+  chargingTime: varchar("charging_time"), // Time until fully charged (seconds, can be fractional or null/Infinity)
+  dischargingTime: varchar("discharging_time"), // Time until battery depleted (seconds, can be fractional or null/Infinity)
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceBatterySchema = createInsertSchema(deviceBattery).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceBattery = z.infer<typeof insertDeviceBatterySchema>;
+export type DeviceBattery = typeof deviceBattery.$inferSelect;
+
+// Device Navigator table - Navigator/browser capabilities
+export const deviceNavigator = pgTable("device_navigator", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  hardwareConcurrency: integer("hardware_concurrency"), // Number of CPU cores
+  deviceMemory: integer("device_memory"), // RAM in GB
+  maxTouchPoints: integer("max_touch_points"), // Maximum simultaneous touch points
+  platform: varchar("platform"), // Platform string (e.g., "Linux armv8l")
+  userAgent: text("user_agent"), // Full user agent string
+  language: varchar("language"), // Browser language (e.g., "en-US")
+  languages: text("languages").array(), // Array of accepted languages
+  vendor: varchar("vendor"), // Browser vendor (e.g., "Google Inc.")
+  onLine: boolean("on_line"), // Is online
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceNavigatorSchema = createInsertSchema(deviceNavigator).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceNavigator = z.infer<typeof insertDeviceNavigatorSchema>;
+export type DeviceNavigator = typeof deviceNavigator.$inferSelect;
+
+// Device Window table - Window/viewport data
+export const deviceWindow = pgTable("device_window", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  innerWidth: integer("inner_width"), // Viewport inner width
+  innerHeight: integer("inner_height"), // Viewport inner height
+  outerWidth: integer("outer_width"), // Window outer width
+  outerHeight: integer("outer_height"), // Window outer height
+  isSecureContext: boolean("is_secure_context"), // Is HTTPS
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceWindowSchema = createInsertSchema(deviceWindow).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceWindow = z.infer<typeof insertDeviceWindowSchema>;
+export type DeviceWindow = typeof deviceWindow.$inferSelect;
+
+// Device Cameras table - Individual camera capabilities (one row per camera)
+export const deviceCameras = pgTable("device_cameras", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }), // Many-to-one relationship
+  cameraIndex: integer("camera_index").notNull(), // Camera index in array (0, 1, 2, etc.)
+  deviceId: varchar("device_id"), // Camera truth ID from track.getSettings().deviceId
+  enumeratedId: varchar("enumerated_id"), // Camera enumerated ID from enumerateDevices()
+  label: varchar("label"), // Camera label (e.g., "camera2 0, facing back")
+  
+  // Resolution capabilities
+  widthMin: integer("width_min"),
+  widthMax: integer("width_max"),
+  heightMin: integer("height_min"),
+  heightMax: integer("height_max"),
+  aspectRatioMin: varchar("aspect_ratio_min"),
+  aspectRatioMax: varchar("aspect_ratio_max"),
+  frameRateMin: varchar("frame_rate_min"),
+  frameRateMax: varchar("frame_rate_max"),
+  
+  // Focus capabilities
+  focusMode: text("focus_mode").array(), // Array of supported focus modes
+  focusDistanceMin: varchar("focus_distance_min"),
+  focusDistanceMax: varchar("focus_distance_max"),
+  
+  // Exposure capabilities
+  exposureMode: text("exposure_mode").array(), // Array of supported exposure modes
+  exposureCompensationMin: varchar("exposure_compensation_min"),
+  exposureCompensationMax: varchar("exposure_compensation_max"),
+  exposureCompensationStep: varchar("exposure_compensation_step"),
+  exposureTimeMin: varchar("exposure_time_min"),
+  exposureTimeMax: varchar("exposure_time_max"),
+  isoMin: integer("iso_min"),
+  isoMax: integer("iso_max"),
+  isoStep: integer("iso_step"),
+  
+  // White balance
+  whiteBalanceMode: text("white_balance_mode").array(), // Array of supported white balance modes
+  colorTemperatureMin: integer("color_temperature_min"),
+  colorTemperatureMax: integer("color_temperature_max"),
+  colorTemperatureStep: integer("color_temperature_step"),
+  
+  // Other capabilities
+  torch: boolean("torch"), // Has flash/torch
+  zoomMin: varchar("zoom_min"),
+  zoomMax: varchar("zoom_max"),
+  zoomStep: varchar("zoom_step"),
+  brightnessMin: varchar("brightness_min"),
+  brightnessMax: varchar("brightness_max"),
+  brightnessStep: varchar("brightness_step"),
+  contrastMin: varchar("contrast_min"),
+  contrastMax: varchar("contrast_max"),
+  contrastStep: varchar("contrast_step"),
+  saturationMin: varchar("saturation_min"),
+  saturationMax: varchar("saturation_max"),
+  saturationStep: varchar("saturation_step"),
+  sharpnessMin: varchar("sharpness_min"),
+  sharpnessMax: varchar("sharpness_max"),
+  sharpnessStep: varchar("sharpness_step"),
+  
+  // Raw data (for reference)
+  rawCapabilities: jsonb("raw_capabilities"),
+  rawSettings: jsonb("raw_settings"),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  // Composite unique index on device + camera index
+  deviceCameraIdx: uniqueIndex("device_cameras_device_id_camera_index_idx").on(table.individualDeviceId, table.cameraIndex),
+}));
+
+export const insertDeviceCameraSchema = createInsertSchema(deviceCameras).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceCamera = z.infer<typeof insertDeviceCameraSchema>;
+export type DeviceCamera = typeof deviceCameras.$inferSelect;
+
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
 export const insertDeviceInfoSchema = insertTrackedDeviceTypeSchema;
