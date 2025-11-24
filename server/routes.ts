@@ -2611,6 +2611,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         const deviceTypeFingerprint = `${deviceTypeComponents.platform}-${deviceTypeComponents.deviceMake}-${deviceTypeComponents.deviceModel}-${deviceTypeComponents.osVersion}-${deviceTypeComponents.browserName}-${deviceTypeComponents.browserVersion}`;
 
+        // Extract individual fingerprint data from permission-free snapshot
+        const individualFingerprint: any = {};
+        
+        // WebGL fingerprinting (GPU info)
+        if (permissionFreeData.webgl) {
+          individualFingerprint.webglRenderer = permissionFreeData.webgl.renderer;
+          individualFingerprint.webglVendor = permissionFreeData.webgl.vendor;
+          individualFingerprint.webglVersion = permissionFreeData.webgl.version;
+          individualFingerprint.webglMaxTextureSize = permissionFreeData.webgl.maxTextureSize;
+        }
+        
+        // Battery fingerprinting (charging patterns)
+        if (permissionFreeData.battery) {
+          individualFingerprint.batteryLevel = permissionFreeData.battery.level;
+          individualFingerprint.batteryCharging = permissionFreeData.battery.charging;
+          individualFingerprint.batteryChargingTime = permissionFreeData.battery.chargingTime;
+          individualFingerprint.batteryDischargingTime = permissionFreeData.battery.dischargingTime;
+        }
+        
+        // Hardware capabilities
+        if (permissionFreeData.navigator) {
+          individualFingerprint.hardwareConcurrency = permissionFreeData.navigator.hardwareConcurrency;
+          individualFingerprint.maxTouchPoints = permissionFreeData.navigator.maxTouchPoints;
+          individualFingerprint.deviceMemory = permissionFreeData.navigator.deviceMemory;
+        }
+        
+        // Screen fingerprinting
+        if (permissionFreeData.screen) {
+          individualFingerprint.screenWidth = permissionFreeData.screen.width;
+          individualFingerprint.screenHeight = permissionFreeData.screen.height;
+          individualFingerprint.devicePixelRatio = permissionFreeData.screen.devicePixelRatio;
+          individualFingerprint.orientation = permissionFreeData.screen.orientation;
+        }
+
+        // Get server IP address for geolocation
+        const serverIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || 
+                        req.socket.remoteAddress || 
+                        'unknown';
+
+        // Fetch IP geolocation data
+        let ipCity: string | null = null;
+        let ipRegion: string | null = null;
+        let ipCountry: string | null = null;
+        
+        if (serverIp && serverIp !== 'unknown') {
+          try {
+            const ipinfoResponse = await fetch(`https://ipinfo.io/${serverIp}/json`);
+            if (ipinfoResponse.ok) {
+              const ipData = await ipinfoResponse.json();
+              ipCity = ipData.city || null;
+              ipRegion = ipData.region || null;
+              ipCountry = ipData.country || null;
+              console.log(`[DeviceConfig00] IP geolocation: ${ipCity}, ${ipRegion}, ${ipCountry}`);
+            }
+          } catch (ipError) {
+            console.warn('[DeviceConfig00] Failed to fetch IP geolocation:', ipError);
+          }
+        }
+
+        // Get existing device to check IP addresses
+        const existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+        const existingIps = existingDevice?.ipAddressesSeen || [];
+        const updatedIps = serverIp && serverIp !== 'unknown' && !existingIps.includes(serverIp)
+          ? [...existingIps, serverIp]
+          : existingIps;
+
         // Upsert individual device (create if new, update if exists)
         const individualDeviceData: any = {
           deviceFingerprintHash,
@@ -2618,10 +2684,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           browserName: parsedUA.browserName || 'Unknown',
           browserVersion: parsedUA.browserVersion || 'Unknown',
           permissionFreeSnapshot: permissionFreeData,
+          individualFingerprint,
+          currentIpAddress: serverIp !== 'unknown' ? serverIp : null,
+          ipAddressesSeen: updatedIps,
+          ipCity,
+          ipRegion,
+          ipCountry,
         };
 
         createdDevice = await storage.upsertIndividualDevice(individualDeviceData);
-        console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}...)`);
+        console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}..., IP: ${serverIp})`);
       }
 
       // Save device type with permission-free profile (if we have enough info)
