@@ -3006,111 +3006,120 @@ export default function Admin() {
                   <h3 className="font-semibold mb-3 flex items-center gap-2">
                     <Database className="w-4 h-4" />
                     Data Hierarchy Mapping
+                    <Badge variant="outline" className="text-xs">From Permission-Free Data</Badge>
                   </h3>
                   <Card className="bg-muted/30">
                     <CardContent className="pt-4">
-                      <div className="space-y-3">
-                        {/* Individual Device */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Individual Device:</div>
-                          <div className="flex-1">
-                            <code className="text-xs bg-background px-2 py-1 rounded border">
-                              ID: {selectedIndividualDevice.id}
-                            </code>
-                          </div>
-                        </div>
-
-                        {/* Arrow */}
-                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
-                          <ChevronRight className="w-4 h-4" />
-                          <span className="text-xs">maps to</span>
-                        </div>
-
-                        {/* User Agent */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 w-40 font-semibold text-sm">User Agent:</div>
-                          <div className="flex-1">
-                            <code className="text-xs bg-background px-2 py-1 rounded border break-all block">
-                              {selectedIndividualDevice.userAgent || 'Not available'}
-                            </code>
-                          </div>
-                        </div>
-
-                        {/* Arrow */}
-                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
-                          <ChevronRight className="w-4 h-4" />
-                          <span className="text-xs">belongs to</span>
-                        </div>
-
-                        {/* Device Type */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Type:</div>
-                          <div className="flex-1 flex items-center gap-2">
-                            <Badge variant="outline">
-                              {selectedIndividualDevice.deviceTypeId ? `Type ID: ${selectedIndividualDevice.deviceTypeId}` : 'Not assigned'}
-                            </Badge>
-                            {selectedIndividualDevice.deviceTypeId && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  setIndividualDeviceDetailOpen(false);
-                                  setActiveTab('device-types');
-                                }}
-                                data-testid="button-view-device-type-hierarchy"
-                              >
-                                <Eye className="w-3 h-3 mr-1" />
-                                View
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Arrow */}
-                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
-                          <ChevronRight className="w-4 h-4" />
-                          <span className="text-xs">runs on</span>
-                        </div>
-
-                        {/* Platform */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 w-40 font-semibold text-sm">Platform:</div>
-                          <div className="flex-1 flex items-center gap-2">
-                            {getDeviceIcon(selectedIndividualDevice.deviceType || 'Unknown')}
-                            <Badge variant="secondary">{selectedIndividualDevice.platform || 'Unknown'}</Badge>
-                          </div>
-                        </div>
-
-                        {/* Arrow */}
-                        <div className="flex items-center gap-2 pl-40 text-muted-foreground">
-                          <ChevronRight className="w-4 h-4" />
-                          <span className="text-xs">with version</span>
-                        </div>
-
-                        {/* OS Version */}
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 w-40 font-semibold text-sm">OS Version:</div>
-                          <div className="flex-1">
-                            <Badge>{extractOsVersion(selectedIndividualDevice.userAgent) || 'Unknown'}</Badge>
-                          </div>
-                        </div>
-
-                        {/* Device Model (if available) */}
-                        {selectedIndividualDevice.deviceModel && (
-                          <>
-                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
-                              <ChevronRight className="w-4 h-4" />
-                              <span className="text-xs">identified as</span>
-                            </div>
+                      {(() => {
+                        const permFreeData = selectedIndividualDevice.permissionFreeSnapshot as any;
+                        const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || selectedIndividualDevice.userAgent || 'Not available';
+                        const platformFromSnapshot = permFreeData?.navigator?.platform || selectedIndividualDevice.platform || 'Unknown';
+                        const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || selectedIndividualDevice.deviceType || 'Unknown';
+                        const osVersionFromSnapshot = permFreeData?.computed?.osVersion || extractOsVersion(userAgentFromSnapshot) || 'Unknown';
+                        
+                        return (
+                          <div className="space-y-3">
+                            {/* Individual Device */}
                             <div className="flex items-start gap-3">
-                              <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Model:</div>
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">Individual Device:</div>
                               <div className="flex-1">
-                                <Badge variant="default">{selectedIndividualDevice.deviceModel}</Badge>
+                                <code className="text-xs bg-background px-2 py-1 rounded border">
+                                  ID: {selectedIndividualDevice.id}
+                                </code>
                               </div>
                             </div>
-                          </>
-                        )}
-                      </div>
+
+                            {/* Arrow */}
+                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              <span className="text-xs">maps to</span>
+                            </div>
+
+                            {/* User Agent */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">User Agent:</div>
+                              <div className="flex-1">
+                                <code className="text-xs bg-background px-2 py-1 rounded border break-all block">
+                                  {userAgentFromSnapshot}
+                                </code>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  From: <code className="bg-muted px-1 rounded">permissionFreeSnapshot.navigator.userAgent</code>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Arrow */}
+                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              <span className="text-xs">belongs to</span>
+                            </div>
+
+                            {/* Device Type */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Type:</div>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline">{deviceTypeFromSnapshot}</Badge>
+                                  {selectedIndividualDevice.deviceTypeId && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setIndividualDeviceDetailOpen(false);
+                                        setActiveTab('device-types');
+                                      }}
+                                      data-testid="button-view-device-type-hierarchy"
+                                    >
+                                      <Eye className="w-3 h-3 mr-1" />
+                                      View Type #{selectedIndividualDevice.deviceTypeId}
+                                    </Button>
+                                  )}
+                                </div>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  From: <code className="bg-muted px-1 rounded">permissionFreeSnapshot.computed.deviceType</code>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Arrow */}
+                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              <span className="text-xs">runs on</span>
+                            </div>
+
+                            {/* Platform */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">Platform:</div>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  {getDeviceIcon(deviceTypeFromSnapshot)}
+                                  <Badge variant="secondary">{platformFromSnapshot}</Badge>
+                                </div>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  From: <code className="bg-muted px-1 rounded">permissionFreeSnapshot.navigator.platform</code>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Arrow */}
+                            <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              <span className="text-xs">with version</span>
+                            </div>
+
+                            {/* OS Version */}
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 w-40 font-semibold text-sm">OS Version:</div>
+                              <div className="flex-1">
+                                <Badge>{osVersionFromSnapshot}</Badge>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  From: <code className="bg-muted px-1 rounded">permissionFreeSnapshot.computed.osVersion</code> or extracted from userAgent
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </CardContent>
                   </Card>
                 </div>
