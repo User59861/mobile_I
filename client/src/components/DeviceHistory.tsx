@@ -170,16 +170,61 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
     { key: 'osKernel', label: 'OS Kernel', group: 'Operating System' },
     { key: 'cpuArchitecture', label: 'CPU Architecture', group: 'Operating System' },
     
+    // WebGL columns (from normalized data)
+    { key: 'webgl_vendor', label: 'WebGL Vendor', group: 'WebGL' },
+    { key: 'webgl_renderer', label: 'WebGL Renderer', group: 'WebGL' },
+    { key: 'webgl_version', label: 'WebGL Version', group: 'WebGL' },
+    { key: 'webgl_maxTextureSize', label: 'Max Texture Size', group: 'WebGL' },
+    { key: 'webgl_maxViewportDimsWidth', label: 'Max Viewport Width', group: 'WebGL' },
+    { key: 'webgl_maxViewportDimsHeight', label: 'Max Viewport Height', group: 'WebGL' },
+    { key: 'webgl_shadingLanguageVersion', label: 'Shading Language Version', group: 'WebGL' },
+    
+    // Screen columns (from normalized data)
+    { key: 'screen_width', label: 'Screen Width', group: 'Screen' },
+    { key: 'screen_height', label: 'Screen Height', group: 'Screen' },
+    { key: 'screen_availWidth', label: 'Available Width', group: 'Screen' },
+    { key: 'screen_availHeight', label: 'Available Height', group: 'Screen' },
+    { key: 'screen_colorDepth', label: 'Color Depth', group: 'Screen' },
+    { key: 'screen_pixelDepth', label: 'Pixel Depth', group: 'Screen' },
+    { key: 'screen_orientation', label: 'Orientation', group: 'Screen' },
+    { key: 'screen_devicePixelRatio', label: 'Device Pixel Ratio', group: 'Screen' },
+    
+    // Battery columns (from normalized data)
+    { key: 'battery_level', label: 'Battery Level', group: 'Battery' },
+    { key: 'battery_charging', label: 'Charging', group: 'Battery' },
+    { key: 'battery_chargingTime', label: 'Charging Time', group: 'Battery' },
+    { key: 'battery_dischargingTime', label: 'Discharging Time', group: 'Battery' },
+    
+    // Navigator columns (from normalized data)
+    { key: 'navigator_hardwareConcurrency', label: 'Hardware Concurrency', group: 'Navigator' },
+    { key: 'navigator_deviceMemory', label: 'Device Memory', group: 'Navigator' },
+    { key: 'navigator_maxTouchPoints', label: 'Max Touch Points', group: 'Navigator' },
+    { key: 'navigator_platform', label: 'Platform', group: 'Navigator' },
+    { key: 'navigator_userAgent', label: 'User Agent', group: 'Navigator' },
+    { key: 'navigator_language', label: 'Language', group: 'Navigator' },
+    { key: 'navigator_languages', label: 'Languages', group: 'Navigator' },
+    { key: 'navigator_vendor', label: 'Vendor', group: 'Navigator' },
+    { key: 'navigator_onLine', label: 'Online', group: 'Navigator' },
+    
+    // Window columns (from normalized data)
+    { key: 'window_innerWidth', label: 'Inner Width', group: 'Window' },
+    { key: 'window_innerHeight', label: 'Inner Height', group: 'Window' },
+    { key: 'window_outerWidth', label: 'Outer Width', group: 'Window' },
+    { key: 'window_outerHeight', label: 'Outer Height', group: 'Window' },
+    { key: 'window_isSecureContext', label: 'Secure Context', group: 'Window' },
+    
     // Camera columns
-    { key: 'cameraCount', label: 'Camera Count', group: 'Camera' },
-    { key: 'rejectedCamerasCount', label: 'Rejected Cameras', group: 'Camera' },
-    { key: 'cameraDeviceIds', label: 'Camera Device IDs', group: 'Camera' },
-    { key: 'cameraEnumeratedIds', label: 'Camera Enumerated IDs', group: 'Camera' },
-    { key: 'cameraCapabilities', label: 'Camera Capabilities', group: 'Camera' },
-    { key: 'optimalConstraints', label: 'Optimal Constraints', group: 'Camera' },
-    { key: 'rawWebRtcResponse', label: 'Raw WebRTC Response', group: 'Camera' },
-    { key: 'permissionFreeSnapshot', label: 'Permission-Free Snapshot', group: 'Camera' },
-    { key: 'individualFingerprint', label: 'Individual Fingerprint', group: 'Camera' },
+    { key: 'cameraCount', label: 'Camera Count', group: 'Camera Summary' },
+    { key: 'rejectedCamerasCount', label: 'Rejected Cameras', group: 'Camera Summary' },
+    { key: 'cameraDeviceIds', label: 'Camera Device IDs', group: 'Camera Summary' },
+    { key: 'cameraEnumeratedIds', label: 'Camera Enumerated IDs', group: 'Camera Summary' },
+    { key: 'cameraCapabilities', label: 'Camera Capabilities (Full)', group: 'Camera Summary' },
+    { key: 'optimalConstraints', label: 'Optimal Constraints', group: 'Camera Summary' },
+    { key: 'rawWebRtcResponse', label: 'Raw WebRTC Response', group: 'Camera Summary' },
+    
+    // Legacy snapshot columns
+    { key: 'permissionFreeSnapshot', label: 'Permission-Free Snapshot (Legacy)', group: 'Legacy' },
+    { key: 'individualFingerprint', label: 'Individual Fingerprint (Legacy)', group: 'Legacy' },
     
     // Network columns
     { key: 'currentIpAddress', label: 'Current IP', group: 'Network' },
@@ -271,6 +316,31 @@ export default function DeviceHistory({ deviceId }: DeviceHistoryProps) {
                               cellValue = format(new Date(current.recordedAt), 'MMM d, yyyy h:mm:ss a');
                             } else if (col.key === 'changeReason') {
                               cellValue = current.changeReason;
+                            } else if (col.key.startsWith('webgl_')) {
+                              // Extract from permissionFreeSnapshot.webgl
+                              const field = col.key.replace('webgl_', '');
+                              cellValue = current.permissionFreeSnapshot?.webgl?.[field];
+                              isChanged = changedFields.has('permissionFreeSnapshot');
+                            } else if (col.key.startsWith('screen_')) {
+                              // Extract from permissionFreeSnapshot.screen
+                              const field = col.key.replace('screen_', '');
+                              cellValue = current.permissionFreeSnapshot?.screen?.[field];
+                              isChanged = changedFields.has('permissionFreeSnapshot');
+                            } else if (col.key.startsWith('battery_')) {
+                              // Extract from permissionFreeSnapshot.battery
+                              const field = col.key.replace('battery_', '');
+                              cellValue = current.permissionFreeSnapshot?.battery?.[field];
+                              isChanged = changedFields.has('permissionFreeSnapshot');
+                            } else if (col.key.startsWith('navigator_')) {
+                              // Extract from permissionFreeSnapshot.navigator
+                              const field = col.key.replace('navigator_', '');
+                              cellValue = current.permissionFreeSnapshot?.navigator?.[field];
+                              isChanged = changedFields.has('permissionFreeSnapshot');
+                            } else if (col.key.startsWith('window_')) {
+                              // Extract from permissionFreeSnapshot.window
+                              const field = col.key.replace('window_', '');
+                              cellValue = current.permissionFreeSnapshot?.window?.[field];
+                              isChanged = changedFields.has('permissionFreeSnapshot');
                             } else {
                               // Regular data column - show current value
                               cellValue = current[col.key];
