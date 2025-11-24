@@ -483,6 +483,11 @@ export async function collectPermissionFreeDeviceInfo() {
     info.computed.deviceType = 'Unknown';
   }
 
+  // Override OS version with Client Hints platformVersion if available (more accurate than legacy UA string)
+  if (info.clientHints?.platformVersion) {
+    info.computed.osVersion = info.clientHints.platformVersion.split('.')[0];
+  }
+
   // Browser detection
   if (/Edg\//.test(ua)) {
     info.computed.browser = 'Edge';
