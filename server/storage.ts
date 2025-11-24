@@ -580,19 +580,33 @@ export class DbStorage implements IStorage {
     if (device.rejectedCamerasCount !== undefined) setClause.rejectedCamerasCount = device.rejectedCamerasCount;
     
     // Handle array fields - append new values to existing arrays with deduplication
+    // Filter out null values from arrays before insertion
     if (device.cameraDeviceIds && device.cameraDeviceIds.length > 0) {
-      setClause.cameraDeviceIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraDeviceIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
+      const nonNullIds = device.cameraDeviceIds.filter((id): id is string => id !== null);
+      if (nonNullIds.length > 0) {
+        setClause.cameraDeviceIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraDeviceIds}, ARRAY[]::text[]), ARRAY[${sql.join(nonNullIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
+      }
     }
     if (device.cameraEnumeratedIds && device.cameraEnumeratedIds.length > 0) {
-      setClause.cameraEnumeratedIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraEnumeratedIds}, ARRAY[]::text[]), ARRAY[${sql.join(device.cameraEnumeratedIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
+      const nonNullIds = device.cameraEnumeratedIds.filter((id): id is string => id !== null);
+      if (nonNullIds.length > 0) {
+        setClause.cameraEnumeratedIds = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.cameraEnumeratedIds}, ARRAY[]::text[]), ARRAY[${sql.join(nonNullIds.map(id => sql`${id}`), sql`, `)}]::text[])))`;
+      }
     }
     if (device.ipAddressesSeen && device.ipAddressesSeen.length > 0) {
       setClause.ipAddressesSeen = sql`ARRAY(SELECT DISTINCT UNNEST(array_cat(COALESCE(${individualDevices.ipAddressesSeen}, ARRAY[]::text[]), ARRAY[${sql.join(device.ipAddressesSeen.map(id => sql`${id}`), sql`, `)}]::text[])))`;
     }
     
+    // Filter null values from device arrays before insert
+    const cleanDevice = {
+      ...device,
+      cameraDeviceIds: device.cameraDeviceIds?.filter((id): id is string => id !== null) || [],
+      cameraEnumeratedIds: device.cameraEnumeratedIds?.filter((id): id is string => id !== null) || [],
+    };
+    
     const [result] = await db
       .insert(individualDevices)
-      .values([device])
+      .values([cleanDevice])
       .onConflictDoUpdate({
         target: individualDevices.deviceFingerprintHash,
         set: setClause,
