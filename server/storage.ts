@@ -21,6 +21,9 @@ import {
   deviceCameras,
   deviceClientHints,
   deviceConnection,
+  deviceRejectedCameras,
+  deviceOptimalConstraints,
+  deviceAndroidProbe,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -62,6 +65,12 @@ import {
   type InsertDeviceClientHints,
   type DeviceConnection,
   type InsertDeviceConnection,
+  type DeviceRejectedCamera,
+  type InsertDeviceRejectedCamera,
+  type DeviceOptimalConstraint,
+  type InsertDeviceOptimalConstraint,
+  type DeviceAndroidProbe,
+  type InsertDeviceAndroidProbe,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -262,6 +271,21 @@ export interface IStorage {
   
   upsertDeviceConnection(data: InsertDeviceConnection): Promise<DeviceConnection>;
   getDeviceConnection(individualDeviceId: number): Promise<DeviceConnection | undefined>;
+  
+  // WebRTC normalized tables (from rawWebRtcResponse)
+  upsertDeviceRejectedCamera(data: InsertDeviceRejectedCamera): Promise<DeviceRejectedCamera>;
+  getDeviceRejectedCameras(individualDeviceId: number): Promise<DeviceRejectedCamera[]>;
+  deleteAllDeviceRejectedCameras(individualDeviceId: number): Promise<number>;
+  
+  upsertDeviceOptimalConstraint(data: InsertDeviceOptimalConstraint): Promise<DeviceOptimalConstraint>;
+  getDeviceOptimalConstraints(individualDeviceId: number): Promise<DeviceOptimalConstraint[]>;
+  deleteAllDeviceOptimalConstraints(individualDeviceId: number): Promise<number>;
+  
+  upsertDeviceAndroidProbe(data: InsertDeviceAndroidProbe): Promise<DeviceAndroidProbe>;
+  getDeviceAndroidProbe(individualDeviceId: number): Promise<DeviceAndroidProbe | undefined>;
+  
+  // WebRTC normalized data population
+  populateWebRtcNormalizedData(individualDeviceId: number, rawWebRtcResponse: any): Promise<void>;
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
@@ -1351,6 +1375,191 @@ export class DbStorage implements IStorage {
       .where(eq(deviceConnection.individualDeviceId, individualDeviceId))
       .limit(1);
     return result;
+  }
+  
+  // ============================================================================
+  // WEBRTC NORMALIZED DATA OPERATIONS (from rawWebRtcResponse)
+  // ============================================================================
+  
+  async upsertDeviceRejectedCamera(data: InsertDeviceRejectedCamera): Promise<DeviceRejectedCamera> {
+    const [result] = await db
+      .insert(deviceRejectedCameras)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [deviceRejectedCameras.individualDeviceId, deviceRejectedCameras.cameraIndex],
+        set: {
+          label: data.label,
+          reason: data.reason,
+          avgBrightness: data.avgBrightness,
+          frameDiff: data.frameDiff,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceRejectedCameras(individualDeviceId: number): Promise<DeviceRejectedCamera[]> {
+    return db
+      .select()
+      .from(deviceRejectedCameras)
+      .where(eq(deviceRejectedCameras.individualDeviceId, individualDeviceId))
+      .orderBy(deviceRejectedCameras.cameraIndex);
+  }
+  
+  async deleteAllDeviceRejectedCameras(individualDeviceId: number): Promise<number> {
+    const result = await db
+      .delete(deviceRejectedCameras)
+      .where(eq(deviceRejectedCameras.individualDeviceId, individualDeviceId));
+    return result.rowCount || 0;
+  }
+  
+  async upsertDeviceOptimalConstraint(data: InsertDeviceOptimalConstraint): Promise<DeviceOptimalConstraint> {
+    const [result] = await db
+      .insert(deviceOptimalConstraints)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [deviceOptimalConstraints.individualDeviceId, deviceOptimalConstraints.cameraIndex],
+        set: {
+          deviceId: data.deviceId,
+          enumeratedId: data.enumeratedId,
+          label: data.label,
+          constraints: data.constraints,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceOptimalConstraints(individualDeviceId: number): Promise<DeviceOptimalConstraint[]> {
+    return db
+      .select()
+      .from(deviceOptimalConstraints)
+      .where(eq(deviceOptimalConstraints.individualDeviceId, individualDeviceId))
+      .orderBy(deviceOptimalConstraints.cameraIndex);
+  }
+  
+  async deleteAllDeviceOptimalConstraints(individualDeviceId: number): Promise<number> {
+    const result = await db
+      .delete(deviceOptimalConstraints)
+      .where(eq(deviceOptimalConstraints.individualDeviceId, individualDeviceId));
+    return result.rowCount || 0;
+  }
+  
+  async upsertDeviceAndroidProbe(data: InsertDeviceAndroidProbe): Promise<DeviceAndroidProbe> {
+    const [result] = await db
+      .insert(deviceAndroidProbe)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceAndroidProbe.individualDeviceId,
+        set: {
+          secureContext: data.secureContext,
+          userAgent: data.userAgent,
+          origin: data.origin,
+          totalCamerasFound: data.totalCamerasFound,
+          frontCamerasCount: data.frontCamerasCount,
+          backCamerasCount: data.backCamerasCount,
+          probeStrategy: data.probeStrategy,
+          probeResults: data.probeResults,
+          errors: data.errors,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceAndroidProbe(individualDeviceId: number): Promise<DeviceAndroidProbe | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceAndroidProbe)
+      .where(eq(deviceAndroidProbe.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  /**
+   * Populate WebRTC normalized data tables from rawWebRtcResponse
+   * Extracts rejected cameras, optimal constraints, and Android probe data
+   */
+  async populateWebRtcNormalizedData(individualDeviceId: number, rawWebRtcResponse: any): Promise<void> {
+    if (!rawWebRtcResponse) {
+      console.log(`[WebRTC Normalized Data] No rawWebRtcResponse provided for device ${individualDeviceId}`);
+      return;
+    }
+    
+    try {
+      // Populate rejected cameras
+      if (rawWebRtcResponse.rejectedCameras && Array.isArray(rawWebRtcResponse.rejectedCameras)) {
+        // Clear existing rejected cameras first
+        await this.deleteAllDeviceRejectedCameras(individualDeviceId);
+        
+        for (const rejected of rawWebRtcResponse.rejectedCameras) {
+          await this.upsertDeviceRejectedCamera({
+            individualDeviceId,
+            cameraIndex: rejected.index ?? 0,
+            label: rejected.label || null,
+            reason: rejected.reason || null,
+            avgBrightness: rejected.avgBrightness !== undefined ? String(rejected.avgBrightness) : null,
+            frameDiff: rejected.frameDiff !== undefined ? String(rejected.frameDiff) : null,
+          });
+        }
+        console.log(`[WebRTC Normalized Data] ✓ Upserted ${rawWebRtcResponse.rejectedCameras.length} rejected cameras for device ${individualDeviceId}`);
+      }
+      
+      // Populate optimal constraints
+      if (rawWebRtcResponse.optimalConstraints && Array.isArray(rawWebRtcResponse.optimalConstraints)) {
+        // Clear existing optimal constraints first
+        await this.deleteAllDeviceOptimalConstraints(individualDeviceId);
+        
+        for (const constraint of rawWebRtcResponse.optimalConstraints) {
+          await this.upsertDeviceOptimalConstraint({
+            individualDeviceId,
+            cameraIndex: constraint.index ?? 0,
+            deviceId: constraint.deviceId || null,
+            enumeratedId: constraint.enumeratedId || null,
+            label: constraint.label || null,
+            constraints: constraint.constraints || null,
+          });
+        }
+        console.log(`[WebRTC Normalized Data] ✓ Upserted ${rawWebRtcResponse.optimalConstraints.length} optimal constraints for device ${individualDeviceId}`);
+      }
+      
+      // Populate Android probe data
+      if (rawWebRtcResponse.androidProbeResult) {
+        const probe = rawWebRtcResponse.androidProbeResult;
+        const environment = probe.environment || {};
+        const cameras = probe.cameras || [];
+        
+        // Count front and back cameras
+        let frontCount = 0;
+        let backCount = 0;
+        for (const cam of cameras) {
+          if (cam.facingMode === 'user') frontCount++;
+          else if (cam.facingMode === 'environment') backCount++;
+        }
+        
+        await this.upsertDeviceAndroidProbe({
+          individualDeviceId,
+          secureContext: environment.secureContext !== undefined ? environment.secureContext : null,
+          userAgent: environment.userAgent || null,
+          origin: environment.origin || null,
+          totalCamerasFound: cameras.length || null,
+          frontCamerasCount: frontCount || null,
+          backCamerasCount: backCount || null,
+          probeStrategy: probe.strategy || 'comprehensive',
+          probeResults: cameras || null,
+          errors: probe.errors || null,
+        });
+        console.log(`[WebRTC Normalized Data] ✓ Upserted Android probe data for device ${individualDeviceId}`);
+      }
+      
+      console.log(`[WebRTC Normalized Data] ✓ Successfully populated WebRTC normalized data for device ${individualDeviceId}`);
+    } catch (error) {
+      console.error(`[WebRTC Normalized Data] ✗ Failed to populate WebRTC normalized data for device ${individualDeviceId}:`, error);
+      throw error;
+    }
   }
   
   async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {
