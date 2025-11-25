@@ -759,12 +759,34 @@ export class DbStorage implements IStorage {
         languages: deviceNavigator.languages,
         vendor: deviceNavigator.vendor,
         onLine: deviceNavigator.onLine,
+        navigatorCookieEnabled: deviceNavigator.cookieEnabled,
+        navigatorVendorSub: deviceNavigator.vendorSub,
+        navigatorProductSub: deviceNavigator.productSub,
+        navigatorAppName: deviceNavigator.appName,
+        navigatorAppVersion: deviceNavigator.appVersion,
+        navigatorAppCodeName: deviceNavigator.appCodeName,
+        navigatorDoNotTrack: deviceNavigator.doNotTrack,
         // Include normalized Window data
         windowInnerWidth: deviceWindow.innerWidth,
         windowInnerHeight: deviceWindow.innerHeight,
         windowOuterWidth: deviceWindow.outerWidth,
         windowOuterHeight: deviceWindow.outerHeight,
         isSecureContext: deviceWindow.isSecureContext,
+        // Include normalized Client Hints data
+        clientHintsPlatform: deviceClientHints.platform,
+        clientHintsPlatformVersion: deviceClientHints.platformVersion,
+        clientHintsModel: deviceClientHints.model,
+        clientHintsArchitecture: deviceClientHints.architecture,
+        clientHintsBitness: deviceClientHints.bitness,
+        clientHintsMobile: deviceClientHints.mobile,
+        clientHintsUaFullVersion: deviceClientHints.uaFullVersion,
+        clientHintsBrands: deviceClientHints.brands,
+        clientHintsFullVersionList: deviceClientHints.fullVersionList,
+        // Include normalized Connection data
+        connectionEffectiveType: deviceConnection.effectiveType,
+        connectionDownlink: deviceConnection.downlink,
+        connectionRtt: deviceConnection.rtt,
+        connectionSaveData: deviceConnection.saveData,
       })
       .from(individualDevices)
       .leftJoin(trackedDeviceTypes, eq(individualDevices.deviceTypeId, trackedDeviceTypes.id))
@@ -773,6 +795,8 @@ export class DbStorage implements IStorage {
       .leftJoin(deviceBattery, eq(deviceBattery.individualDeviceId, individualDevices.id))
       .leftJoin(deviceNavigator, eq(deviceNavigator.individualDeviceId, individualDevices.id))
       .leftJoin(deviceWindow, eq(deviceWindow.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceClientHints, eq(deviceClientHints.individualDeviceId, individualDevices.id))
+      .leftJoin(deviceConnection, eq(deviceConnection.individualDeviceId, individualDevices.id))
       .orderBy(desc(individualDevices.lastSeen))
       .limit(limit);
     

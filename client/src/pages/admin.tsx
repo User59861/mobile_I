@@ -54,12 +54,34 @@ interface IndividualDeviceWithNormalized extends IndividualDevice {
   languages?: string[] | null;
   vendor?: string | null;
   onLine?: boolean | null;
+  navigatorCookieEnabled?: boolean | null;
+  navigatorVendorSub?: string | null;
+  navigatorProductSub?: string | null;
+  navigatorAppName?: string | null;
+  navigatorAppVersion?: string | null;
+  navigatorAppCodeName?: string | null;
+  navigatorDoNotTrack?: string | null;
   // Window data
   windowInnerWidth?: number | null;
   windowInnerHeight?: number | null;
   windowOuterWidth?: number | null;
   windowOuterHeight?: number | null;
   isSecureContext?: boolean | null;
+  // Client Hints data (normalized table)
+  clientHintsPlatform?: string | null;
+  clientHintsPlatformVersion?: string | null;
+  clientHintsModel?: string | null;
+  clientHintsArchitecture?: string | null;
+  clientHintsBitness?: string | null;
+  clientHintsMobile?: boolean | null;
+  clientHintsUaFullVersion?: string | null;
+  clientHintsBrands?: any | null;
+  clientHintsFullVersionList?: any | null;
+  // Connection data (normalized table)
+  connectionEffectiveType?: string | null;
+  connectionDownlink?: string | null;
+  connectionRtt?: number | null;
+  connectionSaveData?: boolean | null;
 }
 
 const getDeviceIcon = (deviceType: string) => {
@@ -3828,6 +3850,13 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       languages: deviceWithOpenConfig.languages,
       vendor: deviceWithOpenConfig.vendor,
       on_line: deviceWithOpenConfig.onLine,
+      cookie_enabled: deviceWithOpenConfig.navigatorCookieEnabled,
+      vendor_sub: deviceWithOpenConfig.navigatorVendorSub,
+      product_sub: deviceWithOpenConfig.navigatorProductSub,
+      app_name: deviceWithOpenConfig.navigatorAppName,
+      app_version: deviceWithOpenConfig.navigatorAppVersion,
+      app_code_name: deviceWithOpenConfig.navigatorAppCodeName,
+      do_not_track: deviceWithOpenConfig.navigatorDoNotTrack,
     },
     // Data from device_window table
     device_window: {
@@ -3836,6 +3865,25 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       outer_width: deviceWithOpenConfig.windowOuterWidth,
       outer_height: deviceWithOpenConfig.windowOuterHeight,
       is_secure_context: deviceWithOpenConfig.isSecureContext,
+    },
+    // Data from device_client_hints table (normalized)
+    device_client_hints: {
+      platform: deviceWithOpenConfig.clientHintsPlatform,
+      platform_version: deviceWithOpenConfig.clientHintsPlatformVersion,
+      model: deviceWithOpenConfig.clientHintsModel,
+      architecture: deviceWithOpenConfig.clientHintsArchitecture,
+      bitness: deviceWithOpenConfig.clientHintsBitness,
+      mobile: deviceWithOpenConfig.clientHintsMobile,
+      ua_full_version: deviceWithOpenConfig.clientHintsUaFullVersion,
+      brands: deviceWithOpenConfig.clientHintsBrands,
+      full_version_list: deviceWithOpenConfig.clientHintsFullVersionList,
+    },
+    // Data from device_connection table (normalized)
+    device_connection: {
+      effective_type: deviceWithOpenConfig.connectionEffectiveType,
+      downlink: deviceWithOpenConfig.connectionDownlink,
+      rtt: deviceWithOpenConfig.connectionRtt,
+      save_data: deviceWithOpenConfig.connectionSaveData,
     },
     // Data from individual_devices table
     browser_name: deviceWithOpenConfig.browserName,
@@ -3963,6 +4011,13 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
         { path: "navigator.languages", dbField: "device_navigator.languages", openConfigPath: "" },
         { path: "navigator.vendor", dbField: "device_navigator.vendor", openConfigPath: "" },
         { path: "navigator.onLine", dbField: "device_navigator.on_line", openConfigPath: "" },
+        { path: "navigator.cookieEnabled", dbField: "device_navigator.cookie_enabled", openConfigPath: "" },
+        { path: "navigator.vendorSub", dbField: "device_navigator.vendor_sub", openConfigPath: "" },
+        { path: "navigator.productSub", dbField: "device_navigator.product_sub", openConfigPath: "" },
+        { path: "navigator.appName", dbField: "device_navigator.app_name", openConfigPath: "" },
+        { path: "navigator.appVersion", dbField: "device_navigator.app_version", openConfigPath: "" },
+        { path: "navigator.appCodeName", dbField: "device_navigator.app_code_name", openConfigPath: "" },
+        { path: "navigator.doNotTrack", dbField: "device_navigator.do_not_track", openConfigPath: "" },
       ]
     },
     {
@@ -3995,17 +4050,26 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       ]
     },
     {
-      category: "Client Hints (from auth log - Chrome 90+)",
+      category: "Client Hints (device_client_hints table) - Chrome 90+",
       items: [
-        { path: "clientHints.platform", dbField: "", openConfigPath: "individualFingerprint.clientHints.platform" },
-        { path: "clientHints.platformVersion", dbField: "", openConfigPath: "individualFingerprint.clientHints.platformVersion" },
-        { path: "clientHints.model", dbField: "model", openConfigPath: "individualFingerprint.clientHints.model" },
-        { path: "clientHints.architecture", dbField: "", openConfigPath: "individualFingerprint.clientHints.architecture" },
-        { path: "clientHints.bitness", dbField: "", openConfigPath: "individualFingerprint.clientHints.bitness" },
-        { path: "clientHints.mobile", dbField: "", openConfigPath: "individualFingerprint.clientHints.mobile" },
-        { path: "clientHints.brands", dbField: "", openConfigPath: "individualFingerprint.clientHints.brands" },
-        { path: "clientHints.fullVersionList", dbField: "", openConfigPath: "individualFingerprint.clientHints.fullVersionList" },
-        { path: "clientHints.uaFullVersion", dbField: "", openConfigPath: "individualFingerprint.clientHints.uaFullVersion" },
+        { path: "clientHints.platform", dbField: "device_client_hints.platform", openConfigPath: "individualFingerprint.clientHints.platform" },
+        { path: "clientHints.platformVersion", dbField: "device_client_hints.platform_version", openConfigPath: "individualFingerprint.clientHints.platformVersion" },
+        { path: "clientHints.model", dbField: "device_client_hints.model", openConfigPath: "individualFingerprint.clientHints.model" },
+        { path: "clientHints.architecture", dbField: "device_client_hints.architecture", openConfigPath: "individualFingerprint.clientHints.architecture" },
+        { path: "clientHints.bitness", dbField: "device_client_hints.bitness", openConfigPath: "individualFingerprint.clientHints.bitness" },
+        { path: "clientHints.mobile", dbField: "device_client_hints.mobile", openConfigPath: "individualFingerprint.clientHints.mobile" },
+        { path: "clientHints.brands", dbField: "device_client_hints.brands", openConfigPath: "individualFingerprint.clientHints.brands" },
+        { path: "clientHints.fullVersionList", dbField: "device_client_hints.full_version_list", openConfigPath: "individualFingerprint.clientHints.fullVersionList" },
+        { path: "clientHints.uaFullVersion", dbField: "device_client_hints.ua_full_version", openConfigPath: "individualFingerprint.clientHints.uaFullVersion" },
+      ]
+    },
+    {
+      category: "Connection Data (device_connection table) - Permission Free Only",
+      items: [
+        { path: "connection.effectiveType", dbField: "device_connection.effective_type", openConfigPath: "" },
+        { path: "connection.downlink", dbField: "device_connection.downlink", openConfigPath: "" },
+        { path: "connection.rtt", dbField: "device_connection.rtt", openConfigPath: "" },
+        { path: "connection.saveData", dbField: "device_connection.save_data", openConfigPath: "" },
       ]
     },
     {
