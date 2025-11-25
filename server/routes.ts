@@ -2475,7 +2475,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Save authentication log to database for persistent test validation
+      // Store the device configuration data as JSON in rawLogMessage for the Config 0.0 Mapping view
       try {
+        const authLogData = {
+          browserName: parsedUA.browserName || null,
+          browserVersion: parsedUA.browserVersion || null,
+          individualFingerprint: individualFingerprint || null,
+          userAgent: userAgent || null,
+          permissionFreeSnapshot: null, // Set when Device Config 0.0 is collected
+        };
+        
         await storage.saveAuthenticationLog({
           individualDeviceId: device.id,
           browserName: parsedUA.browserName || null,
@@ -2487,7 +2496,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ipAddress: currentIp || null,
           userAgent: userAgent || null,
           isNewDevice: isNewDevice,
-          rawLogMessage: authLogMessage,
+          rawLogMessage: JSON.stringify(authLogData),
         });
         console.log(`[Auth] Saved authentication log to database for device ${device.id}`);
       } catch (logError) {
