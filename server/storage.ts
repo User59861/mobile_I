@@ -19,6 +19,8 @@ import {
   deviceNavigator,
   deviceWindow,
   deviceCameras,
+  deviceClientHints,
+  deviceConnection,
   type Scan, 
   type InsertScan, 
   type TrackedDeviceType, 
@@ -56,6 +58,10 @@ import {
   type InsertDeviceWindow,
   type DeviceCamera,
   type InsertDeviceCamera,
+  type DeviceClientHints,
+  type InsertDeviceClientHints,
+  type DeviceConnection,
+  type InsertDeviceConnection,
   // Legacy aliases
   deviceInfo,
   type DeviceInfo, 
@@ -250,6 +256,12 @@ export interface IStorage {
   getDeviceCameras(individualDeviceId: number): Promise<DeviceCamera[]>;
   deleteDeviceCamera(id: number): Promise<boolean>;
   deleteAllDeviceCameras(individualDeviceId: number): Promise<number>;
+  
+  upsertDeviceClientHints(data: InsertDeviceClientHints): Promise<DeviceClientHints>;
+  getDeviceClientHints(individualDeviceId: number): Promise<DeviceClientHints | undefined>;
+  
+  upsertDeviceConnection(data: InsertDeviceConnection): Promise<DeviceConnection>;
+  getDeviceConnection(individualDeviceId: number): Promise<DeviceConnection | undefined>;
   
   // Platform operations
   createPlatform(platform: InsertPlatform): Promise<Platform>;
@@ -885,6 +897,13 @@ export class DbStorage implements IStorage {
           languages: permissionFreeSnapshot.navigator.languages || null,
           vendor: permissionFreeSnapshot.navigator.vendor || null,
           onLine: permissionFreeSnapshot.navigator.onLine !== undefined ? permissionFreeSnapshot.navigator.onLine : null,
+          cookieEnabled: permissionFreeSnapshot.navigator.cookieEnabled !== undefined ? permissionFreeSnapshot.navigator.cookieEnabled : null,
+          vendorSub: permissionFreeSnapshot.navigator.vendorSub || null,
+          productSub: permissionFreeSnapshot.navigator.productSub || null,
+          appName: permissionFreeSnapshot.navigator.appName || null,
+          appVersion: permissionFreeSnapshot.navigator.appVersion || null,
+          appCodeName: permissionFreeSnapshot.navigator.appCodeName || null,
+          doNotTrack: permissionFreeSnapshot.navigator.doNotTrack || null,
         });
         console.log(`[Normalized Data] ✓ Upserted Navigator data for device ${individualDeviceId}`);
       }
@@ -900,6 +919,35 @@ export class DbStorage implements IStorage {
           isSecureContext: permissionFreeSnapshot.window.isSecureContext !== undefined ? permissionFreeSnapshot.window.isSecureContext : null,
         });
         console.log(`[Normalized Data] ✓ Upserted Window data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Client Hints data
+      if (permissionFreeSnapshot.clientHints) {
+        await this.upsertDeviceClientHints({
+          individualDeviceId,
+          platform: permissionFreeSnapshot.clientHints.platform || null,
+          platformVersion: permissionFreeSnapshot.clientHints.platformVersion || null,
+          model: permissionFreeSnapshot.clientHints.model || null,
+          architecture: permissionFreeSnapshot.clientHints.architecture || null,
+          bitness: permissionFreeSnapshot.clientHints.bitness || null,
+          mobile: permissionFreeSnapshot.clientHints.mobile !== undefined ? permissionFreeSnapshot.clientHints.mobile : null,
+          uaFullVersion: permissionFreeSnapshot.clientHints.uaFullVersion || null,
+          brands: permissionFreeSnapshot.clientHints.brands || null,
+          fullVersionList: permissionFreeSnapshot.clientHints.fullVersionList || null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Client Hints data for device ${individualDeviceId}`);
+      }
+      
+      // Populate Connection data (Network Information API)
+      if (permissionFreeSnapshot.connection) {
+        await this.upsertDeviceConnection({
+          individualDeviceId,
+          effectiveType: permissionFreeSnapshot.connection.effectiveType || null,
+          downlink: permissionFreeSnapshot.connection.downlink !== undefined ? String(permissionFreeSnapshot.connection.downlink) : null,
+          rtt: permissionFreeSnapshot.connection.rtt || null,
+          saveData: permissionFreeSnapshot.connection.saveData !== undefined ? permissionFreeSnapshot.connection.saveData : null,
+        });
+        console.log(`[Normalized Data] ✓ Upserted Connection data for device ${individualDeviceId}`);
       }
       
       console.log(`[Normalized Data] ✓ Successfully populated all normalized data for device ${individualDeviceId}`);
@@ -1090,6 +1138,13 @@ export class DbStorage implements IStorage {
           languages: data.languages,
           vendor: data.vendor,
           onLine: data.onLine,
+          cookieEnabled: data.cookieEnabled,
+          vendorSub: data.vendorSub,
+          productSub: data.productSub,
+          appName: data.appName,
+          appVersion: data.appVersion,
+          appCodeName: data.appCodeName,
+          doNotTrack: data.doNotTrack,
           updatedAt: sql`now()`,
         },
       })
@@ -1213,6 +1268,65 @@ export class DbStorage implements IStorage {
       .delete(deviceCameras)
       .where(eq(deviceCameras.individualDeviceId, individualDeviceId));
     return result.rowCount || 0;
+  }
+  
+  async upsertDeviceClientHints(data: InsertDeviceClientHints): Promise<DeviceClientHints> {
+    const [result] = await db
+      .insert(deviceClientHints)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceClientHints.individualDeviceId,
+        set: {
+          platform: data.platform,
+          platformVersion: data.platformVersion,
+          model: data.model,
+          architecture: data.architecture,
+          bitness: data.bitness,
+          mobile: data.mobile,
+          uaFullVersion: data.uaFullVersion,
+          brands: data.brands,
+          fullVersionList: data.fullVersionList,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceClientHints(individualDeviceId: number): Promise<DeviceClientHints | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceClientHints)
+      .where(eq(deviceClientHints.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
+  }
+  
+  async upsertDeviceConnection(data: InsertDeviceConnection): Promise<DeviceConnection> {
+    const [result] = await db
+      .insert(deviceConnection)
+      .values(data)
+      .onConflictDoUpdate({
+        target: deviceConnection.individualDeviceId,
+        set: {
+          effectiveType: data.effectiveType,
+          downlink: data.downlink,
+          rtt: data.rtt,
+          saveData: data.saveData,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning();
+    return result;
+  }
+  
+  async getDeviceConnection(individualDeviceId: number): Promise<DeviceConnection | undefined> {
+    const [result] = await db
+      .select()
+      .from(deviceConnection)
+      .where(eq(deviceConnection.individualDeviceId, individualDeviceId))
+      .limit(1);
+    return result;
   }
   
   async linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number> {
