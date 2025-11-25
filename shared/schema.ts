@@ -943,6 +943,13 @@ export const deviceNavigator = pgTable("device_navigator", {
   languages: text("languages").array(), // Array of accepted languages
   vendor: varchar("vendor"), // Browser vendor (e.g., "Google Inc.")
   onLine: boolean("on_line"), // Is online
+  cookieEnabled: boolean("cookie_enabled"), // Are cookies enabled
+  vendorSub: varchar("vendor_sub"), // Browser vendor sub-version
+  productSub: varchar("product_sub"), // Browser product sub-version (e.g., "20030107")
+  appName: varchar("app_name"), // Application name (e.g., "Netscape")
+  appVersion: text("app_version"), // Application version string
+  appCodeName: varchar("app_code_name"), // Application code name (e.g., "Mozilla")
+  doNotTrack: varchar("do_not_track"), // Do Not Track preference (e.g., "1", "0", null)
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -1056,6 +1063,53 @@ export const insertDeviceCameraSchema = createInsertSchema(deviceCameras).omit({
 
 export type InsertDeviceCamera = z.infer<typeof insertDeviceCameraSchema>;
 export type DeviceCamera = typeof deviceCameras.$inferSelect;
+
+// Device Client Hints table - User-Agent Client Hints API data (Chrome 90+)
+export const deviceClientHints = pgTable("device_client_hints", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  platform: varchar("platform"), // OS platform (e.g., "Android", "Windows", "macOS")
+  platformVersion: varchar("platform_version"), // OS version (e.g., "16.0.0", "13.0.0")
+  model: varchar("model"), // Device model (e.g., "SM-F936U1", "SM-G988U")
+  architecture: varchar("architecture"), // CPU architecture (e.g., "arm", "x86")
+  bitness: varchar("bitness"), // CPU bitness (e.g., "64", "32")
+  mobile: boolean("mobile"), // Is mobile device
+  uaFullVersion: varchar("ua_full_version"), // Full browser version (e.g., "142.0.7444.171")
+  brands: jsonb("brands"), // Array of brand objects [{brand: "Chrome", version: "142"}]
+  fullVersionList: jsonb("full_version_list"), // Array of full version objects [{brand: "Chrome", version: "142.0.7444.171"}]
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceClientHintsSchema = createInsertSchema(deviceClientHints).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceClientHints = z.infer<typeof insertDeviceClientHintsSchema>;
+export type DeviceClientHints = typeof deviceClientHints.$inferSelect;
+
+// Device Connection table - Network Information API data
+export const deviceConnection = pgTable("device_connection", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  effectiveType: varchar("effective_type"), // Network type (e.g., "4g", "3g", "2g", "slow-2g")
+  downlink: varchar("downlink"), // Estimated downlink speed in Mbps
+  rtt: integer("rtt"), // Estimated round-trip time in milliseconds
+  saveData: boolean("save_data"), // Data saver mode enabled
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceConnectionSchema = createInsertSchema(deviceConnection).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceConnection = z.infer<typeof insertDeviceConnectionSchema>;
+export type DeviceConnection = typeof deviceConnection.$inferSelect;
 
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
