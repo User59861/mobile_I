@@ -3906,47 +3906,49 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
   };
 
   // Mapping structure - ALL database fields from individual_devices and normalized tables
+  // NOTE: Open Device Config (auth log) only captures: webglVendor, webglRenderer, cameraDeviceIds, clientHints, userAgent
+  // Screen, Battery, Navigator, Window data is ONLY collected during Permission Free (Device Config 0.0)
   const mappingGroups = [
     {
       category: "WebGL Data (device_webgl table)",
       items: [
         { path: "webgl.vendor", dbField: "device_webgl.vendor", openConfigPath: "individualFingerprint.webglVendor" },
         { path: "webgl.renderer", dbField: "device_webgl.renderer", openConfigPath: "individualFingerprint.webglRenderer" },
-        { path: "webgl.version", dbField: "device_webgl.version", openConfigPath: "individualFingerprint.webglVersion" },
-        { path: "webgl.maxTextureSize", dbField: "device_webgl.max_texture_size", openConfigPath: "individualFingerprint.webglMaxTextureSize" },
-        { path: "webgl.maxViewportDims[0]", dbField: "device_webgl.max_viewport_dims_width", openConfigPath: "individualFingerprint.webglMaxViewportDims[0]" },
-        { path: "webgl.maxViewportDims[1]", dbField: "device_webgl.max_viewport_dims_height", openConfigPath: "individualFingerprint.webglMaxViewportDims[1]" },
-        { path: "webgl.shadingLanguageVersion", dbField: "device_webgl.shading_language_version", openConfigPath: "individualFingerprint.webglShadingLanguageVersion" },
+        { path: "webgl.version", dbField: "device_webgl.version", openConfigPath: "" },
+        { path: "webgl.maxTextureSize", dbField: "device_webgl.max_texture_size", openConfigPath: "" },
+        { path: "webgl.maxViewportDims[0]", dbField: "device_webgl.max_viewport_dims_width", openConfigPath: "" },
+        { path: "webgl.maxViewportDims[1]", dbField: "device_webgl.max_viewport_dims_height", openConfigPath: "" },
+        { path: "webgl.shadingLanguageVersion", dbField: "device_webgl.shading_language_version", openConfigPath: "" },
       ]
     },
     {
-      category: "Screen Data (device_screen table)",
+      category: "Screen Data (device_screen table) - Permission Free Only",
       items: [
-        { path: "screen.width", dbField: "device_screen.width", openConfigPath: "individualFingerprint.screenWidth" },
-        { path: "screen.height", dbField: "device_screen.height", openConfigPath: "individualFingerprint.screenHeight" },
-        { path: "screen.availWidth", dbField: "device_screen.avail_width", openConfigPath: "individualFingerprint.screenAvailWidth" },
-        { path: "screen.availHeight", dbField: "device_screen.avail_height", openConfigPath: "individualFingerprint.screenAvailHeight" },
-        { path: "screen.colorDepth", dbField: "device_screen.color_depth", openConfigPath: "individualFingerprint.screenColorDepth" },
-        { path: "screen.pixelDepth", dbField: "device_screen.pixel_depth", openConfigPath: "individualFingerprint.screenPixelDepth" },
-        { path: "screen.orientation", dbField: "device_screen.orientation", openConfigPath: "individualFingerprint.orientation" },
-        { path: "screen.devicePixelRatio", dbField: "device_screen.device_pixel_ratio", openConfigPath: "individualFingerprint.devicePixelRatio" },
+        { path: "screen.width", dbField: "device_screen.width", openConfigPath: "" },
+        { path: "screen.height", dbField: "device_screen.height", openConfigPath: "" },
+        { path: "screen.availWidth", dbField: "device_screen.avail_width", openConfigPath: "" },
+        { path: "screen.availHeight", dbField: "device_screen.avail_height", openConfigPath: "" },
+        { path: "screen.colorDepth", dbField: "device_screen.color_depth", openConfigPath: "" },
+        { path: "screen.pixelDepth", dbField: "device_screen.pixel_depth", openConfigPath: "" },
+        { path: "screen.orientation", dbField: "device_screen.orientation", openConfigPath: "" },
+        { path: "screen.devicePixelRatio", dbField: "device_screen.device_pixel_ratio", openConfigPath: "" },
       ]
     },
     {
-      category: "Battery Data (device_battery table)",
+      category: "Battery Data (device_battery table) - Permission Free Only",
       items: [
-        { path: "battery.level", dbField: "device_battery.level", openConfigPath: "individualFingerprint.batteryLevel" },
-        { path: "battery.charging", dbField: "device_battery.charging", openConfigPath: "individualFingerprint.batteryCharging" },
-        { path: "battery.chargingTime", dbField: "device_battery.charging_time", openConfigPath: "individualFingerprint.batteryChargingTime" },
-        { path: "battery.dischargingTime", dbField: "device_battery.discharging_time", openConfigPath: "individualFingerprint.batteryDischargingTime" },
+        { path: "battery.level", dbField: "device_battery.level", openConfigPath: "" },
+        { path: "battery.charging", dbField: "device_battery.charging", openConfigPath: "" },
+        { path: "battery.chargingTime", dbField: "device_battery.charging_time", openConfigPath: "" },
+        { path: "battery.dischargingTime", dbField: "device_battery.discharging_time", openConfigPath: "" },
       ]
     },
     {
       category: "Navigator Data (device_navigator table)",
       items: [
-        { path: "navigator.hardwareConcurrency", dbField: "device_navigator.hardware_concurrency", openConfigPath: "individualFingerprint.hardwareConcurrency" },
-        { path: "navigator.deviceMemory", dbField: "device_navigator.device_memory", openConfigPath: "individualFingerprint.deviceMemory" },
-        { path: "navigator.maxTouchPoints", dbField: "device_navigator.max_touch_points", openConfigPath: "individualFingerprint.maxTouchPoints" },
+        { path: "navigator.hardwareConcurrency", dbField: "device_navigator.hardware_concurrency", openConfigPath: "" },
+        { path: "navigator.deviceMemory", dbField: "device_navigator.device_memory", openConfigPath: "" },
+        { path: "navigator.maxTouchPoints", dbField: "device_navigator.max_touch_points", openConfigPath: "" },
         { path: "navigator.platform", dbField: "device_navigator.platform", openConfigPath: "" },
         { path: "navigator.userAgent", dbField: "device_navigator.user_agent", openConfigPath: "userAgent" },
         { path: "navigator.language", dbField: "device_navigator.language", openConfigPath: "" },
@@ -3956,7 +3958,7 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       ]
     },
     {
-      category: "Window Data (device_window table)",
+      category: "Window Data (device_window table) - Permission Free Only",
       items: [
         { path: "window.innerWidth", dbField: "device_window.inner_width", openConfigPath: "" },
         { path: "window.innerHeight", dbField: "device_window.inner_height", openConfigPath: "" },
@@ -3985,55 +3987,44 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       ]
     },
     {
+      category: "Client Hints (from auth log - Chrome 90+)",
+      items: [
+        { path: "clientHints.platform", dbField: "", openConfigPath: "individualFingerprint.clientHints.platform" },
+        { path: "clientHints.platformVersion", dbField: "", openConfigPath: "individualFingerprint.clientHints.platformVersion" },
+        { path: "clientHints.model", dbField: "model", openConfigPath: "individualFingerprint.clientHints.model" },
+        { path: "clientHints.architecture", dbField: "", openConfigPath: "individualFingerprint.clientHints.architecture" },
+        { path: "clientHints.bitness", dbField: "", openConfigPath: "individualFingerprint.clientHints.bitness" },
+        { path: "clientHints.mobile", dbField: "", openConfigPath: "individualFingerprint.clientHints.mobile" },
+        { path: "clientHints.brands", dbField: "", openConfigPath: "individualFingerprint.clientHints.brands" },
+        { path: "clientHints.fullVersionList", dbField: "", openConfigPath: "individualFingerprint.clientHints.fullVersionList" },
+        { path: "clientHints.uaFullVersion", dbField: "", openConfigPath: "individualFingerprint.clientHints.uaFullVersion" },
+      ]
+    },
+    {
       category: "Camera Data (individual_devices table)",
       items: [
         { path: "", dbField: "camera_device_ids", openConfigPath: "individualFingerprint.cameraDeviceIds" },
-        { path: "", dbField: "camera_enumerated_ids", openConfigPath: "rawWebRtcResponse.cameras[*].enumeratedId" },
-        { path: "", dbField: "camera_count", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.enumeratedCount" },
-        { path: "", dbField: "rejected_cameras_count", openConfigPath: "rawWebRtcResponse.rejectedCameras.length" },
+        { path: "", dbField: "camera_count", openConfigPath: "" },
+        { path: "", dbField: "rejected_cameras_count", openConfigPath: "" },
       ]
     },
     {
-      category: "Camera Capabilities (from rawWebRtcResponse)",
+      category: "Raw WebRTC Response (from rawWebRtcResponse - Full JSON)",
       items: [
-        { path: "", dbField: "device_cameras.label", openConfigPath: "rawWebRtcResponse.cameras[*].label" },
-        { path: "", dbField: "device_cameras.device_id", openConfigPath: "rawWebRtcResponse.cameras[*].deviceId" },
-        { path: "", dbField: "device_cameras.enumerated_id", openConfigPath: "rawWebRtcResponse.cameras[*].enumeratedId" },
-        { path: "", dbField: "device_cameras.facing_mode", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.facingMode" },
-        { path: "", dbField: "device_cameras.max_width", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.width.max" },
-        { path: "", dbField: "device_cameras.max_height", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.height.max" },
-        { path: "", dbField: "device_cameras.max_frame_rate", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.frameRate.max" },
-        { path: "", dbField: "device_cameras.has_torch", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.torch" },
-        { path: "", dbField: "device_cameras.focus_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.focusMode" },
-        { path: "", dbField: "device_cameras.exposure_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.exposureMode" },
-        { path: "", dbField: "device_cameras.white_balance_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.whiteBalanceMode" },
-        { path: "", dbField: "device_cameras.iso_min", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.iso.min" },
-        { path: "", dbField: "device_cameras.iso_max", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.iso.max" },
-        { path: "", dbField: "device_cameras.zoom_min", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.zoom.min" },
-        { path: "", dbField: "device_cameras.zoom_max", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.zoom.max" },
-      ]
-    },
-    {
-      category: "Android Camera Probe Results (from rawWebRtcResponse)",
-      items: [
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.origin" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.userAgent" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.secureContext" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.enumeratedCount" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].status" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].truthId" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].truthLabel" },
-        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].rejectReason" },
+        { path: "", dbField: "raw_webrtc_response", openConfigPath: "rawWebRtcResponse" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.cameras" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.rejectedCameras" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.optimalConstraints" },
       ]
     },
     {
       category: "Complete Raw Snapshots (individual_devices table - JSON fields)",
       items: [
-        { path: "", dbField: "permission_free_snapshot", openConfigPath: "permissionFreeSnapshot" },
+        { path: "", dbField: "permission_free_snapshot", openConfigPath: "" },
         { path: "", dbField: "individual_fingerprint", openConfigPath: "individualFingerprint" },
-        { path: "", dbField: "camera_capabilities", openConfigPath: "rawWebRtcResponse.cameras" },
-        { path: "", dbField: "optimal_constraints", openConfigPath: "rawWebRtcResponse.optimalConstraints" },
-        { path: "", dbField: "raw_webrtc_response", openConfigPath: "rawWebRtcResponse" },
+        { path: "", dbField: "camera_capabilities", openConfigPath: "" },
+        { path: "", dbField: "optimal_constraints", openConfigPath: "" },
       ]
     },
   ];
