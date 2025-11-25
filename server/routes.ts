@@ -1454,10 +1454,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const authLogs = await storage.getRecentAuthenticationLogs(100);
       const deviceAuthLog = authLogs.find(log => log.individualDeviceId === device.id);
       
+      // Parse the auth log message to get the JSON data
+      let authLogData = null;
+      if (deviceAuthLog?.rawLogMessage) {
+        try {
+          authLogData = JSON.parse(deviceAuthLog.rawLogMessage);
+        } catch (e) {
+          // If parsing fails, it's likely the old text format
+          authLogData = { rawMessage: deviceAuthLog.rawLogMessage };
+        }
+      }
+      
+      // Add rawWebRtcResponse to the authLogData for the Open Device Config column
+      // This data is collected during camera discovery (after auth)
+      if (authLogData && device.rawWebRtcResponse) {
+        authLogData.rawWebRtcResponse = device.rawWebRtcResponse;
+      }
+      
       res.json({
         permissionFreeSnapshot: device.permissionFreeSnapshot || null,
-        authenticationLog: deviceAuthLog?.rawLogMessage || null,
+        authenticationLog: authLogData ? JSON.stringify(authLogData) : null,
         databaseValues: device, // Full normalized device data
+        // Also include rawWebRtcResponse at the top level for easy access
+        rawWebRtcResponse: device.rawWebRtcResponse || null,
       });
     } catch (error) {
       console.error("Error fetching device config mapping data:", error);

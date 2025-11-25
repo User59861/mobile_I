@@ -3987,10 +3987,43 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
     {
       category: "Camera Data (individual_devices table)",
       items: [
-        { path: "", dbField: "camera_device_ids", openConfigPath: "" },
-        { path: "", dbField: "camera_enumerated_ids", openConfigPath: "" },
-        { path: "", dbField: "camera_count", openConfigPath: "" },
-        { path: "", dbField: "rejected_cameras_count", openConfigPath: "" },
+        { path: "", dbField: "camera_device_ids", openConfigPath: "individualFingerprint.cameraDeviceIds" },
+        { path: "", dbField: "camera_enumerated_ids", openConfigPath: "rawWebRtcResponse.cameras[*].enumeratedId" },
+        { path: "", dbField: "camera_count", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.enumeratedCount" },
+        { path: "", dbField: "rejected_cameras_count", openConfigPath: "rawWebRtcResponse.rejectedCameras.length" },
+      ]
+    },
+    {
+      category: "Camera Capabilities (from rawWebRtcResponse)",
+      items: [
+        { path: "", dbField: "device_cameras.label", openConfigPath: "rawWebRtcResponse.cameras[*].label" },
+        { path: "", dbField: "device_cameras.device_id", openConfigPath: "rawWebRtcResponse.cameras[*].deviceId" },
+        { path: "", dbField: "device_cameras.enumerated_id", openConfigPath: "rawWebRtcResponse.cameras[*].enumeratedId" },
+        { path: "", dbField: "device_cameras.facing_mode", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.facingMode" },
+        { path: "", dbField: "device_cameras.max_width", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.width.max" },
+        { path: "", dbField: "device_cameras.max_height", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.height.max" },
+        { path: "", dbField: "device_cameras.max_frame_rate", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.frameRate.max" },
+        { path: "", dbField: "device_cameras.has_torch", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.torch" },
+        { path: "", dbField: "device_cameras.focus_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.focusMode" },
+        { path: "", dbField: "device_cameras.exposure_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.exposureMode" },
+        { path: "", dbField: "device_cameras.white_balance_modes", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.whiteBalanceMode" },
+        { path: "", dbField: "device_cameras.iso_min", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.iso.min" },
+        { path: "", dbField: "device_cameras.iso_max", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.iso.max" },
+        { path: "", dbField: "device_cameras.zoom_min", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.zoom.min" },
+        { path: "", dbField: "device_cameras.zoom_max", openConfigPath: "rawWebRtcResponse.cameras[*].capabilities.zoom.max" },
+      ]
+    },
+    {
+      category: "Android Camera Probe Results (from rawWebRtcResponse)",
+      items: [
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.origin" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.userAgent" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.secureContext" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.env.enumeratedCount" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].status" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].truthId" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].truthLabel" },
+        { path: "", dbField: "", openConfigPath: "rawWebRtcResponse.androidProbeResult.cameras[*].rejectReason" },
       ]
     },
     {
@@ -3998,9 +4031,9 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       items: [
         { path: "", dbField: "permission_free_snapshot", openConfigPath: "permissionFreeSnapshot" },
         { path: "", dbField: "individual_fingerprint", openConfigPath: "individualFingerprint" },
-        { path: "", dbField: "camera_capabilities", openConfigPath: "" },
-        { path: "", dbField: "optimal_constraints", openConfigPath: "" },
-        { path: "", dbField: "raw_webrtc_response", openConfigPath: "" },
+        { path: "", dbField: "camera_capabilities", openConfigPath: "rawWebRtcResponse.cameras" },
+        { path: "", dbField: "optimal_constraints", openConfigPath: "rawWebRtcResponse.optimalConstraints" },
+        { path: "", dbField: "raw_webrtc_response", openConfigPath: "rawWebRtcResponse" },
       ]
     },
   ];
