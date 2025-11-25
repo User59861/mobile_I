@@ -1439,44 +1439,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get device config mapping data (raw logs + database values)
+  // Returns data from the 2 most recent MOBILE device log entries:
+  // 1. Permission Free log - collected before camera permissions
+  // 2. Open Device Config log - collected during authentication with camera permissions
   app.get("/api/device-config-mapping", async (req, res) => {
     try {
-      // Get the most recent individual device with all normalized data
-      const devices = await storage.getAllIndividualDevices(1);
+      // Get all individual devices to find mobile devices with complete data
+      const allDevices = await storage.getAllIndividualDevices(100);
       
-      if (!devices || devices.length === 0) {
+      if (!allDevices || allDevices.length === 0) {
         return res.status(404).json({ error: "No devices found" });
       }
       
-      const device = devices[0];
+      // Find the most recent MOBILE device with permission free snapshot
+      // Mobile devices have operating_system like "Android" or "iOS"
+      const mobileDevice = allDevices.find(d => 
+        (d.operatingSystem === 'Android' || d.operatingSystem === 'iOS') &&
+        d.permissionFreeSnapshot !== null
+      );
       
-      // Get the most recent authentication log for this device
+      // If no mobile device with permission free, try to find any device with it
+      const deviceWithPermFree = mobileDevice || allDevices.find(d => d.permissionFreeSnapshot !== null);
+      
+      // Find the most recent mobile device with rawWebRtcResponse (Open Device Config data)
+      const mobileDeviceWithOpenConfig = allDevices.find(d =>
+        (d.operatingSystem === 'Android' || d.operatingSystem === 'iOS') &&
+        d.rawWebRtcResponse !== null
+      );
+      
+      // If no mobile device with open config, try to find any device with it
+      const deviceWithOpenConfig = mobileDeviceWithOpenConfig || allDevices.find(d => d.rawWebRtcResponse !== null);
+      
+      // Get auth logs for the device with open config
       const authLogs = await storage.getRecentAuthenticationLogs(100);
-      const deviceAuthLog = authLogs.find(log => log.individualDeviceId === device.id);
-      
-      // Parse the auth log message to get the JSON data
       let authLogData = null;
-      if (deviceAuthLog?.rawLogMessage) {
-        try {
-          authLogData = JSON.parse(deviceAuthLog.rawLogMessage);
-        } catch (e) {
-          // If parsing fails, it's likely the old text format
-          authLogData = { rawMessage: deviceAuthLog.rawLogMessage };
+      let authLogEntry = null;
+      
+      if (deviceWithOpenConfig) {
+        authLogEntry = authLogs.find(log => log.individualDeviceId === deviceWithOpenConfig.id);
+        
+        if (authLogEntry?.rawLogMessage) {
+          try {
+            authLogData = JSON.parse(authLogEntry.rawLogMessage);
+          } catch (e) {
+            authLogData = { rawMessage: authLogEntry.rawLogMessage };
+          }
+        }
+        
+        // Add rawWebRtcResponse to the authLogData
+        if (authLogData && deviceWithOpenConfig.rawWebRtcResponse) {
+          authLogData.rawWebRtcResponse = deviceWithOpenConfig.rawWebRtcResponse;
         }
       }
       
-      // Add rawWebRtcResponse to the authLogData for the Open Device Config column
-      // This data is collected during camera discovery (after auth)
-      if (authLogData && device.rawWebRtcResponse) {
-        authLogData.rawWebRtcResponse = device.rawWebRtcResponse;
-      }
+      // Extract OS and model from permission free snapshot if not in device record
+      const permFreeSnapshot = deviceWithPermFree?.permissionFreeSnapshot as any;
+      const permFreeOS = deviceWithPermFree?.operatingSystem || 
+        permFreeSnapshot?.computed?.deviceType || 
+        permFreeSnapshot?.clientHints?.platform || null;
+      const permFreeModel = deviceWithPermFree?.model || 
+        permFreeSnapshot?.clientHints?.model || null;
+      
+      // Extract OS and model from open config device
+      const openConfigSnapshot = deviceWithOpenConfig?.permissionFreeSnapshot as any;
+      const openConfigOS = deviceWithOpenConfig?.operatingSystem || 
+        openConfigSnapshot?.computed?.deviceType || 
+        openConfigSnapshot?.clientHints?.platform || null;
+      const openConfigModel = deviceWithOpenConfig?.model || 
+        openConfigSnapshot?.clientHints?.model || null;
       
       res.json({
-        permissionFreeSnapshot: device.permissionFreeSnapshot || null,
+        // Permission Free data from mobile device (or fallback)
+        permissionFreeSnapshot: deviceWithPermFree?.permissionFreeSnapshot || null,
+        permissionFreeDeviceId: deviceWithPermFree?.id || null,
+        permissionFreeDeviceOS: permFreeOS,
+        permissionFreeDeviceModel: permFreeModel,
+        
+        // Open Device Config data from mobile device (or fallback)
         authenticationLog: authLogData ? JSON.stringify(authLogData) : null,
-        databaseValues: device, // Full normalized device data
-        // Also include rawWebRtcResponse at the top level for easy access
-        rawWebRtcResponse: device.rawWebRtcResponse || null,
+        openConfigDeviceId: deviceWithOpenConfig?.id || null,
+        openConfigDeviceOS: openConfigOS,
+        openConfigDeviceModel: openConfigModel,
+        authLogTimestamp: authLogEntry?.timestamp || null,
+        
+        // Database values from the device with open config (most complete data)
+        databaseValues: deviceWithOpenConfig || deviceWithPermFree || allDevices[0],
+        rawWebRtcResponse: deviceWithOpenConfig?.rawWebRtcResponse || null,
       });
     } catch (error) {
       console.error("Error fetching device config mapping data:", error);

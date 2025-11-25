@@ -3755,11 +3755,19 @@ export default function Admin() {
 }
 
 function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  // Fetch raw log data and database values
+  // Fetch raw log data and database values from the 2 most recent mobile device log entries
   const { data: mappingData } = useQuery<{
     permissionFreeSnapshot: any;
+    permissionFreeDeviceId: number | null;
+    permissionFreeDeviceOS: string | null;
+    permissionFreeDeviceModel: string | null;
     authenticationLog: string | null;
+    openConfigDeviceId: number | null;
+    openConfigDeviceOS: string | null;
+    openConfigDeviceModel: string | null;
+    authLogTimestamp: string | null;
     databaseValues: IndividualDeviceWithNormalized;
+    rawWebRtcResponse: any;
   }>({
     queryKey: ['/api/device-config-mapping'],
   });
@@ -4052,14 +4060,47 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
           </Card>
         ) : (
           <div className="space-y-6">
-            <Card className="bg-muted/50">
-              <CardHeader>
-                <CardTitle className="text-sm">Sample Device</CardTitle>
-                <CardDescription className="text-xs">
-                  Device ID: {deviceWithOpenConfig?.id} | Fingerprint: {deviceWithOpenConfig?.deviceFingerprintHash?.substring(0, 16)}...
-                </CardDescription>
-              </CardHeader>
-            </Card>
+            <div className="grid grid-cols-2 gap-4">
+              <Card className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-blue-500" />
+                    Permission Free Data Source
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {mappingData?.permissionFreeDeviceOS ? (
+                      <>
+                        Device ID: {mappingData.permissionFreeDeviceId} | 
+                        OS: {mappingData.permissionFreeDeviceOS} | 
+                        Model: {mappingData.permissionFreeDeviceModel || 'Unknown'}
+                      </>
+                    ) : (
+                      <span className="text-amber-600 dark:text-amber-400">No mobile device with Permission Free data found</span>
+                    )}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+              
+              <Card className="bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-green-500" />
+                    Open Device Config Data Source
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {mappingData?.openConfigDeviceOS ? (
+                      <>
+                        Device ID: {mappingData.openConfigDeviceId} | 
+                        OS: {mappingData.openConfigDeviceOS} | 
+                        Model: {mappingData.openConfigDeviceModel || 'Unknown'}
+                      </>
+                    ) : (
+                      <span className="text-amber-600 dark:text-amber-400">No mobile device with Open Config data found</span>
+                    )}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            </div>
 
             {mappingGroups.map((group, idx) => (
               <div key={idx}>
