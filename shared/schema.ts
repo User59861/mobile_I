@@ -1111,6 +1111,82 @@ export const insertDeviceConnectionSchema = createInsertSchema(deviceConnection)
 export type InsertDeviceConnection = z.infer<typeof insertDeviceConnectionSchema>;
 export type DeviceConnection = typeof deviceConnection.$inferSelect;
 
+// Device Rejected Cameras table - Cameras that failed feed validation (black/frozen)
+export const deviceRejectedCameras = pgTable("device_rejected_cameras", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }), // Many-to-one relationship
+  cameraIndex: integer("camera_index").notNull(), // Camera index in the original array
+  label: varchar("label"), // Camera label (e.g., "camera2 0, facing back")
+  reason: varchar("reason"), // Rejection reason (e.g., "black-feed", "frozen-feed", "play-failed", "frame-capture-failed", "no-dimensions")
+  avgBrightness: varchar("avg_brightness"), // Average brightness value (for black-feed detection)
+  frameDiff: varchar("frame_diff"), // Frame difference value (for frozen-feed detection)
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  // Composite unique index on device + camera index
+  deviceRejectedCameraIdx: uniqueIndex("device_rejected_cameras_device_id_camera_index_idx").on(table.individualDeviceId, table.cameraIndex),
+}));
+
+export const insertDeviceRejectedCameraSchema = createInsertSchema(deviceRejectedCameras).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceRejectedCamera = z.infer<typeof insertDeviceRejectedCameraSchema>;
+export type DeviceRejectedCamera = typeof deviceRejectedCameras.$inferSelect;
+
+// Device Optimal Constraints table - Generated optimal constraints per camera
+export const deviceOptimalConstraints = pgTable("device_optimal_constraints", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }), // Many-to-one relationship
+  cameraIndex: integer("camera_index").notNull(), // Camera index in the array
+  deviceId: varchar("device_id"), // Camera device ID
+  enumeratedId: varchar("enumerated_id"), // Camera enumerated ID
+  label: varchar("label"), // Camera label
+  constraints: jsonb("constraints"), // The generated optimal constraints object
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  // Composite unique index on device + camera index
+  deviceOptimalConstraintIdx: uniqueIndex("device_optimal_constraints_device_id_camera_index_idx").on(table.individualDeviceId, table.cameraIndex),
+}));
+
+export const insertDeviceOptimalConstraintSchema = createInsertSchema(deviceOptimalConstraints).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceOptimalConstraint = z.infer<typeof insertDeviceOptimalConstraintSchema>;
+export type DeviceOptimalConstraint = typeof deviceOptimalConstraints.$inferSelect;
+
+// Device Android Probe table - Android-specific probe results
+export const deviceAndroidProbe = pgTable("device_android_probe", {
+  id: serial("id").primaryKey(),
+  individualDeviceId: integer("individual_device_id").notNull().references(() => individualDevices.id, { onDelete: 'cascade' }).unique(), // One-to-one relationship
+  secureContext: boolean("secure_context"), // Was probe run in secure context (HTTPS)
+  userAgent: text("user_agent"), // User agent during probe
+  origin: varchar("origin"), // Origin URL during probe
+  totalCamerasFound: integer("total_cameras_found"), // Total cameras found during probe
+  frontCamerasCount: integer("front_cameras_count"), // Number of front-facing cameras
+  backCamerasCount: integer("back_cameras_count"), // Number of back-facing cameras
+  probeStrategy: varchar("probe_strategy"), // Strategy used (e.g., "comprehensive", "basic")
+  probeResults: jsonb("probe_results"), // Full probe results array
+  errors: jsonb("errors"), // Any errors encountered during probe
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertDeviceAndroidProbeSchema = createInsertSchema(deviceAndroidProbe).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeviceAndroidProbe = z.infer<typeof insertDeviceAndroidProbeSchema>;
+export type DeviceAndroidProbe = typeof deviceAndroidProbe.$inferSelect;
+
 // Legacy export for backward compatibility (maps to tracked device types)
 export const deviceInfo = trackedDeviceTypes;
 export const insertDeviceInfoSchema = insertTrackedDeviceTypeSchema;
