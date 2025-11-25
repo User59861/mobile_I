@@ -4081,6 +4081,40 @@ function DeviceConfig00MappingDialog({ open, onOpenChange }: { open: boolean; on
       ]
     },
     {
+      category: "Rejected Cameras (device_rejected_cameras table) - WebRTC Phase - One row per rejected camera",
+      items: [
+        { path: "", dbField: "device_rejected_cameras.camera_index", openConfigPath: "rejectedCameras[].index" },
+        { path: "", dbField: "device_rejected_cameras.label", openConfigPath: "rejectedCameras[].label" },
+        { path: "", dbField: "device_rejected_cameras.reason", openConfigPath: "rejectedCameras[].reason" },
+        { path: "", dbField: "device_rejected_cameras.avg_brightness", openConfigPath: "rejectedCameras[].avgBrightness" },
+        { path: "", dbField: "device_rejected_cameras.frame_diff", openConfigPath: "rejectedCameras[].frameDiff" },
+      ]
+    },
+    {
+      category: "Optimal Constraints (device_optimal_constraints table) - WebRTC Phase - One row per camera",
+      items: [
+        { path: "", dbField: "device_optimal_constraints.camera_index", openConfigPath: "optimalConstraints[].index" },
+        { path: "", dbField: "device_optimal_constraints.device_id", openConfigPath: "optimalConstraints[].deviceId" },
+        { path: "", dbField: "device_optimal_constraints.enumerated_id", openConfigPath: "optimalConstraints[].enumeratedId" },
+        { path: "", dbField: "device_optimal_constraints.label", openConfigPath: "optimalConstraints[].label" },
+        { path: "", dbField: "device_optimal_constraints.constraints", openConfigPath: "optimalConstraints[].constraints (JSON)" },
+      ]
+    },
+    {
+      category: "Android Probe (device_android_probe table) - WebRTC Phase - One row per device",
+      items: [
+        { path: "", dbField: "device_android_probe.secure_context", openConfigPath: "androidProbeResult.environment.secureContext" },
+        { path: "", dbField: "device_android_probe.user_agent", openConfigPath: "androidProbeResult.environment.userAgent" },
+        { path: "", dbField: "device_android_probe.origin", openConfigPath: "androidProbeResult.environment.origin" },
+        { path: "", dbField: "device_android_probe.total_cameras_found", openConfigPath: "androidProbeResult.cameras.length (computed)" },
+        { path: "", dbField: "device_android_probe.front_cameras_count", openConfigPath: "(computed: count where facingMode=user)" },
+        { path: "", dbField: "device_android_probe.back_cameras_count", openConfigPath: "(computed: count where facingMode=environment)" },
+        { path: "", dbField: "device_android_probe.probe_strategy", openConfigPath: "androidProbeResult.strategy" },
+        { path: "", dbField: "device_android_probe.probe_results", openConfigPath: "androidProbeResult.cameras (JSON array)" },
+        { path: "", dbField: "device_android_probe.errors", openConfigPath: "androidProbeResult.errors (JSON)" },
+      ]
+    },
+    {
       category: "Raw WebRTC Response (from rawWebRtcResponse - Full JSON)",
       items: [
         { path: "", dbField: "raw_webrtc_response", openConfigPath: "rawWebRtcResponse" },
