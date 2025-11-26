@@ -4109,15 +4109,23 @@ export default function ScanIdII() {
           return (diff / count) < STABLE_THRESHOLD;
         };
         
-        // Start countdown timer
+        // Start countdown timer - PAUSES when OCR is in progress
         let countdownValue = 10;
+        let ocrStarted = false; // Track if OCR has started
         setDemo17Countdown(10);
         demo17CountdownIntervalRef.current = setInterval(() => {
+          // Stop countdown if scanning stopped (success or manual close)
           if (!demo17ScanningRef.current) {
             if (demo17CountdownIntervalRef.current) {
               clearInterval(demo17CountdownIntervalRef.current);
               demo17CountdownIntervalRef.current = null;
             }
+            return;
+          }
+          
+          // PAUSE countdown while OCR is running - don't decrement
+          if (ocrInProgress) {
+            console.log('[Demo17] Countdown PAUSED - OCR in progress');
             return;
           }
           
