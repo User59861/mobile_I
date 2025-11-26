@@ -3073,8 +3073,9 @@ export default function ScanIdII() {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo16 || demo16ShowConstraintsDialog) return;
     
-    // CRITICAL: Clean up any lingering state from previous scans FIRST
-    // This prevents race conditions on back-to-back scans
+    // Clean up timers/animation frames from previous scans
+    // NOTE: Don't stop the stream here - let useEffect cleanup handle it
+    // to avoid black screen gap between old stream stop and new stream start
     if (demo16CountdownIntervalRef.current) {
       clearInterval(demo16CountdownIntervalRef.current);
       demo16CountdownIntervalRef.current = null;
@@ -3084,11 +3085,6 @@ export default function ScanIdII() {
       cancelAnimationFrame(demo16AnimationFrameRef.current);
       demo16AnimationFrameRef.current = null;
       console.log('[Demo16] Cleared previous animation frame');
-    }
-    if (demo16StreamRef.current) {
-      demo16StreamRef.current.getTracks().forEach(track => track.stop());
-      demo16StreamRef.current = null;
-      console.log('[Demo16] Stopped previous camera stream');
     }
     
     let stopped = false;
@@ -3550,17 +3546,18 @@ export default function ScanIdII() {
                       demo16CountdownIntervalRef.current = null;
                     }
                     
-                    // Stop camera stream
-                    if (demo16StreamRef.current) {
-                      demo16StreamRef.current.getTracks().forEach(t => t.stop());
-                    }
-
-                    // Capture full frame for results
+                    // CRITICAL: Capture full frame BEFORE stopping tracks
+                    // Once tracks are stopped, video.videoWidth/Height become 0
                     canvas.width = w;
                     canvas.height = h;
                     ctx.drawImage(video, 0, 0, w, h);
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo16CapturedImage(imageDataUrl);
+                    
+                    // NOW stop camera stream after capture is complete
+                    if (demo16StreamRef.current) {
+                      demo16StreamRef.current.getTracks().forEach(t => t.stop());
+                    }
                     setDemo16DecodedText(barcodeText);
                     setDemo16ShowResults(true);
                     
@@ -3787,11 +3784,8 @@ export default function ScanIdII() {
       demo17AnimationFrameRef.current = null;
       console.log('[Demo17] Cleared previous animation frame');
     }
-    if (demo17StreamRef.current) {
-      demo17StreamRef.current.getTracks().forEach(track => track.stop());
-      demo17StreamRef.current = null;
-      console.log('[Demo17] Stopped previous camera stream');
-    }
+    // NOTE: Don't stop the stream here - let useEffect cleanup handle it
+    // to avoid black screen gap between old stream stop and new stream start
     
     let stopped = false;
     demo17ScanningRef.current = true;
@@ -4215,17 +4209,18 @@ export default function ScanIdII() {
                       demo17CountdownIntervalRef.current = null;
                     }
                     
-                    // Stop camera stream
-                    if (demo17StreamRef.current) {
-                      demo17StreamRef.current.getTracks().forEach(t => t.stop());
-                    }
-
-                    // Capture full frame for results
+                    // CRITICAL: Capture full frame BEFORE stopping tracks
+                    // Once tracks are stopped, video.videoWidth/Height become 0
                     canvas.width = w;
                     canvas.height = h;
                     ctx.drawImage(video, 0, 0, w, h);
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo17CapturedImage(imageDataUrl);
+                    
+                    // NOW stop camera stream after capture is complete
+                    if (demo17StreamRef.current) {
+                      demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                    }
                     setDemo17DecodedText(barcodeText);
                     setDemo17ShowResults(true);
                     
