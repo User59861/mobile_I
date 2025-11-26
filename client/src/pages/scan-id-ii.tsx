@@ -4332,7 +4332,11 @@ export default function ScanIdII() {
                           setDemo17ScanStatus(`Full OCR HTTP error ${fullResponse.status} - using snippet`);
                         }
                         
+                        console.log('[Demo17] === SHOWING RESULTS ===');
+                        console.log('[Demo17] Captured image set, length:', fullFrameDataUrl?.length);
+                        console.log('[Demo17] Setting demo17ShowResults to TRUE');
                         setDemo17ShowResults(true);
+                        console.log('[Demo17] demo17ShowResults set - results overlay should appear now');
                         return;
                       } else {
                         console.log('[Demo17] Quality gate FAILED - no ID fields found. Text:', snippetText.substring(0, 80));
