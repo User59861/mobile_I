@@ -1632,7 +1632,8 @@ export class DbStorage implements IStorage {
   
   async upsertPlatform(platform: InsertPlatform): Promise<Platform> {
     // Use ON CONFLICT DO UPDATE to safely handle concurrent platform creations
-    // Platform is uniquely identified by: name + browserName + browserVersion + deviceType + deviceMake + deviceModel + osVersion
+    // Platform is uniquely identified by: name + browserName + browserVersion + deviceMake + deviceModel + osVersion
+    // Note: deviceType is NOT part of uniqueness (foldable devices report different types depending on fold state)
     const [result] = await db
       .insert(platforms)
       .values(platform)
@@ -1641,7 +1642,6 @@ export class DbStorage implements IStorage {
           platforms.name,
           platforms.browserName,
           platforms.browserVersion,
-          platforms.deviceType,
           platforms.deviceMake,
           platforms.deviceModel,
           platforms.osVersion
@@ -1649,6 +1649,7 @@ export class DbStorage implements IStorage {
         set: {
           updatedAt: sql`NOW()`,
           displayName: platform.displayName,
+          deviceType: platform.deviceType, // Update deviceType if it changes (folded vs unfolded)
           deviceModelFriendly: platform.deviceModelFriendly,
           discoveryStrategy: platform.discoveryStrategy,
           requiresPermissionFirst: platform.requiresPermissionFirst,
@@ -1674,17 +1675,16 @@ export class DbStorage implements IStorage {
     name: string,
     browserName: string,
     browserVersion: string,
-    deviceType: string,
     deviceMake: string,
     deviceModel: string,
     osVersion: string
   ): Promise<Platform | undefined> {
+    // Note: deviceType is NOT part of uniqueness (foldable devices report different types)
     const [platform] = await db.select().from(platforms).where(
       and(
         eq(platforms.name, name),
         eq(platforms.browserName, browserName),
         eq(platforms.browserVersion, browserVersion),
-        eq(platforms.deviceType, deviceType),
         eq(platforms.deviceMake, deviceMake),
         eq(platforms.deviceModel, deviceModel),
         eq(platforms.osVersion, osVersion)
@@ -1737,6 +1737,7 @@ export class DbStorage implements IStorage {
 
   async upsertPlatformPermissionFreeSummary(platformData: any): Promise<void> {
     // Upsert platform record with permission-free summary
+    // Note: deviceType is NOT part of uniqueness (foldable devices report different types depending on fold state)
     await db
       .insert(platforms)
       .values(platformData)
@@ -1745,13 +1746,13 @@ export class DbStorage implements IStorage {
           platforms.name,
           platforms.browserName,
           platforms.browserVersion,
-          platforms.deviceType,
           platforms.deviceMake,
           platforms.deviceModel,
           platforms.osVersion
         ],
         set: {
           permissionFreeSummary: platformData.permissionFreeSummary,
+          deviceType: platformData.deviceType, // Update deviceType if it changes
           updatedAt: new Date(),
         },
       });
