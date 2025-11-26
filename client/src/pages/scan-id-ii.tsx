@@ -1388,6 +1388,10 @@ export default function ScanIdII() {
         setShowDemo17(true);
         setDemo17Error("");
         break;
+      case 'demo18':
+        setShowDemo18(true);
+        setDemo18Error("");
+        break;
     }
     
     setPendingDemo(null);
@@ -4570,6 +4574,761 @@ export default function ScanIdII() {
       }
     };
   }, [showDemo17, demo17ShowResults, demo17IsStable]);
+
+  // Show constraints dialog when Demo 18 is opened
+  useEffect(() => {
+    if (!showDemo18) return;
+    
+    try {
+      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+        const [name, value] = cookie.trim().split('=');
+        acc[name] = value;
+        return acc;
+      }, {} as Record<string, string>);
+      
+      let configData: any = {
+        deviceInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          screenSize: `${window.screen.width} × ${window.screen.height}`,
+          pixelRatio: window.devicePixelRatio
+        }
+      };
+      
+      // Read camera capabilities
+      if (cookies['pdf417Caps']) {
+        const decoded = decodeURIComponent(cookies['pdf417Caps']);
+        const capsData = JSON.parse(decoded);
+        
+        // Debug logging to trace data mismatch issue
+        console.log('[Demo18-Cookie] === PDF417 COOKIE DATA DEBUG ===');
+        console.log('[Demo18-Cookie] label:', capsData.label);
+        console.log('[Demo18-Cookie] truthId:', capsData.truthId);
+        console.log('[Demo18-Cookie] settings.deviceId:', capsData.settings?.deviceId);
+        console.log('[Demo18-Cookie] caps.deviceId:', capsData.caps?.deviceId);
+        
+        // Check consistency
+        const settingsId = capsData.settings?.deviceId;
+        const capsId = capsData.caps?.deviceId;
+        const truthId = capsData.truthId;
+        const hasMismatch = settingsId !== capsId || settingsId !== truthId;
+        
+        if (hasMismatch) {
+          console.error('[Demo18-Cookie] ⚠️ DATA MISMATCH DETECTED!');
+        } else {
+          console.log('[Demo18-Cookie] ✓ All deviceIds match:', settingsId);
+        }
+        
+        // Send debug info to server (so we can see it in workflow logs)
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-Cookie-Read',
+            label: capsData.label,
+            truthId: capsData.truthId,
+            enumeratedId: capsData.enumeratedId,
+            settingsDeviceId: settingsId,
+            capsDeviceId: capsId,
+            hasMismatch
+          })
+        }).catch(() => {});
+        
+        // Log FULL cookie content to server for debugging
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-Cookie-FULL-CONTENT',
+            capsKeys: Object.keys(capsData.caps || {}),
+            caps: capsData.caps,
+            settings: capsData.settings
+          })
+        }).catch(() => {});
+        
+        configData.cameraCapabilities = capsData.caps;
+        configData.cameraSettings = capsData.settings;
+        configData.cameraLabel = capsData.label;
+      }
+      
+      // Read optimal constraints
+      if (cookies['pdf417Constraints']) {
+        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
+        const constraintsData = JSON.parse(decoded);
+        configData.constraints = constraintsData.constraints;
+        configData.timestamp = constraintsData.timestamp;
+        
+        // Log the CONSTRAINTS cookie data for "Optimal PDF417 Constraints" box
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-CONSTRAINTS-COOKIE',
+            label: constraintsData.label,
+            enumeratedId: constraintsData.enumeratedId,
+            constraintTypes: Object.keys(constraintsData.constraints || {}),
+            constraints: constraintsData.constraints,
+            timestamp: constraintsData.timestamp
+          })
+        }).catch(() => {});
+      }
+      
+      // Log what will ACTUALLY be displayed in the Camera Capabilities info box
+      fetch('/api/log-debug', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'Demo18-FINAL-UI-DATA',
+          cameraLabel: configData.cameraLabel,
+          cameraCapabilitiesKeys: Object.keys(configData.cameraCapabilities || {}),
+          cameraCapabilities: configData.cameraCapabilities,
+          cameraSettingsKeys: Object.keys(configData.cameraSettings || {}),
+          cameraSettings: configData.cameraSettings
+        })
+      }).catch(() => {});
+      
+      setDemo18ConstraintsData(configData);
+      setDemo18ShowConstraintsDialog(true);
+    } catch (e) {
+      console.error('[Demo18] Failed to parse configuration cookies:', e);
+    }
+  }, [showDemo18]);
+  
+  // Handle Card Scan - Android (pdf417f2) - ZXing PDF417 with Frame Stability & Countdown
+  useEffect(() => {
+    // Only start camera after constraints dialog is dismissed
+    if (!showDemo18 || demo18ShowConstraintsDialog) return;
+    
+    // Clean up timers/animation frames from previous scans
+    if (demo18CountdownIntervalRef.current) {
+      clearInterval(demo18CountdownIntervalRef.current);
+      demo18CountdownIntervalRef.current = null;
+      console.log('[Demo18] Cleared previous countdown interval');
+    }
+    if (demo18AnimationFrameRef.current !== null) {
+      cancelAnimationFrame(demo18AnimationFrameRef.current);
+      demo18AnimationFrameRef.current = null;
+      console.log('[Demo18] Cleared previous animation frame');
+    }
+    
+    let stopped = false;
+    demo18ScanningRef.current = true;
+    
+    // Reset ALL states for clean start
+    setDemo18Countdown(10);
+    setDemo18IsStable(false);
+    setDemo18ShowTimeout(false);
+    setDemo18Error("");
+    setDemo18ScanStatus("Initializing camera...");
+    demo18LastSampleRef.current = null;
+    demo18LastUnstableTimeRef.current = performance.now();
+
+    // Detect Android
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    // Helper: clamp value between min and max
+    const clamp = (value: number, min: number, max: number) => {
+      if (typeof min === 'number' && value < min) return min;
+      if (typeof max === 'number' && value > max) return max;
+      return value;
+    };
+
+    // Helper: wait for specified milliseconds
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Android-specific camera enhancement function (only apply supported features)
+    const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('[Demo18] Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities() as any;
+      const settings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo18] Android camera capabilities:', caps);
+      console.log('[Demo18] Current settings before enhancement:', settings);
+
+      // Build a SINGLE combined constraint object
+      const combinedConstraint: any = {};
+      
+      // CRITICAL: Always set continuous autofocus if supported
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        combinedConstraint.focusMode = 'continuous';
+        console.log('[Demo18] Setting focusMode: continuous');
+      } else if (caps.focusMode && caps.focusMode.includes('auto')) {
+        combinedConstraint.focusMode = 'auto';
+        console.log('[Demo18] Fallback focusMode: auto');
+      }
+      
+      // Post-open frameRate clamp to 30fps if capabilities exposed
+      if (caps.frameRate) {
+        const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
+        combinedConstraint.frameRate = targetFps;
+        console.log('[Demo18] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
+      }
+      
+      // Use 1x zoom for PDF417 scanning
+      let optimalZoom: number | null = null;
+      if (caps.zoom && caps.zoom.min) {
+        optimalZoom = caps.zoom.min;
+        console.log('[Demo18] Using 1x zoom:', optimalZoom);
+      }
+      
+      // Apply combined base constraints (focusMode + frameRate) in ONE call
+      if (Object.keys(combinedConstraint).length > 0) {
+        try {
+          await track.applyConstraints({ advanced: [combinedConstraint] } as any);
+          console.log('[Demo18] Applied combined constraints:', combinedConstraint);
+        } catch (e) {
+          console.warn('[Demo18] Failed to apply combined constraints:', e);
+          // Try individual constraints if batch fails
+          for (const [key, value] of Object.entries(combinedConstraint)) {
+            try {
+              await track.applyConstraints({ advanced: [{ [key]: value }] } as any);
+              console.log('[Demo18] Applied individual constraint:', key, '=', value);
+            } catch (individualError) {
+              console.warn('[Demo18] Failed to apply constraint:', key, individualError);
+            }
+          }
+        }
+      }
+      
+      // Apply smooth zoom animation if zoom is supported
+      if (optimalZoom !== null && caps.zoom) {
+        setDemo18ScanStatus("Applying zoom...");
+        const focusMode = combinedConstraint.focusMode || null;
+        
+        const currentSettings = track.getSettings ? track.getSettings() : {} as any;
+        const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
+        const clampedTarget = clamp(optimalZoom, caps.zoom.min, caps.zoom.max);
+        const diff = (clampedTarget - currentZoom) / 6;
+        
+        console.log('[Demo18] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in 6 steps');
+        
+        for (let i = 1; i <= 6; i++) {
+          if (stopped) break;
+          const z = currentZoom + diff * i;
+          try {
+            const zoomConstraint: any = { zoom: z };
+            if (focusMode) zoomConstraint.focusMode = focusMode;
+            await track.applyConstraints({ advanced: [zoomConstraint] } as any);
+          } catch (err) {
+            console.warn('[Demo18] Smooth zoom step failed:', err);
+            break;
+          }
+          await wait(50);
+        }
+        console.log('[Demo18] Smooth zoom complete');
+      }
+      
+      // Verify final settings
+      const finalSettings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo18] Final settings after enhancement:', finalSettings);
+      console.log('[Demo18] Final focusMode:', finalSettings.focusMode);
+      setDemo18ScanStatus("Camera enhanced...");
+    };
+
+    const startScanning = async () => {
+      try {
+        setDemo18ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
+        
+        // Android-tuned constraints for PDF417 scanning
+        let pdf417VideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { min: 1280, ideal: 1920, max: 1920 },
+            height: { min: 720, ideal: 1080, max: 1080 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30, max: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+        
+        // Try to read cookies and build constraints FROM CAPABILITIES ONLY
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          // Read capabilities cookie - use ONLY caps (capabilities), NOT settings
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, label, truthId, enumeratedId } = JSON.parse(decoded);
+            console.log('[Demo18] Building constraints from capabilities:', caps);
+            console.log('[Demo18] Camera label from cookie:', label);
+            console.log('[Demo18] Cookie truthId:', truthId);
+            console.log('[Demo18] Cookie enumeratedId:', enumeratedId);
+            
+            // Use 'ideal' not 'exact' for deviceId
+            if (truthId) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: truthId };
+              console.log('[Demo18] Using truthId (ideal):', truthId, 'for camera:', label);
+            }
+            
+            // Build constraints ONLY from capabilities
+            const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+            
+            // Resolution: Request 1920x1080 as ideal
+            if (caps.width && caps.width.max) {
+              video.width = { min: 1280, ideal: 1920, max: Math.min(caps.width.max, 1920) };
+              console.log('[Demo18] Width constraint:', video.width);
+            }
+            if (caps.height && caps.height.max) {
+              video.height = { min: 720, ideal: 1080, max: Math.min(caps.height.max, 1080) };
+              console.log('[Demo18] Height constraint:', video.height);
+            }
+            
+            // Aspect ratio for landscape scanning
+            video.aspectRatio = { ideal: 16/9 };
+            
+            // Frame rate
+            if (caps.frameRate && caps.frameRate.max) {
+              video.frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+            }
+            
+            // Build combined advanced constraints in SINGLE object
+            const advancedConstraint: Record<string, any> = {};
+            
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              advancedConstraint.focusMode = 'continuous';
+              console.log('[Demo18] Adding focusMode: continuous to advanced constraints');
+            }
+            if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+              advancedConstraint.exposureMode = 'continuous';
+              console.log('[Demo18] Adding exposureMode: continuous to advanced constraints');
+            }
+            
+            // Apply as SINGLE combined object
+            if (Object.keys(advancedConstraint).length > 0) {
+              video.advanced = [advancedConstraint] as any;
+              console.log('[Demo18] Combined advanced constraints:', advancedConstraint);
+            }
+            
+            setDemo18ScanStatus("Using camera capabilities...");
+          }
+          
+        } catch (cookieError) {
+          console.warn('[Demo18] Could not read camera cookies, using defaults:', cookieError);
+        }
+        
+        // Log final constraints before getUserMedia
+        console.log('[Demo18] FINAL constraints for getUserMedia:', JSON.stringify(pdf417VideoConstraints, null, 2));
+
+        // Capture requested deviceId for comparison
+        const requestedDeviceId = (pdf417VideoConstraints.video as MediaTrackConstraints)?.deviceId;
+        console.log('[DEBUG-Demo18-Requested] deviceId constraint:', requestedDeviceId);
+        
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+        } catch (err) {
+          console.warn('[Demo18] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo18StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        const settings = track.getSettings();
+        
+        // CRITICAL: Log actual resolution vs requested
+        const actualWidth = settings.width || 0;
+        const actualHeight = settings.height || 0;
+        const actualMegapixels = ((actualWidth * actualHeight) / 1000000).toFixed(2);
+        const isLowRes = actualWidth < 1280 || actualHeight < 720;
+        
+        console.log('[Demo18] === RESOLUTION CHECK ===');
+        console.log('[Demo18] Requested: 1920x1080 (2.07 MP)');
+        console.log('[Demo18] Actual:', actualWidth + 'x' + actualHeight, '(' + actualMegapixels + ' MP)');
+        if (isLowRes) {
+          console.error('[Demo18] ⚠️ LOW RESOLUTION - PDF417 scanning may be unreliable!');
+        } else {
+          console.log('[Demo18] ✓ Resolution OK for PDF417 scanning');
+        }
+        console.log('[Demo18] Camera settings:', settings);
+        
+        // DEBUG: Compare requested vs actual deviceId
+        const actualDeviceId = settings.deviceId;
+        const requestedId = typeof requestedDeviceId === 'object' && requestedDeviceId !== null 
+          ? (requestedDeviceId as any).ideal || (requestedDeviceId as any).exact 
+          : requestedDeviceId;
+        const hasMismatch = requestedId && actualDeviceId && requestedId !== actualDeviceId;
+        
+        // Send debug info to server with resolution data
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-Camera-Open-Resolution',
+            requestedWidth: 1920,
+            requestedHeight: 1080,
+            actualWidth,
+            actualHeight,
+            actualMegapixels,
+            isLowRes,
+            focusMode: (settings as any).focusMode,
+            requestedDeviceId: requestedId || 'none',
+            actualDeviceId: actualDeviceId || 'unknown',
+            actualLabel: track.label,
+            hasMismatch
+          })
+        }).catch(() => {});
+        
+        if (hasMismatch) {
+          console.error('[DEBUG-Demo18-MISMATCH] Requested:', requestedId, 'but got:', actualDeviceId);
+        } else {
+          console.log('[DEBUG-Demo18] Camera match OK - requested and actual deviceIds are the same');
+        }
+
+        // Apply Android-specific camera enhancements if on Android
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
+        if (!demo18VideoRef.current || !demo18CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo18VideoRef.current;
+        const canvas = demo18CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo18ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
+
+        // Import ZXing PDF417 reader
+        const { BrowserPDF417Reader } = await import('@zxing/browser');
+        const reader = new BrowserPDF417Reader();
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+        
+        // Frame stability detection constants
+        const STABLE_THRESHOLD = 5;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+        
+        // Frame stability checker
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
+          
+          if (!demo18LastSampleRef.current || demo18LastSampleRef.current.length !== count) {
+            demo18LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo18LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
+            return false;
+          }
+          
+          let diff = 0;
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray =
+              0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo18LastSampleRef.current[idx]);
+            demo18LastSampleRef.current[idx] = gray;
+          }
+          
+          return (diff / count) < STABLE_THRESHOLD;
+        };
+        
+        // Start countdown timer
+        let countdownValue = 10;
+        setDemo18Countdown(10);
+        demo18CountdownIntervalRef.current = setInterval(() => {
+          if (!demo18ScanningRef.current) {
+            if (demo18CountdownIntervalRef.current) {
+              clearInterval(demo18CountdownIntervalRef.current);
+              demo18CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo18Countdown(countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo18CountdownIntervalRef.current) {
+              clearInterval(demo18CountdownIntervalRef.current);
+              demo18CountdownIntervalRef.current = null;
+            }
+            
+            // Force stop scanning immediately
+            stopped = true;
+            demo18ScanningRef.current = false;
+            
+            // Stop camera stream
+            if (demo18StreamRef.current) {
+              demo18StreamRef.current.getTracks().forEach(t => t.stop());
+              demo18StreamRef.current = null;
+            }
+            
+            // Show timeout message
+            setDemo18ShowTimeout(true);
+            
+            // Close scanner after 2 seconds
+            setTimeout(() => {
+              setShowDemo18(false);
+            }, 2000);
+          }
+        }, 1000);
+
+        // Continuous scanning loop with stability detection
+        const scanLoop = async () => {
+          if (stopped || !demo18ScanningRef.current) return;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+
+            if (w > 0 && h > 0) {
+              // Define scan region (40% tall box)
+              const SCAN_REGION = {
+                xMarginFrac: 0.05,
+                yTopFrac: 0.30,
+                yBottomFrac: 0.70
+              };
+              
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+              
+              canvas.width = rw;
+              canvas.height = rh;
+              
+              // Draw only the scan region
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              // Check frame stability on EVERY frame
+              const now = performance.now();
+              
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+                
+                if (!stable) {
+                  demo18LastUnstableTimeRef.current = now;
+                  setDemo18IsStable(false);
+                } else if (now - demo18LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  setDemo18IsStable(true);
+                }
+              } catch {
+                // ignore getImageData exceptions
+              }
+
+              // Check if scanning was stopped before attempting decode
+              if (!stopped && demo18ScanningRef.current) {
+                try {
+                  // Convert canvas to data URL for ZXing decoding
+                  const dataUrl = canvas.toDataURL('image/png');
+                  const result = await reader.decodeFromImageUrl(dataUrl);
+
+                  if (result && result.getText) {
+                    const barcodeText = result.getText();
+                    console.log('[Demo18] PDF417 decoded:', barcodeText);
+                    
+                    stopped = true;
+                    demo18ScanningRef.current = false;
+                    setDemo18ScanStatus("Barcode found!");
+                    
+                    // Clear countdown timer
+                    if (demo18CountdownIntervalRef.current) {
+                      clearInterval(demo18CountdownIntervalRef.current);
+                      demo18CountdownIntervalRef.current = null;
+                    }
+                    
+                    // CRITICAL: Capture full frame BEFORE stopping tracks
+                    canvas.width = w;
+                    canvas.height = h;
+                    ctx.drawImage(video, 0, 0, w, h);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg');
+                    setDemo18CapturedImage(imageDataUrl);
+                    
+                    // NOW stop camera stream after capture is complete
+                    if (demo18StreamRef.current) {
+                      demo18StreamRef.current.getTracks().forEach(t => t.stop());
+                    }
+                    setDemo18DecodedText(barcodeText);
+                    setDemo18ShowResults(true);
+                    
+                    return;
+                  }
+                } catch (e) {
+                  // ZXing throws when no barcode found - continue scanning only if still active
+                  if (!stopped && !demo18ScanningRef.current) return;
+                }
+              }
+            }
+          }
+
+          // Continue scanning
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error: any) {
+        console.error('[Demo18] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo18Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo18ScanningRef.current = false;
+      
+      if (demo18StreamRef.current) {
+        demo18StreamRef.current.getTracks().forEach(track => track.stop());
+        demo18StreamRef.current = null;
+      }
+      
+      // Clear countdown timer
+      if (demo18CountdownIntervalRef.current) {
+        clearInterval(demo18CountdownIntervalRef.current);
+        demo18CountdownIntervalRef.current = null;
+      }
+      
+      setDemo18ScanStatus("Initializing camera...");
+      
+      // Clean up animation frame
+      if (demo18AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo18AnimationFrameRef.current);
+        demo18AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo18, demo18ShowConstraintsDialog, toast]);
+
+  // Demo 18 - Draw Overlay with Stability Detection
+  useEffect(() => {
+    if (!showDemo18 || demo18ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo18OverlayCanvasRef.current;
+      const video = demo18VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      // Set canvas size to match video display size
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Define scan region (40% tall box)
+      const SCAN_REGION = {
+        xMarginFrac: 0.05,
+        yTopFrac: 0.30,
+        yBottomFrac: 0.70
+      };
+      
+      const region = {
+        x: canvas.width * SCAN_REGION.xMarginFrac,
+        y: canvas.height * SCAN_REGION.yTopFrac,
+        width: canvas.width * (1 - 2 * SCAN_REGION.xMarginFrac),
+        height: canvas.height * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac)
+      };
+      
+      // Draw semi-transparent overlay outside scan region
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y); // Top
+      ctx.fillRect(0, region.y, region.x, region.height); // Left
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Color changes based on stability: green when stable, orange otherwise
+      const boxColor = demo18IsStable ? '#00c800' : '#ff6600';
+      
+      // Draw scan region border
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      // Draw corner indicators
+      const cornerLength = 25;
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      
+      // Top-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + cornerLength, region.y);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Top-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      // Bottom-left corner
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      // Bottom-right corner
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Add dynamic text hint
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = boxColor;
+      ctx.textAlign = 'center';
+      const hintText = demo18IsStable 
+        ? 'Ready – hold steady for decoding' 
+        : 'Position PDF417 barcode here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
+      
+      // Continue animation loop
+      if (showDemo18 && !demo18ShowResults) {
+        demo18AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    // Start drawing after a small delay to ensure video is ready
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo18AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo18AnimationFrameRef.current);
+        demo18AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo18, demo18ShowResults, demo18IsStable]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
