@@ -601,11 +601,13 @@ export const platforms = pgTable("platforms", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => ({
   // Composite unique constraint on platform-defining fields
+  // Note: deviceType (mobile/tablet/desktop) is NOT part of uniqueness
+  // because foldable devices like Samsung Galaxy Z Fold report different
+  // device types depending on fold state, but are still the same device model
   platformUnique: uniqueIndex("platform_unique_idx").on(
     table.name,
     table.browserName,
     table.browserVersion,
-    table.deviceType,
     table.deviceMake,
     table.deviceModel,
     table.osVersion
