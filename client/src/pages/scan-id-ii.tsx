@@ -263,31 +263,22 @@ export default function ScanIdII() {
             setDeviceInfo(combinedDeviceInfo);
             setIsRegistered(true);
           } else {
-            console.log("[ScanIdII] Device not authenticated, auto-starting device configuration");
+            console.log("[ScanIdII] Device not authenticated - user must manually configure");
             setDeviceInfo(null);
             setIsRegistered(false);
-            // Automatically trigger device configuration
-            setWasAutoTriggered(true);
-            setShowDeviceConfig(true);
-            setTimeout(() => handleDeviceConfig(), 100);
+            // Do NOT auto-trigger - let user manually click Configure Device button
           }
         } else {
-          console.log("[ScanIdII] Auth verification failed, auto-starting device configuration");
+          console.log("[ScanIdII] Auth verification failed - user must manually configure");
           setDeviceInfo(null);
           setIsRegistered(false);
-          // Automatically trigger device configuration
-          setWasAutoTriggered(true);
-          setShowDeviceConfig(true);
-          setTimeout(() => handleDeviceConfig(), 100);
+          // Do NOT auto-trigger - let user manually click Configure Device button
         }
       } catch (error) {
         console.error("[ScanIdII] Auth check error:", error);
         setDeviceInfo(null);
         setIsRegistered(false);
-        // Automatically trigger device configuration
-        setWasAutoTriggered(true);
-        setShowDeviceConfig(true);
-        setTimeout(() => handleDeviceConfig(), 100);
+        // Do NOT auto-trigger - let user manually click Configure Device button
       } finally {
         setIsCheckingAuth(false);
         setAuthCheckComplete(true);
