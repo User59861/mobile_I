@@ -4070,11 +4070,6 @@ export default function ScanIdII() {
         const settings = track.getSettings();
         console.log('[Demo17] Camera settings:', settings);
 
-        // Apply Android-specific camera enhancements if on Android
-        if (isAndroid) {
-          await enhanceAndroidCamera(track);
-        }
-
         if (!demo17VideoRef.current || !demo17CanvasRef.current) {
           throw new Error('Video or canvas element not ready');
         }
@@ -4082,8 +4077,17 @@ export default function ScanIdII() {
         const video = demo17VideoRef.current;
         const canvas = demo17CanvasRef.current;
         
+        // CRITICAL: Attach stream and start playing IMMEDIATELY
+        // This shows the camera feed to the user right away
         video.srcObject = stream;
         await video.play();
+        console.log('[Demo17] Video playing - user can see camera feed now');
+
+        // THEN apply Android-specific camera enhancements (non-blocking for UI)
+        if (isAndroid) {
+          // Don't await - let enhancements happen while user sees feed
+          enhanceAndroidCamera(track).catch(e => console.warn('[Demo17] Enhancement error:', e));
+        }
         
         setDemo17ScanStatus(isAndroid ? "Scanning OCR (Android optimized)..." : "Scanning for ID text...");
 
