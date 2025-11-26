@@ -3107,10 +3107,12 @@ export default function ScanIdII() {
       //   console.log('[Demo16] Torch enabled');
       // }
       
-      // Only add zoom if supported and reasonable
-      if (caps.zoom && caps.zoom.max >= 1.5) {
-        advanced.push({ zoom: 1.5 });
-        console.log('[Demo16] Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      // Apply optimal zoom for PDF417 scanning: 40% of zoom range
+      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        const optimalZoom = caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40;
+        advanced.push({ zoom: optimalZoom });
+        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', applying optimal 40%:', optimalZoom.toFixed(2) + 'x');
       }
       
       if (advanced.length > 0) {
