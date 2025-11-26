@@ -4250,6 +4250,46 @@ export default function ScanIdII() {
                     // Get small snippet (the 30% ROI we already drew to canvas)
                     const snippetDataUrl = canvas.toDataURL('image/jpeg', 0.8);
                     
+                    // FREEZE FRAME NOW - capture cropped image BEFORE OCR call
+                    // This ensures we capture the exact frame that passed the gate
+                    const displayWidth = video.clientWidth;
+                    const displayHeight = video.clientHeight;
+                    const videoAspect = w / h;
+                    const displayAspect = displayWidth / displayHeight;
+                    
+                    let ocSx = 0, ocSy = 0, ocSw = w, ocSh = h;
+                    if (videoAspect > displayAspect) {
+                      ocSw = h * displayAspect;
+                      ocSx = (w - ocSw) / 2;
+                    } else {
+                      ocSh = w / displayAspect;
+                      ocSy = (h - ocSh) / 2;
+                    }
+                    
+                    const CAPTURE_REGION = {
+                      xMarginFrac: 0.05,
+                      yTopFrac: 0.35,
+                      yBottomFrac: 0.6024
+                    };
+                    
+                    const regionX = ocSx + ocSw * CAPTURE_REGION.xMarginFrac;
+                    const regionY = ocSy + ocSh * CAPTURE_REGION.yTopFrac;
+                    const regionW = ocSw * (1 - 2 * CAPTURE_REGION.xMarginFrac);
+                    const regionH = ocSh * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
+                    const outputW = displayWidth * (1 - 2 * CAPTURE_REGION.xMarginFrac);
+                    const outputH = displayHeight * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
+                    
+                    // Create separate canvas for frozen frame (don't reuse main canvas)
+                    const freezeCanvas = document.createElement('canvas');
+                    freezeCanvas.width = outputW;
+                    freezeCanvas.height = outputH;
+                    const freezeCtx = freezeCanvas.getContext('2d');
+                    if (freezeCtx) {
+                      freezeCtx.drawImage(video, regionX, regionY, regionW, regionH, 0, 0, outputW, outputH);
+                    }
+                    const frozenFrameDataUrl = freezeCanvas.toDataURL('image/jpeg', 0.9);
+                    console.log('[Demo17] Frame FROZEN before OCR call');
+                    
                     console.log('[Demo17] Step 1: OCR on small snippet for quality check');
                     
                     // Call Vision API on snippet to check if text is readable
@@ -4306,52 +4346,10 @@ export default function ScanIdII() {
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
-                        // CAPTURE FRAME - crop to scan region box (same as outline on screen)
-                        // Step 1: Calculate object-cover crop to match displayed view
-                        const displayWidth = video.clientWidth;
-                        const displayHeight = video.clientHeight;
-                        const videoAspect = w / h;
-                        const displayAspect = displayWidth / displayHeight;
-                        
-                        let sx = 0, sy = 0, sw = w, sh = h;
-                        
-                        if (videoAspect > displayAspect) {
-                          // Video is wider than display - crop sides
-                          sw = h * displayAspect;
-                          sx = (w - sw) / 2;
-                        } else {
-                          // Video is taller than display - crop top/bottom
-                          sh = w / displayAspect;
-                          sy = (h - sh) / 2;
-                        }
-                        
-                        // Step 2: Further crop to just the scan region box
-                        // Use same SCAN_REGION constants as the overlay
-                        const CAPTURE_REGION = {
-                          xMarginFrac: 0.05,
-                          yTopFrac: 0.35,
-                          yBottomFrac: 0.6024
-                        };
-                        
-                        // Calculate scan region in source video coordinates
-                        const regionX = sx + sw * CAPTURE_REGION.xMarginFrac;
-                        const regionY = sy + sh * CAPTURE_REGION.yTopFrac;
-                        const regionW = sw * (1 - 2 * CAPTURE_REGION.xMarginFrac);
-                        const regionH = sh * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
-                        
-                        // Calculate output dimensions (maintain aspect ratio of scan region)
-                        const outputW = displayWidth * (1 - 2 * CAPTURE_REGION.xMarginFrac);
-                        const outputH = displayHeight * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
-                        
-                        // Set canvas to scan region dimensions
-                        canvas.width = outputW;
-                        canvas.height = outputH;
-                        ctx.drawImage(video, regionX, regionY, regionW, regionH, 0, 0, outputW, outputH);
-                        const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                        setDemo17CapturedImage(fullFrameDataUrl);
-                        console.log('[Demo17] Frame captured - cropped to scan region:', 
-                          'output:', outputW.toFixed(0), 'x', outputH.toFixed(0),
-                          'region:', regionX.toFixed(0), regionY.toFixed(0), regionW.toFixed(0), regionH.toFixed(0));
+                        // USE THE FROZEN FRAME we captured BEFORE the OCR call
+                        // This is the exact frame that was in the outline box when quality check started
+                        setDemo17CapturedImage(frozenFrameDataUrl);
+                        console.log('[Demo17] Using FROZEN frame captured before OCR call');
                         
                         // IMMEDIATELY stop countdown timer
                         if (demo17CountdownIntervalRef.current) {
@@ -4384,7 +4382,7 @@ export default function ScanIdII() {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ 
-                            imageDataUrl: fullFrameDataUrl,
+                            imageDataUrl: frozenFrameDataUrl,
                             isBarcodeFallback: false
                           }),
                         });
