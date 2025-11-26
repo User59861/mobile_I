@@ -4306,8 +4306,8 @@ export default function ScanIdII() {
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
-                        // CAPTURE FRAME - replicate object-cover CSS cropping
-                        // This ensures captured image matches what user sees on screen
+                        // CAPTURE FRAME - crop to scan region box (same as outline on screen)
+                        // Step 1: Calculate object-cover crop to match displayed view
                         const displayWidth = video.clientWidth;
                         const displayHeight = video.clientHeight;
                         const videoAspect = w / h;
@@ -4325,15 +4325,33 @@ export default function ScanIdII() {
                           sy = (h - sh) / 2;
                         }
                         
-                        // Set canvas to display dimensions for correct aspect ratio
-                        canvas.width = displayWidth;
-                        canvas.height = displayHeight;
-                        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, displayWidth, displayHeight);
+                        // Step 2: Further crop to just the scan region box
+                        // Use same SCAN_REGION constants as the overlay
+                        const CAPTURE_REGION = {
+                          xMarginFrac: 0.05,
+                          yTopFrac: 0.35,
+                          yBottomFrac: 0.6024
+                        };
+                        
+                        // Calculate scan region in source video coordinates
+                        const regionX = sx + sw * CAPTURE_REGION.xMarginFrac;
+                        const regionY = sy + sh * CAPTURE_REGION.yTopFrac;
+                        const regionW = sw * (1 - 2 * CAPTURE_REGION.xMarginFrac);
+                        const regionH = sh * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
+                        
+                        // Calculate output dimensions (maintain aspect ratio of scan region)
+                        const outputW = displayWidth * (1 - 2 * CAPTURE_REGION.xMarginFrac);
+                        const outputH = displayHeight * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
+                        
+                        // Set canvas to scan region dimensions
+                        canvas.width = outputW;
+                        canvas.height = outputH;
+                        ctx.drawImage(video, regionX, regionY, regionW, regionH, 0, 0, outputW, outputH);
                         const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
                         setDemo17CapturedImage(fullFrameDataUrl);
-                        console.log('[Demo17] Frame captured with object-cover crop:', 
-                          'video:', w, 'x', h, 'display:', displayWidth, 'x', displayHeight,
-                          'crop:', sx.toFixed(0), sy.toFixed(0), sw.toFixed(0), sh.toFixed(0));
+                        console.log('[Demo17] Frame captured - cropped to scan region:', 
+                          'output:', outputW.toFixed(0), 'x', outputH.toFixed(0),
+                          'region:', regionX.toFixed(0), regionY.toFixed(0), regionW.toFixed(0), regionH.toFixed(0));
                         
                         // IMMEDIATELY stop countdown timer
                         if (demo17CountdownIntervalRef.current) {
