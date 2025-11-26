@@ -286,6 +286,40 @@ export default function ScanIdII() {
     };
     
     checkAuth();
+    
+    // Log cookie content on page load for debugging
+    const logCookieContent = () => {
+      try {
+        const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+          const [name, value] = cookie.trim().split('=');
+          acc[name] = value;
+          return acc;
+        }, {} as Record<string, string>);
+        
+        if (cookies['pdf417Caps']) {
+          const decoded = decodeURIComponent(cookies['pdf417Caps']);
+          const capsData = JSON.parse(decoded);
+          
+          // Log to server for debugging
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: 'PAGE-LOAD-COOKIE-CONTENT',
+              capsKeys: capsData.caps ? Object.keys(capsData.caps) : [],
+              caps: capsData.caps,
+              settings: capsData.settings,
+              label: capsData.label,
+              truthId: capsData.truthId
+            })
+          }).catch(() => {});
+        }
+      } catch (e) {
+        console.error('[PageLoad] Failed to parse cookie:', e);
+      }
+    };
+    
+    logCookieContent();
   }, []); // Run once on mount
 
   const handleDeviceConfig = async () => {
@@ -885,6 +919,27 @@ export default function ScanIdII() {
           console.log('[DeviceConfig] Cookie caps:', JSON.stringify(caps, null, 2));
           console.log('[DeviceConfig] Cookie settings:', JSON.stringify(settings, null, 2));
           console.log('[DeviceConfig] Full selectedCamera (goes to DB):', JSON.stringify(selectedCamera, null, 2));
+          
+          // Log to server for reliable debugging
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: 'DEVICE-CONFIG-COOKIE-VS-DB',
+              cookieCapsKeyCount: Object.keys(caps || {}).length,
+              cookieCapsKeys: Object.keys(caps || {}),
+              cookieSettingsKeyCount: Object.keys(settings || {}).length,
+              cookieSettingsKeys: Object.keys(settings || {}),
+              dbObjectKeyCount: Object.keys(selectedCamera || {}).length,
+              dbObjectKeys: Object.keys(selectedCamera || {}),
+              cookieCaps: caps,
+              cookieSettings: settings,
+              dbRawCapabilities: selectedCamera.rawCapabilities,
+              dbRawSettings: selectedCamera.rawSettings,
+              label: label
+            })
+          }).catch(() => {});
+          
           const capsJson = JSON.stringify(capsPayload);
           const capsEncoded = encodeURIComponent(capsJson);
           // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
@@ -2941,6 +2996,18 @@ export default function ScanIdII() {
             settingsDeviceId: settingsId,
             capsDeviceId: capsId,
             hasMismatch
+          })
+        }).catch(() => {});
+        
+        // Log FULL cookie content to server for debugging
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo16-Cookie-FULL-CONTENT',
+            capsKeys: Object.keys(capsData.caps || {}),
+            caps: capsData.caps,
+            settings: capsData.settings
           })
         }).catch(() => {});
         
@@ -6612,6 +6679,18 @@ export default function ScanIdII() {
 
               setCookiesData({ pdf417Caps, pdf417Constraints, localStorage: localStorageData });
               setShowCookiesDialog(true);
+              
+              // Log FULL cookie content to server for debugging
+              fetch('/api/log-debug', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  source: 'COOKIES-DIALOG-FULL-CONTENT',
+                  pdf417CapsKeys: pdf417Caps ? Object.keys(pdf417Caps) : null,
+                  pdf417Caps: pdf417Caps,
+                  pdf417CapsSize: pdf417Caps ? JSON.stringify(pdf417Caps).length : 0
+                })
+              }).catch(() => {});
             }}
           >
             <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
