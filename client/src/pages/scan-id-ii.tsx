@@ -3779,13 +3779,9 @@ export default function ScanIdII() {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo17 || demo17ShowConstraintsDialog) return;
     
-    console.log('[Demo17] ===== STARTING NEW SCAN - FULL CLEANUP =====');
-    
-    // CRITICAL: Stop any existing scan first
-    demo17ScanningRef.current = false;
-    
-    // CRITICAL: Clean up any lingering state from previous scans FIRST
-    // This prevents race conditions on back-to-back scans
+    // Clean up timers/animation frames from previous scans
+    // NOTE: Don't stop the stream here - let useEffect cleanup handle it
+    // to avoid black screen gap between old stream stop and new stream start
     if (demo17CountdownIntervalRef.current) {
       clearInterval(demo17CountdownIntervalRef.current);
       demo17CountdownIntervalRef.current = null;
@@ -3797,19 +3793,10 @@ export default function ScanIdII() {
       console.log('[Demo17] Cleared previous animation frame');
     }
     
-    // CRITICAL: Stop any existing camera stream FIRST
-    if (demo17StreamRef.current) {
-      console.log('[Demo17] Stopping existing camera stream');
-      demo17StreamRef.current.getTracks().forEach(track => {
-        track.stop();
-        console.log('[Demo17] Stopped track:', track.kind, track.label);
-      });
-      demo17StreamRef.current = null;
-    }
-    
     let stopped = false;
+    demo17ScanningRef.current = true;
     
-    // Reset ALL states for clean start BEFORE starting camera
+    // Reset ALL states for clean start
     setDemo17DecodedText("");
     setDemo17CapturedImage("");
     setDemo17ShowResults(false);
@@ -3821,11 +3808,6 @@ export default function ScanIdII() {
     setDemo17ScanStatus("Initializing camera...");
     demo17LastSampleRef.current = null;
     demo17LastUnstableTimeRef.current = performance.now();
-    
-    console.log('[Demo17] All state reset - ready to start scanning');
-    
-    // Now enable scanning
-    demo17ScanningRef.current = true;
 
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
@@ -4070,6 +4052,12 @@ export default function ScanIdII() {
         const settings = track.getSettings();
         console.log('[Demo17] Camera settings:', settings);
 
+        // Apply Android-specific camera enhancements BEFORE showing video
+        // This ensures focus/sharpness is applied before user sees the feed
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
         if (!demo17VideoRef.current || !demo17CanvasRef.current) {
           throw new Error('Video or canvas element not ready');
         }
@@ -4077,17 +4065,8 @@ export default function ScanIdII() {
         const video = demo17VideoRef.current;
         const canvas = demo17CanvasRef.current;
         
-        // CRITICAL: Attach stream and start playing IMMEDIATELY
-        // This shows the camera feed to the user right away
         video.srcObject = stream;
         await video.play();
-        console.log('[Demo17] Video playing - user can see camera feed now');
-
-        // THEN apply Android-specific camera enhancements (non-blocking for UI)
-        if (isAndroid) {
-          // Don't await - let enhancements happen while user sees feed
-          enhanceAndroidCamera(track).catch(e => console.warn('[Demo17] Enhancement error:', e));
-        }
         
         setDemo17ScanStatus(isAndroid ? "Scanning OCR (Android optimized)..." : "Scanning for ID text...");
 
