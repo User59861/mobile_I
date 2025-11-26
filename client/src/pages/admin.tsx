@@ -2503,9 +2503,8 @@ export default function Admin() {
                           const permFreeData = device.permissionFreeSnapshot as any;
                           const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
                           const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
-                          const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || device.userAgent || '';
-                          // Use shared helper for marketing OS label
-                          const osVersionFromSnapshot = deriveMarketingOsLabel(permFreeData, device, userAgentFromSnapshot);
+                          // Use osVersion from joined Device Type (same source as Device Types and Platforms tables)
+                          const osVersionFromDeviceType = device.osVersion || 'Unknown';
                           
                           return (
                           <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
@@ -2538,7 +2537,7 @@ export default function Admin() {
                                   {platformFromSnapshot}
                                 </div>
                                 <div className="text-xs text-muted-foreground font-mono" data-testid={`text-os-version-${device.id}`}>
-                                  {osVersionFromSnapshot}
+                                  {osVersionFromDeviceType}
                                 </div>
                               </div>
                             </TableCell>
