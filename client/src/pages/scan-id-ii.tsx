@@ -205,6 +205,7 @@ export default function ScanIdII() {
   const [demo17DecodedText, setDemo17DecodedText] = useState<string>("");
   const [demo17CapturedImage, setDemo17CapturedImage] = useState<string>("");
   const [demo17ShowResults, setDemo17ShowResults] = useState(false);
+  const [demo17OcrGatePassed, setDemo17OcrGatePassed] = useState(false);
   const [demo17ShowConstraintsDialog, setDemo17ShowConstraintsDialog] = useState(false);
   const [demo17ConstraintsData, setDemo17ConstraintsData] = useState<any>(null);
   const demo17VideoRef = useRef<HTMLVideoElement>(null);
@@ -4271,11 +4272,13 @@ export default function ScanIdII() {
                       
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
-                        setDemo17ScanStatus("OCR Gate PASSED! Capturing full ID...");
+                        
+                        // Show big green checkmark
+                        setDemo17OcrGatePassed(true);
+                        setDemo17ScanStatus("OCR Gate PASSED!");
                         
                         stopped = true;
                         demo17ScanningRef.current = false;
-                        setDemo17ScanStatus("Good image! Capturing full ID...");
                         
                         // Clear countdown timer
                         if (demo17CountdownIntervalRef.current) {
@@ -5086,6 +5089,7 @@ export default function ScanIdII() {
     if (showDemo17) {
       setShowDemo17(false);
       setDemo17Error("");
+      setDemo17OcrGatePassed(false);
     } else {
       showDiagnosticBeforeDemo('demo17');
     }
@@ -5137,6 +5141,7 @@ export default function ScanIdII() {
     setDemo17ShowResults(false);
     setDemo17DecodedText("");
     setDemo17CapturedImage("");
+    setDemo17OcrGatePassed(false);
     setShowDemo17(false);
   };
 
@@ -6797,13 +6802,22 @@ export default function ScanIdII() {
               </div>
             )}
             
+            {/* BIG GREEN CHECKMARK - Shows when OCR gate passes */}
+            {demo17OcrGatePassed && !demo17ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none animate-in fade-in zoom-in duration-300">
+                <div className="bg-green-500/90 rounded-full p-8">
+                  <CheckCircle className="h-32 w-32 text-white" strokeWidth={3} />
+                </div>
+              </div>
+            )}
+            
             {/* Status Display - Shows OCR gate and full OCR status */}
             {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
               <div 
                 className="absolute left-0 right-0 z-40 text-center px-4"
                 style={{ bottom: 'calc(40vh + 30px)' }}
               >
-                <div className="bg-black/70 rounded-lg px-4 py-2 inline-block">
+                <div className={`rounded-lg px-4 py-2 inline-block ${demo17OcrGatePassed ? 'bg-green-500/90' : 'bg-black/70'}`}>
                   <p className="text-white text-sm font-medium" data-testid="demo17-status">
                     {demo17ScanStatus}
                   </p>
