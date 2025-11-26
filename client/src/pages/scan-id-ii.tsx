@@ -247,6 +247,7 @@ export default function ScanIdII() {
   const demo18LastSampleRef = useRef<Float32Array | null>(null);
   const demo18LastUnstableTimeRef = useRef<number>(0);
   const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const demo18RouterRef = useRef<CaptureVisionRouter | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -4873,8 +4874,13 @@ export default function ScanIdII() {
         
         setDemo18ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
 
-        const { BrowserPDF417Reader } = await import('@zxing/browser');
-        const reader = new BrowserPDF417Reader();
+        // Initialize Dynamsoft license and CaptureVisionRouter
+        await initLicense();
+        if (!demo18RouterRef.current) {
+          demo18RouterRef.current = await CaptureVisionRouter.createInstance();
+          console.log('[Demo18] Dynamsoft CaptureVisionRouter initialized');
+        }
+        
         const ctx = canvas.getContext('2d');
         
         if (!ctx) {
@@ -4988,14 +4994,28 @@ export default function ScanIdII() {
                 // ignore
               }
 
-              if (!stopped && demo18ScanningRef.current) {
+              if (!stopped && demo18ScanningRef.current && demo18RouterRef.current) {
                 try {
-                  const dataUrl = canvas.toDataURL('image/png');
-                  const result = await reader.decodeFromImageUrl(dataUrl);
-
-                  if (result && result.getText) {
-                    const barcodeText = result.getText();
-                    console.log('[Demo18] PDF417 decoded:', barcodeText);
+                  // Convert canvas to blob for Dynamsoft
+                  const blob = await new Promise<Blob>((resolve, reject) => {
+                    canvas.toBlob((b) => {
+                      if (b) resolve(b);
+                      else reject(new Error('Failed to create blob'));
+                    }, 'image/png');
+                  });
+                  
+                  // Use Dynamsoft CaptureVisionRouter to decode
+                  const result = await demo18RouterRef.current.capture(blob, "ReadBarcodes_Balance");
+                  const items = (result as any).barcodeResultItems;
+                  
+                  if (items && items.length > 0) {
+                    // Find PDF417 barcode preferentially
+                    const pdf417Item = items.find((item: any) => 
+                      item.formatString?.toLowerCase().includes('pdf417')
+                    ) || items[0];
+                    
+                    const barcodeText = pdf417Item.text;
+                    console.log('[Demo18] Dynamsoft decoded:', barcodeText, 'format:', pdf417Item.formatString);
                     
                     stopped = true;
                     demo18ScanningRef.current = false;
@@ -5053,6 +5073,17 @@ export default function ScanIdII() {
       if (demo18CountdownIntervalRef.current) {
         clearInterval(demo18CountdownIntervalRef.current);
         demo18CountdownIntervalRef.current = null;
+      }
+      
+      // Cleanup Dynamsoft router
+      if (demo18RouterRef.current) {
+        try {
+          demo18RouterRef.current.dispose();
+          demo18RouterRef.current = null;
+          console.log('[Demo18] Dynamsoft router disposed');
+        } catch (e) {
+          console.warn('[Demo18] Error disposing router:', e);
+        }
       }
       
       setDemo18ScanStatus("Initializing camera...");
