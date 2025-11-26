@@ -2723,9 +2723,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const finalTruthIds = newCameraTruthIds;
       const finalEnumeratedIds = newCameraEnumeratedIds;
       
-      // Parse user agent to extract browser information (if not already set)
-      const userAgent = req.headers['user-agent'] || '';
-      const parsedUA = parseUserAgent(userAgent);
+      // PRESERVE existing browser info - the initial authentication captured the correct
+      // full version from clientHints.fullVersionList (e.g., 142.0.7444.171).
+      // Do NOT re-parse from User-Agent header which only has truncated version (142.0.0.0).
       
       // Update device with full camera capabilities (including both deviceId types) AND updated fingerprint
       const updatedDevice = await storage.upsertIndividualDevice({
@@ -2740,8 +2740,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rawWebRtcResponse, // Raw unprocessed WebRTC API response
         cameraCount: cameraCount ?? existingDevice.cameraCount, // Total cameras enumerated
         rejectedCamerasCount: rejectedCamerasCount ?? existingDevice.rejectedCamerasCount ?? 0, // Rejected cameras
-        browserName: parsedUA.browserName || existingDevice.browserName,
-        browserVersion: parsedUA.browserVersion || existingDevice.browserVersion,
+        browserName: existingDevice.browserName, // Preserve from initial auth (has correct value from clientHints)
+        browserVersion: existingDevice.browserVersion, // Preserve from initial auth (has full version from fullVersionList)
         currentIpAddress: existingDevice.currentIpAddress,
         ipAddressesSeen: existingDevice.ipAddressesSeen || [],
         currentToken: existingDevice.currentToken,
