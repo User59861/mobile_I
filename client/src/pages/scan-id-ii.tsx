@@ -251,6 +251,8 @@ export default function ScanIdII() {
   const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const demo18TrackRef = useRef<MediaStreamTrack | null>(null);
   const demo18LastFrameCaptureTimeRef = useRef<number>(0);
+  const [demo18UseDynamsoft, setDemo18UseDynamsoft] = useState<boolean>(false);
+  const demo18DynamsoftRouterRef = useRef<CaptureVisionRouter | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -5027,11 +5029,29 @@ export default function ScanIdII() {
         video.srcObject = stream;
         await video.play();
         
-        setDemo18ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
+        // Set scan status based on mode
+        if (demo18UseDynamsoft) {
+          setDemo18ScanStatus("Scanning with Dynamsoft SDK...");
+        } else {
+          setDemo18ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
+        }
 
-        // Import ZXing PDF417 reader
-        const { BrowserPDF417Reader } = await import('@zxing/browser');
-        const reader = new BrowserPDF417Reader();
+        // Initialize barcode reader based on mode
+        let zxingReader: any = null;
+        
+        if (demo18UseDynamsoft) {
+          // Initialize Dynamsoft router for image processing
+          await initLicense();
+          if (!demo18DynamsoftRouterRef.current) {
+            demo18DynamsoftRouterRef.current = await CaptureVisionRouter.createInstance();
+          }
+          console.log('[Demo18] Dynamsoft router initialized for rescan');
+        } else {
+          // Import ZXing PDF417 reader
+          const { BrowserPDF417Reader } = await import('@zxing/browser');
+          zxingReader = new BrowserPDF417Reader();
+        }
+        
         const ctx = canvas.getContext('2d');
         
         if (!ctx) {
@@ -5174,14 +5194,33 @@ export default function ScanIdII() {
               // Check if scanning was stopped before attempting decode
               if (!stopped && demo18ScanningRef.current) {
                 try {
-                  // Convert canvas to data URL for ZXing decoding
-                  const dataUrl = canvas.toDataURL('image/png');
-                  const result = await reader.decodeFromImageUrl(dataUrl);
-
-                  if (result && result.getText) {
-                    const barcodeText = result.getText();
-                    console.log('[Demo18] PDF417 decoded:', barcodeText);
+                  let barcodeText: string | null = null;
+                  
+                  if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
+                    // Use Dynamsoft to decode the canvas
+                    const blob = await new Promise<Blob>((resolve) => {
+                      canvas.toBlob((b) => resolve(b!), 'image/png');
+                    });
                     
+                    const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
+                    const items = (captureResult as any).barcodeResultItems;
+                    
+                    if (items && items.length > 0) {
+                      barcodeText = items[0].text;
+                      console.log('[Demo18] Dynamsoft decoded:', barcodeText);
+                    }
+                  } else if (zxingReader) {
+                    // Use ZXing to decode
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const result = await zxingReader.decodeFromImageUrl(dataUrl);
+                    
+                    if (result && result.getText) {
+                      barcodeText = result.getText();
+                      console.log('[Demo18] ZXing decoded:', barcodeText);
+                    }
+                  }
+
+                  if (barcodeText) {
                     stopped = true;
                     demo18ScanningRef.current = false;
                     setDemo18ScanStatus("Barcode found!");
@@ -5209,7 +5248,7 @@ export default function ScanIdII() {
                     return;
                   }
                 } catch (e) {
-                  // ZXing throws when no barcode found - continue scanning only if still active
+                  // ZXing/Dynamsoft throws when no barcode found - continue scanning only if still active
                   if (!stopped && !demo18ScanningRef.current) return;
                 }
               }
@@ -5264,8 +5303,21 @@ export default function ScanIdII() {
         cancelAnimationFrame(demo18AnimationFrameRef.current);
         demo18AnimationFrameRef.current = null;
       }
+      
+      // Clean up Dynamsoft router if it was used
+      if (demo18DynamsoftRouterRef.current) {
+        try {
+          demo18DynamsoftRouterRef.current.dispose();
+          demo18DynamsoftRouterRef.current = null;
+        } catch (e) {
+          console.warn('[Demo18] Error disposing Dynamsoft router:', e);
+        }
+      }
+      
+      // Reset Dynamsoft mode on cleanup
+      setDemo18UseDynamsoft(false);
     };
-  }, [showDemo18, demo18ShowConstraintsDialog, toast]);
+  }, [showDemo18, demo18ShowConstraintsDialog, demo18UseDynamsoft, toast]);
 
   // Demo 18 - Draw Overlay with Stability Detection
   useEffect(() => {
@@ -6035,9 +6087,9 @@ export default function ScanIdII() {
     }
   };
 
-  // Rescan for Demo 18 (after failure) - switches to Demo10's Dynamsoft methodology
+  // Rescan for Demo 18 (after failure) - restarts with Dynamsoft SDK instead of ZXing
   const handleDemo18Rescan = async () => {
-    // Reset Demo18 failure state and close it
+    // Reset Demo18 failure state
     setDemo18ShowFailure(false);
     setDemo18LastFrameImage("");
     setDemo18ShowTimeout(false);
@@ -6069,28 +6121,23 @@ export default function ScanIdII() {
     }
     setDemo18TorchOn(false);
     
-    // Close Demo18
-    setShowDemo18(false);
+    // Dispose old Dynamsoft router if any
+    if (demo18DynamsoftRouterRef.current) {
+      try {
+        demo18DynamsoftRouterRef.current.dispose();
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+      demo18DynamsoftRouterRef.current = null;
+    }
     
-    // Clear any existing Demo10 refs that may have been disposed improperly
-    demo10RouterRef.current = null;
-    demo10CameraEnhancerRef.current = null;
-    demo10CameraViewRef.current = null;
-    
-    // Wait for DOM to update and camera to be fully released
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    // Launch Demo10 (Dynamsoft-based scanning)
-    setShowDemo10(true);
-    setDemo10Error("");
-    setDemo10LiveData("");
-    setDemo10Results([]);
-    
-    // Wait longer for Demo10 container to mount in DOM
+    // Wait for camera to be fully released
     await new Promise(resolve => setTimeout(resolve, 300));
     
-    // Start Demo10 camera
-    startDemo10Camera();
+    // Enable Dynamsoft mode - the useEffect will restart scanning automatically
+    // when demo18UseDynamsoft changes since it's in the dependency array
+    setDemo18UseDynamsoft(true);
+    setDemo18ScanStatus("Initializing Dynamsoft scanner...");
   };
 
   // Save Demo 18 results
