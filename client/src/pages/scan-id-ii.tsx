@@ -3086,6 +3086,41 @@ export default function ScanIdII() {
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
 
+    // Helper: clamp value between min and max
+    const clamp = (value: number, min: number, max: number) => {
+      if (typeof min === 'number' && value < min) return min;
+      if (typeof max === 'number' && value > max) return max;
+      return value;
+    };
+
+    // Helper: wait for specified milliseconds
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Smooth zoom animation (6 steps, 50ms delay)
+    const smoothZoom = async (track: MediaStreamTrack, targetZoom: number, zoomCaps: { min: number; max: number }, steps = 6) => {
+      if (!track.applyConstraints || !zoomCaps) return;
+
+      const settings = track.getSettings ? track.getSettings() : {} as any;
+      const currentZoom = typeof settings.zoom === 'number' ? settings.zoom : zoomCaps.min;
+      const clampedTarget = clamp(targetZoom, zoomCaps.min, zoomCaps.max);
+      const diff = (clampedTarget - currentZoom) / steps;
+
+      console.log('[Demo16] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in', steps, 'steps');
+
+      for (let i = 1; i <= steps; i++) {
+        if (stopped) break; // Stop if component unmounted
+        const z = currentZoom + diff * i;
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: z }] } as any);
+        } catch (err) {
+          console.warn('[Demo16] Smooth zoom step failed:', err);
+          break;
+        }
+        await wait(50);
+      }
+      console.log('[Demo16] Smooth zoom complete');
+    };
+
     // Android-specific camera enhancement function (only apply supported features)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
       if (!track.getCapabilities || !track.applyConstraints) {
@@ -3094,7 +3129,9 @@ export default function ScanIdII() {
       }
 
       const caps = track.getCapabilities() as any;
+      const settings = track.getSettings ? track.getSettings() : {} as any;
       console.log('[Demo16] Android camera capabilities:', caps);
+      console.log('[Demo16] Current settings before enhancement:', settings);
 
       // Build advanced constraints only for features actually supported
       // NOTE: We don't add focusMode here because it was already set in getUserMedia
@@ -3107,20 +3144,30 @@ export default function ScanIdII() {
       //   console.log('[Demo16] Torch enabled');
       // }
       
-      // Apply optimal zoom for PDF417 scanning: 40% of zoom range
-      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
-      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        const optimalZoom = caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40;
-        advanced.push({ zoom: optimalZoom });
-        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', applying optimal 40%:', optimalZoom.toFixed(2) + 'x');
+      // Post-open frameRate clamp to 30fps if capabilities exposed
+      if (caps.frameRate) {
+        const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
+        advanced.push({ frameRate: targetFps });
+        console.log('[Demo16] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
       }
       
+      // Calculate optimal zoom for PDF417 scanning: 40% of zoom range
+      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
+      let optimalZoom: number | null = null;
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        optimalZoom = clamp(
+          caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40,
+          caps.zoom.min,
+          caps.zoom.max
+        );
+        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
+      }
+      
+      // Apply non-zoom constraints first
       if (advanced.length > 0) {
         try {
           await track.applyConstraints({ advanced } as any);
           console.log('[Demo16] Applied Android enhancements:', advanced);
-          console.log('[Demo16] Final settings after enhancement:', track.getSettings());
-          setDemo16ScanStatus("Camera enhanced (torch + zoom)...");
         } catch (e) {
           console.warn('[Demo16] Failed to apply batch constraints:', e);
           // Try individual constraints if batch fails
@@ -3133,9 +3180,16 @@ export default function ScanIdII() {
             }
           }
         }
-      } else {
-        console.log('[Demo16] No additional Android enhancements available');
       }
+      
+      // Apply smooth zoom animation if zoom is supported
+      if (optimalZoom !== null && caps.zoom) {
+        setDemo16ScanStatus("Applying zoom...");
+        await smoothZoom(track, optimalZoom, caps.zoom);
+      }
+      
+      console.log('[Demo16] Final settings after enhancement:', track.getSettings());
+      setDemo16ScanStatus("Camera enhanced...");
     };
 
     const startScanning = async () => {
@@ -3143,13 +3197,14 @@ export default function ScanIdII() {
         setDemo16ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
         
         // Android-tuned constraints for PDF417 scanning
+        // Uses min resolution bounds for quality guarantee
         let pdf417VideoConstraints: MediaStreamConstraints = {
           audio: false,
           video: {
-            width: { ideal: 1920, max: 1920 },
-            height: { ideal: 1080, max: 1080 },
+            width: { min: 1280, ideal: 1920, max: 1920 },
+            height: { min: 720, ideal: 1080, max: 1080 },
             aspectRatio: { ideal: 1920 / 1080 },
-            frameRate: { ideal: 30 },
+            frameRate: { ideal: 30, max: 30 },
             facingMode: { ideal: "environment" }
           }
         };
@@ -3688,6 +3743,41 @@ export default function ScanIdII() {
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
 
+    // Helper: clamp value between min and max
+    const clamp = (value: number, min: number, max: number) => {
+      if (typeof min === 'number' && value < min) return min;
+      if (typeof max === 'number' && value > max) return max;
+      return value;
+    };
+
+    // Helper: wait for specified milliseconds
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Smooth zoom animation (6 steps, 50ms delay)
+    const smoothZoom = async (track: MediaStreamTrack, targetZoom: number, zoomCaps: { min: number; max: number }, steps = 6) => {
+      if (!track.applyConstraints || !zoomCaps) return;
+
+      const settings = track.getSettings ? track.getSettings() : {} as any;
+      const currentZoom = typeof settings.zoom === 'number' ? settings.zoom : zoomCaps.min;
+      const clampedTarget = clamp(targetZoom, zoomCaps.min, zoomCaps.max);
+      const diff = (clampedTarget - currentZoom) / steps;
+
+      console.log('[Demo17] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in', steps, 'steps');
+
+      for (let i = 1; i <= steps; i++) {
+        if (stopped) break; // Stop if component unmounted
+        const z = currentZoom + diff * i;
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: z }] } as any);
+        } catch (err) {
+          console.warn('[Demo17] Smooth zoom step failed:', err);
+          break;
+        }
+        await wait(50);
+      }
+      console.log('[Demo17] Smooth zoom complete');
+    };
+
     // Android-specific camera enhancement function (only apply supported features)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
       if (!track.getCapabilities || !track.applyConstraints) {
@@ -3696,7 +3786,9 @@ export default function ScanIdII() {
       }
 
       const caps = track.getCapabilities() as any;
+      const settings = track.getSettings ? track.getSettings() : {} as any;
       console.log('[Demo17] Android camera capabilities:', caps);
+      console.log('[Demo17] Current settings before enhancement:', settings);
 
       // Build advanced constraints only for features actually supported
       // NOTE: We don't add focusMode here because it was already set in getUserMedia
@@ -3709,18 +3801,30 @@ export default function ScanIdII() {
       //   console.log('[Demo17] Torch enabled');
       // }
       
-      // Only add zoom if supported and reasonable
-      if (caps.zoom && caps.zoom.max >= 1.5) {
-        advanced.push({ zoom: 1.5 });
-        console.log('[Demo17] Zoom supported (max:', caps.zoom.max, '), applying 1.5x');
+      // Post-open frameRate clamp to 30fps if capabilities exposed
+      if (caps.frameRate) {
+        const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
+        advanced.push({ frameRate: targetFps });
+        console.log('[Demo17] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
       }
       
+      // Calculate optimal zoom for OCR scanning: 40% of zoom range
+      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
+      let optimalZoom: number | null = null;
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        optimalZoom = clamp(
+          caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40,
+          caps.zoom.min,
+          caps.zoom.max
+        );
+        console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
+      }
+      
+      // Apply non-zoom constraints first
       if (advanced.length > 0) {
         try {
           await track.applyConstraints({ advanced } as any);
           console.log('[Demo17] Applied Android enhancements:', advanced);
-          console.log('[Demo17] Final settings after enhancement:', track.getSettings());
-          setDemo17ScanStatus("Camera enhanced (torch + zoom)...");
         } catch (e) {
           console.warn('[Demo17] Failed to apply batch constraints:', e);
           // Try individual constraints if batch fails
@@ -3733,23 +3837,31 @@ export default function ScanIdII() {
             }
           }
         }
-      } else {
-        console.log('[Demo17] No additional Android enhancements available');
       }
+      
+      // Apply smooth zoom animation if zoom is supported
+      if (optimalZoom !== null && caps.zoom) {
+        setDemo17ScanStatus("Applying zoom...");
+        await smoothZoom(track, optimalZoom, caps.zoom);
+      }
+      
+      console.log('[Demo17] Final settings after enhancement:', track.getSettings());
+      setDemo17ScanStatus("Camera enhanced...");
     };
 
     const startScanning = async () => {
       try {
         setDemo17ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
         
-        // Android-tuned constraints for PDF417 scanning
+        // Android-tuned constraints for OCR scanning
+        // Uses min resolution bounds for quality guarantee
         let pdf417VideoConstraints: MediaStreamConstraints = {
           audio: false,
           video: {
-            width: { ideal: 1920, max: 1920 },
-            height: { ideal: 1080, max: 1080 },
+            width: { min: 1280, ideal: 1920, max: 1920 },
+            height: { min: 720, ideal: 1080, max: 1080 },
             aspectRatio: { ideal: 1920 / 1080 },
-            frameRate: { ideal: 30 },
+            frameRate: { ideal: 30, max: 30 },
             facingMode: { ideal: "environment" }
           }
         };
@@ -7239,17 +7351,27 @@ export default function ScanIdII() {
                   <div>
                     <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
                     <div className="rounded bg-muted p-3">
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        {/* Zoom calculation */}
+                      <div className="space-y-2 text-xs">
+                        {/* FrameRate clamp */}
+                        {demo16ConstraintsData.cameraCapabilities?.frameRate && (
+                          <div>
+                            <span className="text-muted-foreground">frameRate:</span>{' '}
+                            <span className="font-mono text-blue-600 dark:text-blue-400">
+                              {Math.min(30, demo16ConstraintsData.cameraCapabilities.frameRate.max || 30)} fps
+                            </span>
+                            <span className="text-muted-foreground ml-2">(clamped to 30)</span>
+                          </div>
+                        )}
+                        {/* Zoom calculation with smooth animation */}
                         {demo16ConstraintsData.cameraCapabilities?.zoom && (
-                          <div className="col-span-2">
+                          <div>
                             <span className="text-muted-foreground">zoom:</span>{' '}
                             <span className="font-mono text-amber-600 dark:text-amber-400">
                               {(demo16ConstraintsData.cameraCapabilities.zoom.min + 
                                 (demo16ConstraintsData.cameraCapabilities.zoom.max - demo16ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range)
+                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range, smooth 6-step animation)
                             </span>
                           </div>
                         )}
@@ -7482,17 +7604,27 @@ export default function ScanIdII() {
                   <div>
                     <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
                     <div className="rounded bg-muted p-3">
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        {/* Zoom calculation */}
+                      <div className="space-y-2 text-xs">
+                        {/* FrameRate clamp */}
+                        {demo17ConstraintsData.cameraCapabilities?.frameRate && (
+                          <div>
+                            <span className="text-muted-foreground">frameRate:</span>{' '}
+                            <span className="font-mono text-blue-600 dark:text-blue-400">
+                              {Math.min(30, demo17ConstraintsData.cameraCapabilities.frameRate.max || 30)} fps
+                            </span>
+                            <span className="text-muted-foreground ml-2">(clamped to 30)</span>
+                          </div>
+                        )}
+                        {/* Zoom calculation with smooth animation */}
                         {demo17ConstraintsData.cameraCapabilities?.zoom && (
-                          <div className="col-span-2">
+                          <div>
                             <span className="text-muted-foreground">zoom:</span>{' '}
                             <span className="font-mono text-amber-600 dark:text-amber-400">
                               {(demo17ConstraintsData.cameraCapabilities.zoom.min + 
                                 (demo17ConstraintsData.cameraCapabilities.zoom.max - demo17ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range)
+                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range, smooth 6-step animation)
                             </span>
                           </div>
                         )}
