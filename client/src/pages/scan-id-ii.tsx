@@ -243,9 +243,11 @@ export default function ScanIdII() {
   const [demo18Countdown, setDemo18Countdown] = useState<number>(10);
   const [demo18IsStable, setDemo18IsStable] = useState<boolean>(false);
   const [demo18ShowTimeout, setDemo18ShowTimeout] = useState<boolean>(false);
+  const [demo18TorchOn, setDemo18TorchOn] = useState<boolean>(false);
   const demo18LastSampleRef = useRef<Float32Array | null>(null);
   const demo18LastUnstableTimeRef = useRef<number>(0);
   const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const demo18TrackRef = useRef<MediaStreamTrack | null>(null);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -4938,7 +4940,25 @@ export default function ScanIdII() {
 
         demo18StreamRef.current = stream;
         const [track] = stream.getVideoTracks();
+        demo18TrackRef.current = track;
         const settings = track.getSettings();
+        
+        // Try to enable torch (flashlight) if supported
+        try {
+          const capabilities = track.getCapabilities() as any;
+          if (capabilities?.torch) {
+            console.log('[Demo18] Torch is supported, enabling...');
+            await track.applyConstraints({
+              advanced: [{ torch: true } as any]
+            });
+            setDemo18TorchOn(true);
+            console.log('[Demo18] Torch enabled successfully');
+          } else {
+            console.log('[Demo18] Torch not supported on this device');
+          }
+        } catch (torchError) {
+          console.warn('[Demo18] Could not enable torch:', torchError);
+        }
         
         // CRITICAL: Log actual resolution vs requested
         const actualWidth = settings.width || 0;
@@ -5197,6 +5217,16 @@ export default function ScanIdII() {
       stopped = true;
       demo18ScanningRef.current = false;
       
+      // Turn off torch before stopping stream
+      if (demo18TrackRef.current) {
+        try {
+          demo18TrackRef.current.applyConstraints({
+            advanced: [{ torch: false } as any]
+          });
+        } catch (e) {}
+        demo18TrackRef.current = null;
+      }
+      
       if (demo18StreamRef.current) {
         demo18StreamRef.current.getTracks().forEach(track => track.stop());
         demo18StreamRef.current = null;
@@ -5209,6 +5239,7 @@ export default function ScanIdII() {
       }
       
       setDemo18ScanStatus("Initializing camera...");
+      setDemo18TorchOn(false);
       
       // Clean up animation frame
       if (demo18AnimationFrameRef.current !== null) {
@@ -5964,6 +5995,19 @@ export default function ScanIdII() {
 
   const toggleDemo18 = () => {
     if (showDemo18) {
+      // Turn off torch before closing
+      if (demo18TrackRef.current && demo18TorchOn) {
+        try {
+          demo18TrackRef.current.applyConstraints({
+            advanced: [{ torch: false } as any]
+          });
+          console.log('[Demo18] Torch disabled on close');
+        } catch (e) {
+          console.warn('[Demo18] Could not disable torch:', e);
+        }
+      }
+      demo18TrackRef.current = null;
+      setDemo18TorchOn(false);
       setShowDemo18(false);
       setDemo18Error("");
     } else {
@@ -5995,6 +6039,16 @@ export default function ScanIdII() {
           description: `Saved ${demo18DecodedText.length} characters` 
         });
         queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        // Turn off torch before closing
+        if (demo18TrackRef.current && demo18TorchOn) {
+          try {
+            demo18TrackRef.current.applyConstraints({
+              advanced: [{ torch: false } as any]
+            });
+          } catch (e) {}
+        }
+        demo18TrackRef.current = null;
+        setDemo18TorchOn(false);
         setDemo18ShowResults(false);
         setShowDemo18(false);
       } else {
@@ -6014,6 +6068,16 @@ export default function ScanIdII() {
 
   // Discard Demo 18 results and restart scanning
   const handleDemo18Discard = () => {
+    // Turn off torch before closing
+    if (demo18TrackRef.current && demo18TorchOn) {
+      try {
+        demo18TrackRef.current.applyConstraints({
+          advanced: [{ torch: false } as any]
+        });
+      } catch (e) {}
+    }
+    demo18TrackRef.current = null;
+    setDemo18TorchOn(false);
     setDemo18ShowResults(false);
     setDemo18DecodedText("");
     setDemo18CapturedImage("");

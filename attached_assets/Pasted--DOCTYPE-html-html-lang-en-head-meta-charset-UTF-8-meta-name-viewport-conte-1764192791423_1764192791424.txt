@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Florida PDF417 – Android Scanner (ZXing)</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      color: #fff;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .wrap {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    video {
+      width: 100%;
+      max-height: 60vh;
+      background: #111;
+    }
+    #status {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    #result {
+      margin-top: 6px;
+      padding: 8px;
+      background: #111;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      word-break: break-word;
+      max-height: 30vh;
+      overflow: auto;
+    }
+    button {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: none;
+      background: #1e90ff;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <button id="startBtn">Start Florida PDF417 Scan (Android)</button>
+    <div id="status">Idle.</div>
+    <video id="video" playsinline muted></video>
+    <div id="result"></div>
+  </div>
+
+  <!-- Hidden canvas for processing frames -->
+  <canvas id="buffer" style="display:none;"></canvas>
+
+  <!-- ZXing browser bundle (PDF417-capable) -->
+  <script src="https://unpkg.com/@zxing/browser@0.1.4/umd/index.min.js"></script>
+
+  <script>
+    const isAndroid = /Android/i.test(navigator.userAgent || "");
+
+    const startBtn = document.getElementById("startBtn");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+    const videoEl = document.getElementById("video");
+    const canvas = document.getElementById("buffer");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    let stream = null;
+    let videoTrack = null;
+    let scanning = false;
+    let lastDecodeAttempt = 0;
+    const DECODE_INTERVAL_MS = 150; // ~6-7 fps decode attempts
+    let decodingInProgress = false;
+
+    // ZXing setup for PDF417-only decoding
+    const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } = ZXingBrowser;
+    const hints = new Map();
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
+    const codeReader = new BrowserMultiFormatReader(hints);
+
+    startBtn.addEventListener("click", () => {
+      if (scanning) {
+        stopScan();
+      } else {
+        startScan().catch(err => {
+          console.error(err);
+          setStatus("Error starting camera: " + err.message);
+        });
+      }
+    });
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+      console.log("[STATUS]", msg);
+    }
+
+    async function startScan() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("getUserMedia not supported");
+      }
+
+      setStatus("Requesting camera…");
+      startBtn.disabled = true;
+      resultEl.textContent = "";
+
+      const constraints = await buildAndroidConstraints();
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (e) {
+        startBtn.disabled = false;
+        throw e;
+      }
+
+      videoTrack = stream.getVideoTracks()[0];
+      videoEl.srcObject = stream;
+
+      try {
+        await videoEl.play();
+      } catch (e) {
+        console.warn("Video play failed:", e);
+      }
+
+      if (isAndroid) {
+        await tuneAndroidTrackForFlorida(videoTrack);
+      }
+
+      scanning = true;
+      decodingInProgress = false;
+      startBtn.disabled = false;
+      startBtn.textContent = "Stop Scan";
+
+      setStatus("Camera running. Hold Florida DL close, fill 50–60% of frame, avoid glare.");
+      requestAnimationFrame(decodeLoop);
+    }
+
+    function stopScan() {
+      scanning = false;
+      startBtn.textContent = "Start Florida PDF417 Scan (Android)";
+      if (videoTrack) videoTrack.stop();
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+      stream = null;
+      videoTrack = null;
+      setStatus("Stopped.");
+    }
+
+    async function buildAndroidConstraints() {
+      let deviceId = null;
+
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d => d.kind === "videoinput");
+        let rear = cams.filter(d => /back|rear|environment/i.test(d.label || ""));
+        if (!rear.length && cams.length) rear = cams;
+        if (rear.length) {
+          deviceId = rear[0].deviceId;
+        }
+      } catch (e) {
+        console.warn("enumerateDevices failed; falling back to facingMode only", e);
+      }
+
+      const video = {
+        width:  { min: 1280, ideal: 1920, max: 1920 },
+        height: { min: 720,  ideal: 1080, max: 1080 },
+        frameRate: { ideal: 30, max: 30 }
+      };
+
+      if (deviceId) {
+        video.deviceId = { exact: deviceId };
+      } else {
+        video.facingMode = { ideal: "environment" };
+      }
+
+      return {
+        audio: false,
+        video
+      };
+    }
+
+    async function tuneAndroidTrackForFlorida(track) {
+      if (!track.getCapabilities) {
+        setStatus("Capabilities not supported; using base constraints only.");
+        return;
+      }
+
+      const caps = track.getCapabilities();
+      const advanced = [];
+
+      // Minimal zoom: Florida prefers real pixels, not digital zoom.
+      if (caps.zoom) {
+        const neutralZoom = typeof caps.zoom.min === "number" ? caps.zoom.min : 1;
+        advanced.push({ zoom: neutralZoom });
+      }
+
+      // Continuous focus if possible
+      if (caps.focusMode && caps.focusMode.includes("continuous")) {
+        advanced.push({ focusMode: "continuous" });
+      } else if (caps.focusMode && caps.focusMode.includes("auto")) {
+        advanced.push({ focusMode: "auto" });
+      }
+
+      // Keep frameRate moderate
+      if (caps.frameRate) {
+        const target = clamp(30, caps.frameRate.min ?? 5, caps.frameRate.max ?? 30);
+        advanced.push({ frameRate: target });
+      }
+
+      // Torch on if supported (helps FL cards a lot), user may still need to tilt to kill glare
+      if (caps.torch) {
+        advanced.push({ torch: true });
+      }
+
+      if (!advanced.length) return;
+
+      try {
+        await track.applyConstraints({ advanced });
+        setStatus("Track tuned for Florida PDF417 (AF + light, minimal zoom).");
+      } catch (err) {
+        console.warn("Advanced constraints failed:", err);
+        setStatus("Could not fully apply advanced camera tuning.");
+      }
+    }
+
+    function clamp(value, min, max) {
+      if (typeof min === "number" && value < min) return min;
+      if (typeof max === "number" && value > max) return max;
+      return value;
+    }
+
+    function decodeLoop(ts) {
+      if (!scanning || !videoEl.videoWidth || !videoEl.videoHeight) {
+        if (scanning) requestAnimationFrame(decodeLoop);
+        return;
+      }
+
+      if (ts - lastDecodeAttempt < DECODE_INTERVAL_MS || decodingInProgress) {
+        requestAnimationFrame(decodeLoop);
+        return;
+      }
+      lastDecodeAttempt = ts;
+      decodingInProgress = true;
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+
+      canvas.width = vw;
+      canvas.height = Math.floor(vh * 0.4); // middle 40% band height
+
+      const bandHeight = canvas.height;
+      const bandY = Math.floor((vh - bandHeight) / 2);
+
+      // Draw middle band into canvas
+      ctx.drawImage(videoEl, 0, bandY, vw, bandHeight, 0, 0, vw, bandHeight);
+
+      // Use ZXing to decode directly from the canvas
+      codeReader.decodeFromCanvas(canvas)
+        .then(result => {
+          if (!result) {
+            decodingInProgress = false;
+            requestAnimationFrame(decodeLoop);
+            return;
+          }
+          onDecodeSuccess(result.getText());
+        })
+        .catch(err => {
+          // NotFoundException is normal when nothing is decoded
+          // We just keep scanning
+          decodingInProgress = false;
+          requestAnimationFrame(decodeLoop);
+        });
+    }
+
+    function onDecodeSuccess(text) {
+      scanning = false;
+      decodingInProgress = false;
+      setStatus("Florida PDF417 decoded.");
+      startBtn.textContent = "Start Florida PDF417 Scan (Android)";
+
+      if (videoTrack) videoTrack.stop();
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null;
+      videoTrack = null;
+
+      resultEl.textContent = text;
+    }
+  </script>
+</body>
+</html>
