@@ -4306,13 +4306,34 @@ export default function ScanIdII() {
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
-                        // CAPTURE FRAME IMMEDIATELY - before any blocking operations!
-                        canvas.width = w;
-                        canvas.height = h;
-                        ctx.drawImage(video, 0, 0, w, h);
+                        // CAPTURE FRAME - replicate object-cover CSS cropping
+                        // This ensures captured image matches what user sees on screen
+                        const displayWidth = video.clientWidth;
+                        const displayHeight = video.clientHeight;
+                        const videoAspect = w / h;
+                        const displayAspect = displayWidth / displayHeight;
+                        
+                        let sx = 0, sy = 0, sw = w, sh = h;
+                        
+                        if (videoAspect > displayAspect) {
+                          // Video is wider than display - crop sides
+                          sw = h * displayAspect;
+                          sx = (w - sw) / 2;
+                        } else {
+                          // Video is taller than display - crop top/bottom
+                          sh = w / displayAspect;
+                          sy = (h - sh) / 2;
+                        }
+                        
+                        // Set canvas to display dimensions for correct aspect ratio
+                        canvas.width = displayWidth;
+                        canvas.height = displayHeight;
+                        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, displayWidth, displayHeight);
                         const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
                         setDemo17CapturedImage(fullFrameDataUrl);
-                        console.log('[Demo17] Frame captured IMMEDIATELY');
+                        console.log('[Demo17] Frame captured with object-cover crop:', 
+                          'video:', w, 'x', h, 'display:', displayWidth, 'x', displayHeight,
+                          'crop:', sx.toFixed(0), sy.toFixed(0), sw.toFixed(0), sh.toFixed(0));
                         
                         // IMMEDIATELY stop countdown timer
                         if (demo17CountdownIntervalRef.current) {
