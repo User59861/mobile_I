@@ -4287,7 +4287,15 @@ export default function ScanIdII() {
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
-                        // IMMEDIATELY stop countdown timer FIRST
+                        // CAPTURE FRAME IMMEDIATELY - before any blocking operations!
+                        canvas.width = w;
+                        canvas.height = h;
+                        ctx.drawImage(video, 0, 0, w, h);
+                        const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        setDemo17CapturedImage(fullFrameDataUrl);
+                        console.log('[Demo17] Frame captured IMMEDIATELY');
+                        
+                        // IMMEDIATELY stop countdown timer
                         if (demo17CountdownIntervalRef.current) {
                           clearInterval(demo17CountdownIntervalRef.current);
                           demo17CountdownIntervalRef.current = null;
@@ -4304,13 +4312,6 @@ export default function ScanIdII() {
                         
                         stopped = true;
                         demo17ScanningRef.current = false;
-                        
-                        // Step 2: Capture full frame BEFORE stopping tracks
-                        canvas.width = w;
-                        canvas.height = h;
-                        ctx.drawImage(video, 0, 0, w, h);
-                        const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                        setDemo17CapturedImage(fullFrameDataUrl);
                         
                         // NOW stop camera stream after capture
                         if (demo17StreamRef.current) {
