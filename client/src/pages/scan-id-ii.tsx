@@ -878,6 +878,13 @@ export default function ScanIdII() {
             timestamp: Date.now()
           };
           console.log('[DeviceConfig] Storing camera label in cookie:', label);
+          
+          // Debug: Compare cookie vs database data
+          console.log('[DeviceConfig] === COOKIE VS DATABASE COMPARISON ===');
+          console.log('[DeviceConfig] Cookie caps keys:', Object.keys(caps || {}));
+          console.log('[DeviceConfig] Cookie caps:', JSON.stringify(caps, null, 2));
+          console.log('[DeviceConfig] Cookie settings:', JSON.stringify(settings, null, 2));
+          console.log('[DeviceConfig] Full selectedCamera (goes to DB):', JSON.stringify(selectedCamera, null, 2));
           const capsJson = JSON.stringify(capsPayload);
           const capsEncoded = encodeURIComponent(capsJson);
           // Use Lax for client-readable cookies (non-sensitive data, needs to work with navigation)
