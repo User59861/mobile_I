@@ -3073,13 +3073,33 @@ export default function ScanIdII() {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo16 || demo16ShowConstraintsDialog) return;
     
+    // CRITICAL: Clean up any lingering state from previous scans FIRST
+    // This prevents race conditions on back-to-back scans
+    if (demo16CountdownIntervalRef.current) {
+      clearInterval(demo16CountdownIntervalRef.current);
+      demo16CountdownIntervalRef.current = null;
+      console.log('[Demo16] Cleared previous countdown interval');
+    }
+    if (demo16AnimationFrameRef.current !== null) {
+      cancelAnimationFrame(demo16AnimationFrameRef.current);
+      demo16AnimationFrameRef.current = null;
+      console.log('[Demo16] Cleared previous animation frame');
+    }
+    if (demo16StreamRef.current) {
+      demo16StreamRef.current.getTracks().forEach(track => track.stop());
+      demo16StreamRef.current = null;
+      console.log('[Demo16] Stopped previous camera stream');
+    }
+    
     let stopped = false;
     demo16ScanningRef.current = true;
     
-    // Reset states
+    // Reset ALL states for clean start
     setDemo16Countdown(10);
     setDemo16IsStable(false);
     setDemo16ShowTimeout(false);
+    setDemo16Error(null);
+    setDemo16ScanStatus("Initializing camera...");
     demo16LastSampleRef.current = null;
     demo16LastUnstableTimeRef.current = performance.now();
 
@@ -3755,13 +3775,33 @@ export default function ScanIdII() {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo17 || demo17ShowConstraintsDialog) return;
     
+    // CRITICAL: Clean up any lingering state from previous scans FIRST
+    // This prevents race conditions on back-to-back scans
+    if (demo17CountdownIntervalRef.current) {
+      clearInterval(demo17CountdownIntervalRef.current);
+      demo17CountdownIntervalRef.current = null;
+      console.log('[Demo17] Cleared previous countdown interval');
+    }
+    if (demo17AnimationFrameRef.current !== null) {
+      cancelAnimationFrame(demo17AnimationFrameRef.current);
+      demo17AnimationFrameRef.current = null;
+      console.log('[Demo17] Cleared previous animation frame');
+    }
+    if (demo17StreamRef.current) {
+      demo17StreamRef.current.getTracks().forEach(track => track.stop());
+      demo17StreamRef.current = null;
+      console.log('[Demo17] Stopped previous camera stream');
+    }
+    
     let stopped = false;
     demo17ScanningRef.current = true;
     
-    // Reset states
+    // Reset ALL states for clean start
     setDemo17Countdown(10);
     setDemo17IsStable(false);
     setDemo17ShowTimeout(false);
+    setDemo17Error(null);
+    setDemo17ScanStatus("Initializing camera...");
     demo17LastSampleRef.current = null;
     demo17LastUnstableTimeRef.current = performance.now();
 
@@ -3777,31 +3817,6 @@ export default function ScanIdII() {
 
     // Helper: wait for specified milliseconds
     const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-    // Smooth zoom animation (6 steps, 50ms delay)
-    const smoothZoom = async (track: MediaStreamTrack, targetZoom: number, zoomCaps: { min: number; max: number }, steps = 6) => {
-      if (!track.applyConstraints || !zoomCaps) return;
-
-      const settings = track.getSettings ? track.getSettings() : {} as any;
-      const currentZoom = typeof settings.zoom === 'number' ? settings.zoom : zoomCaps.min;
-      const clampedTarget = clamp(targetZoom, zoomCaps.min, zoomCaps.max);
-      const diff = (clampedTarget - currentZoom) / steps;
-
-      console.log('[Demo17] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in', steps, 'steps');
-
-      for (let i = 1; i <= steps; i++) {
-        if (stopped) break; // Stop if component unmounted
-        const z = currentZoom + diff * i;
-        try {
-          await track.applyConstraints({ advanced: [{ zoom: z }] } as any);
-        } catch (err) {
-          console.warn('[Demo17] Smooth zoom step failed:', err);
-          break;
-        }
-        await wait(50);
-      }
-      console.log('[Demo17] Smooth zoom complete');
-    };
 
     // Android-specific camera enhancement function (only apply supported features)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
