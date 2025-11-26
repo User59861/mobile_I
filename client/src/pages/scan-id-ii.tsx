@@ -3111,6 +3111,10 @@ export default function ScanIdII() {
           // Fall back to default constraints (already set above)
         }
 
+        // Capture requested deviceId for comparison
+        const requestedDeviceId = (pdf417VideoConstraints.video as MediaTrackConstraints)?.deviceId;
+        console.log('[DEBUG-Demo16-Requested] deviceId constraint:', requestedDeviceId);
+        
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
@@ -3131,6 +3135,32 @@ export default function ScanIdII() {
         const [track] = stream.getVideoTracks();
         const settings = track.getSettings();
         console.log('[Demo16] Camera settings:', settings);
+        
+        // DEBUG: Compare requested vs actual deviceId
+        const actualDeviceId = settings.deviceId;
+        const requestedId = typeof requestedDeviceId === 'object' && requestedDeviceId !== null 
+          ? (requestedDeviceId as any).ideal || (requestedDeviceId as any).exact 
+          : requestedDeviceId;
+        const hasMismatch = requestedId && actualDeviceId && requestedId !== actualDeviceId;
+        
+        // Send debug info to server
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo16-Camera-Open',
+            requestedDeviceId: requestedId || 'none',
+            actualDeviceId: actualDeviceId || 'unknown',
+            actualLabel: track.label,
+            hasMismatch: hasMismatch
+          })
+        }).catch(() => {});
+        
+        if (hasMismatch) {
+          console.error('[DEBUG-Demo16-MISMATCH] Requested:', requestedId, 'but got:', actualDeviceId);
+        } else {
+          console.log('[DEBUG-Demo16] Camera match OK - requested and actual deviceIds are the same');
+        }
 
         // Apply Android-specific camera enhancements if on Android
         if (isAndroid) {
