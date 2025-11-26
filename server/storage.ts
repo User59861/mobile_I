@@ -755,6 +755,7 @@ export class DbStorage implements IStorage {
         deviceType: trackedDeviceTypes.deviceType,
         platform: trackedDeviceTypes.platform,
         osVersion: trackedDeviceTypes.osVersion,
+        model: trackedDeviceTypes.model,
         deviceTypeFingerprint: trackedDeviceTypes.deviceTypeFingerprint,
         // Camera counts from individual device
         cameraCount: individualDevices.cameraCount,

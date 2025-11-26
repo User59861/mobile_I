@@ -2490,6 +2490,7 @@ export default function Admin() {
                         <TableRow>
                           <TableHead>ID</TableHead>
                           <TableHead>Device Type</TableHead>
+                          <TableHead>Device Model</TableHead>
                           <TableHead>Browser</TableHead>
                           <TableHead>Platform / OS Version</TableHead>
                           <TableHead>Cameras</TableHead>
@@ -2519,6 +2520,11 @@ export default function Admin() {
                                   {getDeviceIcon(deviceTypeFromSnapshot)}
                                 </div>
                                 <span className="font-medium">{deviceTypeFromSnapshot}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="font-mono text-xs text-muted-foreground" data-testid={`text-device-model-${device.id}`}>
+                                {device.model || <span className="text-muted-foreground italic">Unknown</span>}
                               </div>
                             </TableCell>
                             <TableCell>
