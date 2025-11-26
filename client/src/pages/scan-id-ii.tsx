@@ -3152,12 +3152,12 @@ export default function ScanIdII() {
         console.log('[Demo16] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
       }
       
-      // Calculate optimal zoom for PDF417 scanning: fixed 1.2x
-      // Conservative zoom that works well across all devices
+      // Use 1x zoom for PDF417 scanning - no zoom applied
+      // Let the camera use its native 1x zoom from optimal constraints
       let optimalZoom: number | null = null;
-      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        optimalZoom = clamp(1.2, caps.zoom.min, caps.zoom.max);
-        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target: 1.2x, actual:', optimalZoom.toFixed(2) + 'x');
+      if (caps.zoom && caps.zoom.min) {
+        optimalZoom = caps.zoom.min; // Use minimum (1x) zoom
+        console.log('[Demo16] Using 1x zoom:', optimalZoom);
       }
       
       // Apply combined base constraints (focusMode + frameRate) in ONE call
