@@ -239,6 +239,7 @@ export interface IStorage {
   deleteIndividualDevice(id: number): Promise<boolean>;
   linkIndividualDevicesToDeviceType(deviceTypeFingerprintHash: string, deviceTypeId: number): Promise<number>;
   updateIndividualDevicePermissionFreeSnapshot(fingerprintHash: string, permissionFreeData: any): Promise<void>;
+  updateIndividualDeviceFingerprintHash(deviceId: number, newFingerprintHash: string): Promise<void>;
   
   // Individual Device History operations (audit trails and fraud detection)
   getDeviceHistory(individualDeviceId: number, limit?: number): Promise<IndividualDeviceHistory[]>;
@@ -713,6 +714,14 @@ export class DbStorage implements IStorage {
     const [device] = await db.select().from(individualDevices)
       .where(eq(individualDevices.stableFingerprintHash, stableFingerprintHash));
     return device;
+  }
+  
+  async updateIndividualDeviceFingerprintHash(deviceId: number, newFingerprintHash: string): Promise<void> {
+    // Update the device fingerprint hash when camera permissions change
+    // This is needed because the conflict key is deviceFingerprintHash, and we need to update it after upsert
+    await db.update(individualDevices)
+      .set({ deviceFingerprintHash: newFingerprintHash })
+      .where(eq(individualDevices.id, deviceId));
   }
   
   async getAllIndividualDevices(limit: number = 100): Promise<any[]> {

@@ -2963,16 +2963,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
 
-        // Get existing device to check IP addresses
-        const existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+        // CRITICAL: Check for existing device by STABLE fingerprint first (permission-free components)
+        // This prevents duplicate devices when camera permissions change the full fingerprint hash
+        let existingDevice: any = null;
+        let lookupMethod: string = 'none';
+        
+        if (stableFingerprintHash) {
+          existingDevice = await storage.getIndividualDeviceByStableFingerprint(stableFingerprintHash);
+          if (existingDevice) {
+            lookupMethod = 'stable';
+            console.log(`[DeviceConfig00] Found existing device ${existingDevice.id} by STABLE fingerprint (${stableFingerprintHash.substring(0, 12)}...)`);
+            
+            // If full fingerprint changed (camera permissions changed), log it
+            if (existingDevice.deviceFingerprintHash !== deviceFingerprintHash) {
+              console.log(`[DeviceConfig00] Full fingerprint changed for device ${existingDevice.id}: ${existingDevice.deviceFingerprintHash?.substring(0, 12)}... → ${deviceFingerprintHash.substring(0, 12)}...`);
+            }
+          }
+        }
+        
+        // Fall back to full fingerprint lookup if stable lookup failed
+        if (!existingDevice) {
+          existingDevice = await storage.getIndividualDevice(deviceFingerprintHash);
+          if (existingDevice) {
+            lookupMethod = 'full';
+            console.log(`[DeviceConfig00] Found existing device ${existingDevice.id} by FULL fingerprint (${deviceFingerprintHash.substring(0, 12)}...)`);
+          }
+        }
+        
+        if (!existingDevice) {
+          console.log(`[DeviceConfig00] No existing device found - will create new device`);
+        }
+        
         const existingIps = existingDevice?.ipAddressesSeen || [];
         const updatedIps = serverIp && serverIp !== 'unknown' && !existingIps.includes(serverIp)
           ? [...existingIps, serverIp]
           : existingIps;
 
         // Upsert individual device (create if new, update if exists)
+        // CRITICAL: If we found device by stable fingerprint, use its EXISTING deviceFingerprintHash
+        // to trigger the conflict update mechanism, then update the hash in the set clause
+        const upsertFingerprintHash = (lookupMethod === 'stable' && existingDevice) 
+          ? existingDevice.deviceFingerprintHash  // Use existing hash to trigger conflict update
+          : deviceFingerprintHash;                // New device - use new hash
+        
         const individualDeviceData: any = {
-          deviceFingerprintHash,
+          deviceFingerprintHash: upsertFingerprintHash,
           stableFingerprintHash: stableFingerprintHash || null,
           deviceTypeId: trackedDeviceType.id,
           deviceTypeFingerprintHash: deviceTypeFingerprint,
@@ -2986,8 +3021,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ipRegion,
           ipCountry,
         };
+        
+        // If fingerprint changed, we need to update it after the upsert
+        const fingerprintChanged = lookupMethod === 'stable' && existingDevice && existingDevice.deviceFingerprintHash !== deviceFingerprintHash;
 
         createdDevice = await storage.upsertIndividualDevice(individualDeviceData);
+        
+        // Update the fingerprint hash if it changed (camera permissions changed)
+        if (fingerprintChanged && createdDevice) {
+          await storage.updateIndividualDeviceFingerprintHash(createdDevice.id, deviceFingerprintHash);
+          console.log(`[DeviceConfig00] Updated fingerprint hash for device ${createdDevice.id}: ${upsertFingerprintHash.substring(0, 12)}... → ${deviceFingerprintHash.substring(0, 12)}...`);
+        }
         console.log(`[DeviceConfig00] Upserted individual device ${createdDevice.id} (fingerprint: ${deviceFingerprintHash.substring(0, 12)}..., stable: ${stableFingerprintHash?.substring(0, 12) || 'none'}..., IP: ${serverIp})`);
         
         // Populate normalized device data tables from permissionFreeSnapshot
