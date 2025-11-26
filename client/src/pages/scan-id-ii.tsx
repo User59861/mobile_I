@@ -4272,13 +4272,25 @@ export default function ScanIdII() {
                         if (fullResponse.ok) {
                           const fullData = await fullResponse.json();
                           const fullText = fullData.text || "";
-                          console.log('[Demo17] Full OCR complete:', fullText.substring(0, 100) + '...');
-                          setDemo17DecodedText(fullText);
-                          setDemo17ScanStatus("Text extracted!");
+                          console.log('[Demo17] Full OCR response:', fullText.substring(0, 100) + '...');
+                          
+                          // Check if full OCR actually returned useful data (not an error message)
+                          const fullTextHasError = fullText.toLowerCase().includes("sorry") ||
+                                                   fullText.toLowerCase().includes("cannot") ||
+                                                   fullText.toLowerCase().includes("unable");
+                          
+                          if (fullTextHasError) {
+                            console.log('[Demo17] Full OCR returned error text, using snippet instead');
+                            setDemo17DecodedText(snippetText);
+                            setDemo17ScanStatus("Using snippet OCR result");
+                          } else {
+                            setDemo17DecodedText(fullText);
+                            setDemo17ScanStatus("Text extracted!");
+                          }
                         } else {
-                          console.error('[Demo17] Full OCR failed');
+                          console.error('[Demo17] Full OCR request failed');
                           setDemo17DecodedText(snippetText); // Use snippet text as fallback
-                          setDemo17ScanStatus("Full OCR failed, using snippet");
+                          setDemo17ScanStatus("Using snippet OCR result");
                         }
                         
                         setDemo17ShowResults(true);
