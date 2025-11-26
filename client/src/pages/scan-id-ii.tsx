@@ -250,6 +250,7 @@ export default function ScanIdII() {
   const demo18LastUnstableTimeRef = useRef<number>(0);
   const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const demo18TrackRef = useRef<MediaStreamTrack | null>(null);
+  const demo18LastFrameCaptureTimeRef = useRef<number>(0);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -5139,9 +5140,10 @@ export default function ScanIdII() {
               // Draw only the scan region
               ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
               
-              // Continuously capture full frame for fallback on failure (throttled to reduce overhead)
+              // Continuously capture full frame for fallback on failure (throttled to ~2 captures per second)
               const currentTime = Date.now();
-              if (currentTime % 500 < 50) {
+              if (currentTime - demo18LastFrameCaptureTimeRef.current >= 500) {
+                demo18LastFrameCaptureTimeRef.current = currentTime;
                 const tempCanvas = document.createElement('canvas');
                 tempCanvas.width = w;
                 tempCanvas.height = h;
@@ -6085,6 +6087,8 @@ export default function ScanIdII() {
         demo18TrackRef.current = null;
         setDemo18TorchOn(false);
         setDemo18ShowResults(false);
+        setDemo18ShowFailure(false);
+        setDemo18LastFrameImage("");
         setShowDemo18(false);
       } else {
         throw new Error('Failed to save scan');
