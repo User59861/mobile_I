@@ -3921,13 +3921,13 @@ export default function ScanIdII() {
       try {
         setDemo17ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
         
-        // Android-tuned constraints for OCR scanning
-        // Uses min resolution bounds for quality guarantee
-        let pdf417VideoConstraints: MediaStreamConstraints = {
+        // Android-tuned constraints for OCR ID scanning
+        // OCR ID allows higher resolution (up to 4K) for better text detail
+        let ocrIdVideoConstraints: MediaStreamConstraints = {
           audio: false,
           video: {
-            width: { min: 1280, ideal: 1920, max: 1920 },
-            height: { min: 720, ideal: 1080, max: 1080 },
+            width: { min: 1280, ideal: 1920, max: 3840 },
+            height: { min: 720, ideal: 1080, max: 2160 },
             aspectRatio: { ideal: 1920 / 1080 },
             frameRate: { ideal: 30, max: 30 },
             facingMode: { ideal: "environment" }
@@ -3953,26 +3953,26 @@ export default function ScanIdII() {
             // Prefer the specific camera deviceId from stored settings
             // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
             if (settings && settings.deviceId) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              (ocrIdVideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
               console.log('[Demo17] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
             }
             
-            // Build constraints from stored capabilities
+            // Build constraints from stored capabilities - use higher resolution for OCR
             if (caps.width && caps.width.max) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
               video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
             }
             if (caps.height && caps.height.max) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
               video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
             }
             if (caps.frameRate && caps.frameRate.max) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+              (ocrIdVideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
             }
             
             // Only apply focusMode if capabilities confirm support (matches HTML reference)
             if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
               video.advanced = (video.advanced || []);
               video.advanced.push({ focusMode: 'continuous' } as any);
               console.log('[Demo17] Added focusMode: continuous from capabilities');
@@ -3980,23 +3980,42 @@ export default function ScanIdII() {
               console.log('[Demo17] Continuous autofocus not supported by this camera');
             }
             
+            // Add sharpness for better OCR text recognition if supported
+            if (caps.sharpness && caps.sharpness.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ sharpness: caps.sharpness.max } as any);
+              console.log('[Demo17] Added max sharpness for OCR:', caps.sharpness.max);
+            }
+            
             setDemo17ScanStatus("Using stored camera configuration...");
           }
           
-          // Read optimal constraints cookie (alternative approach)
+          // Read optimal constraints cookie - use ocrId constraints for Demo17
           if (cookies['pdf417Constraints']) {
             const decoded = decodeURIComponent(cookies['pdf417Constraints']);
             const { constraints } = JSON.parse(decoded);
-            if (constraints && constraints.pdf417) {
-              console.log('[Demo17] Using stored PDF417 optimal constraints:', constraints.pdf417);
+            // Demo17 is for OCR ID scanning, so use ocrId constraints (not pdf417)
+            if (constraints && constraints.ocrId) {
+              console.log('[Demo17] Using stored OCR ID optimal constraints:', constraints.ocrId);
               // Merge with existing constraints (only if video is MediaTrackConstraints)
-              if (typeof pdf417VideoConstraints.video === 'object') {
-                pdf417VideoConstraints.video = {
-                  ...pdf417VideoConstraints.video,
+              if (typeof ocrIdVideoConstraints.video === 'object') {
+                ocrIdVideoConstraints.video = {
+                  ...ocrIdVideoConstraints.video,
+                  ...constraints.ocrId
+                };
+              }
+              setDemo17ScanStatus("Using optimal OCR ID constraints...");
+            } else if (constraints && constraints.pdf417) {
+              // Fallback to pdf417 constraints if ocrId not available
+              console.log('[Demo17] OCR ID constraints not found, falling back to PDF417 constraints:', constraints.pdf417);
+              if (typeof ocrIdVideoConstraints.video === 'object') {
+                ocrIdVideoConstraints.video = {
+                  ...ocrIdVideoConstraints.video,
                   ...constraints.pdf417
                 };
               }
-              setDemo17ScanStatus("Using optimal PDF417 constraints...");
+              setDemo17ScanStatus("Using PDF417 constraints as fallback...");
             }
           }
         } catch (cookieError) {
@@ -4006,7 +4025,7 @@ export default function ScanIdII() {
 
         let stream: MediaStream;
         try {
-          stream = await navigator.mediaDevices.getUserMedia(pdf417VideoConstraints);
+          stream = await navigator.mediaDevices.getUserMedia(ocrIdVideoConstraints);
         } catch (err) {
           console.warn('[Demo17] Failed with optimal constraints, using fallback:', err);
           const fallbackConstraints: MediaStreamConstraints = {
@@ -4040,7 +4059,7 @@ export default function ScanIdII() {
         video.srcObject = stream;
         await video.play();
         
-        setDemo17ScanStatus(isAndroid ? "Scanning (Android optimized)..." : "Scanning for PDF417 barcode...");
+        setDemo17ScanStatus(isAndroid ? "Scanning OCR (Android optimized)..." : "Scanning for ID text...");
 
         // Import ZXing PDF417 reader
         const { BrowserPDF417Reader } = await import('@zxing/browser');
