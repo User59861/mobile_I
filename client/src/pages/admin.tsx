@@ -3505,8 +3505,9 @@ export default function Admin() {
                   // Placeholder cameras only have deviceId, enumeratedId, and label
                   // Valid cameras have width, height, and other capability fields
                   const allCameraCapabilities = selectedIndividualDevice.cameraCapabilities as any[] || [];
-                  const allTruthIds = selectedIndividualDevice.cameraDeviceIds || [];
-                  const allEnumeratedIds = selectedIndividualDevice.cameraEnumeratedIds || [];
+                  
+                  // NOTE: Do NOT use cameraDeviceIds/cameraEnumeratedIds arrays - they may be in different order!
+                  // Each camera in cameraCapabilities already has its own deviceId and enumeratedId embedded
                   
                   // Filter to only cameras with actual capabilities (not placeholders)
                   const validIndices: number[] = [];
@@ -3519,8 +3520,6 @@ export default function Admin() {
                   
                   // Build filtered arrays maintaining index alignment
                   const cameraCapabilities = validIndices.map(idx => allCameraCapabilities[idx]);
-                  const truthIds = validIndices.map(idx => allTruthIds[idx]);
-                  const enumeratedIds = validIndices.map(idx => allEnumeratedIds[idx]);
                   
                   // Camera count = only cameras that passed validation
                   const cameraCount = cameraCapabilities.length;
@@ -3547,8 +3546,10 @@ export default function Admin() {
                       </p>
                       <div className="space-y-3">
                         {cameraCapabilities.map((capabilities, idx) => {
-                          const truthId = truthIds[idx] || capabilities.deviceId;
-                          const enumeratedId = enumeratedIds[idx] || capabilities.enumeratedId;
+                          // Use deviceId and enumeratedId directly from each camera's capabilities object
+                          // Do NOT use separate cameraDeviceIds/cameraEnumeratedIds arrays - they may be misaligned!
+                          const truthId = capabilities.deviceId;
+                          const enumeratedId = capabilities.enumeratedId;
                           const label = capabilities.label;
                           
                           return (
