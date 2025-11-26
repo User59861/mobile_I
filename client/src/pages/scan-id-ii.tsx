@@ -3022,6 +3022,18 @@ export default function ScanIdII() {
         const constraintsData = JSON.parse(decoded);
         configData.constraints = constraintsData.constraints;
         configData.timestamp = constraintsData.timestamp;
+        
+        // Log the CONSTRAINTS cookie data for "Optimal PDF417 Constraints" box
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo16-CONSTRAINTS-COOKIE',
+            constraintsCount: constraintsData.constraints?.length || 0,
+            constraints: constraintsData.constraints,
+            timestamp: constraintsData.timestamp
+          })
+        }).catch(() => {});
       }
       
       // Log what will ACTUALLY be displayed in the Camera Capabilities info box
