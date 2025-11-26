@@ -2415,17 +2415,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         : 'Unknown';
       
       // Determine actual device form factor (mobile, tablet, desktop)
-      // Use maxTouchPoints and screen size heuristics to distinguish device types
+      // Use platform detection and UA hints to classify devices
       let deviceFormFactor = 'desktop'; // default
       if (maxTouchPoints && maxTouchPoints > 0) {
         // Touch-enabled device - likely mobile or tablet
-        // Use user agent hints to determine if it's a mobile device
-        if (/mobile/i.test(userAgent || '')) {
-          deviceFormFactor = 'mobile';
-        } else if (/tablet|ipad/i.test(userAgent || '')) {
+        if (/tablet|ipad/i.test(userAgent || '')) {
+          // Explicit tablet in UA (iPad, Android tablets)
           deviceFormFactor = 'tablet';
+        } else if (/mobile/i.test(userAgent || '')) {
+          // Explicit mobile in UA
+          deviceFormFactor = 'mobile';
+        } else if (/android/i.test(userAgent || '')) {
+          // Android without "Mobile" or "Tablet" in UA (Chrome 10+ reduced UA, foldables)
+          // Default to mobile - Android tablets explicitly include "Tablet" in UA
+          deviceFormFactor = 'mobile';
+        } else if (/iphone/i.test(userAgent || '')) {
+          // iPhone without "Mobile" (shouldn't happen, but handle it)
+          deviceFormFactor = 'mobile';
         } else {
-          // Touch-enabled but not explicitly mobile/tablet in UA - use touch points as signal
+          // Other touch devices (Windows tablets, etc.) - use touch points as signal
           deviceFormFactor = maxTouchPoints >= 5 ? 'tablet' : 'mobile';
         }
       } else {
