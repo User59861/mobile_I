@@ -4059,9 +4059,7 @@ export default function ScanIdII() {
         
         setDemo17ScanStatus(isAndroid ? "Scanning OCR (Android optimized)..." : "Scanning for ID text...");
 
-        // Import ZXing PDF417 reader - used as quality gate before Vision API OCR
-        const { BrowserPDF417Reader } = await import('@zxing/browser');
-        const reader = new BrowserPDF417Reader();
+        // Demo17 uses OCR on small snippet as quality gate, then full frame OCR
         const ctx = canvas.getContext('2d');
         
         if (!ctx) {
@@ -4072,6 +4070,9 @@ export default function ScanIdII() {
         const STABLE_THRESHOLD = 5;
         const SETTLE_DELAY_MS = 500;
         const STABLE_HOLD_MS = 500;
+        
+        // Flag to prevent multiple OCR calls
+        let ocrInProgress = false;
         
         // Frame stability checker
         const isFrameStable = (imageData: ImageData): boolean => {
@@ -4188,79 +4189,102 @@ export default function ScanIdII() {
                 // ignore getImageData exceptions
               }
 
-              // Check if scanning was stopped before attempting decode
-              if (!stopped && demo17ScanningRef.current) {
-                try {
-                  // Convert canvas to data URL for ZXing decoding
-                  const dataUrl = canvas.toDataURL('image/png');
-                  const result = await reader.decodeFromImageUrl(dataUrl);
-
-                  if (result && result.getText) {
-                    const barcodeText = result.getText();
-                    console.log('[Demo17] PDF417 decoded (quality gate passed):', barcodeText);
+              // Step 1: When frame is stable, run OCR on small snippet as quality gate
+              if (!stopped && demo17ScanningRef.current && !ocrInProgress) {
+                const isStableForDuration = now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS);
+                
+                if (isStableForDuration) {
+                  ocrInProgress = true;
+                  setDemo17ScanStatus("Checking image quality...");
+                  
+                  try {
+                    // Get small snippet (the 30% ROI we already drew to canvas)
+                    const snippetDataUrl = canvas.toDataURL('image/jpeg', 0.8);
                     
-                    stopped = true;
-                    demo17ScanningRef.current = false;
-                    setDemo17ScanStatus("Image quality verified! Processing OCR...");
+                    console.log('[Demo17] Step 1: OCR on small snippet for quality check');
                     
-                    // Clear countdown timer
-                    if (demo17CountdownIntervalRef.current) {
-                      clearInterval(demo17CountdownIntervalRef.current);
-                      demo17CountdownIntervalRef.current = null;
-                    }
+                    // Call Vision API on snippet to check if text is readable
+                    const snippetResponse = await fetch("/api/ocr/id", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ 
+                        imageDataUrl: snippetDataUrl,
+                        isBarcodeFallback: false
+                      }),
+                    });
                     
-                    // CRITICAL: Capture full frame BEFORE stopping tracks
-                    // Once tracks are stopped, video.videoWidth/Height become 0
-                    canvas.width = w;
-                    canvas.height = h;
-                    ctx.drawImage(video, 0, 0, w, h);
-                    const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                    setDemo17CapturedImage(imageDataUrl);
-                    
-                    // NOW stop camera stream after capture is complete
-                    if (demo17StreamRef.current) {
-                      demo17StreamRef.current.getTracks().forEach(t => t.stop());
-                    }
-                    
-                    // Step 4: Apply OCR scan to the entire captured ID
-                    console.log('[Demo17] Sending full frame to Vision API for OCR');
-                    try {
-                      const response = await fetch("/api/ocr/id", {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({ 
-                          imageDataUrl,
-                          isBarcodeFallback: false
-                        }),
-                      });
+                    if (snippetResponse.ok) {
+                      const snippetData = await snippetResponse.json();
+                      const snippetText = snippetData.text || "";
                       
-                      if (response.ok) {
-                        const data = await response.json();
-                        const extractedText = data.text || "";
-                        console.log('[Demo17] OCR text extracted:', extractedText.substring(0, 100) + '...');
-                        setDemo17DecodedText(extractedText);
-                        setDemo17ScanStatus("Text extracted!");
+                      // Quality gate: Did OCR return readable text?
+                      if (snippetText && snippetText.length > 10) {
+                        console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
+                        
+                        stopped = true;
+                        demo17ScanningRef.current = false;
+                        setDemo17ScanStatus("Good image! Capturing full ID...");
+                        
+                        // Clear countdown timer
+                        if (demo17CountdownIntervalRef.current) {
+                          clearInterval(demo17CountdownIntervalRef.current);
+                          demo17CountdownIntervalRef.current = null;
+                        }
+                        
+                        // Step 2: Capture full frame BEFORE stopping tracks
+                        canvas.width = w;
+                        canvas.height = h;
+                        ctx.drawImage(video, 0, 0, w, h);
+                        const fullFrameDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        setDemo17CapturedImage(fullFrameDataUrl);
+                        
+                        // NOW stop camera stream after capture
+                        if (demo17StreamRef.current) {
+                          demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                        }
+                        
+                        // Step 3: Run OCR on the entire captured image
+                        console.log('[Demo17] Step 3: OCR on full frame');
+                        setDemo17ScanStatus("Extracting text from full ID...");
+                        
+                        const fullResponse = await fetch("/api/ocr/id", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ 
+                            imageDataUrl: fullFrameDataUrl,
+                            isBarcodeFallback: false
+                          }),
+                        });
+                        
+                        if (fullResponse.ok) {
+                          const fullData = await fullResponse.json();
+                          const fullText = fullData.text || "";
+                          console.log('[Demo17] Full OCR complete:', fullText.substring(0, 100) + '...');
+                          setDemo17DecodedText(fullText);
+                          setDemo17ScanStatus("Text extracted!");
+                        } else {
+                          console.error('[Demo17] Full OCR failed');
+                          setDemo17DecodedText(snippetText); // Use snippet text as fallback
+                          setDemo17ScanStatus("Full OCR failed, using snippet");
+                        }
+                        
+                        setDemo17ShowResults(true);
+                        return;
                       } else {
-                        console.error('[Demo17] Vision API error');
-                        // Fall back to showing barcode text if OCR fails
-                        setDemo17DecodedText(barcodeText);
-                        setDemo17ScanStatus("OCR failed, showing barcode data");
+                        console.log('[Demo17] Quality gate FAILED - text too short or empty, retrying...');
+                        ocrInProgress = false;
+                        setDemo17ScanStatus("Text not clear, hold steady...");
                       }
-                    } catch (ocrError) {
-                      console.error('[Demo17] OCR error:', ocrError);
-                      // Fall back to showing barcode text if OCR fails
-                      setDemo17DecodedText(barcodeText);
-                      setDemo17ScanStatus("OCR error, showing barcode data");
+                    } else {
+                      console.log('[Demo17] Snippet OCR request failed, retrying...');
+                      ocrInProgress = false;
+                      setDemo17ScanStatus("Checking quality...");
                     }
-                    
-                    setDemo17ShowResults(true);
-                    return;
+                  } catch (e) {
+                    console.error('[Demo17] OCR quality check error:', e);
+                    ocrInProgress = false;
+                    setDemo17ScanStatus("Retrying...");
                   }
-                } catch (e) {
-                  // ZXing throws when no barcode found - continue scanning only if still active
-                  if (!stopped && !demo17ScanningRef.current) return;
                 }
               }
             }
