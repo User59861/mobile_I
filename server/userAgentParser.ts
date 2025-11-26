@@ -427,8 +427,13 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
       }
     }
     
-    // Extract Browser Info from fullVersionList or brands
+    // Extract Browser Info - PRIORITY ORDER:
+    // 1. fullVersionList (has full version like "142.0.7444.171")
+    // 2. uaFullVersion (has full version like "87.0.4280.101") 
+    // 3. brands (has major version only like "87")
+    
     if (clientHints.fullVersionList && clientHints.fullVersionList.length > 0) {
+      // Priority 1: fullVersionList has full version numbers
       for (const item of clientHints.fullVersionList) {
         const brand = item.brand.toLowerCase();
         if (brand.includes('chrome') && !brand.includes('chromium')) {
@@ -441,7 +446,24 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
           break;
         }
       }
+    } else if (clientHints.uaFullVersion) {
+      // Priority 2: uaFullVersion has full version (e.g., "87.0.4280.101")
+      browserVersion = clientHints.uaFullVersion;
+      // Still need to get browser name from brands
+      if (clientHints.brands && clientHints.brands.length > 0) {
+        for (const item of clientHints.brands) {
+          const brand = item.brand.toLowerCase();
+          if (brand.includes('chrome') && !brand.includes('chromium')) {
+            browserName = 'Chrome';
+            break;
+          } else if (brand.includes('edge')) {
+            browserName = 'Edge';
+            break;
+          }
+        }
+      }
     } else if (clientHints.brands && clientHints.brands.length > 0) {
+      // Priority 3: brands only has major version (e.g., "87")
       for (const item of clientHints.brands) {
         const brand = item.brand.toLowerCase();
         if (brand.includes('chrome') && !brand.includes('chromium')) {
@@ -454,11 +476,6 @@ export function parseUserAgent(userAgent: string, clientHints?: UserAgentClientH
           break;
         }
       }
-    }
-    
-    // Use uaFullVersion if available
-    if (clientHints.uaFullVersion && !browserVersion) {
-      browserVersion = clientHints.uaFullVersion;
     }
   }
 
