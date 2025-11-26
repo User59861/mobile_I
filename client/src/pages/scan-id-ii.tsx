@@ -6939,15 +6939,15 @@ export default function ScanIdII() {
               </div>
             )}
 
-            {/* Optimal Constraints */}
-            {demo16ConstraintsData?.constraints ? (
+            {/* Optimal Constraints - PDF417 Only */}
+            {demo16ConstraintsData?.constraints?.pdf417 ? (
               <div className="rounded-lg border bg-card p-4">
                 <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
                   <span className="text-lg">⚙️</span> Optimal PDF417 Constraints
                 </h3>
                 <div className="rounded bg-muted p-3">
                   <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-demo16-constraints">
-                    {JSON.stringify(demo16ConstraintsData.constraints, null, 2)}
+                    {JSON.stringify(demo16ConstraintsData.constraints.pdf417, null, 2)}
                   </pre>
                 </div>
                 {demo16ConstraintsData?.timestamp && (
