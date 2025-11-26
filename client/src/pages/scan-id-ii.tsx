@@ -3154,16 +3154,12 @@ export default function ScanIdII() {
         console.log('[Demo16] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
       }
       
-      // Calculate optimal zoom for PDF417 scanning: 40% of zoom range
-      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
+      // Calculate optimal zoom for PDF417 scanning: fixed 1.2x
+      // Conservative zoom that works well across all devices
       let optimalZoom: number | null = null;
       if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        optimalZoom = clamp(
-          caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40,
-          caps.zoom.min,
-          caps.zoom.max
-        );
-        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
+        optimalZoom = clamp(1.2, caps.zoom.min, caps.zoom.max);
+        console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target: 1.2x, actual:', optimalZoom.toFixed(2) + 'x');
       }
       
       // Apply combined base constraints (focusMode + frameRate) in ONE call
@@ -3847,16 +3843,12 @@ export default function ScanIdII() {
         console.log('[Demo17] Sharpness set to max:', caps.sharpness.max);
       }
       
-      // Calculate optimal zoom for OCR scanning: 40% of zoom range
-      // This gives ~1.5-2.2x on most devices, ~3.8x on Galaxy Z Fold (zoom 1-8)
+      // Calculate optimal zoom for OCR scanning: fixed 1.2x
+      // Conservative zoom that works well across all devices
       let optimalZoom: number | null = null;
       if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        optimalZoom = clamp(
-          caps.zoom.min + (caps.zoom.max - caps.zoom.min) * 0.40,
-          caps.zoom.min,
-          caps.zoom.max
-        );
-        console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
+        optimalZoom = clamp(1.2, caps.zoom.min, caps.zoom.max);
+        console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target: 1.2x, actual:', optimalZoom.toFixed(2) + 'x');
       }
       
       // Apply combined base constraints (focusMode + frameRate + sharpness) in ONE call
@@ -7457,16 +7449,15 @@ export default function ScanIdII() {
                             <span className="text-muted-foreground ml-2">(clamped to 30)</span>
                           </div>
                         )}
-                        {/* Zoom calculation with smooth animation */}
+                        {/* Zoom - fixed 1.2x */}
                         {demo16ConstraintsData.cameraCapabilities?.zoom && (
                           <div>
                             <span className="text-muted-foreground">zoom:</span>{' '}
                             <span className="font-mono text-amber-600 dark:text-amber-400">
-                              {(demo16ConstraintsData.cameraCapabilities.zoom.min + 
-                                (demo16ConstraintsData.cameraCapabilities.zoom.max - demo16ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
+                              {Math.min(1.2, demo16ConstraintsData.cameraCapabilities.zoom.max).toFixed(1)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range, smooth animation)
+                              (fixed 1.2x, smooth animation)
                             </span>
                           </div>
                         )}
@@ -7720,16 +7711,15 @@ export default function ScanIdII() {
                             <span className="text-muted-foreground ml-2">(clamped to 30)</span>
                           </div>
                         )}
-                        {/* Zoom calculation with smooth animation */}
+                        {/* Zoom - fixed 1.2x */}
                         {demo17ConstraintsData.cameraCapabilities?.zoom && (
                           <div>
                             <span className="text-muted-foreground">zoom:</span>{' '}
                             <span className="font-mono text-amber-600 dark:text-amber-400">
-                              {(demo17ConstraintsData.cameraCapabilities.zoom.min + 
-                                (demo17ConstraintsData.cameraCapabilities.zoom.max - demo17ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
+                              {Math.min(1.2, demo17ConstraintsData.cameraCapabilities.zoom.max).toFixed(1)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range, smooth animation)
+                              (fixed 1.2x, smooth animation)
                             </span>
                           </div>
                         )}
