@@ -6035,20 +6035,24 @@ export default function ScanIdII() {
     }
   };
 
-  // Rescan for Demo 18 (after failure)
+  // Rescan for Demo 18 (after failure) - switches to Demo10's Dynamsoft methodology
   const handleDemo18Rescan = () => {
-    // Reset failure state
+    // Reset Demo18 failure state and close it
     setDemo18ShowFailure(false);
     setDemo18LastFrameImage("");
     setDemo18ShowTimeout(false);
     setDemo18Countdown(10);
     setDemo18IsStable(false);
     setDemo18Error("");
-    
-    // Close and reopen to restart scanning
     setShowDemo18(false);
+    
+    // Launch Demo10 (Dynamsoft-based scanning) instead
     setTimeout(() => {
-      showDiagnosticBeforeDemo('demo18');
+      setShowDemo10(true);
+      setDemo10Error("");
+      setDemo10LiveData("");
+      setDemo10Results([]);
+      startDemo10Camera();
     }, 100);
   };
 
