@@ -4321,25 +4321,33 @@ export default function ScanIdII() {
                                                    fullText.toLowerCase().includes("cannot") ||
                                                    fullText.toLowerCase().includes("unable");
                           
+                          let finalText = fullText;
                           if (fullTextHasError) {
                             console.log('[Demo17] Full OCR returned error text, using snippet instead');
-                            setDemo17DecodedText(snippetText);
+                            finalText = snippetText;
                             setDemo17ScanStatus("Full OCR FAILED - using snippet result");
                           } else {
-                            setDemo17DecodedText(fullText);
                             setDemo17ScanStatus("Full OCR SUCCESS!");
                           }
+                          
+                          // Set all state together and show results
+                          console.log('[Demo17] === SHOWING RESULTS ===');
+                          console.log('[Demo17] Final text length:', finalText?.length);
+                          setDemo17DecodedText(finalText);
+                          setDemo17OcrGatePassed(false);
+                          setDemo17ShowResults(true);
+                          console.log('[Demo17] Results modal should now be visible');
+                          return;
                         } else {
                           console.error('[Demo17] Full OCR request failed with status:', fullResponse.status);
-                          setDemo17DecodedText(snippetText); // Use snippet text as fallback
                           setDemo17ScanStatus(`Full OCR HTTP error ${fullResponse.status} - using snippet`);
+                          
+                          // Set all state together and show results
+                          console.log('[Demo17] === SHOWING RESULTS (using snippet) ===');
+                          setDemo17DecodedText(snippetText);
+                          setDemo17OcrGatePassed(false);
+                          setDemo17ShowResults(true);
                         }
-                        
-                        console.log('[Demo17] === SHOWING RESULTS ===');
-                        console.log('[Demo17] Captured image set, length:', fullFrameDataUrl?.length);
-                        console.log('[Demo17] Setting demo17ShowResults to TRUE');
-                        setDemo17ShowResults(true);
-                        console.log('[Demo17] demo17ShowResults set - results overlay should appear now');
                         return;
                       } else {
                         console.log('[Demo17] Quality gate FAILED - no ID fields found. Text:', snippetText.substring(0, 80));
