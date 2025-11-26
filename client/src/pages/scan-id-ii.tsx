@@ -4295,6 +4295,9 @@ export default function ScanIdII() {
                         }
                         setDemo17Countdown(0); // Hide countdown display
                         
+                        // DEBUG: Force alert to confirm code runs
+                        alert('GATE PASSED! Text: ' + snippetText.substring(0, 50));
+                        
                         // Show big green checkmark
                         setDemo17OcrGatePassed(true);
                         setDemo17ScanStatus("OCR Gate PASSED!");
