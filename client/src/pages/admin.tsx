@@ -1894,8 +1894,7 @@ function PlatformDeviceTypesDialog({ platformName, platformDisplayName }: { plat
                   <TableHead>Make</TableHead>
                   <TableHead>Technical Model</TableHead>
                   <TableHead>Common Name</TableHead>
-                  <TableHead>Platform</TableHead>
-                  <TableHead>OS Version</TableHead>
+                  <TableHead>Platform / OS Version</TableHead>
                   <TableHead>Browser</TableHead>
                   <TableHead>Browser Version</TableHead>
                   <TableHead>Cameras</TableHead>
@@ -1919,18 +1918,15 @@ function PlatformDeviceTypesDialog({ platformName, platformDisplayName }: { plat
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">
-                        {deviceType.platform || deviceType.deviceType}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {deviceType.osVersion ? (
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {deviceType.osVersion}
-                        </Badge>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">Not specified</span>
-                      )}
+                      <div className="flex flex-col">
+                        <div className="text-sm font-medium">
+                          {deviceType.platform || deviceType.deviceType}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          <span>OS Version: </span>
+                          <span className="font-mono">{deviceType.osVersion || 'Unknown'}</span>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell>
                       {deviceType.browserName || <span className="text-muted-foreground">Unknown</span>}
