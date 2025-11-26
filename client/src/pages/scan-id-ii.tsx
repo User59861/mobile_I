@@ -3133,29 +3133,24 @@ export default function ScanIdII() {
       console.log('[Demo16] Android camera capabilities:', caps);
       console.log('[Demo16] Current settings before enhancement:', settings);
 
-      // Build advanced constraints - MUST include focusMode to preserve continuous autofocus
-      // applyConstraints can override previous advanced constraints, so we re-apply focusMode
-      const advanced: any[] = [];
+      // Build a SINGLE combined constraint object - NOT separate array items
+      // WebRTC advanced constraints: each array item is an OR condition, not AND
+      // So we must combine all settings into ONE object to apply them together
+      const combinedConstraint: any = {};
       
-      // CRITICAL: Always re-apply continuous autofocus if supported
+      // CRITICAL: Always set continuous autofocus if supported
       if (caps.focusMode && caps.focusMode.includes('continuous')) {
-        advanced.push({ focusMode: 'continuous' });
-        console.log('[Demo16] Re-applying focusMode: continuous');
+        combinedConstraint.focusMode = 'continuous';
+        console.log('[Demo16] Setting focusMode: continuous');
       } else if (caps.focusMode && caps.focusMode.includes('auto')) {
-        advanced.push({ focusMode: 'auto' });
+        combinedConstraint.focusMode = 'auto';
         console.log('[Demo16] Fallback focusMode: auto');
       }
-      
-      // Torch disabled by default (user can enable manually if needed)
-      // if (caps.torch === true) {
-      //   advanced.push({ torch: true });
-      //   console.log('[Demo16] Torch enabled');
-      // }
       
       // Post-open frameRate clamp to 30fps if capabilities exposed
       if (caps.frameRate) {
         const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
-        advanced.push({ frameRate: targetFps });
+        combinedConstraint.frameRate = targetFps;
         console.log('[Demo16] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
       }
       
@@ -3171,32 +3166,30 @@ export default function ScanIdII() {
         console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
       }
       
-      // Apply non-zoom constraints first (including focusMode!)
-      if (advanced.length > 0) {
+      // Apply combined base constraints (focusMode + frameRate) in ONE call
+      if (Object.keys(combinedConstraint).length > 0) {
         try {
-          await track.applyConstraints({ advanced } as any);
-          console.log('[Demo16] Applied Android enhancements:', advanced);
+          await track.applyConstraints({ advanced: [combinedConstraint] } as any);
+          console.log('[Demo16] Applied combined constraints:', combinedConstraint);
         } catch (e) {
-          console.warn('[Demo16] Failed to apply batch constraints:', e);
+          console.warn('[Demo16] Failed to apply combined constraints:', e);
           // Try individual constraints if batch fails
-          for (const constraint of advanced) {
+          for (const [key, value] of Object.entries(combinedConstraint)) {
             try {
-              await track.applyConstraints({ advanced: [constraint] } as any);
-              console.log('[Demo16] Applied individual constraint:', constraint);
+              await track.applyConstraints({ advanced: [{ [key]: value }] } as any);
+              console.log('[Demo16] Applied individual constraint:', key, '=', value);
             } catch (individualError) {
-              console.warn('[Demo16] Failed to apply constraint:', constraint, individualError);
+              console.warn('[Demo16] Failed to apply constraint:', key, individualError);
             }
           }
         }
       }
       
       // Apply smooth zoom animation if zoom is supported
-      // NOTE: We apply zoom separately and preserve focusMode by including it in each step
+      // Include focusMode in each zoom step to maintain continuous autofocus
       if (optimalZoom !== null && caps.zoom) {
         setDemo16ScanStatus("Applying zoom...");
-        // Get focusMode to preserve during zoom animation
-        const focusMode = caps.focusMode?.includes('continuous') ? 'continuous' : 
-                         caps.focusMode?.includes('auto') ? 'auto' : null;
+        const focusMode = combinedConstraint.focusMode || null;
         
         const currentSettings = track.getSettings ? track.getSettings() : {} as any;
         const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
@@ -3209,7 +3202,7 @@ export default function ScanIdII() {
           if (stopped) break;
           const z = currentZoom + diff * i;
           try {
-            // Include focusMode in each zoom step to prevent override
+            // CRITICAL: Include focusMode in EVERY zoom step to prevent override
             const zoomConstraint: any = { zoom: z };
             if (focusMode) zoomConstraint.focusMode = focusMode;
             await track.applyConstraints({ advanced: [zoomConstraint] } as any);
@@ -3222,7 +3215,10 @@ export default function ScanIdII() {
         console.log('[Demo16] Smooth zoom complete');
       }
       
-      console.log('[Demo16] Final settings after enhancement:', track.getSettings());
+      // Verify final settings
+      const finalSettings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo16] Final settings after enhancement:', finalSettings);
+      console.log('[Demo16] Final focusMode:', finalSettings.focusMode);
       setDemo16ScanStatus("Camera enhanced...");
     };
 
@@ -3824,30 +3820,31 @@ export default function ScanIdII() {
       console.log('[Demo17] Android camera capabilities:', caps);
       console.log('[Demo17] Current settings before enhancement:', settings);
 
-      // Build advanced constraints - MUST include focusMode to preserve continuous autofocus
-      // applyConstraints can override previous advanced constraints, so we re-apply focusMode
-      const advanced: any[] = [];
+      // Build a SINGLE combined constraint object - NOT separate array items
+      // WebRTC advanced constraints: each array item is an OR condition, not AND
+      // So we must combine all settings into ONE object to apply them together
+      const combinedConstraint: any = {};
       
-      // CRITICAL: Always re-apply continuous autofocus if supported
+      // CRITICAL: Always set continuous autofocus if supported
       if (caps.focusMode && caps.focusMode.includes('continuous')) {
-        advanced.push({ focusMode: 'continuous' });
-        console.log('[Demo17] Re-applying focusMode: continuous');
+        combinedConstraint.focusMode = 'continuous';
+        console.log('[Demo17] Setting focusMode: continuous');
       } else if (caps.focusMode && caps.focusMode.includes('auto')) {
-        advanced.push({ focusMode: 'auto' });
+        combinedConstraint.focusMode = 'auto';
         console.log('[Demo17] Fallback focusMode: auto');
       }
-      
-      // Torch disabled by default (user can enable manually if needed)
-      // if (caps.torch === true) {
-      //   advanced.push({ torch: true });
-      //   console.log('[Demo17] Torch enabled');
-      // }
       
       // Post-open frameRate clamp to 30fps if capabilities exposed
       if (caps.frameRate) {
         const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
-        advanced.push({ frameRate: targetFps });
+        combinedConstraint.frameRate = targetFps;
         console.log('[Demo17] FrameRate clamped to:', targetFps, 'fps (range:', caps.frameRate.min, '-', caps.frameRate.max, ')');
+      }
+      
+      // Add max sharpness for OCR text recognition if supported
+      if (caps.sharpness && caps.sharpness.max) {
+        combinedConstraint.sharpness = caps.sharpness.max;
+        console.log('[Demo17] Sharpness set to max:', caps.sharpness.max);
       }
       
       // Calculate optimal zoom for OCR scanning: 40% of zoom range
@@ -3862,32 +3859,30 @@ export default function ScanIdII() {
         console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
       }
       
-      // Apply non-zoom constraints first (including focusMode!)
-      if (advanced.length > 0) {
+      // Apply combined base constraints (focusMode + frameRate + sharpness) in ONE call
+      if (Object.keys(combinedConstraint).length > 0) {
         try {
-          await track.applyConstraints({ advanced } as any);
-          console.log('[Demo17] Applied Android enhancements:', advanced);
+          await track.applyConstraints({ advanced: [combinedConstraint] } as any);
+          console.log('[Demo17] Applied combined constraints:', combinedConstraint);
         } catch (e) {
-          console.warn('[Demo17] Failed to apply batch constraints:', e);
+          console.warn('[Demo17] Failed to apply combined constraints:', e);
           // Try individual constraints if batch fails
-          for (const constraint of advanced) {
+          for (const [key, value] of Object.entries(combinedConstraint)) {
             try {
-              await track.applyConstraints({ advanced: [constraint] } as any);
-              console.log('[Demo17] Applied individual constraint:', constraint);
+              await track.applyConstraints({ advanced: [{ [key]: value }] } as any);
+              console.log('[Demo17] Applied individual constraint:', key, '=', value);
             } catch (individualError) {
-              console.warn('[Demo17] Failed to apply constraint:', constraint, individualError);
+              console.warn('[Demo17] Failed to apply constraint:', key, individualError);
             }
           }
         }
       }
       
       // Apply smooth zoom animation if zoom is supported
-      // NOTE: We apply zoom separately and preserve focusMode by including it in each step
+      // Include focusMode in each zoom step to maintain continuous autofocus
       if (optimalZoom !== null && caps.zoom) {
         setDemo17ScanStatus("Applying zoom...");
-        // Get focusMode to preserve during zoom animation
-        const focusMode = caps.focusMode?.includes('continuous') ? 'continuous' : 
-                         caps.focusMode?.includes('auto') ? 'auto' : null;
+        const focusMode = combinedConstraint.focusMode || null;
         
         const currentSettings = track.getSettings ? track.getSettings() : {} as any;
         const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
@@ -3900,7 +3895,7 @@ export default function ScanIdII() {
           if (stopped) break;
           const z = currentZoom + diff * i;
           try {
-            // Include focusMode in each zoom step to prevent override
+            // CRITICAL: Include focusMode in EVERY zoom step to prevent override
             const zoomConstraint: any = { zoom: z };
             if (focusMode) zoomConstraint.focusMode = focusMode;
             await track.applyConstraints({ advanced: [zoomConstraint] } as any);
@@ -3913,7 +3908,10 @@ export default function ScanIdII() {
         console.log('[Demo17] Smooth zoom complete');
       }
       
-      console.log('[Demo17] Final settings after enhancement:', track.getSettings());
+      // Verify final settings
+      const finalSettings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo17] Final settings after enhancement:', finalSettings);
+      console.log('[Demo17] Final focusMode:', finalSettings.focusMode);
       setDemo17ScanStatus("Camera enhanced...");
     };
 
