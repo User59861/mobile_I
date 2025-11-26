@@ -7178,6 +7178,91 @@ export default function ScanIdII() {
                 </p>
               </div>
             )}
+
+            {/* Camera Instructions - Final computed settings */}
+            {demo16ConstraintsData?.cameraCapabilities && (
+              <div className="rounded-lg border bg-card p-4 border-primary/30">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">🎯</span> Camera Instructions (Final)
+                </h3>
+                <p className="text-xs text-muted-foreground mb-3">
+                  These are the final instructions that will be sent to the camera based on capabilities and optimal constraints.
+                </p>
+                
+                {/* getUserMedia Constraints */}
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs font-semibold text-primary mb-2">getUserMedia() Constraints</div>
+                    <div className="rounded bg-muted p-3">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <span className="text-muted-foreground">deviceId:</span>{' '}
+                          <span className="font-mono text-green-600 dark:text-green-400">exact</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">width:</span>{' '}
+                          <span className="font-mono">{demo16ConstraintsData.constraints?.pdf417?.width?.ideal || 1920}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">height:</span>{' '}
+                          <span className="font-mono">{demo16ConstraintsData.constraints?.pdf417?.height?.ideal || 1080}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">frameRate:</span>{' '}
+                          <span className="font-mono">{demo16ConstraintsData.constraints?.pdf417?.frameRate?.ideal || 30} fps</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">aspectRatio:</span>{' '}
+                          <span className="font-mono">{(demo16ConstraintsData.constraints?.pdf417?.aspectRatio?.ideal || 1.78).toFixed(2)}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">facingMode:</span>{' '}
+                          <span className="font-mono">environment</span>
+                        </div>
+                      </div>
+                      
+                      {/* Advanced constraints from cookie */}
+                      {demo16ConstraintsData.constraints?.pdf417?.advanced && (
+                        <div className="mt-2 pt-2 border-t border-border">
+                          <span className="text-xs text-muted-foreground">Advanced: </span>
+                          {demo16ConstraintsData.constraints.pdf417.advanced.map((adv: any, idx: number) => (
+                            <span key={idx} className="inline-block bg-primary/10 text-primary text-xs px-2 py-0.5 rounded mr-1">
+                              {Object.entries(adv).map(([k, v]) => `${k}: ${v}`).join(', ')}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Post-Open Enhancements */}
+                  <div>
+                    <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
+                    <div className="rounded bg-muted p-3">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {/* Zoom calculation */}
+                        {demo16ConstraintsData.cameraCapabilities?.zoom && (
+                          <div className="col-span-2">
+                            <span className="text-muted-foreground">zoom:</span>{' '}
+                            <span className="font-mono text-amber-600 dark:text-amber-400">
+                              {(demo16ConstraintsData.cameraCapabilities.zoom.min + 
+                                (demo16ConstraintsData.cameraCapabilities.zoom.max - demo16ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
+                            </span>
+                            <span className="text-muted-foreground ml-2">
+                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range)
+                            </span>
+                          </div>
+                        )}
+                        <div>
+                          <span className="text-muted-foreground">torch:</span>{' '}
+                          <span className="font-mono text-muted-foreground">disabled</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter>
@@ -7334,6 +7419,91 @@ export default function ScanIdII() {
                 <p className="text-xs text-muted-foreground mt-2">
                   Run <strong>Device Configuration</strong> first to generate optimal camera constraints for this device.
                 </p>
+              </div>
+            )}
+
+            {/* Camera Instructions - Final computed settings */}
+            {demo17ConstraintsData?.cameraCapabilities && (
+              <div className="rounded-lg border bg-card p-4 border-primary/30">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">🎯</span> Camera Instructions (Final)
+                </h3>
+                <p className="text-xs text-muted-foreground mb-3">
+                  These are the final instructions that will be sent to the camera based on capabilities and optimal constraints.
+                </p>
+                
+                {/* getUserMedia Constraints */}
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs font-semibold text-primary mb-2">getUserMedia() Constraints</div>
+                    <div className="rounded bg-muted p-3">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <span className="text-muted-foreground">deviceId:</span>{' '}
+                          <span className="font-mono text-green-600 dark:text-green-400">exact</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">width:</span>{' '}
+                          <span className="font-mono">{demo17ConstraintsData.constraints?.ocrId?.width?.ideal || 1920}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">height:</span>{' '}
+                          <span className="font-mono">{demo17ConstraintsData.constraints?.ocrId?.height?.ideal || 1080}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">frameRate:</span>{' '}
+                          <span className="font-mono">{demo17ConstraintsData.constraints?.ocrId?.frameRate?.ideal || 30} fps</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">maxWidth:</span>{' '}
+                          <span className="font-mono">{demo17ConstraintsData.constraints?.ocrId?.width?.max || 3840}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">facingMode:</span>{' '}
+                          <span className="font-mono">environment</span>
+                        </div>
+                      </div>
+                      
+                      {/* Advanced constraints from cookie */}
+                      {demo17ConstraintsData.constraints?.ocrId?.advanced && (
+                        <div className="mt-2 pt-2 border-t border-border">
+                          <span className="text-xs text-muted-foreground">Advanced: </span>
+                          {demo17ConstraintsData.constraints.ocrId.advanced.map((adv: any, idx: number) => (
+                            <span key={idx} className="inline-block bg-primary/10 text-primary text-xs px-2 py-0.5 rounded mr-1">
+                              {Object.entries(adv).map(([k, v]) => `${k}: ${v}`).join(', ')}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Post-Open Enhancements */}
+                  <div>
+                    <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
+                    <div className="rounded bg-muted p-3">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {/* Zoom calculation */}
+                        {demo17ConstraintsData.cameraCapabilities?.zoom && (
+                          <div className="col-span-2">
+                            <span className="text-muted-foreground">zoom:</span>{' '}
+                            <span className="font-mono text-amber-600 dark:text-amber-400">
+                              {(demo17ConstraintsData.cameraCapabilities.zoom.min + 
+                                (demo17ConstraintsData.cameraCapabilities.zoom.max - demo17ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
+                            </span>
+                            <span className="text-muted-foreground ml-2">
+                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range)
+                            </span>
+                          </div>
+                        )}
+                        <div>
+                          <span className="text-muted-foreground">torch:</span>{' '}
+                          <span className="font-mono text-muted-foreground">disabled</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
