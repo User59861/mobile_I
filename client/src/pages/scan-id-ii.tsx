@@ -4287,18 +4287,20 @@ export default function ScanIdII() {
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
+                        // IMMEDIATELY stop countdown timer FIRST
+                        if (demo17CountdownIntervalRef.current) {
+                          clearInterval(demo17CountdownIntervalRef.current);
+                          demo17CountdownIntervalRef.current = null;
+                          console.log('[Demo17] Countdown STOPPED - gate passed');
+                        }
+                        setDemo17Countdown(0); // Hide countdown display
+                        
                         // Show big green checkmark
                         setDemo17OcrGatePassed(true);
                         setDemo17ScanStatus("OCR Gate PASSED!");
                         
                         stopped = true;
                         demo17ScanningRef.current = false;
-                        
-                        // Clear countdown timer
-                        if (demo17CountdownIntervalRef.current) {
-                          clearInterval(demo17CountdownIntervalRef.current);
-                          demo17CountdownIntervalRef.current = null;
-                        }
                         
                         // Step 2: Capture full frame BEFORE stopping tracks
                         canvas.width = w;
