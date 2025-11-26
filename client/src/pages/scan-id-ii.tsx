@@ -3133,10 +3133,18 @@ export default function ScanIdII() {
       console.log('[Demo16] Android camera capabilities:', caps);
       console.log('[Demo16] Current settings before enhancement:', settings);
 
-      // Build advanced constraints only for features actually supported
-      // NOTE: We don't add focusMode here because it was already set in getUserMedia
-      // constraints from the cookie data. Adding it again could override/conflict.
+      // Build advanced constraints - MUST include focusMode to preserve continuous autofocus
+      // applyConstraints can override previous advanced constraints, so we re-apply focusMode
       const advanced: any[] = [];
+      
+      // CRITICAL: Always re-apply continuous autofocus if supported
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        advanced.push({ focusMode: 'continuous' });
+        console.log('[Demo16] Re-applying focusMode: continuous');
+      } else if (caps.focusMode && caps.focusMode.includes('auto')) {
+        advanced.push({ focusMode: 'auto' });
+        console.log('[Demo16] Fallback focusMode: auto');
+      }
       
       // Torch disabled by default (user can enable manually if needed)
       // if (caps.torch === true) {
@@ -3163,7 +3171,7 @@ export default function ScanIdII() {
         console.log('[Demo16] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
       }
       
-      // Apply non-zoom constraints first
+      // Apply non-zoom constraints first (including focusMode!)
       if (advanced.length > 0) {
         try {
           await track.applyConstraints({ advanced } as any);
@@ -3183,9 +3191,35 @@ export default function ScanIdII() {
       }
       
       // Apply smooth zoom animation if zoom is supported
+      // NOTE: We apply zoom separately and preserve focusMode by including it in each step
       if (optimalZoom !== null && caps.zoom) {
         setDemo16ScanStatus("Applying zoom...");
-        await smoothZoom(track, optimalZoom, caps.zoom);
+        // Get focusMode to preserve during zoom animation
+        const focusMode = caps.focusMode?.includes('continuous') ? 'continuous' : 
+                         caps.focusMode?.includes('auto') ? 'auto' : null;
+        
+        const currentSettings = track.getSettings ? track.getSettings() : {} as any;
+        const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
+        const clampedTarget = clamp(optimalZoom, caps.zoom.min, caps.zoom.max);
+        const diff = (clampedTarget - currentZoom) / 6;
+        
+        console.log('[Demo16] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in 6 steps');
+        
+        for (let i = 1; i <= 6; i++) {
+          if (stopped) break;
+          const z = currentZoom + diff * i;
+          try {
+            // Include focusMode in each zoom step to prevent override
+            const zoomConstraint: any = { zoom: z };
+            if (focusMode) zoomConstraint.focusMode = focusMode;
+            await track.applyConstraints({ advanced: [zoomConstraint] } as any);
+          } catch (err) {
+            console.warn('[Demo16] Smooth zoom step failed:', err);
+            break;
+          }
+          await wait(50);
+        }
+        console.log('[Demo16] Smooth zoom complete');
       }
       
       console.log('[Demo16] Final settings after enhancement:', track.getSettings());
@@ -3790,10 +3824,18 @@ export default function ScanIdII() {
       console.log('[Demo17] Android camera capabilities:', caps);
       console.log('[Demo17] Current settings before enhancement:', settings);
 
-      // Build advanced constraints only for features actually supported
-      // NOTE: We don't add focusMode here because it was already set in getUserMedia
-      // constraints from the cookie data. Adding it again could override/conflict.
+      // Build advanced constraints - MUST include focusMode to preserve continuous autofocus
+      // applyConstraints can override previous advanced constraints, so we re-apply focusMode
       const advanced: any[] = [];
+      
+      // CRITICAL: Always re-apply continuous autofocus if supported
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        advanced.push({ focusMode: 'continuous' });
+        console.log('[Demo17] Re-applying focusMode: continuous');
+      } else if (caps.focusMode && caps.focusMode.includes('auto')) {
+        advanced.push({ focusMode: 'auto' });
+        console.log('[Demo17] Fallback focusMode: auto');
+      }
       
       // Torch disabled by default (user can enable manually if needed)
       // if (caps.torch === true) {
@@ -3820,7 +3862,7 @@ export default function ScanIdII() {
         console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target 40%:', optimalZoom.toFixed(2) + 'x');
       }
       
-      // Apply non-zoom constraints first
+      // Apply non-zoom constraints first (including focusMode!)
       if (advanced.length > 0) {
         try {
           await track.applyConstraints({ advanced } as any);
@@ -3840,9 +3882,35 @@ export default function ScanIdII() {
       }
       
       // Apply smooth zoom animation if zoom is supported
+      // NOTE: We apply zoom separately and preserve focusMode by including it in each step
       if (optimalZoom !== null && caps.zoom) {
         setDemo17ScanStatus("Applying zoom...");
-        await smoothZoom(track, optimalZoom, caps.zoom);
+        // Get focusMode to preserve during zoom animation
+        const focusMode = caps.focusMode?.includes('continuous') ? 'continuous' : 
+                         caps.focusMode?.includes('auto') ? 'auto' : null;
+        
+        const currentSettings = track.getSettings ? track.getSettings() : {} as any;
+        const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
+        const clampedTarget = clamp(optimalZoom, caps.zoom.min, caps.zoom.max);
+        const diff = (clampedTarget - currentZoom) / 6;
+        
+        console.log('[Demo17] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in 6 steps');
+        
+        for (let i = 1; i <= 6; i++) {
+          if (stopped) break;
+          const z = currentZoom + diff * i;
+          try {
+            // Include focusMode in each zoom step to prevent override
+            const zoomConstraint: any = { zoom: z };
+            if (focusMode) zoomConstraint.focusMode = focusMode;
+            await track.applyConstraints({ advanced: [zoomConstraint] } as any);
+          } catch (err) {
+            console.warn('[Demo17] Smooth zoom step failed:', err);
+            break;
+          }
+          await wait(50);
+        }
+        console.log('[Demo17] Smooth zoom complete');
       }
       
       console.log('[Demo17] Final settings after enhancement:', track.getSettings());
@@ -7352,6 +7420,16 @@ export default function ScanIdII() {
                     <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
                     <div className="rounded bg-muted p-3">
                       <div className="space-y-2 text-xs">
+                        {/* FocusMode re-application */}
+                        {demo16ConstraintsData.cameraCapabilities?.focusMode && (
+                          <div>
+                            <span className="text-muted-foreground">focusMode:</span>{' '}
+                            <span className="font-mono text-green-600 dark:text-green-400">
+                              {demo16ConstraintsData.cameraCapabilities.focusMode.includes('continuous') ? 'continuous' : 'auto'}
+                            </span>
+                            <span className="text-muted-foreground ml-2">(re-applied to preserve autofocus)</span>
+                          </div>
+                        )}
                         {/* FrameRate clamp */}
                         {demo16ConstraintsData.cameraCapabilities?.frameRate && (
                           <div>
@@ -7371,7 +7449,7 @@ export default function ScanIdII() {
                                 (demo16ConstraintsData.cameraCapabilities.zoom.max - demo16ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range, smooth 6-step animation)
+                              (40% of {demo16ConstraintsData.cameraCapabilities.zoom.min}-{demo16ConstraintsData.cameraCapabilities.zoom.max} range, smooth animation)
                             </span>
                           </div>
                         )}
@@ -7605,6 +7683,16 @@ export default function ScanIdII() {
                     <div className="text-xs font-semibold text-primary mb-2">Post-Open Enhancements (Android)</div>
                     <div className="rounded bg-muted p-3">
                       <div className="space-y-2 text-xs">
+                        {/* FocusMode re-application */}
+                        {demo17ConstraintsData.cameraCapabilities?.focusMode && (
+                          <div>
+                            <span className="text-muted-foreground">focusMode:</span>{' '}
+                            <span className="font-mono text-green-600 dark:text-green-400">
+                              {demo17ConstraintsData.cameraCapabilities.focusMode.includes('continuous') ? 'continuous' : 'auto'}
+                            </span>
+                            <span className="text-muted-foreground ml-2">(re-applied to preserve autofocus)</span>
+                          </div>
+                        )}
                         {/* FrameRate clamp */}
                         {demo17ConstraintsData.cameraCapabilities?.frameRate && (
                           <div>
@@ -7624,7 +7712,7 @@ export default function ScanIdII() {
                                 (demo17ConstraintsData.cameraCapabilities.zoom.max - demo17ConstraintsData.cameraCapabilities.zoom.min) * 0.40).toFixed(2)}x
                             </span>
                             <span className="text-muted-foreground ml-2">
-                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range, smooth 6-step animation)
+                              (40% of {demo17ConstraintsData.cameraCapabilities.zoom.min}-{demo17ConstraintsData.cameraCapabilities.zoom.max} range, smooth animation)
                             </span>
                           </div>
                         )}
