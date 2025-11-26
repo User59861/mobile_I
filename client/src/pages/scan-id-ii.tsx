@@ -849,8 +849,24 @@ export default function ScanIdII() {
               enumeratedId = selectedCamera.enumeratedId || '';
               truthId = selectedCamera.deviceId || '';
               
+          // Debug: Log comprehensive camera data before saving
+          console.log('[DeviceConfig] === SAVING COOKIE DEBUG ===');
+          console.log('[DeviceConfig] selectedCamera:', JSON.stringify(selectedCamera, null, 2));
           console.log('[DeviceConfig] Camera being saved to cookie/localStorage:', label);
           console.log('[DeviceConfig] EnumeratedId:', enumeratedId, 'TruthId:', truthId);
+          console.log('[DeviceConfig] settings.deviceId:', settings?.deviceId);
+          console.log('[DeviceConfig] caps.deviceId:', caps?.deviceId);
+          
+          // Verify consistency before saving
+          if (settings?.deviceId !== caps?.deviceId || settings?.deviceId !== truthId) {
+            console.error('[DeviceConfig] ⚠️ DATA MISMATCH BEFORE SAVING!');
+            console.error('[DeviceConfig]   label:', label);
+            console.error('[DeviceConfig]   truthId:', truthId);
+            console.error('[DeviceConfig]   settings.deviceId:', settings?.deviceId);
+            console.error('[DeviceConfig]   caps.deviceId:', caps?.deviceId);
+          } else {
+            console.log('[DeviceConfig] ✓ All deviceIds consistent:', truthId);
+          }
           
           // Cookie 1: Camera Capabilities + Settings + Label + IDs
           const capsPayload = {
@@ -2886,6 +2902,41 @@ export default function ScanIdII() {
       if (cookies['pdf417Caps']) {
         const decoded = decodeURIComponent(cookies['pdf417Caps']);
         const capsData = JSON.parse(decoded);
+        
+        // Debug logging to trace data mismatch issue
+        console.log('[Demo16-Cookie] === PDF417 COOKIE DATA DEBUG ===');
+        console.log('[Demo16-Cookie] label:', capsData.label);
+        console.log('[Demo16-Cookie] truthId:', capsData.truthId);
+        console.log('[Demo16-Cookie] settings.deviceId:', capsData.settings?.deviceId);
+        console.log('[Demo16-Cookie] caps.deviceId:', capsData.caps?.deviceId);
+        
+        // Check consistency
+        const settingsId = capsData.settings?.deviceId;
+        const capsId = capsData.caps?.deviceId;
+        const truthId = capsData.truthId;
+        const hasMismatch = settingsId !== capsId || settingsId !== truthId;
+        
+        if (hasMismatch) {
+          console.error('[Demo16-Cookie] ⚠️ DATA MISMATCH DETECTED!');
+        } else {
+          console.log('[Demo16-Cookie] ✓ All deviceIds match:', settingsId);
+        }
+        
+        // Send debug info to server (so we can see it in workflow logs)
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo16-Cookie-Read',
+            label: capsData.label,
+            truthId: capsData.truthId,
+            enumeratedId: capsData.enumeratedId,
+            settingsDeviceId: settingsId,
+            capsDeviceId: capsId,
+            hasMismatch
+          })
+        }).catch(() => {});
+        
         configData.cameraCapabilities = capsData.caps;
         configData.cameraSettings = capsData.settings;
         configData.cameraLabel = capsData.label;

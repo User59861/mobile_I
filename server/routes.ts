@@ -151,6 +151,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true });
   });
 
+  // Debug logging endpoint for mobile device diagnostics
+  app.post("/api/log-debug", (req, res) => {
+    const { source, ...data } = req.body;
+    console.log(`[DEBUG-${source}]`, JSON.stringify(data, null, 2));
+    res.json({ success: true });
+  });
+
   // Object Storage: Get presigned upload URL for scan images
   app.post("/api/scan-images/upload", async (req, res) => {
     try {
