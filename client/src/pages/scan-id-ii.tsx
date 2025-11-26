@@ -3094,7 +3094,7 @@ export default function ScanIdII() {
     setDemo16Countdown(10);
     setDemo16IsStable(false);
     setDemo16ShowTimeout(false);
-    setDemo16Error(null);
+    setDemo16Error("");
     setDemo16ScanStatus("Initializing camera...");
     demo16LastSampleRef.current = null;
     demo16LastUnstableTimeRef.current = performance.now();
@@ -3794,7 +3794,7 @@ export default function ScanIdII() {
     setDemo17Countdown(10);
     setDemo17IsStable(false);
     setDemo17ShowTimeout(false);
-    setDemo17Error(null);
+    setDemo17Error("");
     setDemo17ScanStatus("Initializing camera...");
     demo17LastSampleRef.current = null;
     demo17LastUnstableTimeRef.current = performance.now();
@@ -4059,9 +4059,8 @@ export default function ScanIdII() {
         
         setDemo17ScanStatus(isAndroid ? "Scanning OCR (Android optimized)..." : "Scanning for ID text...");
 
-        // Import ZXing PDF417 reader
-        const { BrowserPDF417Reader } = await import('@zxing/browser');
-        const reader = new BrowserPDF417Reader();
+        // Demo17 uses Vision API OCR (not barcode decoding)
+        // No ZXing needed - we capture stable frame and send to OpenAI Vision
         const ctx = canvas.getContext('2d');
         
         if (!ctx) {
@@ -4072,6 +4071,9 @@ export default function ScanIdII() {
         const STABLE_THRESHOLD = 5;
         const SETTLE_DELAY_MS = 500;
         const STABLE_HOLD_MS = 500;
+        
+        // Flag to track if OCR is in progress
+        let ocrInProgress = false;
         
         // Frame stability checker
         const isFrameStable = (imageData: ImageData): boolean => {
@@ -4171,10 +4173,11 @@ export default function ScanIdII() {
               
               // Check frame stability on EVERY frame (no gating)
               const now = performance.now();
+              let stable = false;
               
               try {
                 const imgData = ctx.getImageData(0, 0, rw, rh);
-                const stable = isFrameStable(imgData);
+                stable = isFrameStable(imgData);
                 
                 if (!stable) {
                   // Frame is unstable - reset timestamp and mark unstable immediately
@@ -4188,47 +4191,83 @@ export default function ScanIdII() {
                 // ignore getImageData exceptions
               }
 
-              // Check if scanning was stopped before attempting decode
-              if (!stopped && demo17ScanningRef.current) {
-                try {
-                  // Convert canvas to data URL for ZXing decoding
-                  const dataUrl = canvas.toDataURL('image/png');
-                  const result = await reader.decodeFromImageUrl(dataUrl);
-
-                  if (result && result.getText) {
-                    const barcodeText = result.getText();
-                    console.log('[Demo17] PDF417 decoded:', barcodeText);
-                    
-                    stopped = true;
-                    demo17ScanningRef.current = false;
-                    setDemo17ScanStatus("Barcode found!");
-                    
-                    // Clear countdown timer
-                    if (demo17CountdownIntervalRef.current) {
-                      clearInterval(demo17CountdownIntervalRef.current);
-                      demo17CountdownIntervalRef.current = null;
-                    }
-                    
-                    // CRITICAL: Capture full frame BEFORE stopping tracks
-                    // Once tracks are stopped, video.videoWidth/Height become 0
+              // Check if frame is stable AND stable for required duration
+              // When stable, capture and send to Vision API for OCR
+              if (!stopped && demo17ScanningRef.current && !ocrInProgress) {
+                const isStableForDuration = now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS);
+                
+                if (isStableForDuration && stable) {
+                  // Frame is stable enough - capture and send to Vision API
+                  ocrInProgress = true;
+                  setDemo17ScanStatus("Processing with Vision API...");
+                  
+                  try {
+                    // Capture full frame for OCR
                     canvas.width = w;
                     canvas.height = h;
                     ctx.drawImage(video, 0, 0, w, h);
-                    const imageDataUrl = canvas.toDataURL('image/jpeg');
-                    setDemo17CapturedImage(imageDataUrl);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
                     
-                    // NOW stop camera stream after capture is complete
-                    if (demo17StreamRef.current) {
-                      demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                    console.log('[Demo17] Sending image to Vision API for OCR');
+                    
+                    // Call Vision API for text extraction
+                    const response = await fetch("/api/ocr/id", {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                      },
+                      body: JSON.stringify({ 
+                        imageDataUrl,
+                        isBarcodeFallback: false
+                      }),
+                    });
+                    
+                    if (!response.ok) {
+                      const errorData = await response.json();
+                      console.error('[Demo17] Vision API error:', errorData);
+                      ocrInProgress = false;
+                      setDemo17ScanStatus("OCR failed, retrying...");
+                      // Continue scanning
+                    } else {
+                      const data = await response.json();
+                      const extractedText = data.text || "";
+                      
+                      console.log('[Demo17] OCR text extracted:', extractedText.substring(0, 100) + '...');
+                      
+                      if (extractedText && extractedText.length > 10) {
+                        // Success! Stop scanning
+                        stopped = true;
+                        demo17ScanningRef.current = false;
+                        setDemo17ScanStatus("Text extracted!");
+                        
+                        // Clear countdown timer
+                        if (demo17CountdownIntervalRef.current) {
+                          clearInterval(demo17CountdownIntervalRef.current);
+                          demo17CountdownIntervalRef.current = null;
+                        }
+                        
+                        // Set captured image and results
+                        setDemo17CapturedImage(imageDataUrl);
+                        
+                        // NOW stop camera stream after capture is complete
+                        if (demo17StreamRef.current) {
+                          demo17StreamRef.current.getTracks().forEach(t => t.stop());
+                        }
+                        setDemo17DecodedText(extractedText);
+                        setDemo17ShowResults(true);
+                        
+                        return;
+                      } else {
+                        console.log('[Demo17] OCR returned insufficient text, retrying...');
+                        ocrInProgress = false;
+                        setDemo17ScanStatus("No text found, retrying...");
+                      }
                     }
-                    setDemo17DecodedText(barcodeText);
-                    setDemo17ShowResults(true);
-                    
-                    return;
+                  } catch (e) {
+                    console.error('[Demo17] OCR error:', e);
+                    ocrInProgress = false;
+                    setDemo17ScanStatus("OCR error, retrying...");
                   }
-                } catch (e) {
-                  // ZXing throws when no barcode found - continue scanning only if still active
-                  if (!stopped && !demo17ScanningRef.current) return;
                 }
               }
             }
