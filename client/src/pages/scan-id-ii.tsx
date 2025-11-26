@@ -6793,6 +6793,20 @@ export default function ScanIdII() {
               </div>
             )}
             
+            {/* Status Display - Shows OCR gate and full OCR status */}
+            {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
+              <div 
+                className="absolute left-0 right-0 z-40 text-center px-4"
+                style={{ bottom: 'calc(40vh + 30px)' }}
+              >
+                <div className="bg-black/70 rounded-lg px-4 py-2 inline-block">
+                  <p className="text-white text-sm font-medium" data-testid="demo17-status">
+                    {demo17ScanStatus}
+                  </p>
+                </div>
+              </div>
+            )}
+            
             {/* Bottom Hint */}
             {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
               <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
