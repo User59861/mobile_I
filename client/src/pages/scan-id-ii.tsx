@@ -4262,8 +4262,16 @@ export default function ScanIdII() {
                                   'isError:', isErrorResponse, 'hasIdFields:', hasIdFields, 
                                   'PASS:', hasIdData);
                       
+                      // Show detailed on-screen feedback
+                      if (isErrorResponse) {
+                        setDemo17ScanStatus(`OCR Gate: API error response`);
+                      } else if (!hasIdFields) {
+                        setDemo17ScanStatus(`OCR Gate: No ID fields found (${snippetText.length} chars)`);
+                      }
+                      
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
+                        setDemo17ScanStatus("OCR Gate PASSED! Capturing full ID...");
                         
                         stopped = true;
                         demo17ScanningRef.current = false;
@@ -4313,15 +4321,15 @@ export default function ScanIdII() {
                           if (fullTextHasError) {
                             console.log('[Demo17] Full OCR returned error text, using snippet instead');
                             setDemo17DecodedText(snippetText);
-                            setDemo17ScanStatus("Using snippet OCR result");
+                            setDemo17ScanStatus("Full OCR FAILED - using snippet result");
                           } else {
                             setDemo17DecodedText(fullText);
-                            setDemo17ScanStatus("Text extracted!");
+                            setDemo17ScanStatus("Full OCR SUCCESS!");
                           }
                         } else {
-                          console.error('[Demo17] Full OCR request failed');
+                          console.error('[Demo17] Full OCR request failed with status:', fullResponse.status);
                           setDemo17DecodedText(snippetText); // Use snippet text as fallback
-                          setDemo17ScanStatus("Using snippet OCR result");
+                          setDemo17ScanStatus(`Full OCR HTTP error ${fullResponse.status} - using snippet`);
                         }
                         
                         setDemo17ShowResults(true);
