@@ -4336,23 +4336,20 @@ export default function ScanIdII() {
                             setDemo17ScanStatus("Full OCR SUCCESS!");
                           }
                           
-                          // Set all state together and show results
-                          console.log('[Demo17] === SHOWING RESULTS ===');
+                          // Set decoded text - user will press OK to view results
+                          console.log('[Demo17] === FULL OCR COMPLETE ===');
                           console.log('[Demo17] Final text length:', finalText?.length);
                           setDemo17DecodedText(finalText);
-                          setDemo17OcrGatePassed(false);
-                          setDemo17ShowResults(true);
-                          console.log('[Demo17] Results modal should now be visible');
+                          setDemo17ScanStatus("Ready! Tap OK to view results.");
+                          console.log('[Demo17] User can now press OK to view results');
                           return;
                         } else {
                           console.error('[Demo17] Full OCR request failed with status:', fullResponse.status);
-                          setDemo17ScanStatus(`Full OCR HTTP error ${fullResponse.status} - using snippet`);
                           
-                          // Set all state together and show results
-                          console.log('[Demo17] === SHOWING RESULTS (using snippet) ===');
+                          // Use snippet text as fallback
+                          console.log('[Demo17] === USING SNIPPET (HTTP error) ===');
                           setDemo17DecodedText(snippetText);
-                          setDemo17OcrGatePassed(false);
-                          setDemo17ShowResults(true);
+                          setDemo17ScanStatus("Ready! Tap OK to view results.");
                         }
                         return;
                       } else {
@@ -6816,10 +6813,17 @@ export default function ScanIdII() {
               </div>
             )}
             
-            {/* BIG GREEN CHECKMARK - Shows when OCR gate passes */}
+            {/* BIG GREEN CHECKMARK with OK button - Shows when OCR gate passes */}
             {demo17OcrGatePassed && !demo17ShowResults && (
-              <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none animate-in fade-in zoom-in duration-300">
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-50 animate-in fade-in zoom-in duration-300">
                 <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                <Button 
+                  onClick={() => setDemo17ShowResults(true)}
+                  className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
+                  data-testid="button-demo17-ok"
+                >
+                  OK - View Results
+                </Button>
               </div>
             )}
             
