@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, ScanLine, FileSearch, Save } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, ScanLine, FileSearch, Save, RotateCcw } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, generateStableFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
@@ -244,6 +244,8 @@ export default function ScanIdII() {
   const [demo18IsStable, setDemo18IsStable] = useState<boolean>(false);
   const [demo18ShowTimeout, setDemo18ShowTimeout] = useState<boolean>(false);
   const [demo18TorchOn, setDemo18TorchOn] = useState<boolean>(false);
+  const [demo18LastFrameImage, setDemo18LastFrameImage] = useState<string>("");
+  const [demo18ShowFailure, setDemo18ShowFailure] = useState<boolean>(false);
   const demo18LastSampleRef = useRef<Float32Array | null>(null);
   const demo18LastUnstableTimeRef = useRef<number>(0);
   const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -5099,13 +5101,14 @@ export default function ScanIdII() {
               demo18StreamRef.current = null;
             }
             
-            // Show timeout message
+            // Show timeout message briefly then show failure dialog
             setDemo18ShowTimeout(true);
             
-            // Close scanner after 2 seconds
+            // Show failure dialog after brief timeout message
             setTimeout(() => {
-              setShowDemo18(false);
-            }, 2000);
+              setDemo18ShowTimeout(false);
+              setDemo18ShowFailure(true);
+            }, 1500);
           }
         }, 1000);
 
@@ -5135,6 +5138,19 @@ export default function ScanIdII() {
               
               // Draw only the scan region
               ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              // Continuously capture full frame for fallback on failure (throttled to reduce overhead)
+              const currentTime = Date.now();
+              if (currentTime % 500 < 50) {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = w;
+                tempCanvas.height = h;
+                const tempCtx = tempCanvas.getContext('2d');
+                if (tempCtx) {
+                  tempCtx.drawImage(video, 0, 0, w, h);
+                  setDemo18LastFrameImage(tempCanvas.toDataURL('image/jpeg', 0.7));
+                }
+              }
               
               // Check frame stability on EVERY frame
               const now = performance.now();
@@ -6010,9 +6026,28 @@ export default function ScanIdII() {
       setDemo18TorchOn(false);
       setShowDemo18(false);
       setDemo18Error("");
+      setDemo18ShowFailure(false);
+      setDemo18LastFrameImage("");
     } else {
       showDiagnosticBeforeDemo('demo18');
     }
+  };
+
+  // Rescan for Demo 18 (after failure)
+  const handleDemo18Rescan = () => {
+    // Reset failure state
+    setDemo18ShowFailure(false);
+    setDemo18LastFrameImage("");
+    setDemo18ShowTimeout(false);
+    setDemo18Countdown(10);
+    setDemo18IsStable(false);
+    setDemo18Error("");
+    
+    // Close and reopen to restart scanning
+    setShowDemo18(false);
+    setTimeout(() => {
+      showDiagnosticBeforeDemo('demo18');
+    }, 100);
   };
 
   // Save Demo 18 results
@@ -8063,6 +8098,54 @@ export default function ScanIdII() {
                       ) : (
                         'OK'
                       )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Failure Dialog Overlay */}
+            {demo18ShowFailure && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <X className="h-6 w-6 text-red-500" />
+                      No Barcode Detected
+                    </h2>
+                    
+                    {/* Last Frame Image with Red X Overlay */}
+                    {demo18LastFrameImage && (
+                      <div className="mb-6">
+                        <h3 className="text-sm font-semibold mb-2">Last Captured Frame:</h3>
+                        <div className="relative">
+                          <img 
+                            src={demo18LastFrameImage} 
+                            alt="Last frame" 
+                            className="w-full rounded-lg border"
+                          />
+                          {/* Transparent Red X Overlay */}
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="bg-red-500/30 rounded-full p-6">
+                              <X className="h-24 w-24 text-red-500 drop-shadow-lg" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    <p className="text-muted-foreground mb-6 text-center">
+                      The scan timed out without detecting a valid barcode. Please try again with better lighting or positioning.
+                    </p>
+                    
+                    {/* Rescan Button */}
+                    <Button
+                      onClick={handleDemo18Rescan}
+                      className="w-full"
+                      data-testid="button-demo18-rescan"
+                    >
+                      <RotateCcw className="h-4 w-4 mr-2" />
+                      Rescan
                     </Button>
                   </div>
                 </div>
