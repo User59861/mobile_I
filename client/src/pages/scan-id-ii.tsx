@@ -3024,6 +3024,20 @@ export default function ScanIdII() {
         configData.timestamp = constraintsData.timestamp;
       }
       
+      // Log what will ACTUALLY be displayed in the Camera Capabilities info box
+      fetch('/api/log-debug', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'Demo16-FINAL-UI-DATA',
+          cameraLabel: configData.cameraLabel,
+          cameraCapabilitiesKeys: Object.keys(configData.cameraCapabilities || {}),
+          cameraCapabilities: configData.cameraCapabilities,
+          cameraSettingsKeys: Object.keys(configData.cameraSettings || {}),
+          cameraSettings: configData.cameraSettings
+        })
+      }).catch(() => {});
+      
       setDemo16ConstraintsData(configData);
       setDemo16ShowConstraintsDialog(true);
     } catch (e) {
