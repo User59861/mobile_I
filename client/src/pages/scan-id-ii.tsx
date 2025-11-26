@@ -223,32 +223,6 @@ export default function ScanIdII() {
   const demo17LastUnstableTimeRef = useRef<number>(0);
   const demo17CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Demo 18 - Card Scan - Android (pdf417f) - Copy of Demo16
-  const [showDemo18, setShowDemo18] = useState(false);
-  const [demo18Error, setDemo18Error] = useState<string>("");
-  const [isSavingDemo18, setIsSavingDemo18] = useState(false);
-  const [demo18ScanStatus, setDemo18ScanStatus] = useState<string>("Initializing camera...");
-  const [demo18DecodedText, setDemo18DecodedText] = useState<string>("");
-  const [demo18CapturedImage, setDemo18CapturedImage] = useState<string>("");
-  const [demo18ShowResults, setDemo18ShowResults] = useState(false);
-  const [demo18ShowConstraintsDialog, setDemo18ShowConstraintsDialog] = useState(false);
-  const [demo18ConstraintsData, setDemo18ConstraintsData] = useState<any>(null);
-  const demo18VideoRef = useRef<HTMLVideoElement>(null);
-  const demo18CanvasRef = useRef<HTMLCanvasElement>(null);
-  const demo18OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
-  const demo18StreamRef = useRef<MediaStream | null>(null);
-  const demo18ScanningRef = useRef<boolean>(false);
-  const demo18AnimationFrameRef = useRef<number | null>(null);
-  
-  // Demo 18 - Frame stability and countdown state
-  const [demo18Countdown, setDemo18Countdown] = useState<number>(10);
-  const [demo18IsStable, setDemo18IsStable] = useState<boolean>(false);
-  const [demo18ShowTimeout, setDemo18ShowTimeout] = useState<boolean>(false);
-  const demo18LastSampleRef = useRef<Float32Array | null>(null);
-  const demo18LastUnstableTimeRef = useRef<number>(0);
-  const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const demo18RouterRef = useRef<CaptureVisionRouter | null>(null);
-
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -4582,66 +4556,8 @@ export default function ScanIdII() {
     };
   }, [showDemo17, demo17ShowResults, demo17IsStable]);
 
-  // Show constraints dialog when Demo 18 is opened
-  useEffect(() => {
-    if (!showDemo18) return;
-    
-    try {
-      const cookies = document.cookie.split(';').reduce((acc, cookie) => {
-        const [name, value] = cookie.trim().split('=');
-        acc[name] = value;
-        return acc;
-      }, {} as Record<string, string>);
-      
-      let configData: any = {
-        deviceInfo: {
-          userAgent: navigator.userAgent,
-          platform: navigator.platform,
-          screenSize: `${window.screen.width} × ${window.screen.height}`,
-          pixelRatio: window.devicePixelRatio
-        }
-      };
-      
-      // Read camera capabilities
-      if (cookies['pdf417Caps']) {
-        const decoded = decodeURIComponent(cookies['pdf417Caps']);
-        const capsData = JSON.parse(decoded);
-        configData.cameraCapabilities = capsData.caps;
-        configData.cameraSettings = capsData.settings;
-        configData.cameraLabel = capsData.label;
-      }
-      
-      // Read optimal constraints
-      if (cookies['pdf417Constraints']) {
-        const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-        const constraintsData = JSON.parse(decoded);
-        configData.constraints = constraintsData.constraints;
-        configData.timestamp = constraintsData.timestamp;
-      }
-      
-      // Log what will ACTUALLY be displayed in the Camera Capabilities info box
-      fetch('/api/log-debug', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'Demo18-FINAL-UI-DATA',
-          cameraLabel: configData.cameraLabel,
-          cameraCapabilitiesKeys: Object.keys(configData.cameraCapabilities || {}),
-          cameraCapabilities: configData.cameraCapabilities,
-          cameraSettingsKeys: Object.keys(configData.cameraSettings || {}),
-          cameraSettings: configData.cameraSettings
-        })
-      }).catch(() => {});
-      
-      setDemo18ConstraintsData(configData);
-      setDemo18ShowConstraintsDialog(true);
-    } catch (e) {
-      console.error('[Demo18] Failed to parse configuration cookies:', e);
-    }
-  }, [showDemo18]);
-  
-  // Handle Card Scan - Android (pdf417f) - ZXing PDF417 with Frame Stability & Countdown
-  useEffect(() => {
+  // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
+  const toggleDemo10 = async () => {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo18 || demo18ShowConstraintsDialog) return;
     
