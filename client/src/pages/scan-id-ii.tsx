@@ -3096,31 +3096,6 @@ export default function ScanIdII() {
     // Helper: wait for specified milliseconds
     const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-    // Smooth zoom animation (6 steps, 50ms delay)
-    const smoothZoom = async (track: MediaStreamTrack, targetZoom: number, zoomCaps: { min: number; max: number }, steps = 6) => {
-      if (!track.applyConstraints || !zoomCaps) return;
-
-      const settings = track.getSettings ? track.getSettings() : {} as any;
-      const currentZoom = typeof settings.zoom === 'number' ? settings.zoom : zoomCaps.min;
-      const clampedTarget = clamp(targetZoom, zoomCaps.min, zoomCaps.max);
-      const diff = (clampedTarget - currentZoom) / steps;
-
-      console.log('[Demo16] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in', steps, 'steps');
-
-      for (let i = 1; i <= steps; i++) {
-        if (stopped) break; // Stop if component unmounted
-        const z = currentZoom + diff * i;
-        try {
-          await track.applyConstraints({ advanced: [{ zoom: z }] } as any);
-        } catch (err) {
-          console.warn('[Demo16] Smooth zoom step failed:', err);
-          break;
-        }
-        await wait(50);
-      }
-      console.log('[Demo16] Smooth zoom complete');
-    };
-
     // Android-specific camera enhancement function (only apply supported features)
     const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
       if (!track.getCapabilities || !track.applyConstraints) {
