@@ -223,6 +223,30 @@ export default function ScanIdII() {
   const demo17LastUnstableTimeRef = useRef<number>(0);
   const demo17CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const [showDemo18, setShowDemo18] = useState(false);
+  const [demo18Error, setDemo18Error] = useState<string>("");
+  const [isSavingDemo18, setIsSavingDemo18] = useState(false);
+  const [demo18ScanStatus, setDemo18ScanStatus] = useState<string>("Initializing camera...");
+  const [demo18DecodedText, setDemo18DecodedText] = useState<string>("");
+  const [demo18CapturedImage, setDemo18CapturedImage] = useState<string>("");
+  const [demo18ShowResults, setDemo18ShowResults] = useState(false);
+  const [demo18ShowConstraintsDialog, setDemo18ShowConstraintsDialog] = useState(false);
+  const [demo18ConstraintsData, setDemo18ConstraintsData] = useState<any>(null);
+  const demo18VideoRef = useRef<HTMLVideoElement>(null);
+  const demo18CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo18OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo18StreamRef = useRef<MediaStream | null>(null);
+  const demo18ScanningRef = useRef<boolean>(false);
+  const demo18AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 18 - Frame stability and countdown state
+  const [demo18Countdown, setDemo18Countdown] = useState<number>(10);
+  const [demo18IsStable, setDemo18IsStable] = useState<boolean>(false);
+  const [demo18ShowTimeout, setDemo18ShowTimeout] = useState<boolean>(false);
+  const demo18LastSampleRef = useRef<Float32Array | null>(null);
+  const demo18LastUnstableTimeRef = useRef<number>(0);
+  const demo18CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
