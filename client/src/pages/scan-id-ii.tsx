@@ -3235,7 +3235,8 @@ export default function ScanIdII() {
           }
         };
         
-        // Try to read cookies and enhance constraints
+        // Try to read cookies and build constraints FROM CAPABILITIES ONLY
+        // CRITICAL: Don't use stale settings or stale pdf417Constraints cookie - build fresh from caps
         try {
           const cookies = document.cookie.split(';').reduce((acc, cookie) => {
             const [name, value] = cookie.trim().split('=');
@@ -3243,75 +3244,76 @@ export default function ScanIdII() {
             return acc;
           }, {} as Record<string, string>);
           
-          // Read capabilities cookie
+          // Read capabilities cookie - use ONLY caps (capabilities), NOT settings
           if (cookies['pdf417Caps']) {
             const decoded = decodeURIComponent(cookies['pdf417Caps']);
-            const { caps, settings, label, truthId, enumeratedId } = JSON.parse(decoded);
-            console.log('[Demo16] Using stored camera capabilities:', caps);
-            console.log('[Demo16] Using stored camera settings:', settings);
+            const { caps, label, truthId, enumeratedId } = JSON.parse(decoded);
+            console.log('[Demo16] Building constraints from capabilities:', caps);
             console.log('[Demo16] Camera label from cookie:', label);
             console.log('[Demo16] Cookie truthId:', truthId);
             console.log('[Demo16] Cookie enumeratedId:', enumeratedId);
-            console.log('[Demo16] Cookie settings.deviceId:', settings?.deviceId);
             
-            // CRITICAL: Use truthId (authoritative ID from Android probe) with 'exact' constraint
-            // The truthId is the ground-truth deviceId from track.getSettings().deviceId during the probe
-            // settings.deviceId may be stale or remapped by Chrome - always prefer truthId
+            // CRITICAL FIX: Use 'ideal' not 'exact' for deviceId
+            // 'exact' forces Chrome to prioritize device selection OVER resolution constraints
+            // 'ideal' allows Chrome to negotiate resolution while still preferring this device
             if (truthId) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: truthId };
-              console.log('[Demo16] Using truthId (exact):', truthId, 'for camera:', label);
-            } else if (settings && settings.deviceId) {
-              // Fallback to settings.deviceId only if truthId is not available (legacy cookies)
-              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
-              console.log('[Demo16] Fallback to settings.deviceId (ideal):', settings.deviceId, 'for camera:', label);
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: truthId };
+              console.log('[Demo16] Using truthId (ideal):', truthId, 'for camera:', label);
             }
             
-            // Build constraints from stored capabilities
+            // Build constraints ONLY from capabilities (NOT from stale settings)
+            const video = pdf417VideoConstraints.video as MediaTrackConstraints;
+            
+            // Resolution: Request 1920x1080 as ideal, use capability max as ceiling
             if (caps.width && caps.width.max) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
-              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
+              video.width = { min: 1280, ideal: 1920, max: Math.min(caps.width.max, 1920) };
+              console.log('[Demo16] Width constraint:', video.width);
             }
             if (caps.height && caps.height.max) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
-              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
+              video.height = { min: 720, ideal: 1080, max: Math.min(caps.height.max, 1080) };
+              console.log('[Demo16] Height constraint:', video.height);
             }
+            
+            // Aspect ratio for landscape scanning
+            video.aspectRatio = { ideal: 16/9 };
+            
+            // Frame rate
             if (caps.frameRate && caps.frameRate.max) {
-              (pdf417VideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+              video.frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
             }
             
-            // Only apply focusMode if capabilities confirm support (matches HTML reference)
+            // Build combined advanced constraints in SINGLE object (AND logic, not OR)
+            const advancedConstraint: Record<string, any> = {};
+            
             if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-              const video = pdf417VideoConstraints.video as MediaTrackConstraints;
-              video.advanced = (video.advanced || []);
-              video.advanced.push({ focusMode: 'continuous' } as any);
-              console.log('[Demo16] Added focusMode: continuous from capabilities');
-            } else {
-              console.log('[Demo16] Continuous autofocus not supported by this camera');
+              advancedConstraint.focusMode = 'continuous';
+              console.log('[Demo16] Adding focusMode: continuous to advanced constraints');
+            }
+            if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+              advancedConstraint.exposureMode = 'continuous';
+              console.log('[Demo16] Adding exposureMode: continuous to advanced constraints');
             }
             
-            setDemo16ScanStatus("Using stored camera configuration...");
+            // Apply as SINGLE combined object (not separate array items which act as OR)
+            if (Object.keys(advancedConstraint).length > 0) {
+              video.advanced = [advancedConstraint] as any;
+              console.log('[Demo16] Combined advanced constraints:', advancedConstraint);
+            }
+            
+            setDemo16ScanStatus("Using camera capabilities...");
           }
           
-          // Read optimal constraints cookie (alternative approach)
-          if (cookies['pdf417Constraints']) {
-            const decoded = decodeURIComponent(cookies['pdf417Constraints']);
-            const { constraints } = JSON.parse(decoded);
-            if (constraints && constraints.pdf417) {
-              console.log('[Demo16] Using stored PDF417 optimal constraints:', constraints.pdf417);
-              // Merge with existing constraints (only if video is MediaTrackConstraints)
-              if (typeof pdf417VideoConstraints.video === 'object') {
-                pdf417VideoConstraints.video = {
-                  ...pdf417VideoConstraints.video,
-                  ...constraints.pdf417
-                };
-              }
-              setDemo16ScanStatus("Using optimal PDF417 constraints...");
-            }
-          }
+          // NOTE: We intentionally SKIP reading pdf417Constraints cookie here
+          // That cookie contains stale constraints with OR-style advanced array
+          // We build fresh constraints from capabilities above instead
+          
         } catch (cookieError) {
           console.warn('[Demo16] Could not read camera cookies, using defaults:', cookieError);
           // Fall back to default constraints (already set above)
         }
+        
+        // Log final constraints before getUserMedia
+        console.log('[Demo16] FINAL constraints for getUserMedia:', JSON.stringify(pdf417VideoConstraints, null, 2));
 
         // Capture requested deviceId for comparison
         const requestedDeviceId = (pdf417VideoConstraints.video as MediaTrackConstraints)?.deviceId;
@@ -3336,6 +3338,21 @@ export default function ScanIdII() {
         demo16StreamRef.current = stream;
         const [track] = stream.getVideoTracks();
         const settings = track.getSettings();
+        
+        // CRITICAL: Log actual resolution vs requested
+        const actualWidth = settings.width || 0;
+        const actualHeight = settings.height || 0;
+        const actualMegapixels = ((actualWidth * actualHeight) / 1000000).toFixed(2);
+        const isLowRes = actualWidth < 1280 || actualHeight < 720;
+        
+        console.log('[Demo16] === RESOLUTION CHECK ===');
+        console.log('[Demo16] Requested: 1920x1080 (2.07 MP)');
+        console.log('[Demo16] Actual:', actualWidth + 'x' + actualHeight, '(' + actualMegapixels + ' MP)');
+        if (isLowRes) {
+          console.error('[Demo16] ⚠️ LOW RESOLUTION - PDF417 scanning may be unreliable!');
+        } else {
+          console.log('[Demo16] ✓ Resolution OK for PDF417 scanning');
+        }
         console.log('[Demo16] Camera settings:', settings);
         
         // DEBUG: Compare requested vs actual deviceId
@@ -3345,16 +3362,23 @@ export default function ScanIdII() {
           : requestedDeviceId;
         const hasMismatch = requestedId && actualDeviceId && requestedId !== actualDeviceId;
         
-        // Send debug info to server
+        // Send debug info to server with resolution data
         fetch('/api/log-debug', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            source: 'Demo16-Camera-Open',
+            source: 'Demo16-Camera-Open-Resolution',
+            requestedWidth: 1920,
+            requestedHeight: 1080,
+            actualWidth,
+            actualHeight,
+            actualMegapixels,
+            isLowRes,
+            focusMode: (settings as any).focusMode,
             requestedDeviceId: requestedId || 'none',
             actualDeviceId: actualDeviceId || 'unknown',
             actualLabel: track.label,
-            hasMismatch: hasMismatch
+            hasMismatch
           })
         }).catch(() => {});
         
