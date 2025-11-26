@@ -2533,11 +2533,11 @@ export default function Admin() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div className="space-y-1">
-                                <span className="text-sm text-muted-foreground">
+                              <div className="flex flex-col">
+                                <div className="text-sm font-medium">
                                   {platformFromSnapshot}
-                                </span>
-                                <div className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
+                                </div>
+                                <div className="text-xs text-muted-foreground font-mono" data-testid={`text-os-version-${device.id}`}>
                                   {osVersionFromSnapshot}
                                 </div>
                               </div>
