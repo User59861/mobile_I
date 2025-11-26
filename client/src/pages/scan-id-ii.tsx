@@ -4148,14 +4148,10 @@ export default function ScanIdII() {
             return;
           }
           
-          // PAUSE countdown while OCR is running - don't decrement
-          if (ocrInProgress) {
-            console.log('[Demo17] Countdown PAUSED - OCR in progress');
-            return;
-          }
-          
+          // Countdown ticks regardless of OCR status
           countdownValue--;
           setDemo17Countdown(countdownValue);
+          console.log('[Demo17] Countdown:', countdownValue);
           
           if (countdownValue === 0) {
             if (demo17CountdownIntervalRef.current) {
