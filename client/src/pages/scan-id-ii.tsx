@@ -4250,45 +4250,19 @@ export default function ScanIdII() {
                     // Get small snippet (the 30% ROI we already drew to canvas)
                     const snippetDataUrl = canvas.toDataURL('image/jpeg', 0.8);
                     
-                    // FREEZE FRAME NOW - capture cropped image BEFORE OCR call
-                    // This ensures we capture the exact frame that passed the gate
-                    const displayWidth = video.clientWidth;
-                    const displayHeight = video.clientHeight;
-                    const videoAspect = w / h;
-                    const displayAspect = displayWidth / displayHeight;
-                    
-                    let ocSx = 0, ocSy = 0, ocSw = w, ocSh = h;
-                    if (videoAspect > displayAspect) {
-                      ocSw = h * displayAspect;
-                      ocSx = (w - ocSw) / 2;
-                    } else {
-                      ocSh = w / displayAspect;
-                      ocSy = (h - ocSh) / 2;
-                    }
-                    
-                    const CAPTURE_REGION = {
-                      xMarginFrac: 0.05,
-                      yTopFrac: 0.35,
-                      yBottomFrac: 0.6024
-                    };
-                    
-                    const regionX = ocSx + ocSw * CAPTURE_REGION.xMarginFrac;
-                    const regionY = ocSy + ocSh * CAPTURE_REGION.yTopFrac;
-                    const regionW = ocSw * (1 - 2 * CAPTURE_REGION.xMarginFrac);
-                    const regionH = ocSh * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
-                    const outputW = displayWidth * (1 - 2 * CAPTURE_REGION.xMarginFrac);
-                    const outputH = displayHeight * (CAPTURE_REGION.yBottomFrac - CAPTURE_REGION.yTopFrac);
-                    
-                    // Create separate canvas for frozen frame (don't reuse main canvas)
+                    // FREEZE FRAME NOW - capture the SAME region as the snippet
+                    // Use exact same coordinates as the snippet capture (lines 4201-4215)
+                    // This is rx, ry, rw, rh - already calculated above
                     const freezeCanvas = document.createElement('canvas');
-                    freezeCanvas.width = outputW;
-                    freezeCanvas.height = outputH;
+                    freezeCanvas.width = rw;
+                    freezeCanvas.height = rh;
                     const freezeCtx = freezeCanvas.getContext('2d');
                     if (freezeCtx) {
-                      freezeCtx.drawImage(video, regionX, regionY, regionW, regionH, 0, 0, outputW, outputH);
+                      // Draw the EXACT same region that's used for the snippet OCR
+                      freezeCtx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
                     }
                     const frozenFrameDataUrl = freezeCanvas.toDataURL('image/jpeg', 0.9);
-                    console.log('[Demo17] Frame FROZEN before OCR call');
+                    console.log('[Demo17] Frame FROZEN - using snippet region:', rx, ry, rw, rh);
                     
                     console.log('[Demo17] Step 1: OCR on small snippet for quality check');
                     
