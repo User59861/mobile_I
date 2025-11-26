@@ -3879,12 +3879,12 @@ export default function ScanIdII() {
         console.log('[Demo17] Sharpness set to max:', caps.sharpness.max);
       }
       
-      // Calculate optimal zoom for OCR scanning: fixed 1.2x
-      // Conservative zoom that works well across all devices
+      // Use 1x zoom for OCR scanning - no zoom applied
+      // Let the camera use its native 1x zoom from optimal constraints
       let optimalZoom: number | null = null;
-      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        optimalZoom = clamp(1.2, caps.zoom.min, caps.zoom.max);
-        console.log('[Demo17] Zoom range:', caps.zoom.min, '-', caps.zoom.max, ', target: 1.2x, actual:', optimalZoom.toFixed(2) + 'x');
+      if (caps.zoom && caps.zoom.min) {
+        optimalZoom = caps.zoom.min; // Use minimum (1x) zoom
+        console.log('[Demo17] Using 1x zoom:', optimalZoom);
       }
       
       // Apply combined base constraints (focusMode + frameRate + sharpness) in ONE call
