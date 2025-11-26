@@ -2491,7 +2491,7 @@ export default function Admin() {
                           <TableHead>ID</TableHead>
                           <TableHead>Device Type</TableHead>
                           <TableHead>Browser</TableHead>
-                          <TableHead>Platform</TableHead>
+                          <TableHead>Platform / OS Version</TableHead>
                           <TableHead>Cameras</TableHead>
                           <TableHead>Last IP Address</TableHead>
                           <TableHead>Last Seen</TableHead>
