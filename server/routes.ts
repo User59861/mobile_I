@@ -2445,10 +2445,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const authLogMessage = `[Auth] Device parsed: Browser ${parsedUA.browserName || 'Unknown'} ${parsedUA.browserVersion || ''}, Platform ${detectedPlatform || 'Unknown'}, Model ${parsedUA.model || 'Unknown'}, Type ${deviceFormFactor}`;
       console.log(authLogMessage);
       
+      // CRITICAL: If we found device by stable fingerprint, use its EXISTING deviceFingerprintHash
+      // to trigger the conflict update mechanism. This prevents duplicate devices when camera
+      // permissions change the full fingerprint hash.
+      const upsertFingerprintHash = (lookupMethod === 'stable' && existingDevice) 
+        ? existingDevice.deviceFingerprintHash  // Use existing hash to trigger conflict update
+        : deviceFingerprintHash;                // New device - use new hash
+      
+      const authFingerprintChanged = lookupMethod === 'stable' && existingDevice && existingDevice.deviceFingerprintHash !== deviceFingerprintHash;
+      
       // Create or update device with token and device type fingerprint for linking
       // Only include geolocation if successfully fetched to preserve existing location data
       const deviceData: any = {
-        deviceFingerprintHash,
+        deviceFingerprintHash: upsertFingerprintHash,
         stableFingerprintHash: stableFingerprintHash || null,
         deviceTypeId,
         deviceTypeFingerprintHash,
@@ -2476,6 +2485,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const device = await storage.upsertIndividualDevice(deviceData);
+      
+      // Update the fingerprint hash if it changed (camera permissions changed)
+      if (authFingerprintChanged && device) {
+        await storage.updateIndividualDeviceFingerprintHash(device.id, deviceFingerprintHash);
+        console.log(`[Auth] Updated fingerprint hash for device ${device.id}: ${upsertFingerprintHash.substring(0, 12)}... → ${deviceFingerprintHash.substring(0, 12)}...`);
+      }
       
       // Create platform and device type if platform is known
       // Platform = Browser Type + Browser Version + Device Type + Device Model + OS Version
