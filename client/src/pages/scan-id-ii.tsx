@@ -8016,15 +8016,23 @@ export default function ScanIdII() {
                       PDF417 Decoded Successfully!
                     </h2>
                     
-                    {/* Captured Image Preview */}
+                    {/* Captured Image Preview with Green Checkmark Overlay */}
                     {demo18CapturedImage && (
                       <div className="mb-4">
                         <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
-                        <img 
-                          src={demo18CapturedImage} 
-                          alt="Captured barcode" 
-                          className="w-full rounded-lg border"
-                        />
+                        <div className="relative">
+                          <img 
+                            src={demo18CapturedImage} 
+                            alt="Captured barcode" 
+                            className="w-full rounded-lg border"
+                          />
+                          {/* Transparent Green Checkmark Overlay */}
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="bg-green-500/30 rounded-full p-6">
+                              <CheckCircle className="h-24 w-24 text-green-500 drop-shadow-lg" />
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     )}
                     
@@ -8040,36 +8048,22 @@ export default function ScanIdII() {
                       </div>
                     </div>
                     
-                    {/* Action Buttons */}
-                    <div className="flex gap-3">
-                      <Button
-                        onClick={handleDemo18Save}
-                        disabled={isSavingDemo18}
-                        className="flex-1"
-                        data-testid="button-demo18-save"
-                      >
-                        {isSavingDemo18 ? (
-                          <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            Saving...
-                          </>
-                        ) : (
-                          <>
-                            <Save className="h-4 w-4 mr-2" />
-                            Save & Continue
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        onClick={handleDemo18Discard}
-                        variant="outline"
-                        disabled={isSavingDemo18}
-                        data-testid="button-demo18-discard"
-                      >
-                        <X className="h-4 w-4 mr-2" />
-                        Discard
-                      </Button>
-                    </div>
+                    {/* OK Button */}
+                    <Button
+                      onClick={handleDemo18Save}
+                      disabled={isSavingDemo18}
+                      className="w-full"
+                      data-testid="button-demo18-ok"
+                    >
+                      {isSavingDemo18 ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        'OK'
+                      )}
+                    </Button>
                   </div>
                 </div>
               </div>
