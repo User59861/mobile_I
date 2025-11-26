@@ -1355,6 +1355,12 @@ export default function ScanIdII() {
         setDemo16Error("");
         break;
       case 'demo17':
+        // Clear all previous scan state before starting new scan
+        setDemo17DecodedText("");
+        setDemo17CapturedImage("");
+        setDemo17ShowResults(false);
+        setDemo17OcrGatePassed(false);
+        setDemo17ScanStatus("Initializing camera...");
         setShowDemo17(true);
         setDemo17Error("");
         break;
