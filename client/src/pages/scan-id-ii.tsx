@@ -6036,7 +6036,7 @@ export default function ScanIdII() {
   };
 
   // Rescan for Demo 18 (after failure) - switches to Demo10's Dynamsoft methodology
-  const handleDemo18Rescan = () => {
+  const handleDemo18Rescan = async () => {
     // Reset Demo18 failure state and close it
     setDemo18ShowFailure(false);
     setDemo18LastFrameImage("");
@@ -6044,16 +6044,53 @@ export default function ScanIdII() {
     setDemo18Countdown(10);
     setDemo18IsStable(false);
     setDemo18Error("");
+    
+    // Ensure Demo18 camera resources are fully released
+    if (demo18StreamRef.current) {
+      demo18StreamRef.current.getTracks().forEach(t => t.stop());
+      demo18StreamRef.current = null;
+    }
+    demo18ScanningRef.current = false;
+    
+    // Clear any pending countdown interval
+    if (demo18CountdownIntervalRef.current) {
+      clearInterval(demo18CountdownIntervalRef.current);
+      demo18CountdownIntervalRef.current = null;
+    }
+    
+    // Turn off torch if it was on
+    if (demo18TrackRef.current && demo18TorchOn) {
+      try {
+        await (demo18TrackRef.current as any).applyConstraints({ advanced: [{ torch: false }] });
+      } catch (e) {
+        // Ignore torch errors
+      }
+      demo18TrackRef.current = null;
+    }
+    setDemo18TorchOn(false);
+    
+    // Close Demo18
     setShowDemo18(false);
     
-    // Launch Demo10 (Dynamsoft-based scanning) instead
-    setTimeout(() => {
-      setShowDemo10(true);
-      setDemo10Error("");
-      setDemo10LiveData("");
-      setDemo10Results([]);
-      startDemo10Camera();
-    }, 100);
+    // Clear any existing Demo10 refs that may have been disposed improperly
+    demo10RouterRef.current = null;
+    demo10CameraEnhancerRef.current = null;
+    demo10CameraViewRef.current = null;
+    
+    // Wait for DOM to update and camera to be fully released
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    // Launch Demo10 (Dynamsoft-based scanning)
+    setShowDemo10(true);
+    setDemo10Error("");
+    setDemo10LiveData("");
+    setDemo10Results([]);
+    
+    // Wait longer for Demo10 container to mount in DOM
+    await new Promise(resolve => setTimeout(resolve, 300));
+    
+    // Start Demo10 camera
+    startDemo10Camera();
   };
 
   // Save Demo 18 results
