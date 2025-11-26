@@ -4144,12 +4144,20 @@ export default function ScanIdII() {
         }, 1000);
 
         // Continuous scanning loop with stability detection
+        let frameCount = 0;
         const scanLoop = async () => {
           if (stopped || !demo17ScanningRef.current) return;
+          
+          frameCount++;
 
           if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
             const w = video.videoWidth;
             const h = video.videoHeight;
+            
+            // Log every 60 frames (~2 sec at 30fps) to confirm loop is running
+            if (frameCount % 60 === 0) {
+              console.log('[Demo17] Frame', frameCount, 'video:', w, 'x', h, 'ocrInProgress:', ocrInProgress);
+            }
 
             if (w > 0 && h > 0) {
               // Define scan region (30% tall box, same as HTML version)
@@ -4191,9 +4199,16 @@ export default function ScanIdII() {
 
               // Step 1: When frame is stable, run OCR on small snippet as quality gate
               if (!stopped && demo17ScanningRef.current && !ocrInProgress) {
-                const isStableForDuration = now - demo17LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS);
+                const timeSinceUnstable = now - demo17LastUnstableTimeRef.current;
+                const isStableForDuration = timeSinceUnstable > (SETTLE_DELAY_MS + STABLE_HOLD_MS);
+                
+                // Log every 60 frames (~2 seconds) to show scanning is active
+                if (Math.random() < 0.03) {
+                  console.log('[Demo17] Scanning... stable:', isStableForDuration, 'timeSinceUnstable:', Math.round(timeSinceUnstable), 'ms');
+                }
                 
                 if (isStableForDuration) {
+                  console.log('[Demo17] Frame stable! Starting OCR quality check...');
                   ocrInProgress = true;
                   setDemo17ScanStatus("Checking image quality...");
                   
@@ -4219,17 +4234,33 @@ export default function ScanIdII() {
                       
                       // Quality gate: Did OCR return readable ID text?
                       // Must have actual ID data, not "I'm sorry" or error messages
-                      const hasIdData = snippetText.length > 10 && 
-                        !snippetText.toLowerCase().includes("sorry") &&
-                        !snippetText.toLowerCase().includes("cannot") &&
-                        !snippetText.toLowerCase().includes("unable") &&
-                        (snippetText.includes("Name") || 
-                         snippetText.includes("DOB") || 
-                         snippetText.includes("Date") ||
-                         snippetText.includes("Address") ||
-                         snippetText.includes("License") ||
-                         snippetText.includes("ID") ||
-                         snippetText.includes("Exp"));
+                      const isErrorResponse = snippetText.toLowerCase().includes("sorry") ||
+                                              snippetText.toLowerCase().includes("cannot") ||
+                                              snippetText.toLowerCase().includes("unable") ||
+                                              snippetText.toLowerCase().includes("no text");
+                      
+                      // Check for common ID field keywords (case-insensitive)
+                      const lowerText = snippetText.toLowerCase();
+                      const hasIdFields = lowerText.includes("name") || 
+                                          lowerText.includes("dob") || 
+                                          lowerText.includes("date") ||
+                                          lowerText.includes("address") ||
+                                          lowerText.includes("license") ||
+                                          lowerText.includes("driver") ||
+                                          lowerText.includes("type") ||
+                                          lowerText.includes("sex") ||
+                                          lowerText.includes("height") ||
+                                          lowerText.includes("weight") ||
+                                          lowerText.includes("eyes") ||
+                                          lowerText.includes("exp") ||
+                                          lowerText.includes("iss") ||
+                                          lowerText.includes("class");
+                      
+                      const hasIdData = snippetText.length > 10 && !isErrorResponse && hasIdFields;
+                      
+                      console.log('[Demo17] Quality check - length:', snippetText.length, 
+                                  'isError:', isErrorResponse, 'hasIdFields:', hasIdFields, 
+                                  'PASS:', hasIdData);
                       
                       if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
