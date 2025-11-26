@@ -952,19 +952,27 @@ export default function ScanIdII() {
           localStorage.setItem('pdf417Caps', capsJson);
           console.log("[DeviceConfig] localStorage 'pdf417Caps' set successfully");
           
-          // Cookie 2: Optimal Constraints (sanitized)
+          // Cookie 2: Optimal Constraints for TARGET camera only (not all cameras)
+          // Find the selected camera's constraints from the sanitized array
+          const targetCameraConstraints = sanitizedOptimalConstraints?.find(
+            (c: any) => c.enumeratedId === enumeratedId || c.label === label
+          );
+          
           const constraintsPayload = {
-            constraints: sanitizedOptimalConstraints,
+            // Only store the target camera's constraints, not all cameras
+            constraints: targetCameraConstraints?.constraints || null,
+            enumeratedId: enumeratedId,
+            label: label,
             timestamp: Date.now()
           };
           const constraintsJson = JSON.stringify(constraintsPayload);
           const constraintsEncoded = encodeURIComponent(constraintsJson);
           document.cookie = `pdf417Constraints=${constraintsEncoded}; max-age=31536000; path=/; SameSite=Lax${isSecure}`;
-          console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set successfully");
+          console.log("[DeviceConfig] Client-readable cookie 'pdf417Constraints' set for target camera:", label);
           
           // Also save to localStorage (fallback when cookies are blocked)
           localStorage.setItem('pdf417Constraints', constraintsJson);
-          console.log("[DeviceConfig] localStorage 'pdf417Constraints' set successfully");
+          console.log("[DeviceConfig] localStorage 'pdf417Constraints' set for target camera:", label);
         } catch (cookieError) {
           console.warn("[DeviceConfig] Failed to set client-readable cookies:", cookieError);
           // Continue - not critical
@@ -3024,12 +3032,15 @@ export default function ScanIdII() {
         configData.timestamp = constraintsData.timestamp;
         
         // Log the CONSTRAINTS cookie data for "Optimal PDF417 Constraints" box
+        // Now contains only target camera's constraints (pdf417, ocrId, ocrCard)
         fetch('/api/log-debug', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             source: 'Demo16-CONSTRAINTS-COOKIE',
-            constraintsCount: constraintsData.constraints?.length || 0,
+            label: constraintsData.label,
+            enumeratedId: constraintsData.enumeratedId,
+            constraintTypes: Object.keys(constraintsData.constraints || {}),
             constraints: constraintsData.constraints,
             timestamp: constraintsData.timestamp
           })
