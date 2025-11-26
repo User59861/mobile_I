@@ -3495,11 +3495,11 @@ export default function ScanIdII() {
             const h = video.videoHeight;
 
             if (w > 0 && h > 0) {
-              // Define scan region (30% tall box, same as HTML version)
+              // Define scan region (20% tall box - narrowed by 20% from original 25%)
               const SCAN_REGION = {
                 xMarginFrac: 0.05,
-                yTopFrac: 0.35,
-                yBottomFrac: 0.6024
+                yTopFrac: 0.375,
+                yBottomFrac: 0.577
               };
               
               const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
@@ -3638,11 +3638,11 @@ export default function ScanIdII() {
       // Clear canvas
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
-      // Define scan region (smaller 30% tall box, matching HTML version)
+      // Define scan region (20% tall box - narrowed by 20% from original 25%)
       const SCAN_REGION = {
         xMarginFrac: 0.05,
-        yTopFrac: 0.35,
-        yBottomFrac: 0.6024
+        yTopFrac: 0.375,
+        yBottomFrac: 0.577
       };
       
       const region = {
