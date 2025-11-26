@@ -4212,18 +4212,16 @@ export default function ScanIdII() {
                 // ignore getImageData exceptions
               }
 
-              // Step 1: When frame is stable, run OCR on small snippet as quality gate
+              // Step 1: Run OCR on small snippet as quality gate (stability detection DISABLED)
               if (!stopped && demo17ScanningRef.current && !ocrInProgress) {
-                const timeSinceUnstable = now - demo17LastUnstableTimeRef.current;
-                const isStableForDuration = timeSinceUnstable > (SETTLE_DELAY_MS + STABLE_HOLD_MS);
-                
                 // Log every 60 frames (~2 seconds) to show scanning is active
                 if (Math.random() < 0.03) {
-                  console.log('[Demo17] Scanning... stable:', isStableForDuration, 'timeSinceUnstable:', Math.round(timeSinceUnstable), 'ms');
+                  console.log('[Demo17] Scanning... (stability detection disabled)');
                 }
                 
-                if (isStableForDuration) {
-                  console.log('[Demo17] Frame stable! Starting OCR quality check...');
+                // Start OCR immediately without waiting for stability
+                {
+                  console.log('[Demo17] Starting OCR quality check...');
                   ocrInProgress = true;
                   setDemo17ScanStatus("Checking image quality...");
                   
