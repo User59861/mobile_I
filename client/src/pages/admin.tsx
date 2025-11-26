@@ -2492,7 +2492,6 @@ export default function Admin() {
                           <TableHead>Device Type</TableHead>
                           <TableHead>Browser</TableHead>
                           <TableHead>Platform</TableHead>
-                          <TableHead>OS Version</TableHead>
                           <TableHead>Cameras</TableHead>
                           <TableHead>Last IP Address</TableHead>
                           <TableHead>Last Seen</TableHead>
@@ -2534,14 +2533,14 @@ export default function Admin() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <span className="text-sm text-muted-foreground">
-                                {platformFromSnapshot}
-                              </span>
-                            </TableCell>
-                            <TableCell>
-                              <span className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
-                                {osVersionFromSnapshot}
-                              </span>
+                              <div className="space-y-1">
+                                <span className="text-sm text-muted-foreground">
+                                  {platformFromSnapshot}
+                                </span>
+                                <div className="text-sm font-mono" data-testid={`text-os-version-${device.id}`}>
+                                  {osVersionFromSnapshot}
+                                </div>
+                              </div>
                             </TableCell>
                             <TableCell>
                               {device.cameraCount !== null && device.cameraCount !== undefined ? (
