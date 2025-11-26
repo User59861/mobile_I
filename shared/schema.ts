@@ -343,7 +343,8 @@ export const individualDevices = pgTable("individual_devices", {
   
   // Stable fingerprint (permission-free components only - no camera IDs)
   // Used to link Device Config 0.0 and Open Device Config for the same physical device
-  stableFingerprintHash: varchar("stable_fingerprint_hash", { length: 64 }), // SHA-256 hash without camera IDs
+  // UNIQUE constraint prevents race condition duplicates during concurrent requests
+  stableFingerprintHash: varchar("stable_fingerprint_hash", { length: 64 }).unique(), // SHA-256 hash without camera IDs
   
   // Link to device type (foreign key for referential integrity)
   deviceTypeId: integer("device_type_id").references(() => trackedDeviceTypes.id),
