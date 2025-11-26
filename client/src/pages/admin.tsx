@@ -2536,8 +2536,9 @@ export default function Admin() {
                                 <div className="text-sm font-medium">
                                   {platformFromSnapshot}
                                 </div>
-                                <div className="text-xs text-muted-foreground font-mono" data-testid={`text-os-version-${device.id}`}>
-                                  {osVersionFromDeviceType}
+                                <div className="text-xs text-muted-foreground" data-testid={`text-os-version-${device.id}`}>
+                                  <span>OS Version: </span>
+                                  <span className="font-mono">{osVersionFromDeviceType}</span>
                                 </div>
                               </div>
                             </TableCell>
