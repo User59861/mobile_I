@@ -3052,16 +3052,24 @@ export default function ScanIdII() {
           // Read capabilities cookie
           if (cookies['pdf417Caps']) {
             const decoded = decodeURIComponent(cookies['pdf417Caps']);
-            const { caps, settings, label } = JSON.parse(decoded);
+            const { caps, settings, label, truthId, enumeratedId } = JSON.parse(decoded);
             console.log('[Demo16] Using stored camera capabilities:', caps);
             console.log('[Demo16] Using stored camera settings:', settings);
             console.log('[Demo16] Camera label from cookie:', label);
+            console.log('[Demo16] Cookie truthId:', truthId);
+            console.log('[Demo16] Cookie enumeratedId:', enumeratedId);
+            console.log('[Demo16] Cookie settings.deviceId:', settings?.deviceId);
             
-            // Prefer the specific camera deviceId from stored settings
-            // Use 'ideal' instead of 'exact' to allow graceful fallback if device is no longer available
-            if (settings && settings.deviceId) {
+            // CRITICAL: Use truthId (authoritative ID from Android probe) with 'exact' constraint
+            // The truthId is the ground-truth deviceId from track.getSettings().deviceId during the probe
+            // settings.deviceId may be stale or remapped by Chrome - always prefer truthId
+            if (truthId) {
+              (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { exact: truthId };
+              console.log('[Demo16] Using truthId (exact):', truthId, 'for camera:', label);
+            } else if (settings && settings.deviceId) {
+              // Fallback to settings.deviceId only if truthId is not available (legacy cookies)
               (pdf417VideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
-              console.log('[Demo16] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
+              console.log('[Demo16] Fallback to settings.deviceId (ideal):', settings.deviceId, 'for camera:', label);
             }
             
             // Build constraints from stored capabilities
