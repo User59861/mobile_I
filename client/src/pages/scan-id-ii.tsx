@@ -6837,6 +6837,9 @@ export default function ScanIdII() {
                   <p className="text-white text-sm font-medium" data-testid="demo17-status">
                     {demo17ScanStatus}
                   </p>
+                  <p className="text-white/60 text-xs mt-1">
+                    Gate: {demo17OcrGatePassed ? 'PASSED' : 'pending'} | Results: {demo17ShowResults ? 'yes' : 'no'} | Text: {demo17DecodedText.length}
+                  </p>
                 </div>
               </div>
             )}
