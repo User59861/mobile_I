@@ -1,0 +1,196 @@
+// ================================
+// ANDROID PDF417 CAMERA SETUP
+// ================================
+
+// Entry point:
+//   await startAndroidPdf417Camera(videoElement);
+// Returns { stream, track } or throws.
+
+async function startAndroidPdf417Camera(videoEl) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("getUserMedia is not supported in this browser");
+  }
+
+  const isAndroid = /Android/i.test(navigator.userAgent || "");
+  if (!isAndroid) {
+    console.warn("startAndroidPdf417Camera: not an Android device; still continuing.");
+  }
+
+  const bestRear = await pickBestRearCamera();
+
+  const baseConstraints = getBaseAndroidPdf417Constraints(bestRear?.deviceId);
+
+  // 1. Get the initial stream with good resolution/fps
+  const stream = await navigator.mediaDevices.getUserMedia(baseConstraints);
+  const track = stream.getVideoTracks()[0];
+
+  // 2. Attach to video element
+  if (videoEl) {
+    videoEl.srcObject = stream;
+    try {
+      await videoEl.play();
+    } catch (e) {
+      console.warn("Video play() failed", e);
+    }
+  }
+
+  // 3. Tune track based on capabilities (focus, zoom, torch, frame rate)
+  await tuneAndroidTrackForPdf417(track);
+
+  return { stream, track };
+}
+
+// ================================
+// CAMERA SELECTION
+// ================================
+
+async function pickBestRearCamera() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const videoInputs = devices.filter(d => d.kind === "videoinput");
+
+  if (!videoInputs.length) {
+    throw new Error("No video input devices found");
+  }
+
+  // Prefer any device labeled as back / rear
+  let rear = videoInputs.filter(d =>
+    /back|rear|environment/i.test(d.label || "")
+  );
+
+  // Fallback: if labels are empty (no permission yet), just pick the first
+  if (!rear.length) {
+    // Heuristic: last camera is often back on Android, but this varies.
+    // We keep it simple and just use index 0.
+    return videoInputs[0];
+  }
+
+  // Among rear cameras, pick the one with the highest max resolution if we can
+  // We need a temporary getUserMedia to read capabilities if labels are ambiguous,
+  // but that’s expensive. Instead, just pick the first rear camera; usually fine.
+  return rear[0];
+}
+
+// ================================
+// BASE CONSTRAINTS (RESOLUTION / FPS)
+// ================================
+
+function getBaseAndroidPdf417Constraints(deviceId) {
+  // Target: 1920x1080 @ ~30fps, rear camera.
+  // Good balance between detail and performance for PDF417.
+  const video = {
+    width:  { min: 1280, ideal: 1920, max: 1920 },
+    height: { min: 720,  ideal: 1080, max: 1080 },
+    frameRate: { ideal: 30, max: 30 }
+  };
+
+  if (deviceId) {
+    video.deviceId = { exact: deviceId };
+  } else {
+    video.facingMode = { ideal: "environment" };
+  }
+
+  return {
+    audio: false,
+    video
+  };
+}
+
+// ================================
+// CAPABILITY-BASED TUNING
+// ================================
+
+async function tuneAndroidTrackForPdf417(track) {
+  if (!track.getCapabilities) {
+    console.warn("Track capabilities not supported; skipping tuning.");
+    return;
+  }
+
+  const caps = track.getCapabilities();
+  const settings = track.getSettings ? track.getSettings() : {};
+
+  const advanced = [];
+
+  // 1. Continuous autofocus if supported
+  if (caps.focusMode && caps.focusMode.includes("continuous")) {
+    advanced.push({ focusMode: "continuous" });
+  } else if (caps.focusMode && caps.focusMode.includes("auto")) {
+    advanced.push({ focusMode: "auto" });
+  }
+
+  // 2. Zoom: aim for ~40% of available range (usually 1.5–2.2x on Android)
+  if (caps.zoom) {
+    const optimalZoom =
+      caps.zoom.min +
+      (caps.zoom.max - caps.zoom.min) * 0.40;
+
+    advanced.push({ zoom: clamp(optimalZoom, caps.zoom.min, caps.zoom.max) });
+  }
+
+  // 3. Frame rate clamp (if capabilities exposed)
+  if (caps.frameRate) {
+    const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
+    advanced.push({ frameRate: targetFps });
+  }
+
+  // 4. Torch (flash) on by default for scanning if available
+  if (caps.torch) {
+    advanced.push({ torch: true });
+  }
+
+  if (!advanced.length) return;
+
+  try {
+    await track.applyConstraints({ advanced });
+  } catch (err) {
+    console.warn("Error applying advanced PDF417 constraints", err);
+  }
+
+  // Optional: smooth zoom-in if zoom is supported and not close to target
+  if (caps.zoom && typeof settings.zoom === "number") {
+    const target =
+      caps.zoom.min +
+      (caps.zoom.max - caps.zoom.min) * 0.40;
+    await smoothZoom(track, target, caps.zoom);
+  }
+}
+
+// ================================
+// SMOOTH ZOOM (OPTIONAL)
+// ================================
+
+async function smoothZoom(track, targetZoom, zoomCaps, steps = 6) {
+  if (!track.applyConstraints || !zoomCaps) return;
+
+  const settings = track.getSettings ? track.getSettings() : {};
+  const currentZoom = typeof settings.zoom === "number"
+    ? settings.zoom
+    : zoomCaps.min;
+
+  const clampedTarget = clamp(targetZoom, zoomCaps.min, zoomCaps.max);
+  const diff = (clampedTarget - currentZoom) / steps;
+
+  for (let i = 1; i <= steps; i++) {
+    const z = currentZoom + diff * i;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: z }] });
+    } catch (err) {
+      console.warn("Smooth zoom step failed", err);
+      break;
+    }
+    await wait(50);
+  }
+}
+
+// ================================
+// UTILS
+// ================================
+
+function clamp(value, min, max) {
+  if (typeof min === "number" && value < min) return min;
+  if (typeof max === "number" && value > max) return max;
+  return value;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
