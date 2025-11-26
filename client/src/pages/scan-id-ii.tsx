@@ -5962,6 +5962,64 @@ export default function ScanIdII() {
     setShowDemo17(false);
   };
 
+  const toggleDemo18 = () => {
+    if (showDemo18) {
+      setShowDemo18(false);
+      setDemo18Error("");
+    } else {
+      showDiagnosticBeforeDemo('demo18');
+    }
+  };
+
+  // Save Demo 18 results
+  const handleDemo18Save = async () => {
+    try {
+      setIsSavingDemo18(true);
+      const imagePath = await uploadScanImage(demo18CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo18-${Date.now()}`,
+          useCase: 'hello-world-demo-18-zxing',
+          imageUrl: imagePath,
+          rawText: demo18DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "PDF417 Barcode Scanned!", 
+          description: `Saved ${demo18DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo18ShowResults(false);
+        setShowDemo18(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo18] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo18(false);
+    }
+  };
+
+  // Discard Demo 18 results and restart scanning
+  const handleDemo18Discard = () => {
+    setDemo18ShowResults(false);
+    setDemo18DecodedText("");
+    setDemo18CapturedImage("");
+    setShowDemo18(false);
+  };
+
   // ZXing PDF417 Decode Function
   const decodeImageWithZXing = async (imageUrl: string) => {
     setSelectedScanImage(imageUrl);
@@ -7350,7 +7408,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (pdf417) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -7373,7 +7431,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (ocr) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 16) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -7383,6 +7441,29 @@ export default function ScanIdII() {
                   variant="default"
                   size="sm"
                   data-testid="button-toggle-demo17"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                PDF417 scanner with frame stability detection and 10-second countdown
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        )}
+
+        {/* Card Scan - Android (pdf417f2) Section - ZXing PDF417 (Copy of Demo 16) */}
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Card Scan - Android (pdf417f2)</CardTitle>
+                <Button 
+                  onClick={toggleDemo18} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo18"
                 >
                   <Camera className="h-4 w-4 mr-1" />
                   Start Demo
@@ -7753,6 +7834,173 @@ export default function ScanIdII() {
                         variant="outline"
                         disabled={isSavingDemo17}
                         data-testid="button-demo17-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {showDemo18 && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo18VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo18-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo18OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo18-overlay-canvas"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo18CanvasRef}
+              className="hidden"
+              data-testid="demo18-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-white hover:bg-white/20" 
+                  data-testid="button-demo18-back"
+                  onClick={toggleDemo18}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Card Scan - Android (pdf417f2)</h1>
+                  <p className="text-xs text-white/80">Frame Stability Detection + 10s Countdown</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Countdown Display (above scan box) */}
+            {!isSavingDemo18 && !demo18ShowResults && demo18Countdown > 0 && (
+              <div 
+                className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo18Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
+                style={{ top: 'calc(35vh - 70px)' }}
+                data-testid="demo18-countdown"
+              >
+                {demo18Countdown}
+              </div>
+            )}
+            
+            {/* Bottom Hint */}
+            {!isSavingDemo18 && !demo18ShowResults && !demo18ShowTimeout && (
+              <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
+                Hold the ID steady inside the frame.
+              </div>
+            )}
+            
+            {/* Timeout Message */}
+            {demo18ShowTimeout && (
+              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
+                data-testid="demo18-timeout-message"
+              >
+                No Barcode Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Saving Overlay */}
+            {isSavingDemo18 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                <div className="text-center px-4">
+                  <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                  <p className="text-sm text-white/80">Please wait</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error Overlay */}
+            {demo18Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo18Error}</p>
+                  <Button onClick={toggleDemo18} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo18ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      PDF417 Decoded Successfully!
+                    </h2>
+                    
+                    {/* Captured Image Preview */}
+                    {demo18CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                        <img 
+                          src={demo18CapturedImage} 
+                          alt="Captured barcode" 
+                          className="w-full rounded-lg border"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo18DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo18DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo18Save}
+                        disabled={isSavingDemo18}
+                        className="flex-1"
+                        data-testid="button-demo18-save"
+                      >
+                        {isSavingDemo18 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo18Discard}
+                        variant="outline"
+                        disabled={isSavingDemo18}
+                        data-testid="button-demo18-discard"
                       >
                         <X className="h-4 w-4 mr-2" />
                         Discard
@@ -8572,6 +8820,201 @@ export default function ScanIdII() {
             <Button 
               onClick={() => setDemo17ShowConstraintsDialog(false)} 
               data-testid="button-continue-demo17"
+            >
+              Continue to Camera
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demo 18 Camera Configuration Dialog */}
+      <Dialog open={demo18ShowConstraintsDialog} onOpenChange={setDemo18ShowConstraintsDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-demo18-constraints">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Camera Configuration
+            </DialogTitle>
+            <DialogDescription>
+              Configuration being used for Card Scan - Android (pdf417f2)
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Device Information */}
+            {demo18ConstraintsData?.deviceInfo && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📱</span> Device Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Platform</div>
+                    <div className="text-sm font-mono mt-1">{demo18ConstraintsData.deviceInfo.platform}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Screen Size</div>
+                    <div className="text-sm font-mono mt-1">{demo18ConstraintsData.deviceInfo.screenSize}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Pixel Ratio</div>
+                    <div className="text-sm font-mono mt-1">{demo18ConstraintsData.deviceInfo.pixelRatio}</div>
+                  </div>
+                  <div className="md:col-span-1">
+                    <div className="text-xs text-muted-foreground">User Agent</div>
+                    <div className="text-xs font-mono mt-1 break-all">{demo18ConstraintsData.deviceInfo.userAgent}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Camera Information */}
+            {demo18ConstraintsData?.cameraLabel && (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">📹</span> Camera Information
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Camera Label</div>
+                    <div className="text-sm font-mono mt-1">{demo18ConstraintsData.cameraLabel}</div>
+                  </div>
+                  
+                  {demo18ConstraintsData.cameraSettings && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Current Settings</div>
+                      <div className="rounded bg-muted p-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                          {demo18ConstraintsData.cameraSettings.width && (
+                            <div>
+                              <span className="text-muted-foreground">Width:</span>{' '}
+                              <span className="font-mono">{demo18ConstraintsData.cameraSettings.width}</span>
+                            </div>
+                          )}
+                          {demo18ConstraintsData.cameraSettings.height && (
+                            <div>
+                              <span className="text-muted-foreground">Height:</span>{' '}
+                              <span className="font-mono">{demo18ConstraintsData.cameraSettings.height}</span>
+                            </div>
+                          )}
+                          {demo18ConstraintsData.cameraSettings.frameRate && (
+                            <div>
+                              <span className="text-muted-foreground">FPS:</span>{' '}
+                              <span className="font-mono">{demo18ConstraintsData.cameraSettings.frameRate}</span>
+                            </div>
+                          )}
+                          {demo18ConstraintsData.cameraSettings.facingMode && (
+                            <div>
+                              <span className="text-muted-foreground">Facing:</span>{' '}
+                              <span className="font-mono">{demo18ConstraintsData.cameraSettings.facingMode}</span>
+                            </div>
+                          )}
+                          {demo18ConstraintsData.cameraSettings.focusMode && (
+                            <div>
+                              <span className="text-muted-foreground">Focus:</span>{' '}
+                              <span className="font-mono">{demo18ConstraintsData.cameraSettings.focusMode}</span>
+                            </div>
+                          )}
+                        </div>
+                        <details className="mt-3">
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Settings JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto">
+                            {JSON.stringify(demo18ConstraintsData.cameraSettings, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {demo18ConstraintsData.cameraCapabilities && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Camera Capabilities</div>
+                      <div className="rounded bg-muted p-3">
+                        <details>
+                          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                            View Full Capabilities JSON
+                          </summary>
+                          <pre className="text-xs font-mono whitespace-pre-wrap break-all mt-2 max-h-48 overflow-y-auto" data-testid="text-demo18-capabilities">
+                            {JSON.stringify(demo18ConstraintsData.cameraCapabilities, null, 2)}
+                          </pre>
+                        </details>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optimal Constraints */}
+            {demo18ConstraintsData?.constraints ? (
+              <div className="rounded-lg border bg-card p-4">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">⚙️</span> Optimal PDF417 Constraints
+                </h3>
+                <div className="rounded bg-muted p-3">
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-all max-h-64 overflow-y-auto" data-testid="text-demo18-constraints">
+                    {JSON.stringify(demo18ConstraintsData.constraints, null, 2)}
+                  </pre>
+                </div>
+                {demo18ConstraintsData?.timestamp && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Generated: {new Date(demo18ConstraintsData.timestamp).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                <p className="text-sm text-destructive font-semibold">⚠️ No saved camera configuration found</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Run <strong>Device Configuration</strong> first to generate optimal camera constraints for this device.
+                </p>
+              </div>
+            )}
+
+            {/* PDF417 Optimal Constraints */}
+            {demo18ConstraintsData?.cameraCapabilities && (
+              <div className="rounded-lg border bg-card p-4 border-primary/30">
+                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                  <span className="text-lg">🎯</span> PDF417 Optimal Constraints
+                </h3>
+                <div className="rounded bg-muted p-3">
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Resolution:</span>
+                      <span className="font-mono font-semibold">1920 × 1080</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Aspect Ratio:</span>
+                      <span className="font-mono">16:9</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Focus Mode:</span>
+                      <span className="font-mono text-green-600 dark:text-green-400">continuous</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Frame Rate:</span>
+                      <span className="font-mono">30 fps</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Zoom:</span>
+                      <span className="font-mono text-amber-600 dark:text-amber-400">1.2x</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Exposure Mode:</span>
+                      <span className="font-mono">continuous</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              onClick={() => setDemo18ShowConstraintsDialog(false)} 
+              data-testid="button-continue-demo18"
             >
               Continue to Camera
             </Button>
