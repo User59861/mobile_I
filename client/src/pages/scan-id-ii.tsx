@@ -3779,6 +3779,11 @@ export default function ScanIdII() {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo17 || demo17ShowConstraintsDialog) return;
     
+    console.log('[Demo17] ===== STARTING NEW SCAN - FULL CLEANUP =====');
+    
+    // CRITICAL: Stop any existing scan first
+    demo17ScanningRef.current = false;
+    
     // CRITICAL: Clean up any lingering state from previous scans FIRST
     // This prevents race conditions on back-to-back scans
     if (demo17CountdownIntervalRef.current) {
@@ -3791,13 +3796,24 @@ export default function ScanIdII() {
       demo17AnimationFrameRef.current = null;
       console.log('[Demo17] Cleared previous animation frame');
     }
-    // NOTE: Don't stop the stream here - let useEffect cleanup handle it
-    // to avoid black screen gap between old stream stop and new stream start
+    
+    // CRITICAL: Stop any existing camera stream FIRST
+    if (demo17StreamRef.current) {
+      console.log('[Demo17] Stopping existing camera stream');
+      demo17StreamRef.current.getTracks().forEach(track => {
+        track.stop();
+        console.log('[Demo17] Stopped track:', track.kind, track.label);
+      });
+      demo17StreamRef.current = null;
+    }
     
     let stopped = false;
-    demo17ScanningRef.current = true;
     
-    // Reset ALL states for clean start
+    // Reset ALL states for clean start BEFORE starting camera
+    setDemo17DecodedText("");
+    setDemo17CapturedImage("");
+    setDemo17ShowResults(false);
+    setDemo17OcrGatePassed(false);
     setDemo17Countdown(10);
     setDemo17IsStable(false);
     setDemo17ShowTimeout(false);
@@ -3805,6 +3821,11 @@ export default function ScanIdII() {
     setDemo17ScanStatus("Initializing camera...");
     demo17LastSampleRef.current = null;
     demo17LastUnstableTimeRef.current = performance.now();
+    
+    console.log('[Demo17] All state reset - ready to start scanning');
+    
+    // Now enable scanning
+    demo17ScanningRef.current = true;
 
     // Detect Android
     const isAndroid = /Android/i.test(navigator.userAgent);
