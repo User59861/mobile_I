@@ -4217,8 +4217,21 @@ export default function ScanIdII() {
                       const snippetData = await snippetResponse.json();
                       const snippetText = snippetData.text || "";
                       
-                      // Quality gate: Did OCR return readable text?
-                      if (snippetText && snippetText.length > 10) {
+                      // Quality gate: Did OCR return readable ID text?
+                      // Must have actual ID data, not "I'm sorry" or error messages
+                      const hasIdData = snippetText.length > 10 && 
+                        !snippetText.toLowerCase().includes("sorry") &&
+                        !snippetText.toLowerCase().includes("cannot") &&
+                        !snippetText.toLowerCase().includes("unable") &&
+                        (snippetText.includes("Name") || 
+                         snippetText.includes("DOB") || 
+                         snippetText.includes("Date") ||
+                         snippetText.includes("Address") ||
+                         snippetText.includes("License") ||
+                         snippetText.includes("ID") ||
+                         snippetText.includes("Exp"));
+                      
+                      if (hasIdData) {
                         console.log('[Demo17] Quality gate PASSED - snippet text:', snippetText.substring(0, 50) + '...');
                         
                         stopped = true;
@@ -4271,9 +4284,9 @@ export default function ScanIdII() {
                         setDemo17ShowResults(true);
                         return;
                       } else {
-                        console.log('[Demo17] Quality gate FAILED - text too short or empty, retrying...');
+                        console.log('[Demo17] Quality gate FAILED - no ID fields found. Text:', snippetText.substring(0, 80));
                         ocrInProgress = false;
-                        setDemo17ScanStatus("Text not clear, hold steady...");
+                        setDemo17ScanStatus("Position ID card in view...");
                       }
                     } else {
                       console.log('[Demo17] Snippet OCR request failed, retrying...');
