@@ -5043,9 +5043,15 @@ export default function ScanIdII() {
           // Initialize Dynamsoft router for image processing using the helper
           // that properly configures engine paths and license
           if (!demo18DynamsoftRouterRef.current) {
-            console.log('[Demo18] Initializing Dynamsoft router for rescan...');
-            demo18DynamsoftRouterRef.current = await createBarcodeRouter();
-            console.log('[Demo18] Dynamsoft router initialized successfully');
+            try {
+              console.log('[Demo18] Initializing Dynamsoft router for rescan...');
+              demo18DynamsoftRouterRef.current = await createBarcodeRouter();
+              console.log('[Demo18] Dynamsoft router initialized successfully');
+            } catch (initErr: any) {
+              console.error('[Demo18] Failed to initialize Dynamsoft router:', initErr?.message || initErr);
+              setDemo18Error(`Dynamsoft initialization failed: ${initErr?.message || 'Unknown error'}`);
+              return;
+            }
           }
         } else {
           // Import ZXing PDF417 reader
@@ -5199,16 +5205,24 @@ export default function ScanIdII() {
                   
                   if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
                     // Use Dynamsoft to decode the canvas
-                    const blob = await new Promise<Blob>((resolve) => {
-                      canvas.toBlob((b) => resolve(b!), 'image/png');
-                    });
-                    
-                    const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
-                    const items = (captureResult as any).barcodeResultItems;
-                    
-                    if (items && items.length > 0) {
-                      barcodeText = items[0].text;
-                      console.log('[Demo18] Dynamsoft decoded:', barcodeText);
+                    try {
+                      const blob = await new Promise<Blob>((resolve, reject) => {
+                        canvas.toBlob((b) => {
+                          if (b) resolve(b);
+                          else reject(new Error('Failed to create blob from canvas'));
+                        }, 'image/png');
+                      });
+                      
+                      const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
+                      const items = (captureResult as any).barcodeResultItems;
+                      
+                      if (items && items.length > 0) {
+                        barcodeText = items[0].text;
+                        console.log('[Demo18] Dynamsoft decoded:', barcodeText);
+                      }
+                    } catch (dynErr: any) {
+                      // Log Dynamsoft-specific errors
+                      console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
                     // Use ZXing to decode

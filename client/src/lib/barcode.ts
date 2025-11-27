@@ -45,7 +45,14 @@ export async function initLicense(): Promise<void> {
 
 export async function createBarcodeRouter(): Promise<CaptureVisionRouter> {
   await initLicense();
-  return await CaptureVisionRouter.createInstance();
+  
+  // Create the router - this will trigger loading the required WASM modules
+  const router = await CaptureVisionRouter.createInstance();
+  
+  // The router should be ready now, but log for debugging
+  console.log('[Dynamsoft] CaptureVisionRouter created successfully');
+  
+  return router;
 }
 
 export function formatBarcodeType(format: string): string {
