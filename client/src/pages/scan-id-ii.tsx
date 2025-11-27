@@ -8076,8 +8076,18 @@ export default function ScanIdII() {
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
-                <div className="text-white">
-                  <h1 className="text-lg font-bold">Card Scan - Android (pdf417f2)</h1>
+                <div className="text-white flex-1">
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg font-bold">Card Scan - Android (pdf417f2)</h1>
+                    {/* Decoder Badge */}
+                    <Badge 
+                      variant={demo18UseDynamsoft ? "default" : "secondary"}
+                      className={demo18UseDynamsoft ? "bg-purple-600 text-white text-[10px] px-1.5 py-0.5" : "bg-blue-600 text-white text-[10px] px-1.5 py-0.5"}
+                      data-testid="demo18-decoder-badge"
+                    >
+                      {demo18UseDynamsoft ? "Dynamsoft" : "ZXing"}
+                    </Badge>
+                  </div>
                   <p className="text-xs text-white/80">Frame Stability Detection + 10s Countdown</p>
                 </div>
               </div>
