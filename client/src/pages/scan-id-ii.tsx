@@ -14,7 +14,7 @@ import {
   CameraView,
   MultiFrameResultCrossFilter
 } from "dynamsoft-barcode-reader-bundle";
-import { initLicense, formatBarcodeType } from "@/lib/barcode";
+import { initLicense, formatBarcodeType, createBarcodeRouter } from "@/lib/barcode";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -5040,12 +5040,13 @@ export default function ScanIdII() {
         let zxingReader: any = null;
         
         if (demo18UseDynamsoft) {
-          // Initialize Dynamsoft router for image processing
-          await initLicense();
+          // Initialize Dynamsoft router for image processing using the helper
+          // that properly configures engine paths and license
           if (!demo18DynamsoftRouterRef.current) {
-            demo18DynamsoftRouterRef.current = await CaptureVisionRouter.createInstance();
+            console.log('[Demo18] Initializing Dynamsoft router for rescan...');
+            demo18DynamsoftRouterRef.current = await createBarcodeRouter();
+            console.log('[Demo18] Dynamsoft router initialized successfully');
           }
-          console.log('[Demo18] Dynamsoft router initialized for rescan');
         } else {
           // Import ZXing PDF417 reader
           const { BrowserPDF417Reader } = await import('@zxing/browser');
