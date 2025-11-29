@@ -5402,6 +5402,22 @@ export default function ScanIdII() {
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo18CapturedImage(imageDataUrl);
                     
+                    // Turn off torch BEFORE stopping tracks (track must be live)
+                    if (demo18TrackRef.current && demo18TorchOn) {
+                      try {
+                        if (demo18TrackRef.current.readyState === 'live') {
+                          await demo18TrackRef.current.applyConstraints({
+                            advanced: [{ torch: false } as any]
+                          });
+                          console.log('[Demo18] Torch disabled after decode');
+                        }
+                      } catch (e) {
+                        console.warn('[Demo18] Could not disable torch:', e);
+                      }
+                    }
+                    demo18TrackRef.current = null;
+                    setDemo18TorchOn(false);
+                    
                     // NOW stop camera stream after capture is complete
                     if (demo18StreamRef.current) {
                       demo18StreamRef.current.getTracks().forEach(t => t.stop());
