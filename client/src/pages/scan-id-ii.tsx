@@ -5146,98 +5146,47 @@ export default function ScanIdII() {
           return (diff / count) < STABLE_THRESHOLD;
         };
         
-        // Start countdown timer ONLY for ZXing mode (not Dynamsoft)
-        // Dynamsoft mode has no timeout - it keeps scanning until success or manual close
+        // Start countdown timer
         let countdownValue = 10;
-        if (!demo18UseDynamsoft) {
-          setDemo18Countdown(10);
-          demo18CountdownIntervalRef.current = setInterval(() => {
-            if (!demo18ScanningRef.current) {
-              if (demo18CountdownIntervalRef.current) {
-                clearInterval(demo18CountdownIntervalRef.current);
-                demo18CountdownIntervalRef.current = null;
-              }
-              return;
+        setDemo18Countdown(10);
+        demo18CountdownIntervalRef.current = setInterval(() => {
+          if (!demo18ScanningRef.current) {
+            if (demo18CountdownIntervalRef.current) {
+              clearInterval(demo18CountdownIntervalRef.current);
+              demo18CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo18Countdown(countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo18CountdownIntervalRef.current) {
+              clearInterval(demo18CountdownIntervalRef.current);
+              demo18CountdownIntervalRef.current = null;
             }
             
-            countdownValue--;
-            setDemo18Countdown(countdownValue);
+            // Force stop scanning immediately
+            stopped = true;
+            demo18ScanningRef.current = false;
             
-            if (countdownValue === 0) {
-              if (demo18CountdownIntervalRef.current) {
-                clearInterval(demo18CountdownIntervalRef.current);
-                demo18CountdownIntervalRef.current = null;
-              }
-              
-              // Force stop scanning immediately
-              stopped = true;
-              demo18ScanningRef.current = false;
-              
-              // Stop camera stream
-              if (demo18StreamRef.current) {
-                demo18StreamRef.current.getTracks().forEach(t => t.stop());
-                demo18StreamRef.current = null;
-              }
-              
-              // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
-              console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
-              setDemo18ScanStatus("Switching to enhanced scanner...");
-              
-              // Brief delay then auto-switch to Dynamsoft
-              setTimeout(() => {
-                // Reset states for Dynamsoft mode
-                setDemo18ShowTimeout(false);
-                setDemo18Countdown(10);
-                setDemo18IsStable(false);
-                
-                // Enable Dynamsoft mode - the useEffect will restart scanning
-                setDemo18UseDynamsoft(true);
-              }, 500);
-            }
-          }, 1000);
-        } else {
-          // Dynamsoft mode: also has 10 second countdown, but shows failure dialog on timeout
-          setDemo18Countdown(10);
-          demo18CountdownIntervalRef.current = setInterval(() => {
-            if (!demo18ScanningRef.current) {
-              if (demo18CountdownIntervalRef.current) {
-                clearInterval(demo18CountdownIntervalRef.current);
-                demo18CountdownIntervalRef.current = null;
-              }
-              return;
+            // Stop camera stream
+            if (demo18StreamRef.current) {
+              demo18StreamRef.current.getTracks().forEach(t => t.stop());
+              demo18StreamRef.current = null;
             }
             
-            countdownValue--;
-            setDemo18Countdown(countdownValue);
+            // Show timeout message briefly then show failure dialog
+            setDemo18ShowTimeout(true);
             
-            if (countdownValue === 0) {
-              if (demo18CountdownIntervalRef.current) {
-                clearInterval(demo18CountdownIntervalRef.current);
-                demo18CountdownIntervalRef.current = null;
-              }
-              
-              // Force stop scanning immediately
-              stopped = true;
-              demo18ScanningRef.current = false;
-              
-              // Stop camera stream
-              if (demo18StreamRef.current) {
-                demo18StreamRef.current.getTracks().forEach(t => t.stop());
-                demo18StreamRef.current = null;
-              }
-              
-              // Dynamsoft also failed - show the failure dialog
-              console.log('[Demo18] Dynamsoft timeout - showing failure dialog');
-              setDemo18ShowTimeout(true);
-              
-              // Show failure dialog after brief timeout message
-              setTimeout(() => {
-                setDemo18ShowTimeout(false);
-                setDemo18ShowFailure(true);
-              }, 1500);
-            }
-          }, 1000);
-        }
+            // Show failure dialog after brief timeout message
+            setTimeout(() => {
+              setDemo18ShowTimeout(false);
+              setDemo18ShowFailure(true);
+            }, 1500);
+          }
+        }, 1000);
 
         // Continuous scanning loop with stability detection
         const scanLoop = async () => {
@@ -5411,8 +5360,6 @@ export default function ScanIdII() {
           if (demo18TrackRef.current.readyState === 'live') {
             demo18TrackRef.current.applyConstraints({
               advanced: [{ torch: false } as any]
-            }).catch(() => {
-              // Ignore async torch errors - track may become stopped during the call
             });
           }
         } catch (e) {
@@ -5513,7 +5460,7 @@ export default function ScanIdII() {
         ctx.globalAlpha = 1.0;
         
         // Draw instruction box above the guide region
-        const instructionText = demo18UseDynamsoft ? "Enhanced barcode scanning" : "Fit your barcode in the box like this";
+        const instructionText = "Fit your barcode in the box like this";
         ctx.font = 'bold 14px sans-serif';
         const textMetrics = ctx.measureText(instructionText);
         const boxPadding = 12;
@@ -5634,7 +5581,7 @@ export default function ScanIdII() {
         demo18AnimationFrameRef.current = null;
       }
     };
-  }, [showDemo18, demo18ShowResults, demo18IsStable, demo18UseDynamsoft]);
+  }, [showDemo18, demo18ShowResults, demo18IsStable]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
@@ -6282,19 +6229,15 @@ export default function ScanIdII() {
 
   const toggleDemo18 = () => {
     if (showDemo18) {
-      // Turn off torch before closing - check track is still live
+      // Turn off torch before closing
       if (demo18TrackRef.current && demo18TorchOn) {
         try {
-          if (demo18TrackRef.current.readyState === 'live') {
-            demo18TrackRef.current.applyConstraints({
-              advanced: [{ torch: false } as any]
-            }).catch(() => {
-              // Ignore async torch errors
-            });
-            console.log('[Demo18] Torch disabled on close');
-          }
+          demo18TrackRef.current.applyConstraints({
+            advanced: [{ torch: false } as any]
+          });
+          console.log('[Demo18] Torch disabled on close');
         } catch (e) {
-          // Ignore torch errors - track may already be stopped
+          console.warn('[Demo18] Could not disable torch:', e);
         }
       }
       demo18TrackRef.current = null;
@@ -6404,8 +6347,6 @@ export default function ScanIdII() {
             if (demo18TrackRef.current.readyState === 'live') {
               demo18TrackRef.current.applyConstraints({
                 advanced: [{ torch: false } as any]
-              }).catch(() => {
-                // Ignore async torch errors
               });
             }
           } catch (e) {
@@ -6441,8 +6382,6 @@ export default function ScanIdII() {
         if (demo18TrackRef.current.readyState === 'live') {
           demo18TrackRef.current.applyConstraints({
             advanced: [{ torch: false } as any]
-          }).catch(() => {
-            // Ignore async torch errors
           });
         }
       } catch (e) {
@@ -8536,11 +8475,11 @@ export default function ScanIdII() {
               </div>
             </div>
 
-            {/* Countdown Display (below scan box) */}
+            {/* Countdown Display (above scan box) */}
             {!isSavingDemo18 && !demo18ShowResults && demo18Countdown > 0 && (
               <div 
                 className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo18Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
-                style={{ top: 'calc(62.5vh + 10px)' }}
+                style={{ top: 'calc(35vh - 70px)' }}
                 data-testid="demo18-countdown"
               >
                 {demo18Countdown}
