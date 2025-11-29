@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { uploadScanImage } from "@/lib/imageUpload";
 import type { CapturedResultReceiver } from "dynamsoft-barcode-reader-bundle";
 import { DeviceDiagnosticDialog } from "@/components/DeviceDiagnosticDialog";
+import samplePdf417Image from "@assets/SamplePDF417_1764453393275.png";
 
 export default function ScanIdII() {
   const { toast } = useToast();
@@ -5406,6 +5407,10 @@ export default function ScanIdII() {
   useEffect(() => {
     if (!showDemo18 || demo18ShowResults) return;
 
+    // Preload sample PDF417 image for guide overlay
+    const sampleImg = new Image();
+    sampleImg.src = samplePdf417Image;
+
     const drawGuideLines = () => {
       const canvas = demo18OverlayCanvasRef.current;
       const video = demo18VideoRef.current;
@@ -5442,6 +5447,13 @@ export default function ScanIdII() {
       ctx.fillRect(0, region.y, region.x, region.height); // Left
       ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
       ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
+      
+      // Draw sample PDF417 image stretched across the guide box (semi-transparent)
+      if (sampleImg.complete && sampleImg.naturalWidth > 0) {
+        ctx.globalAlpha = 0.4;
+        ctx.drawImage(sampleImg, region.x, region.y, region.width, region.height);
+        ctx.globalAlpha = 1.0;
+      }
       
       // Color changes based on stability: green when stable, orange otherwise
       const boxColor = demo18IsStable ? '#00c800' : '#ff6600';
