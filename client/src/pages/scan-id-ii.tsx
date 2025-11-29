@@ -5060,6 +5060,23 @@ export default function ScanIdII() {
         video.srcObject = stream;
         await video.play();
         
+        // Ensure torch is enabled after video starts (fixes issue when debug mode is off)
+        if (!demo18TorchOn && demo18TrackRef.current) {
+          try {
+            const caps = demo18TrackRef.current.getCapabilities() as any;
+            if (caps?.torch) {
+              console.log('[Demo18] Re-enabling torch after video play...');
+              await demo18TrackRef.current.applyConstraints({
+                advanced: [{ torch: true } as any]
+              });
+              setDemo18TorchOn(true);
+              console.log('[Demo18] Torch enabled after video play');
+            }
+          } catch (e) {
+            console.warn('[Demo18] Could not enable torch after video play:', e);
+          }
+        }
+        
         // Set scan status based on mode
         if (demo18UseDynamsoft) {
           setDemo18ScanStatus("Scanning with Dynamsoft SDK...");
