@@ -8656,30 +8656,55 @@ export default function ScanIdII() {
             )}
 
             {/* Results Dialog Overlay - Big Checkmark Success Screen */}
-            {demo18ShowResults && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-50 animate-in fade-in zoom-in duration-300">
-                <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
-                <p className="mt-6 text-white text-xl font-medium text-center px-4">
-                  {/* Text placeholder - to be updated */}
-                  Decoded with {demo18DecoderUsed}
-                </p>
-                <Button 
-                  onClick={handleDemo18Save}
-                  disabled={isSavingDemo18}
-                  className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
-                  data-testid="button-demo18-ok"
-                >
-                  {isSavingDemo18 ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    'OK'
-                  )}
-                </Button>
-              </div>
-            )}
+            {demo18ShowResults && (() => {
+              // Parse the PDF417 data to extract name and location
+              const parsedFields = parseDemo10PDF417Data(demo18DecodedText);
+              const firstName = parsedFields?.['First Name'] || '';
+              const middleName = parsedFields?.['Middle Name'] || '';
+              const lastName = parsedFields?.['Last Name'] || '';
+              const city = parsedFields?.['City'] || '';
+              const state = parsedFields?.['State'] || '';
+              
+              // Build full name (First Middle Last)
+              const nameParts = [firstName, middleName, lastName].filter(Boolean);
+              const fullName = nameParts.join(' ');
+              
+              // Build city, state
+              const location = [city, state].filter(Boolean).join(', ');
+              
+              return (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-50 animate-in fade-in zoom-in duration-300">
+                  <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                  <div className="mt-6 text-center px-4">
+                    {fullName && (
+                      <p className="text-white text-2xl font-bold" data-testid="text-demo18-name">
+                        {fullName}
+                      </p>
+                    )}
+                    {location && (
+                      <p className="text-white/80 text-xl mt-2" data-testid="text-demo18-location">
+                        {location}
+                      </p>
+                    )}
+                  </div>
+                  <Button 
+                    onClick={handleDemo18Save}
+                    disabled={isSavingDemo18}
+                    className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
+                    data-testid="button-demo18-ok"
+                  >
+                    {isSavingDemo18 ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      'OK'
+                    )}
+                  </Button>
+                </div>
+              );
+            })()}
 
             {/* Failure Dialog Overlay */}
             {demo18ShowFailure && (
