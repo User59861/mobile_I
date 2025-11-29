@@ -256,6 +256,44 @@ export default function ScanIdII() {
   const [demo18UseDynamsoft, setDemo18UseDynamsoft] = useState<boolean>(false);
   const demo18DynamsoftRouterRef = useRef<CaptureVisionRouter | null>(null);
   const [demo18DebugMode, setDemo18DebugMode] = useState<boolean>(false);
+  const [demo18ShowSuccess, setDemo18ShowSuccess] = useState<boolean>(false);
+  const [demo18DecoderEngine, setDemo18DecoderEngine] = useState<'ZXing' | 'Dynamsoft'>('ZXing');
+  const [demo18ParsedData, setDemo18ParsedData] = useState<{ name: string; cityState: string } | null>(null);
+  
+  // Parse PDF417 driver's license fields
+  const parsePDF417Fields = (rawText: string): { name: string; cityState: string } => {
+    const fields: Record<string, string> = {};
+    
+    // PDF417 format: field codes are 3 characters followed by value until next field or newline
+    const fieldPattern = /([A-Z]{3})([^\n\r]*)/g;
+    let match;
+    while ((match = fieldPattern.exec(rawText)) !== null) {
+      fields[match[1]] = match[2].trim();
+    }
+    
+    // Name fields: DAC (First), DAD (Middle), DCS (Last)
+    const firstName = fields['DAC'] || '';
+    const middleName = fields['DAD'] || '';
+    const lastName = fields['DCS'] || '';
+    
+    // Build name string
+    let name = '';
+    if (firstName) name += firstName;
+    if (middleName) name += (name ? ' ' : '') + middleName;
+    if (lastName) name += (name ? ' ' : '') + lastName;
+    if (!name) name = 'Name not found';
+    
+    // City/State fields: DAI (City), DAJ (State)
+    const city = fields['DAI'] || '';
+    const state = fields['DAJ'] || '';
+    
+    let cityState = '';
+    if (city) cityState += city;
+    if (state) cityState += (cityState ? ', ' : '') + state;
+    if (!cityState) cityState = 'Location not found';
+    
+    return { name, cityState };
+  };
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -5367,10 +5405,22 @@ export default function ScanIdII() {
                     }
                     setDemo18DecodedText(barcodeText);
                     
-                    // If debug mode is OFF, auto-save without showing results
-                    if (!demo18DebugMode) {
-                      // Auto-save directly with captured values
-                      (async () => {
+                    // Set decoder engine and parse data for success overlay
+                    const engine = demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing';
+                    setDemo18DecoderEngine(engine);
+                    const parsed = parsePDF417Fields(barcodeText);
+                    setDemo18ParsedData(parsed);
+                    
+                    // Show success confirmation overlay
+                    setDemo18ShowSuccess(true);
+                    
+                    // After showing success for 2 seconds, proceed with save or results
+                    setTimeout(async () => {
+                      setDemo18ShowSuccess(false);
+                      
+                      // If debug mode is OFF, auto-save without showing results
+                      if (!demo18DebugMode) {
+                        // Auto-save directly with captured values
                         try {
                           setIsSavingDemo18(true);
                           const imagePath = await uploadScanImage(imageDataUrl);
@@ -5380,7 +5430,7 @@ export default function ScanIdII() {
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                               scanId: `demo18-${Date.now()}`,
-                              useCase: 'hello-world-demo-18-zxing',
+                              useCase: `hello-world-demo-18-${engine.toLowerCase()}`,
                               imageUrl: imagePath,
                               rawText: barcodeText,
                               timestamp: new Date().toISOString(),
@@ -5422,11 +5472,11 @@ export default function ScanIdII() {
                         } finally {
                           setIsSavingDemo18(false);
                         }
-                      })();
-                    } else {
-                      // Debug mode ON - show results dialog
-                      setDemo18ShowResults(true);
-                    }
+                      } else {
+                        // Debug mode ON - show results dialog
+                        setDemo18ShowResults(true);
+                      }
+                    }, 2000);
                     
                     return;
                   }
@@ -6366,6 +6416,8 @@ export default function ScanIdII() {
       setDemo18Error("");
       setDemo18ShowFailure(false);
       setDemo18LastFrameImage("");
+      setDemo18ShowSuccess(false);
+      setDemo18ParsedData(null);
     } else {
       if (demo18DebugMode) {
         // Debug mode: show diagnostic popup first
@@ -6375,6 +6427,8 @@ export default function ScanIdII() {
         setDemo18DecodedText("");
         setDemo18CapturedImage("");
         setDemo18ShowResults(false);
+        setDemo18ShowSuccess(false);
+        setDemo18ParsedData(null);
         setDemo18ScanStatus("Initializing camera...");
         setShowDemo18(true);
         setDemo18Error("");
@@ -8636,6 +8690,34 @@ export default function ScanIdII() {
                 data-testid="demo18-timeout-message"
               >
                 No Barcode Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Success Confirmation Overlay */}
+            {demo18ShowSuccess && demo18ParsedData && (
+              <div 
+                className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-50 pointer-events-none animate-in fade-in duration-300"
+                data-testid="demo18-success-overlay"
+              >
+                {/* Green Checkmark */}
+                <div className="bg-green-500/20 rounded-full p-6 mb-6">
+                  <CheckCircle className="h-24 w-24 text-green-500 drop-shadow-lg" />
+                </div>
+                
+                {/* Name (First Line) */}
+                <p className="text-white text-2xl font-bold text-center px-4 mb-2" data-testid="demo18-success-name">
+                  {demo18ParsedData.name}
+                </p>
+                
+                {/* City, State (Second Line) */}
+                <p className="text-white/90 text-xl text-center px-4 mb-4" data-testid="demo18-success-location">
+                  {demo18ParsedData.cityState}
+                </p>
+                
+                {/* Decoder Engine (Small Text) */}
+                <p className="text-white/50 text-xs font-mono" data-testid="demo18-success-engine">
+                  decoded by {demo18DecoderEngine}
+                </p>
               </div>
             )}
             
