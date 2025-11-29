@@ -5411,72 +5411,8 @@ export default function ScanIdII() {
                     const parsed = parsePDF417Fields(barcodeText);
                     setDemo18ParsedData(parsed);
                     
-                    // Show success confirmation overlay
+                    // Show success confirmation overlay - user must click OK to proceed
                     setDemo18ShowSuccess(true);
-                    
-                    // After showing success for 2 seconds, proceed with save or results
-                    setTimeout(async () => {
-                      setDemo18ShowSuccess(false);
-                      
-                      // If debug mode is OFF, auto-save without showing results
-                      if (!demo18DebugMode) {
-                        // Auto-save directly with captured values
-                        try {
-                          setIsSavingDemo18(true);
-                          const imagePath = await uploadScanImage(imageDataUrl);
-                          
-                          const response = await fetch('/api/scans', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              scanId: `demo18-${Date.now()}`,
-                              useCase: `hello-world-demo-18-${engine.toLowerCase()}`,
-                              imageUrl: imagePath,
-                              rawText: barcodeText,
-                              timestamp: new Date().toISOString(),
-                            }),
-                          });
-
-                          if (response.ok) {
-                            toast({ 
-                              title: "PDF417 Barcode Scanned!", 
-                              description: `Saved ${barcodeText.length} characters` 
-                            });
-                            queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-                            // Clean up
-                            if (demo18TrackRef.current) {
-                              try {
-                                if (demo18TrackRef.current.readyState === 'live') {
-                                  demo18TrackRef.current.applyConstraints({
-                                    advanced: [{ torch: false } as any]
-                                  });
-                                }
-                              } catch (e) {}
-                            }
-                            demo18TrackRef.current = null;
-                            setDemo18TorchOn(false);
-                            setDemo18ShowResults(false);
-                            setDemo18ShowFailure(false);
-                            setDemo18LastFrameImage("");
-                            setShowDemo18(false);
-                          } else {
-                            throw new Error('Failed to save scan');
-                          }
-                        } catch (error) {
-                          console.error('[Demo18] Auto-save error:', error);
-                          toast({ 
-                            title: "Error", 
-                            description: "Failed to save scan result", 
-                            variant: "destructive" 
-                          });
-                        } finally {
-                          setIsSavingDemo18(false);
-                        }
-                      } else {
-                        // Debug mode ON - show results dialog
-                        setDemo18ShowResults(true);
-                      }
-                    }, 2000);
                     
                     return;
                   }
@@ -6568,6 +6504,70 @@ export default function ScanIdII() {
     setDemo18DecodedText("");
     setDemo18CapturedImage("");
     setShowDemo18(false);
+  };
+  
+  // Handle OK button on success confirmation overlay
+  const handleDemo18SuccessConfirm = async () => {
+    setDemo18ShowSuccess(false);
+    
+    // If debug mode is OFF, auto-save
+    if (!demo18DebugMode) {
+      try {
+        setIsSavingDemo18(true);
+        const imagePath = await uploadScanImage(demo18CapturedImage);
+        
+        const response = await fetch('/api/scans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            scanId: `demo18-${Date.now()}`,
+            useCase: `hello-world-demo-18-${demo18DecoderEngine.toLowerCase()}`,
+            imageUrl: imagePath,
+            rawText: demo18DecodedText,
+            timestamp: new Date().toISOString(),
+          }),
+        });
+
+        if (response.ok) {
+          toast({ 
+            title: "PDF417 Barcode Scanned!", 
+            description: `Saved ${demo18DecodedText.length} characters` 
+          });
+          queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+          // Clean up
+          if (demo18TrackRef.current) {
+            try {
+              if (demo18TrackRef.current.readyState === 'live') {
+                demo18TrackRef.current.applyConstraints({
+                  advanced: [{ torch: false } as any]
+                });
+              }
+            } catch (e) {}
+          }
+          demo18TrackRef.current = null;
+          setDemo18TorchOn(false);
+          setDemo18ShowResults(false);
+          setDemo18ShowFailure(false);
+          setDemo18LastFrameImage("");
+          setDemo18ParsedData(null);
+          setShowDemo18(false);
+        } else {
+          throw new Error('Failed to save scan');
+        }
+      } catch (error) {
+        console.error('[Demo18] Auto-save error:', error);
+        toast({ 
+          title: "Error", 
+          description: "Failed to save scan result", 
+          variant: "destructive" 
+        });
+      } finally {
+        setIsSavingDemo18(false);
+      }
+    } else {
+      // Debug mode ON - show results dialog
+      setDemo18ShowResults(true);
+    }
   };
 
   // ZXing PDF417 Decode Function
@@ -8696,7 +8696,7 @@ export default function ScanIdII() {
             {/* Success Confirmation Overlay */}
             {demo18ShowSuccess && demo18ParsedData && (
               <div 
-                className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-50 pointer-events-none animate-in fade-in duration-300"
+                className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-50 animate-in fade-in duration-300"
                 data-testid="demo18-success-overlay"
               >
                 {/* Green Checkmark */}
@@ -8715,9 +8715,18 @@ export default function ScanIdII() {
                 </p>
                 
                 {/* Decoder Engine (Small Text) */}
-                <p className="text-white/50 text-xs font-mono" data-testid="demo18-success-engine">
+                <p className="text-white/50 text-xs font-mono mb-8" data-testid="demo18-success-engine">
                   decoded by {demo18DecoderEngine}
                 </p>
+                
+                {/* OK Button */}
+                <Button
+                  onClick={handleDemo18SuccessConfirm}
+                  className="px-12 py-6 text-xl font-bold bg-green-600 hover:bg-green-700"
+                  data-testid="button-demo18-success-ok"
+                >
+                  OK
+                </Button>
               </div>
             )}
             
