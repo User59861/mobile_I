@@ -5196,8 +5196,47 @@ export default function ScanIdII() {
             }
           }, 1000);
         } else {
-          // In Dynamsoft mode, hide countdown (set to -1 to indicate no countdown)
-          setDemo18Countdown(-1);
+          // Dynamsoft mode: also has 10 second countdown, but shows failure dialog on timeout
+          setDemo18Countdown(10);
+          demo18CountdownIntervalRef.current = setInterval(() => {
+            if (!demo18ScanningRef.current) {
+              if (demo18CountdownIntervalRef.current) {
+                clearInterval(demo18CountdownIntervalRef.current);
+                demo18CountdownIntervalRef.current = null;
+              }
+              return;
+            }
+            
+            countdownValue--;
+            setDemo18Countdown(countdownValue);
+            
+            if (countdownValue === 0) {
+              if (demo18CountdownIntervalRef.current) {
+                clearInterval(demo18CountdownIntervalRef.current);
+                demo18CountdownIntervalRef.current = null;
+              }
+              
+              // Force stop scanning immediately
+              stopped = true;
+              demo18ScanningRef.current = false;
+              
+              // Stop camera stream
+              if (demo18StreamRef.current) {
+                demo18StreamRef.current.getTracks().forEach(t => t.stop());
+                demo18StreamRef.current = null;
+              }
+              
+              // Dynamsoft also failed - show the failure dialog
+              console.log('[Demo18] Dynamsoft timeout - showing failure dialog');
+              setDemo18ShowTimeout(true);
+              
+              // Show failure dialog after brief timeout message
+              setTimeout(() => {
+                setDemo18ShowTimeout(false);
+                setDemo18ShowFailure(true);
+              }, 1500);
+            }
+          }, 1000);
         }
 
         // Continuous scanning loop with stability detection
