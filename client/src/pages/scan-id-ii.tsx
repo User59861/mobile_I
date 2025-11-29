@@ -5177,14 +5177,20 @@ export default function ScanIdII() {
               demo18StreamRef.current = null;
             }
             
-            // Show timeout message briefly then show failure dialog
-            setDemo18ShowTimeout(true);
+            // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
+            console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
+            setDemo18ScanStatus("Switching to enhanced scanner...");
             
-            // Show failure dialog after brief timeout message
+            // Brief delay then auto-switch to Dynamsoft
             setTimeout(() => {
+              // Reset states for Dynamsoft mode
               setDemo18ShowTimeout(false);
-              setDemo18ShowFailure(true);
-            }, 1500);
+              setDemo18Countdown(10);
+              setDemo18IsStable(false);
+              
+              // Enable Dynamsoft mode - the useEffect will restart scanning
+              setDemo18UseDynamsoft(true);
+            }, 500);
           }
         }, 1000);
 
