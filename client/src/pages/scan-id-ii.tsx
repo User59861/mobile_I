@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, ScanLine, FileSearch, Save, RotateCcw } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, ScanLine, FileSearch, Save, RotateCcw, Images } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, generateStableFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
@@ -267,11 +267,25 @@ export default function ScanIdII() {
   // Cookies dialog state
   const [showCookiesDialog, setShowCookiesDialog] = useState(false);
   const [cookiesData, setCookiesData] = useState<{ pdf417Caps: any; pdf417Constraints: any; localStorage: Record<string, any> } | null>(null);
+  
+  // All scanned images dialog state
+  const [showAllImagesDialog, setShowAllImagesDialog] = useState(false);
 
   // Fetch recent scans
   const { data: recentScans, isLoading: scansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
     queryKey: ['/api/scans'],
     enabled: authCheckComplete,
+  });
+  
+  // Fetch all scans (for all images dialog)
+  const { data: allScans, isLoading: allScansLoading } = useQuery<{ scans: any[]; limit: number; offset: number }>({
+    queryKey: ['/api/scans', 'all'],
+    queryFn: async () => {
+      const response = await fetch('/api/scans?limit=100');
+      if (!response.ok) throw new Error('Failed to fetch scans');
+      return response.json();
+    },
+    enabled: showAllImagesDialog,
   });
 
   // Check authentication status on component mount
@@ -6307,6 +6321,94 @@ export default function ScanIdII() {
         onContinue={handleDiagnosticContinue}
       />
       
+      {/* All Scanned Images Dialog */}
+      <Dialog open={showAllImagesDialog} onOpenChange={setShowAllImagesDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Images className="h-5 w-5" />
+              All Scanned Images
+            </DialogTitle>
+            <DialogDescription>
+              View all previously scanned ID images
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="mt-4">
+            {allScansLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : allScans?.scans && Array.isArray(allScans.scans) && allScans.scans.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {allScans.scans.map((scan: any) => (
+                  <div 
+                    key={scan.id}
+                    className="relative group rounded-lg overflow-hidden border bg-muted"
+                    data-testid={`all-images-item-${scan.id}`}
+                  >
+                    {/* Image */}
+                    <div className="aspect-[4/3] bg-muted">
+                      {(scan.imageDataUrl || scan.imageUrl) ? (
+                        <img 
+                          src={scan.imageDataUrl || scan.imageUrl} 
+                          alt={`Scan ${scan.scanId}`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Camera className="h-12 w-12 text-muted-foreground" />
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Info Overlay */}
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3">
+                      <div className="text-white text-sm font-medium capitalize truncate">
+                        {scan.useCase?.replace(/-/g, ' ') || 'Unknown'}
+                      </div>
+                      <div className="text-white/70 text-xs">
+                        {new Date(scan.timestamp).toLocaleDateString()}
+                      </div>
+                      {scan.parsedFields?.firstName && scan.parsedFields?.lastName && (
+                        <div className="text-white/70 text-xs truncate mt-1">
+                          {scan.parsedFields.firstName} {scan.parsedFields.lastName}
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Badge */}
+                    {scan.useCase?.startsWith('hello-world-demo-') && (
+                      <Badge 
+                        variant="secondary" 
+                        className="absolute top-2 right-2 text-xs"
+                      >
+                        Demo {scan.useCase.replace('hello-world-demo-', '')}
+                      </Badge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <Camera className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No scanned images found</p>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter className="mt-6">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowAllImagesDialog(false)}
+              data-testid="button-close-all-images"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
       <header className="border-b border-border bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
@@ -6320,6 +6422,15 @@ export default function ScanIdII() {
               <p className="text-sm text-muted-foreground">Enhanced Driver's License Scanner</p>
             </div>
           </div>
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => setShowAllImagesDialog(true)}
+            data-testid="button-all-images"
+          >
+            <Images className="h-4 w-4 mr-2" />
+            All Images
+          </Button>
         </div>
       </header>
 
