@@ -7882,10 +7882,12 @@ export default function ScanIdII() {
 
         {showDemo17 && (
           <div className="fixed inset-0 z-50 bg-black">
-            {/* PERMANENT DEBUG - Always visible at top */}
-            <div className="absolute top-16 left-2 right-2 z-[100] bg-yellow-500 text-black text-xs p-2 rounded font-mono">
-              GATE:{demo17OcrGatePassed?'YES':'no'} | RESULTS:{demo17ShowResults?'YES':'no'} | TEXT:{demo17DecodedText.length} | TIMEOUT:{demo17ShowTimeout?'YES':'no'} | SAVING:{isSavingDemo17?'YES':'no'}
-            </div>
+            {/* DEBUG STATUS BAR - Only visible when debug mode is on */}
+            {demo17DebugMode && (
+              <div className="absolute top-16 left-2 right-2 z-[100] bg-yellow-500 text-black text-xs p-2 rounded font-mono">
+                GATE:{demo17OcrGatePassed?'YES':'no'} | RESULTS:{demo17ShowResults?'YES':'no'} | TEXT:{demo17DecodedText.length} | TIMEOUT:{demo17ShowTimeout?'YES':'no'} | SAVING:{isSavingDemo17?'YES':'no'}
+              </div>
+            )}
             
             {/* Video Element for Camera Feed */}
             <video
