@@ -5503,8 +5503,8 @@ export default function ScanIdII() {
         }
       }
       
-      // Reset Dynamsoft mode on cleanup
-      setDemo18UseDynamsoft(false);
+      // NOTE: Do NOT reset demo18UseDynamsoft here - it causes infinite loop
+      // when transitioning from ZXing to Dynamsoft mode
     };
   }, [showDemo18, demo18ShowConstraintsDialog, demo18UseDynamsoft, toast]);
 
@@ -6350,6 +6350,7 @@ export default function ScanIdII() {
       }
       demo18TrackRef.current = null;
       setDemo18TorchOn(false);
+      setDemo18UseDynamsoft(false);
       setShowDemo18(false);
       setDemo18Error("");
       setDemo18ShowFailure(false);
@@ -6465,6 +6466,7 @@ export default function ScanIdII() {
         }
         demo18TrackRef.current = null;
         setDemo18TorchOn(false);
+        setDemo18UseDynamsoft(false);
         setDemo18ShowResults(false);
         setDemo18ShowFailure(false);
         setDemo18LastFrameImage("");
@@ -6502,6 +6504,7 @@ export default function ScanIdII() {
     }
     demo18TrackRef.current = null;
     setDemo18TorchOn(false);
+    setDemo18UseDynamsoft(false);
     setDemo18ShowResults(false);
     setDemo18DecodedText("");
     setDemo18CapturedImage("");
