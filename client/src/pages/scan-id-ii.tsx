@@ -8686,6 +8686,9 @@ export default function ScanIdII() {
                         {location}
                       </p>
                     )}
+                    <p className="text-white/50 text-xs mt-3" data-testid="text-demo18-decoder">
+                      Decoded with {demo18DecoderUsed}
+                    </p>
                   </div>
                   <Button 
                     onClick={handleDemo18Save}
