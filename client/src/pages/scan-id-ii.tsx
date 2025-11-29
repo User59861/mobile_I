@@ -8655,73 +8655,29 @@ export default function ScanIdII() {
               </div>
             )}
 
-            {/* Results Dialog Overlay */}
+            {/* Results Dialog Overlay - Big Checkmark Success Screen */}
             {demo18ShowResults && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
-                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                  <div className="p-6">
-                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-                      <CheckCircle className="h-6 w-6 text-green-500" />
-                      PDF417 Decoded Successfully!
-                    </h2>
-                    
-                    {/* Captured Image Preview with Green Checkmark Overlay */}
-                    {demo18CapturedImage && (
-                      <div className="mb-4">
-                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
-                        <div className="relative">
-                          <img 
-                            src={demo18CapturedImage} 
-                            alt="Captured barcode" 
-                            className="w-full rounded-lg border"
-                          />
-                          {/* Transparent Green Checkmark Overlay */}
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="bg-green-500/30 rounded-full p-6">
-                              <CheckCircle className="h-24 w-24 text-green-500 drop-shadow-lg" />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* Decoded Text */}
-                    <div className="mb-6">
-                      <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                        <span>Decoded Text ({demo18DecodedText.length} characters)</span>
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-                          demo18DecoderUsed === "Dynamsoft" 
-                            ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" 
-                            : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                        }`}>
-                          {demo18DecoderUsed}
-                        </span>
-                      </h3>
-                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
-                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
-                          {demo18DecodedText}
-                        </pre>
-                      </div>
-                    </div>
-                    
-                    {/* OK Button */}
-                    <Button
-                      onClick={handleDemo18Save}
-                      disabled={isSavingDemo18}
-                      className="w-full"
-                      data-testid="button-demo18-ok"
-                    >
-                      {isSavingDemo18 ? (
-                        <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        'OK'
-                      )}
-                    </Button>
-                  </div>
-                </div>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-50 animate-in fade-in zoom-in duration-300">
+                <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                <p className="mt-6 text-white text-xl font-medium text-center px-4">
+                  {/* Text placeholder - to be updated */}
+                  Decoded with {demo18DecoderUsed}
+                </p>
+                <Button 
+                  onClick={handleDemo18Save}
+                  disabled={isSavingDemo18}
+                  className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
+                  data-testid="button-demo18-ok"
+                >
+                  {isSavingDemo18 ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    'OK'
+                  )}
+                </Button>
               </div>
             )}
 
