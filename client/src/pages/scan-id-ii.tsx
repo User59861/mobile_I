@@ -219,6 +219,7 @@ export default function ScanIdII() {
   const [demo17Countdown, setDemo17Countdown] = useState<number>(10);
   const [demo17IsStable, setDemo17IsStable] = useState<boolean>(false);
   const [demo17ShowTimeout, setDemo17ShowTimeout] = useState<boolean>(false);
+  const [demo17DebugMode, setDemo17DebugMode] = useState<boolean>(false);
   const demo17LastSampleRef = useRef<Float32Array | null>(null);
   const demo17LastUnstableTimeRef = useRef<number>(0);
   const demo17CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -3765,9 +3766,15 @@ export default function ScanIdII() {
     };
   }, [showDemo16, demo16ShowResults, demo16IsStable]);
 
-  // Show constraints dialog when Demo 17 is opened
+  // Show constraints dialog when Demo 17 is opened (only in debug mode)
   useEffect(() => {
     if (!showDemo17) return;
+    
+    // Skip constraints dialog if not in debug mode
+    if (!demo17DebugMode) {
+      console.log('[Demo17] Debug mode off - skipping constraints dialog');
+      return;
+    }
     
     try {
       const cookies = document.cookie.split(';').reduce((acc, cookie) => {
@@ -3807,7 +3814,7 @@ export default function ScanIdII() {
     } catch (e) {
       console.error('[Demo17] Failed to parse configuration cookies:', e);
     }
-  }, [showDemo17]);
+  }, [showDemo17, demo17DebugMode]);
   
   // Handle Card Scan - Android (ocr) - ZXing PDF417 with Frame Stability & Countdown
   useEffect(() => {
@@ -6024,7 +6031,19 @@ export default function ScanIdII() {
       setDemo17Error("");
       setDemo17OcrGatePassed(false);
     } else {
-      showDiagnosticBeforeDemo('demo17');
+      if (demo17DebugMode) {
+        // Debug mode: show diagnostic popup first
+        showDiagnosticBeforeDemo('demo17');
+      } else {
+        // Normal mode: skip diagnostic, go directly to camera
+        setDemo17DecodedText("");
+        setDemo17CapturedImage("");
+        setDemo17ShowResults(false);
+        setDemo17OcrGatePassed(false);
+        setDemo17ScanStatus("Initializing camera...");
+        setShowDemo17(true);
+        setDemo17Error("");
+      }
     }
   };
 
@@ -7655,6 +7674,18 @@ export default function ScanIdII() {
               <CardDescription className="text-sm">
                 PDF417 scanner with frame stability detection and 10-second countdown
               </CardDescription>
+              <div className="flex items-center gap-2 mt-2">
+                <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={demo17DebugMode}
+                    onChange={(e) => setDemo17DebugMode(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-demo17-debug"
+                  />
+                  Debug Mode (show device & camera config dialogs)
+                </label>
+              </div>
             </CardHeader>
           </Card>
         )}
