@@ -5072,7 +5072,24 @@ export default function ScanIdII() {
               console.log('[Demo18] Dynamsoft router initialized successfully');
             } catch (initErr: any) {
               console.error('[Demo18] Failed to initialize Dynamsoft router:', initErr?.message || initErr);
-              setDemo18Error(`Dynamsoft initialization failed: ${initErr?.message || 'Unknown error'}`);
+              const errMsg = `Dynamsoft initialization failed: ${initErr?.message || 'Unknown error'}`;
+              
+              // Log error to backend for debugging
+              fetch('/api/log-debug', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tag: 'Demo18-Dynamsoft-Init-Error',
+                  data: {
+                    errorMessage: errMsg,
+                    errorStack: initErr?.stack,
+                    errorName: initErr?.name,
+                    timestamp: new Date().toISOString()
+                  }
+                })
+              }).catch(() => {});
+              
+              setDemo18Error(errMsg);
               return;
             }
           }
@@ -5302,6 +5319,22 @@ export default function ScanIdII() {
       } catch (error: any) {
         console.error('[Demo18] Scanning error:', error);
         const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        
+        // Log error to backend for debugging
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tag: 'Demo18-Error',
+            data: {
+              errorMessage: errMsg,
+              errorStack: error?.stack,
+              errorName: error?.name,
+              timestamp: new Date().toISOString()
+            }
+          })
+        }).catch(() => {});
+        
         setDemo18Error(errMsg);
       }
     };
