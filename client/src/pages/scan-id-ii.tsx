@@ -5352,13 +5352,18 @@ export default function ScanIdII() {
       stopped = true;
       demo18ScanningRef.current = false;
       
-      // Turn off torch before stopping stream
+      // Turn off torch before stopping stream - ONLY if track is still active
       if (demo18TrackRef.current) {
         try {
-          demo18TrackRef.current.applyConstraints({
-            advanced: [{ torch: false } as any]
-          });
-        } catch (e) {}
+          // Check if track is still live before attempting torch control
+          if (demo18TrackRef.current.readyState === 'live') {
+            demo18TrackRef.current.applyConstraints({
+              advanced: [{ torch: false } as any]
+            });
+          }
+        } catch (e) {
+          // Ignore torch errors - track may already be stopped
+        }
         demo18TrackRef.current = null;
       }
       
@@ -6211,12 +6216,14 @@ export default function ScanIdII() {
       demo18CountdownIntervalRef.current = null;
     }
     
-    // Turn off torch if it was on
+    // Turn off torch if it was on - check track is still live
     if (demo18TrackRef.current && demo18TorchOn) {
       try {
-        await (demo18TrackRef.current as any).applyConstraints({ advanced: [{ torch: false }] });
+        if (demo18TrackRef.current.readyState === 'live') {
+          await (demo18TrackRef.current as any).applyConstraints({ advanced: [{ torch: false }] });
+        }
       } catch (e) {
-        // Ignore torch errors
+        // Ignore torch errors - track may already be stopped
       }
       demo18TrackRef.current = null;
     }
@@ -6265,13 +6272,17 @@ export default function ScanIdII() {
           description: `Saved ${demo18DecodedText.length} characters` 
         });
         queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-        // Turn off torch before closing
+        // Turn off torch before closing - check track is still live
         if (demo18TrackRef.current && demo18TorchOn) {
           try {
-            demo18TrackRef.current.applyConstraints({
-              advanced: [{ torch: false } as any]
-            });
-          } catch (e) {}
+            if (demo18TrackRef.current.readyState === 'live') {
+              demo18TrackRef.current.applyConstraints({
+                advanced: [{ torch: false } as any]
+              });
+            }
+          } catch (e) {
+            // Ignore torch errors - track may already be stopped
+          }
         }
         demo18TrackRef.current = null;
         setDemo18TorchOn(false);
@@ -6296,13 +6307,17 @@ export default function ScanIdII() {
 
   // Discard Demo 18 results and restart scanning
   const handleDemo18Discard = () => {
-    // Turn off torch before closing
+    // Turn off torch before closing - check track is still live
     if (demo18TrackRef.current && demo18TorchOn) {
       try {
-        demo18TrackRef.current.applyConstraints({
-          advanced: [{ torch: false } as any]
-        });
-      } catch (e) {}
+        if (demo18TrackRef.current.readyState === 'live') {
+          demo18TrackRef.current.applyConstraints({
+            advanced: [{ torch: false } as any]
+          });
+        }
+      } catch (e) {
+        // Ignore torch errors - track may already be stopped
+      }
     }
     demo18TrackRef.current = null;
     setDemo18TorchOn(false);
