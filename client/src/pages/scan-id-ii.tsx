@@ -5448,10 +5448,15 @@ export default function ScanIdII() {
       ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
       ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
       
-      // Draw sample PDF417 image stretched across the guide box (semi-transparent)
+      // Draw sample PDF417 image stretched horizontally, maintaining aspect ratio, centered vertically
       if (sampleImg.complete && sampleImg.naturalWidth > 0) {
+        const imgAspectRatio = sampleImg.naturalWidth / sampleImg.naturalHeight;
+        const drawWidth = region.width;
+        const drawHeight = drawWidth / imgAspectRatio;
+        const drawY = region.y + (region.height - drawHeight) / 2; // Center vertically
+        
         ctx.globalAlpha = 0.4;
-        ctx.drawImage(sampleImg, region.x, region.y, region.width, region.height);
+        ctx.drawImage(sampleImg, region.x, drawY, drawWidth, drawHeight);
         ctx.globalAlpha = 1.0;
       }
       
