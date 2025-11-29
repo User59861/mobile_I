@@ -5458,6 +5458,58 @@ export default function ScanIdII() {
         ctx.globalAlpha = 0.4;
         ctx.drawImage(sampleImg, region.x, drawY, drawWidth, drawHeight);
         ctx.globalAlpha = 1.0;
+        
+        // Draw instruction box above the guide region
+        const instructionText = "Fit your barcode in the box like this";
+        ctx.font = 'bold 14px sans-serif';
+        const textMetrics = ctx.measureText(instructionText);
+        const boxPadding = 12;
+        const boxWidth = textMetrics.width + boxPadding * 2;
+        const boxHeight = 28;
+        const boxX = (canvas.width - boxWidth) / 2;
+        const boxY = region.y - 70;
+        
+        // Draw instruction box background
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+        ctx.fill();
+        
+        // Draw instruction box border
+        ctx.strokeStyle = '#ff6600';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+        ctx.stroke();
+        
+        // Draw instruction text
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
+        
+        // Draw arrow from instruction box to sample image
+        const arrowStartX = canvas.width / 2;
+        const arrowStartY = boxY + boxHeight;
+        const arrowEndX = canvas.width / 2;
+        const arrowEndY = drawY - 5;
+        
+        ctx.strokeStyle = '#ff6600';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(arrowStartX, arrowStartY);
+        ctx.lineTo(arrowEndX, arrowEndY);
+        ctx.stroke();
+        
+        // Draw arrowhead
+        const arrowHeadSize = 8;
+        ctx.fillStyle = '#ff6600';
+        ctx.beginPath();
+        ctx.moveTo(arrowEndX, arrowEndY);
+        ctx.lineTo(arrowEndX - arrowHeadSize, arrowEndY - arrowHeadSize);
+        ctx.lineTo(arrowEndX + arrowHeadSize, arrowEndY - arrowHeadSize);
+        ctx.closePath();
+        ctx.fill();
       }
       
       // Color changes based on stability: green when stable, orange otherwise
