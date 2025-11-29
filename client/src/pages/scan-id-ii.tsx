@@ -242,7 +242,7 @@ export default function ScanIdII() {
   const demo18AnimationFrameRef = useRef<number | null>(null);
   
   // Demo 18 - Frame stability and countdown state
-  const [demo18Countdown, setDemo18Countdown] = useState<number>(10);
+  const [demo18Countdown, setDemo18Countdown] = useState<number>(0);
   const [demo18IsStable, setDemo18IsStable] = useState<boolean>(false);
   const [demo18ShowTimeout, setDemo18ShowTimeout] = useState<boolean>(false);
   const [demo18TorchOn, setDemo18TorchOn] = useState<boolean>(false);
@@ -4752,8 +4752,8 @@ export default function ScanIdII() {
     let stopped = false;
     demo18ScanningRef.current = true;
     
-    // Reset ALL states for clean start
-    setDemo18Countdown(10);
+    // Reset ALL states for clean start (countdown set to 0 - will be set to 10 when interval starts)
+    setDemo18Countdown(0);
     setDemo18IsStable(false);
     setDemo18ShowTimeout(false);
     setDemo18Error("");
