@@ -5348,9 +5348,11 @@ export default function ScanIdII() {
               if (!stopped && demo18ScanningRef.current) {
                 try {
                   let barcodeText: string | null = null;
+                  let usedDecoder: 'ZXing' | 'Dynamsoft' = 'ZXing'; // Track which decoder was actually used
                   
                   if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
                     // Use Dynamsoft to decode the canvas
+                    usedDecoder = 'Dynamsoft';
                     try {
                       const blob = await new Promise<Blob>((resolve, reject) => {
                         canvas.toBlob((b) => {
@@ -5372,6 +5374,7 @@ export default function ScanIdII() {
                     }
                   } else if (zxingReader) {
                     // Use ZXing to decode
+                    usedDecoder = 'ZXing';
                     const dataUrl = canvas.toDataURL('image/png');
                     const result = await zxingReader.decodeFromImageUrl(dataUrl);
                     
@@ -5405,9 +5408,8 @@ export default function ScanIdII() {
                     }
                     setDemo18DecodedText(barcodeText);
                     
-                    // Set decoder engine and parse data for success overlay
-                    const engine = demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing';
-                    setDemo18DecoderEngine(engine);
+                    // Set decoder engine (use actual decoder used, not state) and parse data for success overlay
+                    setDemo18DecoderEngine(usedDecoder);
                     const parsed = parsePDF417Fields(barcodeText);
                     setDemo18ParsedData(parsed);
                     
