@@ -4218,8 +4218,9 @@ export default function ScanIdII() {
 
             if (w > 0 && h > 0) {
               // Define scan region (30% tall box, same as HTML version)
+              // Increased xMarginFrac for tighter left/right cropping
               const SCAN_REGION = {
-                xMarginFrac: 0.05,
+                xMarginFrac: 0.10,
                 yTopFrac: 0.35,
                 yBottomFrac: 0.6024
               };
@@ -4498,8 +4499,9 @@ export default function ScanIdII() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       // Define scan region (smaller 30% tall box, matching HTML version)
+      // Increased xMarginFrac for tighter left/right cropping
       const SCAN_REGION = {
-        xMarginFrac: 0.05,
+        xMarginFrac: 0.10,
         yTopFrac: 0.35,
         yBottomFrac: 0.6024
       };
