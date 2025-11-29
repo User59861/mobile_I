@@ -230,7 +230,6 @@ export default function ScanIdII() {
   const [isSavingDemo18, setIsSavingDemo18] = useState(false);
   const [demo18ScanStatus, setDemo18ScanStatus] = useState<string>("Initializing camera...");
   const [demo18DecodedText, setDemo18DecodedText] = useState<string>("");
-  const [demo18DecoderUsed, setDemo18DecoderUsed] = useState<"ZXing" | "Dynamsoft" | "">("");
   const [demo18CapturedImage, setDemo18CapturedImage] = useState<string>("");
   const [demo18ShowResults, setDemo18ShowResults] = useState(false);
   const [demo18ShowConstraintsDialog, setDemo18ShowConstraintsDialog] = useState(false);
@@ -4579,13 +4578,14 @@ export default function ScanIdII() {
       ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
       ctx.stroke();
       
-      // Add dynamic text hint (only when stable)
-      if (demo17IsStable) {
-        ctx.font = '14px sans-serif';
-        ctx.fillStyle = boxColor;
-        ctx.textAlign = 'center';
-        ctx.fillText('Ready – hold steady for decoding', canvas.width / 2, region.y - 15);
-      }
+      // Add dynamic text hint
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = boxColor;
+      ctx.textAlign = 'center';
+      const hintText = demo17IsStable 
+        ? 'Ready – hold steady for decoding' 
+        : 'Position PDF417 barcode here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
       
       // Continue animation loop
       if (showDemo17 && !demo17ShowResults) {
@@ -5173,22 +5173,6 @@ export default function ScanIdII() {
               stopped = true;
               demo18ScanningRef.current = false;
               
-              // Turn off torch before stopping stream
-              if (demo18TrackRef.current) {
-                try {
-                  if (demo18TrackRef.current.readyState === 'live') {
-                    demo18TrackRef.current.applyConstraints({
-                      advanced: [{ torch: false } as any]
-                    }).catch(() => {});
-                    console.log('[Demo18] Torch disabled on ZXing timeout');
-                  }
-                } catch (e) {
-                  // Ignore torch errors
-                }
-                demo18TrackRef.current = null;
-              }
-              setDemo18TorchOn(false);
-              
               // Stop camera stream
               if (demo18StreamRef.current) {
                 demo18StreamRef.current.getTracks().forEach(t => t.stop());
@@ -5235,22 +5219,6 @@ export default function ScanIdII() {
               // Force stop scanning immediately
               stopped = true;
               demo18ScanningRef.current = false;
-              
-              // Turn off torch before stopping stream
-              if (demo18TrackRef.current) {
-                try {
-                  if (demo18TrackRef.current.readyState === 'live') {
-                    demo18TrackRef.current.applyConstraints({
-                      advanced: [{ torch: false } as any]
-                    }).catch(() => {});
-                    console.log('[Demo18] Torch disabled on Dynamsoft timeout');
-                  }
-                } catch (e) {
-                  // Ignore torch errors
-                }
-                demo18TrackRef.current = null;
-              }
-              setDemo18TorchOn(false);
               
               // Stop camera stream
               if (demo18StreamRef.current) {
@@ -5333,11 +5301,9 @@ export default function ScanIdII() {
               if (!stopped && demo18ScanningRef.current) {
                 try {
                   let barcodeText: string | null = null;
-                  let decoderUsed: "ZXing" | "Dynamsoft" = "ZXing";
                   
                   if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
                     // Use Dynamsoft to decode the canvas
-                    decoderUsed = "Dynamsoft";
                     try {
                       const blob = await new Promise<Blob>((resolve, reject) => {
                         canvas.toBlob((b) => {
@@ -5359,7 +5325,6 @@ export default function ScanIdII() {
                     }
                   } else if (zxingReader) {
                     // Use ZXing to decode
-                    decoderUsed = "ZXing";
                     const dataUrl = canvas.toDataURL('image/png');
                     const result = await zxingReader.decodeFromImageUrl(dataUrl);
                     
@@ -5387,28 +5352,11 @@ export default function ScanIdII() {
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo18CapturedImage(imageDataUrl);
                     
-                    // Turn off torch before stopping stream
-                    if (demo18TrackRef.current) {
-                      try {
-                        if (demo18TrackRef.current.readyState === 'live') {
-                          demo18TrackRef.current.applyConstraints({
-                            advanced: [{ torch: false } as any]
-                          }).catch(() => {});
-                          console.log('[Demo18] Torch disabled on successful scan');
-                        }
-                      } catch (e) {
-                        // Ignore torch errors
-                      }
-                      demo18TrackRef.current = null;
-                    }
-                    setDemo18TorchOn(false);
-                    
                     // NOW stop camera stream after capture is complete
                     if (demo18StreamRef.current) {
                       demo18StreamRef.current.getTracks().forEach(t => t.stop());
                     }
                     setDemo18DecodedText(barcodeText);
-                    setDemo18DecoderUsed(decoderUsed);
                     setDemo18ShowResults(true);
                     
                     return;
@@ -5659,13 +5607,14 @@ export default function ScanIdII() {
       ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
       ctx.stroke();
       
-      // Add dynamic text hint (only when stable)
-      if (demo18IsStable) {
-        ctx.font = '14px sans-serif';
-        ctx.fillStyle = boxColor;
-        ctx.textAlign = 'center';
-        ctx.fillText('Ready – hold steady for decoding', canvas.width / 2, region.y - 15);
-      }
+      // Add dynamic text hint
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = boxColor;
+      ctx.textAlign = 'center';
+      const hintText = demo18IsStable 
+        ? 'Ready – hold steady for decoding' 
+        : 'Position PDF417 barcode here';
+      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
       
       // Continue animation loop
       if (showDemo18 && !demo18ShowResults) {
@@ -8655,56 +8604,68 @@ export default function ScanIdII() {
               </div>
             )}
 
-            {/* Results Dialog Overlay - Big Checkmark Success Screen */}
-            {demo18ShowResults && (() => {
-              // Parse the PDF417 data to extract name and location
-              const parsedFields = parseDemo10PDF417Data(demo18DecodedText);
-              const firstName = parsedFields?.['First Name'] || '';
-              const middleName = parsedFields?.['Middle Name'] || '';
-              const lastName = parsedFields?.['Last Name'] || '';
-              const city = parsedFields?.['City'] || '';
-              const state = parsedFields?.['State'] || '';
-              
-              // Build full name (First Middle Last)
-              const nameParts = [firstName, middleName, lastName].filter(Boolean);
-              const fullName = nameParts.join(' ');
-              
-              // Build city, state
-              const location = [city, state].filter(Boolean).join(', ');
-              
-              return (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-50 animate-in fade-in zoom-in duration-300">
-                  <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
-                  <div className="mt-6 text-center px-4">
-                    {fullName && (
-                      <p className="text-white text-2xl font-bold" data-testid="text-demo18-name">
-                        {fullName}
-                      </p>
+            {/* Results Dialog Overlay */}
+            {demo18ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      PDF417 Decoded Successfully!
+                    </h2>
+                    
+                    {/* Captured Image Preview with Green Checkmark Overlay */}
+                    {demo18CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">Captured Image:</h3>
+                        <div className="relative">
+                          <img 
+                            src={demo18CapturedImage} 
+                            alt="Captured barcode" 
+                            className="w-full rounded-lg border"
+                          />
+                          {/* Transparent Green Checkmark Overlay */}
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="bg-green-500/30 rounded-full p-6">
+                              <CheckCircle className="h-24 w-24 text-green-500 drop-shadow-lg" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     )}
-                    {location && (
-                      <p className="text-white/80 text-xl mt-2" data-testid="text-demo18-location">
-                        {location}
-                      </p>
-                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo18DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo18DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* OK Button */}
+                    <Button
+                      onClick={handleDemo18Save}
+                      disabled={isSavingDemo18}
+                      className="w-full"
+                      data-testid="button-demo18-ok"
+                    >
+                      {isSavingDemo18 ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        'OK'
+                      )}
+                    </Button>
                   </div>
-                  <Button 
-                    onClick={handleDemo18Save}
-                    disabled={isSavingDemo18}
-                    className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
-                    data-testid="button-demo18-ok"
-                  >
-                    {isSavingDemo18 ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      'OK'
-                    )}
-                  </Button>
                 </div>
-              );
-            })()}
+              </div>
+            )}
 
             {/* Failure Dialog Overlay */}
             {demo18ShowFailure && (
