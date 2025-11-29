@@ -230,6 +230,7 @@ export default function ScanIdII() {
   const [isSavingDemo18, setIsSavingDemo18] = useState(false);
   const [demo18ScanStatus, setDemo18ScanStatus] = useState<string>("Initializing camera...");
   const [demo18DecodedText, setDemo18DecodedText] = useState<string>("");
+  const [demo18DecoderUsed, setDemo18DecoderUsed] = useState<"ZXing" | "Dynamsoft" | "">("");
   const [demo18CapturedImage, setDemo18CapturedImage] = useState<string>("");
   const [demo18ShowResults, setDemo18ShowResults] = useState(false);
   const [demo18ShowConstraintsDialog, setDemo18ShowConstraintsDialog] = useState(false);
@@ -5333,9 +5334,11 @@ export default function ScanIdII() {
               if (!stopped && demo18ScanningRef.current) {
                 try {
                   let barcodeText: string | null = null;
+                  let decoderUsed: "ZXing" | "Dynamsoft" = "ZXing";
                   
                   if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
                     // Use Dynamsoft to decode the canvas
+                    decoderUsed = "Dynamsoft";
                     try {
                       const blob = await new Promise<Blob>((resolve, reject) => {
                         canvas.toBlob((b) => {
@@ -5357,6 +5360,7 @@ export default function ScanIdII() {
                     }
                   } else if (zxingReader) {
                     // Use ZXing to decode
+                    decoderUsed = "ZXing";
                     const dataUrl = canvas.toDataURL('image/png');
                     const result = await zxingReader.decodeFromImageUrl(dataUrl);
                     
@@ -5405,6 +5409,7 @@ export default function ScanIdII() {
                       demo18StreamRef.current.getTracks().forEach(t => t.stop());
                     }
                     setDemo18DecodedText(barcodeText);
+                    setDemo18DecoderUsed(decoderUsed);
                     setDemo18ShowResults(true);
                     
                     return;
@@ -8684,8 +8689,15 @@ export default function ScanIdII() {
                     
                     {/* Decoded Text */}
                     <div className="mb-6">
-                      <h3 className="text-sm font-semibold mb-2">
-                        Decoded Text ({demo18DecodedText.length} characters):
+                      <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <span>Decoded Text ({demo18DecodedText.length} characters)</span>
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                          demo18DecoderUsed === "Dynamsoft" 
+                            ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200" 
+                            : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                        }`}>
+                          {demo18DecoderUsed}
+                        </span>
                       </h3>
                       <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
                         <pre className="text-xs font-mono whitespace-pre-wrap break-all">
