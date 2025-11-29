@@ -7957,8 +7957,8 @@ export default function ScanIdII() {
               </div>
             )}
             
-            {/* Status Display - Shows OCR gate and full OCR status */}
-            {!isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
+            {/* Status Display - Shows OCR gate and full OCR status (only in debug mode) */}
+            {demo17DebugMode && !isSavingDemo17 && !demo17ShowResults && !demo17ShowTimeout && (
               <div 
                 className="absolute left-0 right-0 z-40 text-center px-4"
                 style={{ bottom: 'calc(40vh + 30px)' }}
