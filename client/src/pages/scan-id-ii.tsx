@@ -5194,14 +5194,57 @@ export default function ScanIdII() {
               demo18StreamRef.current = null;
             }
             
-            // Show timeout message briefly then show failure dialog
-            setDemo18ShowTimeout(true);
-            
-            // Show failure dialog after brief timeout message
-            setTimeout(() => {
-              setDemo18ShowTimeout(false);
-              setDemo18ShowFailure(true);
-            }, 1500);
+            // Check if we should fallback to Dynamsoft or show failure
+            if (!demo18UseDynamsoft) {
+              // ZXing failed - automatically switch to Dynamsoft
+              console.log('[Demo18] ZXing timeout - switching to Dynamsoft fallback');
+              setDemo18ShowTimeout(true);
+              
+              // Switch to Dynamsoft after brief timeout message
+              setTimeout(async () => {
+                setDemo18ShowTimeout(false);
+                
+                // Turn off torch if it was on
+                if (demo18TrackRef.current && demo18TorchOn) {
+                  try {
+                    if (demo18TrackRef.current.readyState === 'live') {
+                      await (demo18TrackRef.current as any).applyConstraints({ advanced: [{ torch: false }] });
+                    }
+                  } catch (e) {}
+                  demo18TrackRef.current = null;
+                }
+                setDemo18TorchOn(false);
+                
+                // Dispose old Dynamsoft router if any
+                if (demo18DynamsoftRouterRef.current) {
+                  try {
+                    demo18DynamsoftRouterRef.current.dispose();
+                  } catch (e) {}
+                  demo18DynamsoftRouterRef.current = null;
+                }
+                
+                // Wait for camera to be fully released
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                // Reset states for new scan
+                setDemo18Countdown(0);
+                setDemo18IsStable(false);
+                setDemo18Error("");
+                
+                // Enable Dynamsoft mode - the useEffect will restart scanning automatically
+                setDemo18UseDynamsoft(true);
+                setDemo18ScanStatus("Switching to Dynamsoft scanner...");
+              }, 1500);
+            } else {
+              // Dynamsoft also failed - show final failure dialog
+              console.log('[Demo18] Dynamsoft timeout - showing failure dialog');
+              setDemo18ShowTimeout(true);
+              
+              setTimeout(() => {
+                setDemo18ShowTimeout(false);
+                setDemo18ShowFailure(true);
+              }, 1500);
+            }
           }
         }, 1000);
 
