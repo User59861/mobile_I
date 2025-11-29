@@ -5133,12 +5133,13 @@ export default function ScanIdII() {
             }
           }
         } else {
-          // Import ZXing PDF417 reader with proper hints for better detection
+          // Import ZXing reader with hints - same as working zxing-pdf417 page
           const { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } = await import('@zxing/library');
           const hints = new Map();
           hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
           hints.set(DecodeHintType.TRY_HARDER, true);
           zxingReader = new BrowserMultiFormatReader(hints);
+          console.log('[Demo18] ZXing BrowserMultiFormatReader initialized with hints');
         }
         
         const ctx = canvas.getContext('2d');
@@ -5374,32 +5375,18 @@ export default function ScanIdII() {
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
-                    // Use ZXing to decode - must use HTMLImageElement for BrowserMultiFormatReader
+                    // Use ZXing to decode - pass canvas directly (like working zxing-pdf417 page)
                     decoderUsed = "ZXing";
                     try {
-                      const dataUrl = canvas.toDataURL('image/png');
-                      
-                      // Create image element for decoding
-                      const img = new Image();
-                      img.crossOrigin = 'anonymous';
-                      await new Promise<void>((resolve, reject) => {
-                        img.onload = () => resolve();
-                        img.onerror = () => reject(new Error('Failed to load image for decode'));
-                        img.src = dataUrl;
-                      });
-                      
-                      const result = await zxingReader.decodeFromImageElement(img);
+                      // Cast to access decodeFromImageElement (TypeScript workaround)
+                      const result = await (zxingReader as any).decodeFromImageElement(canvas);
                       
                       if (result && result.getText) {
                         barcodeText = result.getText();
                         console.log('[Demo18] ZXing decoded:', barcodeText);
                       }
                     } catch (zxingErr: any) {
-                      // ZXing throws NotFoundException when no barcode found - this is expected
-                      // Only log actual errors, not "No barcode found"
-                      if (zxingErr?.name !== 'NotFoundException') {
-                        console.error('[Demo18] ZXing decode error:', zxingErr?.message || zxingErr);
-                      }
+                      // ZXing throws NotFoundException when no barcode found - this is expected, don't log
                     }
                   }
 
