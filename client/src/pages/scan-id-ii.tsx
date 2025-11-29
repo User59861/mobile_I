@@ -5173,6 +5173,22 @@ export default function ScanIdII() {
               stopped = true;
               demo18ScanningRef.current = false;
               
+              // Turn off torch before stopping stream
+              if (demo18TrackRef.current) {
+                try {
+                  if (demo18TrackRef.current.readyState === 'live') {
+                    demo18TrackRef.current.applyConstraints({
+                      advanced: [{ torch: false } as any]
+                    }).catch(() => {});
+                    console.log('[Demo18] Torch disabled on ZXing timeout');
+                  }
+                } catch (e) {
+                  // Ignore torch errors
+                }
+                demo18TrackRef.current = null;
+              }
+              setDemo18TorchOn(false);
+              
               // Stop camera stream
               if (demo18StreamRef.current) {
                 demo18StreamRef.current.getTracks().forEach(t => t.stop());
@@ -5219,6 +5235,22 @@ export default function ScanIdII() {
               // Force stop scanning immediately
               stopped = true;
               demo18ScanningRef.current = false;
+              
+              // Turn off torch before stopping stream
+              if (demo18TrackRef.current) {
+                try {
+                  if (demo18TrackRef.current.readyState === 'live') {
+                    demo18TrackRef.current.applyConstraints({
+                      advanced: [{ torch: false } as any]
+                    }).catch(() => {});
+                    console.log('[Demo18] Torch disabled on Dynamsoft timeout');
+                  }
+                } catch (e) {
+                  // Ignore torch errors
+                }
+                demo18TrackRef.current = null;
+              }
+              setDemo18TorchOn(false);
               
               // Stop camera stream
               if (demo18StreamRef.current) {
@@ -5351,6 +5383,22 @@ export default function ScanIdII() {
                     ctx.drawImage(video, 0, 0, w, h);
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo18CapturedImage(imageDataUrl);
+                    
+                    // Turn off torch before stopping stream
+                    if (demo18TrackRef.current) {
+                      try {
+                        if (demo18TrackRef.current.readyState === 'live') {
+                          demo18TrackRef.current.applyConstraints({
+                            advanced: [{ torch: false } as any]
+                          }).catch(() => {});
+                          console.log('[Demo18] Torch disabled on successful scan');
+                        }
+                      } catch (e) {
+                        // Ignore torch errors
+                      }
+                      demo18TrackRef.current = null;
+                    }
+                    setDemo18TorchOn(false);
                     
                     // NOW stop camera stream after capture is complete
                     if (demo18StreamRef.current) {
