@@ -4579,14 +4579,13 @@ export default function ScanIdII() {
       ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
       ctx.stroke();
       
-      // Add dynamic text hint
-      ctx.font = '14px sans-serif';
-      ctx.fillStyle = boxColor;
-      ctx.textAlign = 'center';
-      const hintText = demo17IsStable 
-        ? 'Ready – hold steady for decoding' 
-        : 'Position PDF417 barcode here';
-      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
+      // Add dynamic text hint (only when stable)
+      if (demo17IsStable) {
+        ctx.font = '14px sans-serif';
+        ctx.fillStyle = boxColor;
+        ctx.textAlign = 'center';
+        ctx.fillText('Ready – hold steady for decoding', canvas.width / 2, region.y - 15);
+      }
       
       // Continue animation loop
       if (showDemo17 && !demo17ShowResults) {
@@ -5660,14 +5659,13 @@ export default function ScanIdII() {
       ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
       ctx.stroke();
       
-      // Add dynamic text hint
-      ctx.font = '14px sans-serif';
-      ctx.fillStyle = boxColor;
-      ctx.textAlign = 'center';
-      const hintText = demo18IsStable 
-        ? 'Ready – hold steady for decoding' 
-        : 'Position PDF417 barcode here';
-      ctx.fillText(hintText, canvas.width / 2, region.y - 15);
+      // Add dynamic text hint (only when stable)
+      if (demo18IsStable) {
+        ctx.font = '14px sans-serif';
+        ctx.fillStyle = boxColor;
+        ctx.textAlign = 'center';
+        ctx.fillText('Ready – hold steady for decoding', canvas.width / 2, region.y - 15);
+      }
       
       // Continue animation loop
       if (showDemo18 && !demo18ShowResults) {
