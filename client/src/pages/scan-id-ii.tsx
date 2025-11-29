@@ -254,6 +254,7 @@ export default function ScanIdII() {
   const demo18LastFrameCaptureTimeRef = useRef<number>(0);
   const [demo18UseDynamsoft, setDemo18UseDynamsoft] = useState<boolean>(false);
   const demo18DynamsoftRouterRef = useRef<CaptureVisionRouter | null>(null);
+  const [demo18DebugMode, setDemo18DebugMode] = useState<boolean>(false);
 
   // Detect iOS
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
@@ -4605,9 +4606,15 @@ export default function ScanIdII() {
     };
   }, [showDemo17, demo17ShowResults, demo17IsStable]);
 
-  // Show constraints dialog when Demo 18 is opened
+  // Show constraints dialog when Demo 18 is opened (only in debug mode)
   useEffect(() => {
     if (!showDemo18) return;
+    
+    // Skip constraints dialog if not in debug mode
+    if (!demo18DebugMode) {
+      console.log('[Demo18] Debug mode off - skipping constraints dialog');
+      return;
+    }
     
     try {
       const cookies = document.cookie.split(';').reduce((acc, cookie) => {
@@ -4722,7 +4729,7 @@ export default function ScanIdII() {
     } catch (e) {
       console.error('[Demo18] Failed to parse configuration cookies:', e);
     }
-  }, [showDemo18]);
+  }, [showDemo18, demo18DebugMode]);
   
   // Handle Card Scan - Android (pdf417f2) - ZXing PDF417 with Frame Stability & Countdown
   useEffect(() => {
@@ -6166,7 +6173,18 @@ export default function ScanIdII() {
       setDemo18ShowFailure(false);
       setDemo18LastFrameImage("");
     } else {
-      showDiagnosticBeforeDemo('demo18');
+      if (demo18DebugMode) {
+        // Debug mode: show diagnostic popup first
+        showDiagnosticBeforeDemo('demo18');
+      } else {
+        // Normal mode: skip diagnostic, go directly to camera
+        setDemo18DecodedText("");
+        setDemo18CapturedImage("");
+        setDemo18ShowResults(false);
+        setDemo18ScanStatus("Initializing camera...");
+        setShowDemo18(true);
+        setDemo18Error("");
+      }
     }
   };
 
@@ -7930,6 +7948,18 @@ export default function ScanIdII() {
               <CardDescription className="text-sm">
                 PDF417 scanner with frame stability detection and 10-second countdown
               </CardDescription>
+              <div className="flex items-center gap-2 mt-2">
+                <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={demo18DebugMode}
+                    onChange={(e) => setDemo18DebugMode(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-demo18-debug"
+                  />
+                  Debug Mode (show device & camera config dialogs)
+                </label>
+              </div>
             </CardHeader>
           </Card>
         )}
@@ -8369,6 +8399,23 @@ export default function ScanIdII() {
                 data-testid="demo18-countdown"
               >
                 {demo18Countdown}
+              </div>
+            )}
+            
+            {/* Status Display - Shows scan status (only in debug mode) */}
+            {demo18DebugMode && !isSavingDemo18 && !demo18ShowResults && !demo18ShowTimeout && (
+              <div 
+                className="absolute left-0 right-0 z-40 text-center px-4"
+                style={{ bottom: 'calc(40vh + 30px)' }}
+              >
+                <div className={`rounded-lg px-4 py-2 inline-block ${demo18IsStable ? 'bg-green-500/90' : 'bg-black/70'}`}>
+                  <p className="text-white text-sm font-medium" data-testid="demo18-status">
+                    {demo18ScanStatus}
+                  </p>
+                  <p className="text-white/60 text-xs mt-1">
+                    Stable: {demo18IsStable ? 'YES' : 'no'} | Countdown: {demo18Countdown} | Text: {demo18DecodedText.length} | Decoder: {demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing'}
+                  </p>
+                </div>
               </div>
             )}
             
