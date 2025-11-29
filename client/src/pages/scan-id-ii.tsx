@@ -6344,8 +6344,83 @@ export default function ScanIdII() {
                 {allScans.scans.map((scan: any) => (
                   <div 
                     key={scan.id}
-                    className="relative group rounded-lg overflow-hidden border bg-muted"
+                    className="relative group rounded-lg overflow-hidden border bg-muted cursor-pointer"
                     data-testid={`all-images-item-${scan.id}`}
+                    onClick={() => {
+                      const imageUrl = scan.imageDataUrl || scan.imageUrl;
+                      if (imageUrl) {
+                        const printWindow = window.open('', '_blank');
+                        if (printWindow) {
+                          printWindow.document.write(`
+                            <!DOCTYPE html>
+                            <html>
+                              <head>
+                                <title>Scanned ID - ${scan.parsedFields?.firstName || ''} ${scan.parsedFields?.lastName || ''} - ${new Date(scan.timestamp).toLocaleDateString()}</title>
+                                <style>
+                                  body {
+                                    margin: 0;
+                                    padding: 20px;
+                                    display: flex;
+                                    flex-direction: column;
+                                    align-items: center;
+                                    font-family: system-ui, -apple-system, sans-serif;
+                                    background: #f5f5f5;
+                                  }
+                                  .header {
+                                    text-align: center;
+                                    margin-bottom: 20px;
+                                  }
+                                  .header h1 {
+                                    margin: 0 0 8px 0;
+                                    font-size: 24px;
+                                    color: #333;
+                                  }
+                                  .header p {
+                                    margin: 0;
+                                    color: #666;
+                                    font-size: 14px;
+                                  }
+                                  img {
+                                    max-width: 100%;
+                                    max-height: 80vh;
+                                    border: 1px solid #ddd;
+                                    border-radius: 8px;
+                                    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                                  }
+                                  .print-btn {
+                                    margin-top: 20px;
+                                    padding: 12px 24px;
+                                    font-size: 16px;
+                                    background: #2563eb;
+                                    color: white;
+                                    border: none;
+                                    border-radius: 6px;
+                                    cursor: pointer;
+                                  }
+                                  .print-btn:hover {
+                                    background: #1d4ed8;
+                                  }
+                                  @media print {
+                                    .print-btn { display: none; }
+                                    body { background: white; padding: 0; }
+                                    .header { margin-bottom: 10px; }
+                                  }
+                                </style>
+                              </head>
+                              <body>
+                                <div class="header">
+                                  <h1>${scan.parsedFields?.firstName || ''} ${scan.parsedFields?.lastName || 'Scanned ID'}</h1>
+                                  <p>Scanned: ${new Date(scan.timestamp).toLocaleString()}</p>
+                                </div>
+                                <img src="${imageUrl}" alt="Scanned ID" />
+                                <button class="print-btn" onclick="window.print()">Print</button>
+                              </body>
+                            </html>
+                          `);
+                          printWindow.document.close();
+                        }
+                      }
+                    }}
                   >
                     {/* Image */}
                     <div className="aspect-[4/3] bg-muted">
