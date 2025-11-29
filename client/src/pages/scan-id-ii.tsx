@@ -4982,49 +4982,18 @@ export default function ScanIdII() {
         // Try to enable torch (flashlight) if supported
         try {
           const capabilities = track.getCapabilities() as any;
-          const torchSupported = !!capabilities?.torch;
-          console.log('[Demo18] Torch capability check - supported:', torchSupported, 'mode:', demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing');
-          
-          // Log to server for debugging
-          fetch('/api/log-debug', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tag: 'Demo18-Torch-Init',
-              data: {
-                torchSupported,
-                mode: demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing',
-                trackReadyState: track.readyState,
-                timestamp: new Date().toISOString()
-              }
-            })
-          }).catch(() => {});
-          
-          if (torchSupported) {
+          if (capabilities?.torch) {
             console.log('[Demo18] Torch is supported, enabling...');
             await track.applyConstraints({
               advanced: [{ torch: true } as any]
             });
             setDemo18TorchOn(true);
-            console.log('[Demo18] Torch enabled successfully for', demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing', 'mode');
+            console.log('[Demo18] Torch enabled successfully');
           } else {
             console.log('[Demo18] Torch not supported on this device');
           }
-        } catch (torchError: any) {
-          console.warn('[Demo18] Could not enable torch:', torchError?.message || torchError);
-          // Log torch error to server
-          fetch('/api/log-debug', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tag: 'Demo18-Torch-Error',
-              data: {
-                error: torchError?.message || String(torchError),
-                mode: demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing',
-                timestamp: new Date().toISOString()
-              }
-            })
-          }).catch(() => {});
+        } catch (torchError) {
+          console.warn('[Demo18] Could not enable torch:', torchError);
         }
         
         // CRITICAL: Log actual resolution vs requested
@@ -5133,13 +5102,9 @@ export default function ScanIdII() {
             }
           }
         } else {
-          // Import ZXing reader with hints - same as working zxing-pdf417 page
-          const { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } = await import('@zxing/library');
-          const hints = new Map();
-          hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
-          hints.set(DecodeHintType.TRY_HARDER, true);
-          zxingReader = new BrowserMultiFormatReader(hints);
-          console.log('[Demo18] ZXing BrowserMultiFormatReader initialized with hints');
+          // Import ZXing PDF417 reader
+          const { BrowserPDF417Reader } = await import('@zxing/browser');
+          zxingReader = new BrowserPDF417Reader();
         }
         
         const ctx = canvas.getContext('2d');
@@ -5208,10 +5173,29 @@ export default function ScanIdII() {
               stopped = true;
               demo18ScanningRef.current = false;
               
+              // Turn off torch before stopping stream
+              if (demo18TrackRef.current) {
+                try {
+                  if (demo18TrackRef.current.readyState === 'live') {
+                    demo18TrackRef.current.applyConstraints({
+                      advanced: [{ torch: false } as any]
+                    }).catch(() => {});
+                    console.log('[Demo18] Torch disabled on ZXing timeout');
+                  }
+                } catch (e) {
+                  // Ignore torch errors
+                }
+                demo18TrackRef.current = null;
+              }
+              setDemo18TorchOn(false);
+              
+              // Stop camera stream
+              if (demo18StreamRef.current) {
+                demo18StreamRef.current.getTracks().forEach(t => t.stop());
+                demo18StreamRef.current = null;
+              }
+              
               // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
-              // DON'T turn off torch or stop stream here - let the useEffect cleanup handle it
-              // when demo18UseDynamsoft changes. This prevents React batching issues where
-              // setDemo18TorchOn(false) might be applied AFTER the new effect enables torch.
               console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
               setDemo18ScanStatus("Switching to enhanced scanner...");
               
@@ -5222,8 +5206,7 @@ export default function ScanIdII() {
                 setDemo18Countdown(10);
                 setDemo18IsStable(false);
                 
-                // Enable Dynamsoft mode - the useEffect cleanup will stop old camera
-                // and the new effect will start fresh with torch enabled
+                // Enable Dynamsoft mode - the useEffect will restart scanning
                 setDemo18UseDynamsoft(true);
               }, 500);
             }
@@ -5375,18 +5358,14 @@ export default function ScanIdII() {
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
-                    // Use ZXing to decode - pass canvas directly (like working zxing-pdf417 page)
+                    // Use ZXing to decode
                     decoderUsed = "ZXing";
-                    try {
-                      // Cast to access decodeFromImageElement (TypeScript workaround)
-                      const result = await (zxingReader as any).decodeFromImageElement(canvas);
-                      
-                      if (result && result.getText) {
-                        barcodeText = result.getText();
-                        console.log('[Demo18] ZXing decoded:', barcodeText);
-                      }
-                    } catch (zxingErr: any) {
-                      // ZXing throws NotFoundException when no barcode found - this is expected, don't log
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const result = await zxingReader.decodeFromImageUrl(dataUrl);
+                    
+                    if (result && result.getText) {
+                      barcodeText = result.getText();
+                      console.log('[Demo18] ZXing decoded:', barcodeText);
                     }
                   }
 
@@ -5524,8 +5503,8 @@ export default function ScanIdII() {
         }
       }
       
-      // NOTE: Do NOT reset demo18UseDynamsoft here - it causes infinite loop
-      // when transitioning from ZXing to Dynamsoft mode
+      // Reset Dynamsoft mode on cleanup
+      setDemo18UseDynamsoft(false);
     };
   }, [showDemo18, demo18ShowConstraintsDialog, demo18UseDynamsoft, toast]);
 
@@ -6371,7 +6350,6 @@ export default function ScanIdII() {
       }
       demo18TrackRef.current = null;
       setDemo18TorchOn(false);
-      setDemo18UseDynamsoft(false);
       setShowDemo18(false);
       setDemo18Error("");
       setDemo18ShowFailure(false);
@@ -6487,7 +6465,6 @@ export default function ScanIdII() {
         }
         demo18TrackRef.current = null;
         setDemo18TorchOn(false);
-        setDemo18UseDynamsoft(false);
         setDemo18ShowResults(false);
         setDemo18ShowFailure(false);
         setDemo18LastFrameImage("");
@@ -6525,7 +6502,6 @@ export default function ScanIdII() {
     }
     demo18TrackRef.current = null;
     setDemo18TorchOn(false);
-    setDemo18UseDynamsoft(false);
     setDemo18ShowResults(false);
     setDemo18DecodedText("");
     setDemo18CapturedImage("");
@@ -8710,9 +8686,6 @@ export default function ScanIdII() {
                         {location}
                       </p>
                     )}
-                    <p className="text-white/50 text-xs mt-3" data-testid="text-demo18-decoder">
-                      Decoded with {demo18DecoderUsed}
-                    </p>
                   </div>
                   <Button 
                     onClick={handleDemo18Save}
