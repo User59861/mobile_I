@@ -5402,19 +5402,14 @@ export default function ScanIdII() {
                     const imageDataUrl = canvas.toDataURL('image/jpeg');
                     setDemo18CapturedImage(imageDataUrl);
                     
-                    // Turn off torch synchronously (no await!) while track is still live
-                    if (demo18TrackRef.current && demo18TrackRef.current.readyState === 'live') {
-                      try {
-                        demo18TrackRef.current.applyConstraints({ advanced: [{ torch: false } as any] });
-                      } catch (e) { /* ignore */ }
-                    }
-                    demo18TrackRef.current = null;
-                    setDemo18TorchOn(false);
-                    
-                    // Now stop camera stream
+                    // Stop camera stream - stopping the track automatically turns off torch
+                    // DO NOT call applyConstraints here - it causes "setPhotoOptions failed" error
                     if (demo18StreamRef.current) {
                       demo18StreamRef.current.getTracks().forEach(t => t.stop());
                     }
+                    demo18StreamRef.current = null;
+                    demo18TrackRef.current = null;
+                    setDemo18TorchOn(false);
                     setDemo18DecodedText(barcodeText);
                     
                     // Set decoder engine (use actual decoder used, not state) and parse data for success overlay
@@ -5470,25 +5465,13 @@ export default function ScanIdII() {
       stopped = true;
       demo18ScanningRef.current = false;
       
-      // Turn off torch before stopping stream - ONLY if track is still active
-      if (demo18TrackRef.current) {
-        try {
-          // Check if track is still live before attempting torch control
-          if (demo18TrackRef.current.readyState === 'live') {
-            demo18TrackRef.current.applyConstraints({
-              advanced: [{ torch: false } as any]
-            });
-          }
-        } catch (e) {
-          // Ignore torch errors - track may already be stopped
-        }
-        demo18TrackRef.current = null;
-      }
-      
+      // Stop stream tracks - this automatically turns off torch
+      // DO NOT call applyConstraints - it causes "setPhotoOptions failed" error
       if (demo18StreamRef.current) {
         demo18StreamRef.current.getTracks().forEach(track => track.stop());
         demo18StreamRef.current = null;
       }
+      demo18TrackRef.current = null;
       
       // Clear countdown timer
       if (demo18CountdownIntervalRef.current) {
@@ -6497,18 +6480,7 @@ export default function ScanIdII() {
 
   // Discard Demo 18 results and restart scanning
   const handleDemo18Discard = () => {
-    // Turn off torch before closing - check track is still live
-    if (demo18TrackRef.current && demo18TorchOn) {
-      try {
-        if (demo18TrackRef.current.readyState === 'live') {
-          demo18TrackRef.current.applyConstraints({
-            advanced: [{ torch: false } as any]
-          });
-        }
-      } catch (e) {
-        // Ignore torch errors - track may already be stopped
-      }
-    }
+    // Stream already stopped at decode time, just clean up refs
     demo18TrackRef.current = null;
     setDemo18TorchOn(false);
     setDemo18ShowResults(false);
@@ -6545,16 +6517,7 @@ export default function ScanIdII() {
             description: `Saved ${demo18DecodedText.length} characters` 
           });
           queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-          // Clean up
-          if (demo18TrackRef.current) {
-            try {
-              if (demo18TrackRef.current.readyState === 'live') {
-                demo18TrackRef.current.applyConstraints({
-                  advanced: [{ torch: false } as any]
-                });
-              }
-            } catch (e) {}
-          }
+          // Clean up - stream already stopped at decode time
           demo18TrackRef.current = null;
           setDemo18TorchOn(false);
           setDemo18ShowResults(false);
