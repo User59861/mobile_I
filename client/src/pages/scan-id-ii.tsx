@@ -5360,6 +5360,8 @@ export default function ScanIdII() {
           if (demo18TrackRef.current.readyState === 'live') {
             demo18TrackRef.current.applyConstraints({
               advanced: [{ torch: false } as any]
+            }).catch(() => {
+              // Ignore async torch errors - track may become stopped during the call
             });
           }
         } catch (e) {
@@ -6229,15 +6231,19 @@ export default function ScanIdII() {
 
   const toggleDemo18 = () => {
     if (showDemo18) {
-      // Turn off torch before closing
+      // Turn off torch before closing - check track is still live
       if (demo18TrackRef.current && demo18TorchOn) {
         try {
-          demo18TrackRef.current.applyConstraints({
-            advanced: [{ torch: false } as any]
-          });
-          console.log('[Demo18] Torch disabled on close');
+          if (demo18TrackRef.current.readyState === 'live') {
+            demo18TrackRef.current.applyConstraints({
+              advanced: [{ torch: false } as any]
+            }).catch(() => {
+              // Ignore async torch errors
+            });
+            console.log('[Demo18] Torch disabled on close');
+          }
         } catch (e) {
-          console.warn('[Demo18] Could not disable torch:', e);
+          // Ignore torch errors - track may already be stopped
         }
       }
       demo18TrackRef.current = null;
@@ -6347,6 +6353,8 @@ export default function ScanIdII() {
             if (demo18TrackRef.current.readyState === 'live') {
               demo18TrackRef.current.applyConstraints({
                 advanced: [{ torch: false } as any]
+              }).catch(() => {
+                // Ignore async torch errors
               });
             }
           } catch (e) {
@@ -6382,6 +6390,8 @@ export default function ScanIdII() {
         if (demo18TrackRef.current.readyState === 'live') {
           demo18TrackRef.current.applyConstraints({
             advanced: [{ torch: false } as any]
+          }).catch(() => {
+            // Ignore async torch errors
           });
         }
       } catch (e) {
