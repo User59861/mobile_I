@@ -5146,53 +5146,59 @@ export default function ScanIdII() {
           return (diff / count) < STABLE_THRESHOLD;
         };
         
-        // Start countdown timer
+        // Start countdown timer ONLY for ZXing mode (not Dynamsoft)
+        // Dynamsoft mode has no timeout - it keeps scanning until success or manual close
         let countdownValue = 10;
-        setDemo18Countdown(10);
-        demo18CountdownIntervalRef.current = setInterval(() => {
-          if (!demo18ScanningRef.current) {
-            if (demo18CountdownIntervalRef.current) {
-              clearInterval(demo18CountdownIntervalRef.current);
-              demo18CountdownIntervalRef.current = null;
-            }
-            return;
-          }
-          
-          countdownValue--;
-          setDemo18Countdown(countdownValue);
-          
-          if (countdownValue === 0) {
-            if (demo18CountdownIntervalRef.current) {
-              clearInterval(demo18CountdownIntervalRef.current);
-              demo18CountdownIntervalRef.current = null;
+        if (!demo18UseDynamsoft) {
+          setDemo18Countdown(10);
+          demo18CountdownIntervalRef.current = setInterval(() => {
+            if (!demo18ScanningRef.current) {
+              if (demo18CountdownIntervalRef.current) {
+                clearInterval(demo18CountdownIntervalRef.current);
+                demo18CountdownIntervalRef.current = null;
+              }
+              return;
             }
             
-            // Force stop scanning immediately
-            stopped = true;
-            demo18ScanningRef.current = false;
+            countdownValue--;
+            setDemo18Countdown(countdownValue);
             
-            // Stop camera stream
-            if (demo18StreamRef.current) {
-              demo18StreamRef.current.getTracks().forEach(t => t.stop());
-              demo18StreamRef.current = null;
-            }
-            
-            // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
-            console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
-            setDemo18ScanStatus("Switching to enhanced scanner...");
-            
-            // Brief delay then auto-switch to Dynamsoft
-            setTimeout(() => {
-              // Reset states for Dynamsoft mode
-              setDemo18ShowTimeout(false);
-              setDemo18Countdown(10);
-              setDemo18IsStable(false);
+            if (countdownValue === 0) {
+              if (demo18CountdownIntervalRef.current) {
+                clearInterval(demo18CountdownIntervalRef.current);
+                demo18CountdownIntervalRef.current = null;
+              }
               
-              // Enable Dynamsoft mode - the useEffect will restart scanning
-              setDemo18UseDynamsoft(true);
-            }, 500);
-          }
-        }, 1000);
+              // Force stop scanning immediately
+              stopped = true;
+              demo18ScanningRef.current = false;
+              
+              // Stop camera stream
+              if (demo18StreamRef.current) {
+                demo18StreamRef.current.getTracks().forEach(t => t.stop());
+                demo18StreamRef.current = null;
+              }
+              
+              // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
+              console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
+              setDemo18ScanStatus("Switching to enhanced scanner...");
+              
+              // Brief delay then auto-switch to Dynamsoft
+              setTimeout(() => {
+                // Reset states for Dynamsoft mode
+                setDemo18ShowTimeout(false);
+                setDemo18Countdown(10);
+                setDemo18IsStable(false);
+                
+                // Enable Dynamsoft mode - the useEffect will restart scanning
+                setDemo18UseDynamsoft(true);
+              }, 500);
+            }
+          }, 1000);
+        } else {
+          // In Dynamsoft mode, hide countdown (set to -1 to indicate no countdown)
+          setDemo18Countdown(-1);
+        }
 
         // Continuous scanning loop with stability detection
         const scanLoop = async () => {
