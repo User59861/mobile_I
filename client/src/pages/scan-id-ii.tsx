@@ -4982,18 +4982,49 @@ export default function ScanIdII() {
         // Try to enable torch (flashlight) if supported
         try {
           const capabilities = track.getCapabilities() as any;
-          if (capabilities?.torch) {
+          const torchSupported = !!capabilities?.torch;
+          console.log('[Demo18] Torch capability check - supported:', torchSupported, 'mode:', demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing');
+          
+          // Log to server for debugging
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tag: 'Demo18-Torch-Init',
+              data: {
+                torchSupported,
+                mode: demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing',
+                trackReadyState: track.readyState,
+                timestamp: new Date().toISOString()
+              }
+            })
+          }).catch(() => {});
+          
+          if (torchSupported) {
             console.log('[Demo18] Torch is supported, enabling...');
             await track.applyConstraints({
               advanced: [{ torch: true } as any]
             });
             setDemo18TorchOn(true);
-            console.log('[Demo18] Torch enabled successfully');
+            console.log('[Demo18] Torch enabled successfully for', demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing', 'mode');
           } else {
             console.log('[Demo18] Torch not supported on this device');
           }
-        } catch (torchError) {
-          console.warn('[Demo18] Could not enable torch:', torchError);
+        } catch (torchError: any) {
+          console.warn('[Demo18] Could not enable torch:', torchError?.message || torchError);
+          // Log torch error to server
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tag: 'Demo18-Torch-Error',
+              data: {
+                error: torchError?.message || String(torchError),
+                mode: demo18UseDynamsoft ? 'Dynamsoft' : 'ZXing',
+                timestamp: new Date().toISOString()
+              }
+            })
+          }).catch(() => {});
         }
         
         // CRITICAL: Log actual resolution vs requested
@@ -5102,9 +5133,12 @@ export default function ScanIdII() {
             }
           }
         } else {
-          // Import ZXing PDF417 reader
-          const { BrowserPDF417Reader } = await import('@zxing/browser');
-          zxingReader = new BrowserPDF417Reader();
+          // Import ZXing PDF417 reader with proper hints for better detection
+          const { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } = await import('@zxing/library');
+          const hints = new Map();
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.PDF_417]);
+          hints.set(DecodeHintType.TRY_HARDER, true);
+          zxingReader = new BrowserMultiFormatReader(hints);
         }
         
         const ctx = canvas.getContext('2d');
@@ -5173,29 +5207,10 @@ export default function ScanIdII() {
               stopped = true;
               demo18ScanningRef.current = false;
               
-              // Turn off torch before stopping stream
-              if (demo18TrackRef.current) {
-                try {
-                  if (demo18TrackRef.current.readyState === 'live') {
-                    demo18TrackRef.current.applyConstraints({
-                      advanced: [{ torch: false } as any]
-                    }).catch(() => {});
-                    console.log('[Demo18] Torch disabled on ZXing timeout');
-                  }
-                } catch (e) {
-                  // Ignore torch errors
-                }
-                demo18TrackRef.current = null;
-              }
-              setDemo18TorchOn(false);
-              
-              // Stop camera stream
-              if (demo18StreamRef.current) {
-                demo18StreamRef.current.getTracks().forEach(t => t.stop());
-                demo18StreamRef.current = null;
-              }
-              
               // Auto-transition to Dynamsoft fallback (no error shown, no button click needed)
+              // DON'T turn off torch or stop stream here - let the useEffect cleanup handle it
+              // when demo18UseDynamsoft changes. This prevents React batching issues where
+              // setDemo18TorchOn(false) might be applied AFTER the new effect enables torch.
               console.log('[Demo18] ZXing timeout - auto-transitioning to Dynamsoft fallback');
               setDemo18ScanStatus("Switching to enhanced scanner...");
               
@@ -5206,7 +5221,8 @@ export default function ScanIdII() {
                 setDemo18Countdown(10);
                 setDemo18IsStable(false);
                 
-                // Enable Dynamsoft mode - the useEffect will restart scanning
+                // Enable Dynamsoft mode - the useEffect cleanup will stop old camera
+                // and the new effect will start fresh with torch enabled
                 setDemo18UseDynamsoft(true);
               }, 500);
             }
@@ -5358,14 +5374,32 @@ export default function ScanIdII() {
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
-                    // Use ZXing to decode
+                    // Use ZXing to decode - must use HTMLImageElement for BrowserMultiFormatReader
                     decoderUsed = "ZXing";
-                    const dataUrl = canvas.toDataURL('image/png');
-                    const result = await zxingReader.decodeFromImageUrl(dataUrl);
-                    
-                    if (result && result.getText) {
-                      barcodeText = result.getText();
-                      console.log('[Demo18] ZXing decoded:', barcodeText);
+                    try {
+                      const dataUrl = canvas.toDataURL('image/png');
+                      
+                      // Create image element for decoding
+                      const img = new Image();
+                      img.crossOrigin = 'anonymous';
+                      await new Promise<void>((resolve, reject) => {
+                        img.onload = () => resolve();
+                        img.onerror = () => reject(new Error('Failed to load image for decode'));
+                        img.src = dataUrl;
+                      });
+                      
+                      const result = await zxingReader.decodeFromImageElement(img);
+                      
+                      if (result && result.getText) {
+                        barcodeText = result.getText();
+                        console.log('[Demo18] ZXing decoded:', barcodeText);
+                      }
+                    } catch (zxingErr: any) {
+                      // ZXing throws NotFoundException when no barcode found - this is expected
+                      // Only log actual errors, not "No barcode found"
+                      if (zxingErr?.name !== 'NotFoundException') {
+                        console.error('[Demo18] ZXing decode error:', zxingErr?.message || zxingErr);
+                      }
                     }
                   }
 
