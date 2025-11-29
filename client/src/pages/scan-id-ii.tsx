@@ -5323,7 +5323,67 @@ export default function ScanIdII() {
                       demo18StreamRef.current.getTracks().forEach(t => t.stop());
                     }
                     setDemo18DecodedText(barcodeText);
-                    setDemo18ShowResults(true);
+                    
+                    // If debug mode is OFF, auto-save without showing results
+                    if (!demo18DebugMode) {
+                      // Auto-save directly with captured values
+                      (async () => {
+                        try {
+                          setIsSavingDemo18(true);
+                          const imagePath = await uploadScanImage(imageDataUrl);
+                          
+                          const response = await fetch('/api/scans', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              scanId: `demo18-${Date.now()}`,
+                              useCase: 'hello-world-demo-18-zxing',
+                              imageUrl: imagePath,
+                              rawText: barcodeText,
+                              timestamp: new Date().toISOString(),
+                            }),
+                          });
+
+                          if (response.ok) {
+                            toast({ 
+                              title: "PDF417 Barcode Scanned!", 
+                              description: `Saved ${barcodeText.length} characters` 
+                            });
+                            queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+                            // Clean up
+                            if (demo18TrackRef.current) {
+                              try {
+                                if (demo18TrackRef.current.readyState === 'live') {
+                                  demo18TrackRef.current.applyConstraints({
+                                    advanced: [{ torch: false } as any]
+                                  });
+                                }
+                              } catch (e) {}
+                            }
+                            demo18TrackRef.current = null;
+                            setDemo18TorchOn(false);
+                            setDemo18ShowResults(false);
+                            setDemo18ShowFailure(false);
+                            setDemo18LastFrameImage("");
+                            setShowDemo18(false);
+                          } else {
+                            throw new Error('Failed to save scan');
+                          }
+                        } catch (error) {
+                          console.error('[Demo18] Auto-save error:', error);
+                          toast({ 
+                            title: "Error", 
+                            description: "Failed to save scan result", 
+                            variant: "destructive" 
+                          });
+                        } finally {
+                          setIsSavingDemo18(false);
+                        }
+                      })();
+                    } else {
+                      // Debug mode ON - show results dialog
+                      setDemo18ShowResults(true);
+                    }
                     
                     return;
                   }
