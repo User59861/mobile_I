@@ -5474,7 +5474,7 @@ export default function ScanIdII() {
         ctx.globalAlpha = 1.0;
         
         // Draw instruction box above the guide region
-        const instructionText = "Fit your barcode in the box like this";
+        const instructionText = demo18UseDynamsoft ? "Enhanced barcode scanning" : "Fit your barcode in the box like this";
         ctx.font = 'bold 14px sans-serif';
         const textMetrics = ctx.measureText(instructionText);
         const boxPadding = 12;
@@ -5595,7 +5595,7 @@ export default function ScanIdII() {
         demo18AnimationFrameRef.current = null;
       }
     };
-  }, [showDemo18, demo18ShowResults, demo18IsStable]);
+  }, [showDemo18, demo18ShowResults, demo18IsStable, demo18UseDynamsoft]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
