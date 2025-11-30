@@ -10227,6 +10227,22 @@ export default function ScanIdII() {
                           src={demo19CapturedImage} 
                           alt="Captured ID" 
                           className="w-full rounded-lg border"
+                          onLoad={(e) => {
+                            const img = e.target as HTMLImageElement;
+                            console.log('[Demo19] Preview image dimensions:', img.naturalWidth, 'x', img.naturalHeight);
+                            // Show dimensions on the image
+                            const parent = img.parentElement;
+                            if (parent) {
+                              let label = parent.querySelector('.dimension-label');
+                              if (!label) {
+                                label = document.createElement('div');
+                                label.className = 'dimension-label absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded';
+                                parent.style.position = 'relative';
+                                parent.appendChild(label);
+                              }
+                              label.textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
+                            }
+                          }}
                         />
                       </div>
                     )}
