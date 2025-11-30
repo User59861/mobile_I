@@ -5946,6 +5946,9 @@ export default function ScanIdII() {
           }
         };
         
+        // Store database capabilities for use later (live getCapabilities() lies about focusMode)
+        let storedDatabaseCaps: any = null;
+        
         try {
           const cookies = document.cookie.split(';').reduce((acc, cookie) => {
             const [name, value] = cookie.trim().split('=');
@@ -5956,7 +5959,12 @@ export default function ScanIdII() {
           if (cookies['pdf417Caps']) {
             const decoded = decodeURIComponent(cookies['pdf417Caps']);
             const { caps, settings, label } = JSON.parse(decoded);
-            console.log('[Demo19] Using stored camera capabilities:', caps);
+            console.log('[Demo19] Using stored camera capabilities (from database):', caps);
+            
+            // CRITICAL: Store database capabilities for focus mode detection later
+            // The database stores correct focusMode: ["manual", "single-shot", "continuous"]
+            // but live getCapabilities() lies and only reports ["manual"]
+            storedDatabaseCaps = caps;
             
             if (settings && settings.deviceId) {
               (ocrIdVideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
@@ -6101,48 +6109,73 @@ export default function ScanIdII() {
         let manualFocusDistance: number | null = null;
         let focusDistanceRange: { min: number; max: number; step: number } | null = null;
         try {
-          const capabilities = track.getCapabilities() as any;
-          const settings = track.getSettings() as any;
-          const hasTorch = capabilities?.torch === true;
+          const liveCapabilities = track.getCapabilities() as any;
+          const liveSettings = track.getSettings() as any;
+          const hasTorch = liveCapabilities?.torch === true || storedDatabaseCaps?.torch === true;
           
-          // CRITICAL: Trust getSettings().focusMode over getCapabilities().focusMode!
-          // Chrome/Android often LIES in capabilities (reports ["manual"] only)
-          // but getSettings() shows the ACTUAL mode the camera is using (often "continuous")
-          // See device 1062: capabilities.focusMode=["manual"] but settings.focusMode="continuous"
+          // CRITICAL: Prioritize DATABASE-STORED capabilities over LIVE getCapabilities()!
+          // Live Chrome/Android getCapabilities() LIES about focusMode (reports ["manual"] only)
+          // but the DATABASE stores the CORRECT value: ["manual", "single-shot", "continuous"]
+          // The database was populated when the camera stream was first opened with correct values.
+          //
+          // Priority order:
+          // 1. DATABASE capabilities (storedDatabaseCaps.focusMode) - most reliable
+          // 2. Live getSettings().focusMode - what camera is CURRENTLY using
+          // 3. Live getCapabilities().focusMode - LAST RESORT, often lies
           
-          const settingsFocusMode = settings?.focusMode; // What the camera is ACTUALLY using
-          const capabilitiesFocusModes = capabilities?.focusMode || []; // What camera CLAIMS to support
+          const databaseFocusModes = Array.isArray(storedDatabaseCaps?.focusMode) ? storedDatabaseCaps.focusMode : [];
+          const settingsFocusMode = liveSettings?.focusMode; // What the camera is CURRENTLY using
+          const liveFocusModes = liveCapabilities?.focusMode || []; // Often lies!
           
-          console.log('[Demo19] Focus mode detection:', {
-            settingsFocusMode,
-            capabilitiesFocusModes,
-            trustingSettings: !!settingsFocusMode
+          console.log('[Demo19] Focus mode detection (3-tier priority):', {
+            databaseFocusModes,      // Priority 1: Most reliable
+            settingsFocusMode,       // Priority 2: Current state
+            liveFocusModes,          // Priority 3: Often lies
+            hasDatabaseCaps: !!storedDatabaseCaps
           });
           
-          // Priority: Trust settings first, then fall back to capabilities
-          if (settingsFocusMode === 'continuous' || settingsFocusMode === 'auto') {
-            // Camera is ACTUALLY running continuous/auto focus - maintain it!
-            activeFocusMode = settingsFocusMode;
-            console.log('[Demo19] Using SETTINGS focusMode (actual):', activeFocusMode);
-          } else if (capabilitiesFocusModes.includes('continuous')) {
+          // Priority 1: Trust DATABASE-stored capabilities first (most reliable)
+          if (databaseFocusModes.includes('continuous')) {
             activeFocusMode = 'continuous';
-            console.log('[Demo19] Using CAPABILITIES continuous focusMode');
-          } else if (capabilitiesFocusModes.includes('auto')) {
+            console.log('[Demo19] Using DATABASE focusMode: continuous');
+          } else if (databaseFocusModes.includes('auto')) {
             activeFocusMode = 'auto';
-            console.log('[Demo19] Using CAPABILITIES auto focusMode');
-          } else if (capabilitiesFocusModes.includes('manual') && capabilities.focusDistance) {
-            // Only fall back to manual focus if nothing else is available
-            activeFocusMode = 'manual';
-            focusDistanceRange = {
-              min: capabilities.focusDistance.min ?? 0,
-              max: capabilities.focusDistance.max ?? 1,
-              step: capabilities.focusDistance.step ?? 0.01
-            };
-            manualFocusDistance = focusDistanceRange.min + (focusDistanceRange.max - focusDistanceRange.min) * 0.5;
-            console.log('[Demo19] Fallback to MANUAL focus - setting focusDistance:', manualFocusDistance);
+            console.log('[Demo19] Using DATABASE focusMode: auto');
+          }
+          // Priority 2: Fall back to current settings
+          else if (settingsFocusMode === 'continuous' || settingsFocusMode === 'auto') {
+            activeFocusMode = settingsFocusMode;
+            console.log('[Demo19] Using SETTINGS focusMode (current):', activeFocusMode);
+          }
+          // Priority 3: Last resort - live capabilities (often lies)
+          else if (liveFocusModes.includes('continuous')) {
+            activeFocusMode = 'continuous';
+            console.log('[Demo19] Using LIVE capabilities continuous focusMode');
+          } else if (liveFocusModes.includes('auto')) {
+            activeFocusMode = 'auto';
+            console.log('[Demo19] Using LIVE capabilities auto focusMode');
+          }
+          // Priority 4: Manual focus only if nothing else available
+          else {
+            const focusDistanceCaps = storedDatabaseCaps?.focusDistance || liveCapabilities?.focusDistance;
+            if ((databaseFocusModes.includes('manual') || liveFocusModes.includes('manual')) && focusDistanceCaps) {
+              activeFocusMode = 'manual';
+              focusDistanceRange = {
+                min: focusDistanceCaps.min ?? 0,
+                max: focusDistanceCaps.max ?? 1,
+                step: focusDistanceCaps.step ?? 0.01
+              };
+              manualFocusDistance = focusDistanceRange.min + (focusDistanceRange.max - focusDistanceRange.min) * 0.5;
+              console.log('[Demo19] Fallback to MANUAL focus - setting focusDistance:', manualFocusDistance);
+            }
           }
           
-          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, manualFocusDistance, settingsFocusMode, capabilitiesFocusModes });
+          console.log('[Demo19] Torch/focus check result:', { 
+            hasTorch, 
+            activeFocusMode, 
+            manualFocusDistance,
+            focusModeSource: databaseFocusModes.length > 0 ? 'database' : (settingsFocusMode ? 'settings' : 'live')
+          });
           
           // Log to server for debugging
           fetch('/api/log-debug', {
@@ -6152,11 +6185,13 @@ export default function ScanIdII() {
               source: 'DEMO19_TORCH_CHECK',
               hasTorch,
               activeFocusMode,
-              focusModeSource: settingsFocusMode ? 'settings' : 'capabilities',
+              focusModeSource: databaseFocusModes.length > 0 ? 'database' : (settingsFocusMode ? 'settings' : 'live'),
+              databaseFocusModes,
               settingsFocusMode,
-              capabilitiesFocusModes,
-              allCapabilities: capabilities,
-              allSettings: settings
+              liveFocusModes,
+              storedDatabaseCaps,
+              liveCapabilities,
+              liveSettings
             })
           }).catch(() => {});
           
