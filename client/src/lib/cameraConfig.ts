@@ -14,7 +14,7 @@ export interface CameraCapabilities {
   rawCapabilities?: any;
   rawSettings?: any;
   
-  // Resolution capabilities
+  // Resolution capabilities (VIDEO STREAM - from track.getCapabilities())
   width?: { min?: number; max?: number };
   height?: { min?: number; max?: number };
   aspectRatio?: { min?: number; max?: number };
@@ -43,6 +43,13 @@ export interface CameraCapabilities {
   contrast?: { min?: number; max?: number; step?: number };
   saturation?: { min?: number; max?: number; step?: number };
   sharpness?: { min?: number; max?: number; step?: number };
+  
+  // ImageCapture Photo Capabilities (STILL PHOTO - from getPhotoCapabilities())
+  // These may differ from video stream resolution
+  photoWidth?: { min?: number; max?: number };
+  photoHeight?: { min?: number; max?: number };
+  photoAspectRatio?: number; // Calculated from max photo dimensions
+  rawPhotoCapabilities?: any; // Raw PhotoCapabilities object
 }
 
 export interface OptimalConstraints {
@@ -69,6 +76,13 @@ export interface AndroidCameraProbeResult {
   optimalConstraints?: MediaStreamConstraints;
   rejectReason?: string; // Reason why camera was rejected (black-feed, frozen-feed, etc.)
   error?: string;
+  // ImageCapture photo capabilities
+  photoCapabilities?: {
+    imageWidth?: { min?: number; max?: number };
+    imageHeight?: { min?: number; max?: number };
+    aspectRatio?: number;
+    raw?: any;
+  };
 }
 
 /**
@@ -83,6 +97,8 @@ export interface AndroidProbeEnvironment {
 
 /**
  * Discover full camera capabilities from a video track
+ * Includes both video stream capabilities (from track.getCapabilities())
+ * AND still photo capabilities (from ImageCapture.getPhotoCapabilities())
  */
 export async function discoverCameraCapabilities(enumeratedDeviceId: string): Promise<CameraCapabilities> {
   try {
@@ -98,7 +114,61 @@ export async function discoverCameraCapabilities(enumeratedDeviceId: string): Pr
     // Extract truth deviceId from track settings (actual deviceId used by getUserMedia)
     const truthDeviceId = settings.deviceId || enumeratedDeviceId;
     
-    // Stop stream immediately
+    // Collect ImageCapture photo capabilities (if API is available)
+    let photoWidth: { min?: number; max?: number } | undefined;
+    let photoHeight: { min?: number; max?: number } | undefined;
+    let photoAspectRatio: number | undefined;
+    let rawPhotoCapabilities: any | undefined;
+    
+    if ('ImageCapture' in window) {
+      try {
+        const imageCapture = new (window as any).ImageCapture(track);
+        const photoCaps = await imageCapture.getPhotoCapabilities();
+        
+        // Extract photo resolution range
+        if (photoCaps.imageWidth) {
+          photoWidth = {
+            min: photoCaps.imageWidth.min,
+            max: photoCaps.imageWidth.max
+          };
+        }
+        if (photoCaps.imageHeight) {
+          photoHeight = {
+            min: photoCaps.imageHeight.min,
+            max: photoCaps.imageHeight.max
+          };
+        }
+        
+        // Calculate aspect ratio from max dimensions
+        if (photoCaps.imageWidth?.max && photoCaps.imageHeight?.max) {
+          photoAspectRatio = photoCaps.imageWidth.max / photoCaps.imageHeight.max;
+        }
+        
+        // Store raw for debugging
+        rawPhotoCapabilities = {
+          imageWidth: photoCaps.imageWidth,
+          imageHeight: photoCaps.imageHeight,
+          fillLightMode: photoCaps.fillLightMode,
+          redEyeReduction: photoCaps.redEyeReduction
+        };
+        
+        console.log('[CameraConfig] ImageCapture photo capabilities:', {
+          photoWidth,
+          photoHeight,
+          photoAspectRatio: photoAspectRatio?.toFixed(4),
+          videoAspect: capabilities.width?.max && capabilities.height?.max 
+            ? (capabilities.width.max / capabilities.height.max).toFixed(4) 
+            : 'N/A'
+        });
+      } catch (icError) {
+        console.warn('[CameraConfig] ImageCapture getPhotoCapabilities failed:', icError);
+        // Continue without photo capabilities - not all browsers/cameras support this
+      }
+    } else {
+      console.log('[CameraConfig] ImageCapture API not available in this browser');
+    }
+    
+    // Stop stream after collecting all capabilities
     stream.getTracks().forEach(t => t.stop());
     
     // Map capabilities to our interface
@@ -126,6 +196,11 @@ export async function discoverCameraCapabilities(enumeratedDeviceId: string): Pr
       contrast: capabilities.contrast,
       saturation: capabilities.saturation,
       sharpness: capabilities.sharpness,
+      // ImageCapture photo capabilities
+      photoWidth,
+      photoHeight,
+      photoAspectRatio,
+      rawPhotoCapabilities,
     };
   } catch (error) {
     console.error("Failed to discover camera capabilities:", error);
@@ -369,6 +444,37 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
     const truthId = settings.deviceId || dev.deviceId;
     const truthLabel = track.label || "(no track label)";
 
+    // Collect ImageCapture photo capabilities (if API is available)
+    let photoCapabilities: AndroidCameraProbeResult['photoCapabilities'] | undefined;
+    if ('ImageCapture' in window) {
+      try {
+        const imageCapture = new (window as any).ImageCapture(track);
+        const photoCaps = await imageCapture.getPhotoCapabilities();
+        
+        photoCapabilities = {
+          imageWidth: photoCaps.imageWidth ? {
+            min: photoCaps.imageWidth.min,
+            max: photoCaps.imageWidth.max
+          } : undefined,
+          imageHeight: photoCaps.imageHeight ? {
+            min: photoCaps.imageHeight.min,
+            max: photoCaps.imageHeight.max
+          } : undefined,
+          aspectRatio: photoCaps.imageWidth?.max && photoCaps.imageHeight?.max
+            ? photoCaps.imageWidth.max / photoCaps.imageHeight.max
+            : undefined,
+          raw: {
+            imageWidth: photoCaps.imageWidth,
+            imageHeight: photoCaps.imageHeight,
+            fillLightMode: photoCaps.fillLightMode
+          }
+        };
+        console.log(`[AndroidProbe] Photo capabilities for ${truthLabel}:`, photoCapabilities);
+      } catch (icError) {
+        console.warn(`[AndroidProbe] ImageCapture failed for ${truthLabel}:`, icError);
+      }
+    }
+
     // Test camera feed to ensure it's real (not black/frozen)
     const feedTest = await testCameraFeed(stream);
 
@@ -385,7 +491,8 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
         truthId,
         constraintsUsedToOpen: constraints,
         settings,
-        capabilities: caps
+        capabilities: caps,
+        photoCapabilities
       };
     }
 
@@ -401,6 +508,7 @@ async function probeAndroidDevice(dev: MediaDeviceInfo): Promise<AndroidCameraPr
       settings, // full truth settings
       capabilities: caps, // full truth capabilities
       optimalConstraints: buildAndroidOptimalConstraints(settings, caps),
+      photoCapabilities, // ImageCapture photo capabilities
       status: 'ok'
     };
   } finally {

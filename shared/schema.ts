@@ -1051,6 +1051,15 @@ export const deviceCameras = pgTable("device_cameras", {
   rawCapabilities: jsonb("raw_capabilities"),
   rawSettings: jsonb("raw_settings"),
   
+  // ImageCapture Photo Capabilities (from getPhotoCapabilities() - different from video stream)
+  // These represent the still photo resolution range, which may differ from video stream resolution
+  photoWidthMin: integer("photo_width_min"), // Min still photo width
+  photoWidthMax: integer("photo_width_max"), // Max still photo width (e.g., 4080)
+  photoHeightMin: integer("photo_height_min"), // Min still photo height
+  photoHeightMax: integer("photo_height_max"), // Max still photo height (e.g., 3060)
+  photoAspectRatio: varchar("photo_aspect_ratio"), // Calculated aspect ratio of max photo dimensions (e.g., "0.75")
+  rawPhotoCapabilities: jsonb("raw_photo_capabilities"), // Raw PhotoCapabilities object from ImageCapture API
+  
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => ({

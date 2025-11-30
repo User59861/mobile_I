@@ -687,6 +687,11 @@ export default function ScanIdII() {
                   contrast: (camera.capabilities as any).contrast,
                   saturation: (camera.capabilities as any).saturation,
                   sharpness: (camera.capabilities as any).sharpness,
+                  // ImageCapture photo capabilities (from getPhotoCapabilities)
+                  photoWidth: camera.photoCapabilities?.imageWidth,
+                  photoHeight: camera.photoCapabilities?.imageHeight,
+                  photoAspectRatio: camera.photoCapabilities?.aspectRatio,
+                  rawPhotoCapabilities: camera.photoCapabilities?.raw,
                 };
                 allCameraCapabilities.push(caps);
                 successfulCameras++;

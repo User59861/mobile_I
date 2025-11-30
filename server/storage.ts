@@ -1085,8 +1085,15 @@ export class DbStorage implements IStorage {
           sharpnessStep: caps?.sharpness?.step || null,
           rawCapabilities: caps || null,
           rawSettings: settings || null,
+          // ImageCapture photo capabilities (from getPhotoCapabilities)
+          photoWidthMin: cam.photoWidth?.min || null,
+          photoWidthMax: cam.photoWidth?.max || null,
+          photoHeightMin: cam.photoHeight?.min || null,
+          photoHeightMax: cam.photoHeight?.max || null,
+          photoAspectRatio: cam.photoAspectRatio != null ? String(cam.photoAspectRatio) : null,
+          rawPhotoCapabilities: cam.rawPhotoCapabilities || null,
         });
-        console.log(`[Normalized Data] ✓ Inserted camera ${i} for device ${individualDeviceId}`);
+        console.log(`[Normalized Data] ✓ Inserted camera ${i} for device ${individualDeviceId}${cam.photoWidth ? ' (with photo caps)' : ''}`);
       }
       
       console.log(`[Normalized Data] ✓ Successfully populated ${cameraCapabilities.length} cameras for device ${individualDeviceId}`);
@@ -1303,6 +1310,13 @@ export class DbStorage implements IStorage {
           sharpnessStep: data.sharpnessStep,
           rawCapabilities: data.rawCapabilities,
           rawSettings: data.rawSettings,
+          // ImageCapture photo capabilities
+          photoWidthMin: data.photoWidthMin,
+          photoWidthMax: data.photoWidthMax,
+          photoHeightMin: data.photoHeightMin,
+          photoHeightMax: data.photoHeightMax,
+          photoAspectRatio: data.photoAspectRatio,
+          rawPhotoCapabilities: data.rawPhotoCapabilities,
           updatedAt: sql`now()`,
         },
       })
