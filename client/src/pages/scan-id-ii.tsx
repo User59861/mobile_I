@@ -5797,6 +5797,683 @@ export default function ScanIdII() {
     };
   }, [showDemo18, demo18ShowResults, demo18IsStable, demo18Countdown, demo18UseDynamsoft]);
 
+  // Demo 19 - Handle Card Scan - Android (ocrII) with ImageCapture API for HIGH-RES photos
+  useEffect(() => {
+    if (!showDemo19 || demo19ShowConstraintsDialog) return;
+    
+    if (demo19CountdownIntervalRef.current) {
+      clearInterval(demo19CountdownIntervalRef.current);
+      demo19CountdownIntervalRef.current = null;
+    }
+    if (demo19AnimationFrameRef.current !== null) {
+      cancelAnimationFrame(demo19AnimationFrameRef.current);
+      demo19AnimationFrameRef.current = null;
+    }
+    
+    let stopped = false;
+    demo19ScanningRef.current = true;
+    
+    setDemo19DecodedText("");
+    setDemo19CapturedImage("");
+    setDemo19ShowResults(false);
+    setDemo19OcrGatePassed(false);
+    setDemo19Countdown(10);
+    setDemo19IsStable(false);
+    setDemo19ShowTimeout(false);
+    setDemo19Error("");
+    setDemo19ScanStatus("Initializing camera...");
+    demo19LastSampleRef.current = null;
+    demo19LastUnstableTimeRef.current = performance.now();
+
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    const clamp = (value: number, min: number, max: number) => {
+      if (typeof min === 'number' && value < min) return min;
+      if (typeof max === 'number' && value > max) return max;
+      return value;
+    };
+
+    const enhanceAndroidCamera = async (track: MediaStreamTrack) => {
+      if (!track.getCapabilities || !track.applyConstraints) {
+        console.log('[Demo19] Device does not support getCapabilities/applyConstraints');
+        return;
+      }
+
+      const caps = track.getCapabilities() as any;
+      const settings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo19] Android camera capabilities:', caps);
+      console.log('[Demo19] Current settings before enhancement:', settings);
+
+      const combinedConstraint: any = {};
+      
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        combinedConstraint.focusMode = 'continuous';
+        console.log('[Demo19] Setting focusMode: continuous');
+      } else if (caps.focusMode && caps.focusMode.includes('auto')) {
+        combinedConstraint.focusMode = 'auto';
+        console.log('[Demo19] Fallback focusMode: auto');
+      }
+      
+      if (caps.frameRate) {
+        const targetFps = clamp(30, caps.frameRate.min ?? 1, caps.frameRate.max ?? 30);
+        combinedConstraint.frameRate = targetFps;
+        console.log('[Demo19] FrameRate clamped to:', targetFps, 'fps');
+      }
+      
+      if (caps.sharpness && caps.sharpness.max) {
+        combinedConstraint.sharpness = caps.sharpness.max;
+        console.log('[Demo19] Sharpness set to max:', caps.sharpness.max);
+      }
+      
+      console.log('[Demo19] No zoom applied - using native camera settings');
+      
+      if (Object.keys(combinedConstraint).length > 0) {
+        try {
+          await track.applyConstraints({ advanced: [combinedConstraint] } as any);
+          console.log('[Demo19] Applied combined constraints:', combinedConstraint);
+        } catch (e) {
+          console.warn('[Demo19] Failed to apply combined constraints:', e);
+          for (const [key, value] of Object.entries(combinedConstraint)) {
+            try {
+              await track.applyConstraints({ advanced: [{ [key]: value }] } as any);
+              console.log('[Demo19] Applied individual constraint:', key, '=', value);
+            } catch (individualError) {
+              console.warn('[Demo19] Failed to apply constraint:', key, individualError);
+            }
+          }
+        }
+      }
+      
+      const finalSettings = track.getSettings ? track.getSettings() : {} as any;
+      console.log('[Demo19] Final settings after enhancement:', finalSettings);
+      setDemo19ScanStatus("Camera enhanced...");
+    };
+
+    const startScanning = async () => {
+      try {
+        setDemo19ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
+        
+        let ocrIdVideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { min: 1280, ideal: 1920, max: 3840 },
+            height: { min: 720, ideal: 1080, max: 2160 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30, max: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+        
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, settings, label } = JSON.parse(decoded);
+            console.log('[Demo19] Using stored camera capabilities:', caps);
+            
+            if (settings && settings.deviceId) {
+              (ocrIdVideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo19] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
+            }
+            
+            if (caps.width && caps.width.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
+            }
+            if (caps.height && caps.height.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
+            }
+            if (caps.frameRate && caps.frameRate.max) {
+              (ocrIdVideoConstraints.video as MediaTrackConstraints).frameRate = { ideal: Math.min(caps.frameRate.max, 30) };
+            }
+            
+            if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ focusMode: 'continuous' } as any);
+            }
+            
+            if (caps.sharpness && caps.sharpness.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.advanced = (video.advanced || []);
+              video.advanced.push({ sharpness: caps.sharpness.max } as any);
+            }
+            
+            setDemo19ScanStatus("Using stored camera configuration...");
+          }
+        } catch (cookieError) {
+          console.warn('[Demo19] Could not read camera cookies, using defaults:', cookieError);
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(ocrIdVideoConstraints);
+        } catch (err) {
+          console.warn('[Demo19] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo19StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        demo19TrackRef.current = track;
+        const settings = track.getSettings();
+        console.log('[Demo19] Camera settings:', settings);
+
+        // Initialize ImageCapture API for high-resolution photo capture
+        let imageCapture: ImageCapture | null = null;
+        if ('ImageCapture' in window) {
+          try {
+            imageCapture = new ImageCapture(track);
+            demo19ImageCaptureRef.current = imageCapture;
+            
+            // Check photo capabilities
+            const photoCaps = await imageCapture.getPhotoCapabilities();
+            console.log('[Demo19] ImageCapture photo capabilities:', {
+              imageWidth: photoCaps.imageWidth,
+              imageHeight: photoCaps.imageHeight,
+              fillLightMode: photoCaps.fillLightMode
+            });
+            setDemo19ScanStatus("ImageCapture API ready - High-res mode enabled!");
+          } catch (icError) {
+            console.warn('[Demo19] ImageCapture not available:', icError);
+            imageCapture = null;
+          }
+        } else {
+          console.log('[Demo19] ImageCapture API not supported by browser');
+        }
+
+        if (isAndroid) {
+          await enhanceAndroidCamera(track);
+        }
+
+        if (!demo19VideoRef.current || !demo19CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo19VideoRef.current;
+        const canvas = demo19CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        setDemo19ScanStatus(imageCapture 
+          ? "Scanning OCR (High-res capture ready)..." 
+          : (isAndroid ? "Scanning OCR (Android - no ImageCapture)..." : "Scanning for ID text..."));
+
+        const ctx = canvas.getContext('2d');
+        
+        if (!ctx) {
+          throw new Error('Could not get canvas context');
+        }
+        
+        const STABLE_THRESHOLD = 5;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+        
+        let ocrInProgress = false;
+        
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
+          
+          if (!demo19LastSampleRef.current || demo19LastSampleRef.current.length !== count) {
+            demo19LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo19LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
+            return false;
+          }
+          
+          let diff = 0;
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray =
+              0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo19LastSampleRef.current[idx]);
+            demo19LastSampleRef.current[idx] = gray;
+          }
+          
+          return (diff / count) < STABLE_THRESHOLD;
+        };
+        
+        let countdownValue = 10;
+        setDemo19Countdown(10);
+        demo19CountdownIntervalRef.current = setInterval(() => {
+          if (!demo19ScanningRef.current) {
+            if (demo19CountdownIntervalRef.current) {
+              clearInterval(demo19CountdownIntervalRef.current);
+              demo19CountdownIntervalRef.current = null;
+            }
+            return;
+          }
+          
+          countdownValue--;
+          setDemo19Countdown(countdownValue);
+          console.log('[Demo19] Countdown:', countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo19CountdownIntervalRef.current) {
+              clearInterval(demo19CountdownIntervalRef.current);
+              demo19CountdownIntervalRef.current = null;
+            }
+            
+            stopped = true;
+            demo19ScanningRef.current = false;
+            
+            if (demo19StreamRef.current) {
+              demo19StreamRef.current.getTracks().forEach(t => t.stop());
+              demo19StreamRef.current = null;
+            }
+            
+            setDemo19ShowTimeout(true);
+            
+            setTimeout(() => {
+              setShowDemo19(false);
+            }, 2000);
+          }
+        }, 1000);
+
+        let frameCount = 0;
+        const scanLoop = async () => {
+          if (stopped || !demo19ScanningRef.current) return;
+          
+          frameCount++;
+
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+            
+            if (frameCount % 60 === 0) {
+              console.log('[Demo19] Frame', frameCount, 'video:', w, 'x', h, 'ocrInProgress:', ocrInProgress, 'hasImageCapture:', !!imageCapture);
+            }
+
+            if (w > 0 && h > 0) {
+              const SCAN_REGION = {
+                xMarginFrac: 0.15,
+                yTopFrac: 0.35,
+                yBottomFrac: 0.6024
+              };
+              
+              const rx = Math.floor(w * SCAN_REGION.xMarginFrac);
+              const ry = Math.floor(h * SCAN_REGION.yTopFrac);
+              const rw = Math.floor(w * (1 - 2 * SCAN_REGION.xMarginFrac));
+              const rh = Math.floor(h * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac));
+              
+              canvas.width = rw;
+              canvas.height = rh;
+              
+              ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+              
+              const now = performance.now();
+              
+              try {
+                const imgData = ctx.getImageData(0, 0, rw, rh);
+                const stable = isFrameStable(imgData);
+                
+                if (!stable) {
+                  demo19LastUnstableTimeRef.current = now;
+                  setDemo19IsStable(false);
+                } else if (now - demo19LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                  setDemo19IsStable(true);
+                }
+              } catch {
+                // ignore getImageData exceptions
+              }
+
+              if (!stopped && demo19ScanningRef.current && !ocrInProgress) {
+                if (Math.random() < 0.03) {
+                  console.log('[Demo19] Scanning... (ImageCapture:', !!imageCapture, ')');
+                }
+                
+                {
+                  console.log('[Demo19] Starting OCR quality check...');
+                  ocrInProgress = true;
+                  setDemo19ScanStatus("Checking image quality...");
+                  
+                  try {
+                    const snippetDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    
+                    console.log('[Demo19] Step 1: OCR on small snippet for quality check');
+                    
+                    const snippetResponse = await fetch("/api/ocr/id", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ 
+                        imageDataUrl: snippetDataUrl,
+                        isBarcodeFallback: false
+                      }),
+                    });
+                    
+                    if (snippetResponse.ok) {
+                      const snippetData = await snippetResponse.json();
+                      const snippetText = snippetData.text || "";
+                      
+                      const isErrorResponse = snippetText.toLowerCase().includes("sorry") ||
+                                              snippetText.toLowerCase().includes("cannot") ||
+                                              snippetText.toLowerCase().includes("unable") ||
+                                              snippetText.toLowerCase().includes("no text");
+                      
+                      const lowerText = snippetText.toLowerCase();
+                      const hasIdFields = lowerText.includes("name") || 
+                                          lowerText.includes("dob") || 
+                                          lowerText.includes("date") ||
+                                          lowerText.includes("address") ||
+                                          lowerText.includes("license") ||
+                                          lowerText.includes("driver") ||
+                                          lowerText.includes("type") ||
+                                          lowerText.includes("sex") ||
+                                          lowerText.includes("height") ||
+                                          lowerText.includes("weight") ||
+                                          lowerText.includes("eyes") ||
+                                          lowerText.includes("exp") ||
+                                          lowerText.includes("iss") ||
+                                          lowerText.includes("class");
+                      
+                      const hasIdData = snippetText.length > 10 && !isErrorResponse && hasIdFields;
+                      
+                      console.log('[Demo19] Quality check - length:', snippetText.length, 
+                                  'isError:', isErrorResponse, 'hasIdFields:', hasIdFields, 
+                                  'PASS:', hasIdData);
+                      
+                      if (isErrorResponse) {
+                        setDemo19ScanStatus(`OCR Gate: API error response`);
+                      } else if (!hasIdFields) {
+                        setDemo19ScanStatus(`OCR Gate: No ID fields found (${snippetText.length} chars)`);
+                      }
+                      
+                      if (hasIdData) {
+                        console.log('[Demo19] Quality gate PASSED - now capturing HIGH-RES image!');
+                        
+                        // IMMEDIATELY stop countdown timer
+                        if (demo19CountdownIntervalRef.current) {
+                          clearInterval(demo19CountdownIntervalRef.current);
+                          demo19CountdownIntervalRef.current = null;
+                        }
+                        setDemo19Countdown(0);
+                        
+                        // Try to use ImageCapture API for HIGH-RESOLUTION photo
+                        let highResImageDataUrl = '';
+                        
+                        if (imageCapture && demo19TrackRef.current?.readyState === 'live') {
+                          try {
+                            setDemo19ScanStatus("Capturing high-resolution photo...");
+                            console.log('[Demo19] Using ImageCapture.takePhoto() for full sensor resolution');
+                            
+                            const photoBlob = await imageCapture.takePhoto();
+                            console.log('[Demo19] Photo captured! Blob size:', photoBlob.size, 'type:', photoBlob.type);
+                            
+                            // Convert blob to data URL
+                            highResImageDataUrl = await new Promise<string>((resolve, reject) => {
+                              const reader = new FileReader();
+                              reader.onloadend = () => resolve(reader.result as string);
+                              reader.onerror = reject;
+                              reader.readAsDataURL(photoBlob);
+                            });
+                            
+                            console.log('[Demo19] High-res photo converted to data URL, length:', highResImageDataUrl.length);
+                            setDemo19ScanStatus("High-res photo captured!");
+                          } catch (photoError) {
+                            console.warn('[Demo19] ImageCapture.takePhoto() failed, falling back to canvas:', photoError);
+                            // Fall back to canvas capture
+                          }
+                        }
+                        
+                        // Fallback: if ImageCapture failed or not available, use canvas
+                        if (!highResImageDataUrl) {
+                          console.log('[Demo19] Using canvas fallback for image capture');
+                          const freezeCanvas = document.createElement('canvas');
+                          freezeCanvas.width = rw;
+                          freezeCanvas.height = rh;
+                          const freezeCtx = freezeCanvas.getContext('2d');
+                          if (freezeCtx) {
+                            freezeCtx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+                          }
+                          highResImageDataUrl = freezeCanvas.toDataURL('image/jpeg', 0.95);
+                          setDemo19ScanStatus("Canvas capture complete");
+                        }
+                        
+                        setDemo19CapturedImage(highResImageDataUrl);
+                        
+                        alert('GATE PASSED! High-res image captured. Text: ' + snippetText.substring(0, 50));
+                        
+                        setDemo19OcrGatePassed(true);
+                        setDemo19ScanStatus("OCR Gate PASSED!");
+                        
+                        stopped = true;
+                        demo19ScanningRef.current = false;
+                        
+                        if (demo19StreamRef.current) {
+                          demo19StreamRef.current.getTracks().forEach(t => t.stop());
+                        }
+                        
+                        console.log('[Demo19] Step 3: OCR on high-res captured image');
+                        setDemo19ScanStatus("Extracting text from high-res image...");
+                        
+                        const fullResponse = await fetch("/api/ocr/id", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ 
+                            imageDataUrl: highResImageDataUrl,
+                            isBarcodeFallback: false
+                          }),
+                        });
+                        
+                        if (fullResponse.ok) {
+                          const fullData = await fullResponse.json();
+                          const fullText = fullData.text || "";
+                          console.log('[Demo19] Full OCR response:', fullText.substring(0, 100) + '...');
+                          
+                          const fullTextHasError = fullText.toLowerCase().includes("sorry") ||
+                                                   fullText.toLowerCase().includes("cannot") ||
+                                                   fullText.toLowerCase().includes("unable");
+                          
+                          let finalText = fullText;
+                          if (fullTextHasError) {
+                            console.log('[Demo19] Full OCR returned error text, using snippet instead');
+                            finalText = snippetText;
+                            setDemo19ScanStatus("Full OCR FAILED - using snippet result");
+                          } else {
+                            setDemo19ScanStatus("High-res OCR SUCCESS!");
+                          }
+                          
+                          console.log('[Demo19] === FULL OCR COMPLETE ===');
+                          setDemo19DecodedText(finalText);
+                          setDemo19ScanStatus("Ready! Tap OK to view results.");
+                          return;
+                        } else {
+                          console.error('[Demo19] Full OCR request failed with status:', fullResponse.status);
+                          setDemo19DecodedText(snippetText);
+                          setDemo19ScanStatus("Ready! Tap OK to view results.");
+                        }
+                        return;
+                      } else {
+                        console.log('[Demo19] Quality gate FAILED - no ID fields found');
+                        ocrInProgress = false;
+                        setDemo19ScanStatus("Position ID card in view...");
+                      }
+                    } else {
+                      console.log('[Demo19] Snippet OCR request failed, retrying...');
+                      ocrInProgress = false;
+                      setDemo19ScanStatus("Checking quality...");
+                    }
+                  } catch (e) {
+                    console.error('[Demo19] OCR quality check error:', e);
+                    ocrInProgress = false;
+                    setDemo19ScanStatus("Retrying...");
+                  }
+                }
+              }
+            }
+          }
+
+          requestAnimationFrame(scanLoop);
+        };
+
+        scanLoop();
+
+      } catch (error: any) {
+        console.error('[Demo19] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo19Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo19ScanningRef.current = false;
+      
+      if (demo19StreamRef.current) {
+        demo19StreamRef.current.getTracks().forEach(track => track.stop());
+        demo19StreamRef.current = null;
+      }
+      
+      if (demo19CountdownIntervalRef.current) {
+        clearInterval(demo19CountdownIntervalRef.current);
+        demo19CountdownIntervalRef.current = null;
+      }
+      
+      setDemo19ScanStatus("Initializing camera...");
+      
+      if (demo19AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo19AnimationFrameRef.current);
+        demo19AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo19, demo19ShowConstraintsDialog, toast]);
+
+  // Demo 19 - Draw Overlay with Stability Detection
+  useEffect(() => {
+    if (!showDemo19 || demo19ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo19OverlayCanvasRef.current;
+      const video = demo19VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const xMarginFrac = 0.01;
+      const regionWidth = canvas.width * (1 - 2 * xMarginFrac);
+      const regionHeight = regionWidth * 0.618;
+      const regionX = canvas.width * xMarginFrac;
+      const regionY = (canvas.height - regionHeight) / 2;
+      
+      const region = {
+        x: regionX,
+        y: regionY,
+        width: regionWidth,
+        height: regionHeight
+      };
+      
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y);
+      ctx.fillRect(0, region.y, region.x, region.height);
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height);
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height));
+      
+      const boxColor = demo19IsStable ? '#00c800' : '#ff6600';
+      
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      const cornerLength = Math.min(region.width, region.height) * 0.15;
+      ctx.lineWidth = 6;
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + cornerLength);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x + cornerLength, region.y);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Draw instruction box with "II" to indicate version 2
+      const instructionText = "Fit your ID in the box below (II)";
+      ctx.font = 'bold 18px sans-serif';
+      const textMetrics = ctx.measureText(instructionText);
+      const boxPadding = 14;
+      const boxWidth = textMetrics.width + boxPadding * 2;
+      const boxHeight = 34;
+      const boxX = (canvas.width - boxWidth) / 2;
+      const boxY = region.y - 70;
+      
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      ctx.fill();
+      
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      ctx.stroke();
+      
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
+      
+      if (showDemo19 && !demo19ShowResults) {
+        demo19AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo19AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo19AnimationFrameRef.current);
+        demo19AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo19, demo19ShowResults, demo19IsStable]);
+
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
