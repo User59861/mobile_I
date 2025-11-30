@@ -5706,11 +5706,11 @@ export default function ScanIdII() {
         ctx.textBaseline = 'middle';
         ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
         
-        // Draw arrow from instruction box to sample image (full opacity)
+        // Draw arrow from instruction box to orange scan box (full opacity)
         const arrowStartX = canvas.width / 2;
         const arrowStartY = boxY + boxHeight;
         const arrowEndX = canvas.width / 2;
-        const arrowEndY = drawY - 5;
+        const arrowEndY = region.y - 5;
         
         ctx.strokeStyle = '#ff6600';
         ctx.lineWidth = 2;
