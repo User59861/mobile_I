@@ -5239,18 +5239,11 @@ export default function ScanIdII() {
               setDemo18ShowTimeout(true);
               
               // Switch to Dynamsoft after brief timeout message
-              setTimeout(async () => {
+              setTimeout(() => {
                 setDemo18ShowTimeout(false);
                 
-                // Turn off torch if it was on
-                if (demo18TrackRef.current && demo18TorchOn) {
-                  try {
-                    if (demo18TrackRef.current.readyState === 'live') {
-                      await (demo18TrackRef.current as any).applyConstraints({ advanced: [{ torch: false }] });
-                    }
-                  } catch (e) {}
-                  demo18TrackRef.current = null;
-                }
+                // Stream already stopped above, just clear refs
+                demo18TrackRef.current = null;
                 setDemo18TorchOn(false);
                 
                 // Dispose old Dynamsoft router if any
@@ -5261,15 +5254,13 @@ export default function ScanIdII() {
                   demo18DynamsoftRouterRef.current = null;
                 }
                 
-                // Wait for camera to be fully released
-                await new Promise(resolve => setTimeout(resolve, 300));
-                
                 // Reset states for new scan
                 setDemo18Countdown(0);
                 setDemo18IsStable(false);
                 setDemo18Error("");
                 
                 // Enable Dynamsoft mode - the useEffect will restart scanning automatically
+                console.log('[Demo18] Enabling Dynamsoft mode for fallback scan');
                 setDemo18UseDynamsoft(true);
                 setDemo18ScanStatus("Switching to Dynamsoft scanner...");
               }, 1500);
