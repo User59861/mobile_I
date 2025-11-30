@@ -312,6 +312,42 @@ export default function ScanIdII() {
   const demo19VideoStreamAspectRef = useRef<number | null>(null);
   const demo19VideoStreamDimsRef = useRef<{ width: number; height: number } | null>(null);
   
+  // Demo 20 - Card Scan - Android (ocrIII) with Automatic Torch Detection
+  const [showDemo20, setShowDemo20] = useState(false);
+  const [demo20Error, setDemo20Error] = useState<string>("");
+  const [isSavingDemo20, setIsSavingDemo20] = useState(false);
+  const [demo20ScanStatus, setDemo20ScanStatus] = useState<string>("Initializing camera...");
+  const [demo20DecodedText, setDemo20DecodedText] = useState<string>("");
+  const [demo20CapturedImage, setDemo20CapturedImage] = useState<string>("");
+  const [demo20ShowResults, setDemo20ShowResults] = useState(false);
+  const [demo20OcrGatePassed, setDemo20OcrGatePassed] = useState(false);
+  const [demo20ShowConstraintsDialog, setDemo20ShowConstraintsDialog] = useState(false);
+  const [demo20ConstraintsData, setDemo20ConstraintsData] = useState<any>(null);
+  const demo20VideoRef = useRef<HTMLVideoElement>(null);
+  const demo20CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo20OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo20StreamRef = useRef<MediaStream | null>(null);
+  const demo20ScanningRef = useRef<boolean>(false);
+  const demo20AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 20 - Frame stability and countdown state
+  const [demo20Countdown, setDemo20Countdown] = useState<number>(10);
+  const [demo20IsStable, setDemo20IsStable] = useState<boolean>(false);
+  const [demo20ShowTimeout, setDemo20ShowTimeout] = useState<boolean>(false);
+  const [demo20DebugMode, setDemo20DebugMode] = useState<boolean>(false);
+  const [demo20TorchOn, setDemo20TorchOn] = useState<boolean>(false);
+  const [demo20AutoTorchEnabled, setDemo20AutoTorchEnabled] = useState<boolean>(true);
+  const [demo20LightLevel, setDemo20LightLevel] = useState<string>("detecting...");
+  const demo20LastSampleRef = useRef<Float32Array | null>(null);
+  const demo20LastUnstableTimeRef = useRef<number>(0);
+  const demo20CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const demo20ImageCaptureRef = useRef<ImageCapture | null>(null);
+  const demo20TrackRef = useRef<MediaStreamTrack | null>(null);
+  const demo20PhotoCapsRef = useRef<{ maxWidth: number; maxHeight: number; aspect: number } | null>(null);
+  const demo20VideoStreamAspectRef = useRef<number | null>(null);
+  const demo20VideoStreamDimsRef = useRef<{ width: number; height: number } | null>(null);
+  const demo20AutoTorchCheckRef = useRef<NodeJS.Timeout | null>(null);
+  
   // Parse PDF417 driver's license fields
   const parsePDF417Fields = (rawText: string): { name: string; cityState: string } => {
     const fields: Record<string, string> = {};
@@ -7060,6 +7096,613 @@ export default function ScanIdII() {
     };
   }, [showDemo19, demo19ShowResults, demo19IsStable]);
 
+  // Demo 20 - Handle Card Scan - Android (ocrIII) with AUTO-TORCH Detection
+  useEffect(() => {
+    if (!showDemo20 || demo20ShowConstraintsDialog) return;
+    
+    let stopped = false;
+    
+    const startScanning = async () => {
+      try {
+        setDemo20ScanStatus(isAndroid ? "Requesting camera access (Android)..." : "Requesting camera access...");
+        
+        let ocrIdVideoConstraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            width: { min: 1280, ideal: 1920, max: 3840 },
+            height: { min: 720, ideal: 1080, max: 2160 },
+            aspectRatio: { ideal: 1920 / 1080 },
+            frameRate: { ideal: 30, max: 30 },
+            facingMode: { ideal: "environment" }
+          }
+        };
+        
+        // Store database capabilities for use later
+        let storedDatabaseCaps: any = null;
+        
+        try {
+          const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+            const [name, value] = cookie.trim().split('=');
+            acc[name] = value;
+            return acc;
+          }, {} as Record<string, string>);
+          
+          if (cookies['pdf417Caps']) {
+            const decoded = decodeURIComponent(cookies['pdf417Caps']);
+            const { caps, settings, label } = JSON.parse(decoded);
+            console.log('[Demo20] Using stored camera capabilities (from database):', caps);
+            storedDatabaseCaps = caps;
+            
+            if (settings && settings.deviceId) {
+              (ocrIdVideoConstraints.video as MediaTrackConstraints).deviceId = { ideal: settings.deviceId };
+              console.log('[Demo20] Prefer camera:', label, '(deviceId:', settings.deviceId, ')');
+            }
+            
+            if (caps.width && caps.width.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.width = { ideal: Math.min(caps.width.max, 1920), max: caps.width.max };
+            }
+            if (caps.height && caps.height.max) {
+              const video = ocrIdVideoConstraints.video as MediaTrackConstraints;
+              video.height = { ideal: Math.min(caps.height.max, 1080), max: caps.height.max };
+            }
+            
+            setDemo20ScanStatus("Using stored camera configuration...");
+          }
+        } catch (cookieError) {
+          console.warn('[Demo20] Could not read camera cookies, using defaults:', cookieError);
+        }
+
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(ocrIdVideoConstraints);
+        } catch (err) {
+          console.warn('[Demo20] Failed with optimal constraints, using fallback:', err);
+          const fallbackConstraints: MediaStreamConstraints = {
+            audio: false,
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              facingMode: { ideal: 'environment' }
+            }
+          };
+          stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+        }
+
+        demo20StreamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        demo20TrackRef.current = track;
+        const settings = track.getSettings();
+        
+        const videoW = settings.width || 0;
+        const videoH = settings.height || 0;
+        demo20VideoStreamDimsRef.current = { width: videoW, height: videoH };
+        demo20VideoStreamAspectRef.current = videoH > 0 ? videoW / videoH : 0;
+        
+        console.log('[Demo20] Camera settings:', settings);
+
+        // Initialize ImageCapture API
+        let imageCapture: ImageCapture | null = null;
+        if ('ImageCapture' in window) {
+          try {
+            imageCapture = new ImageCapture(track);
+            demo20ImageCaptureRef.current = imageCapture;
+            
+            const photoCaps = await imageCapture.getPhotoCapabilities();
+            const photoMaxW = photoCaps.imageWidth?.max || 0;
+            const photoMaxH = photoCaps.imageHeight?.max || 0;
+            const photoAspect = photoMaxH > 0 ? photoMaxW / photoMaxH : 0;
+            
+            demo20PhotoCapsRef.current = {
+              maxWidth: photoMaxW,
+              maxHeight: photoMaxH,
+              aspect: photoAspect
+            };
+            
+            console.log('[Demo20] ImageCapture photo capabilities:', {
+              imageWidth: photoCaps.imageWidth,
+              imageHeight: photoCaps.imageHeight
+            });
+            
+            setDemo20ScanStatus("ImageCapture API ready - High-res mode enabled!");
+          } catch (icError) {
+            console.warn('[Demo20] ImageCapture not available:', icError);
+            imageCapture = null;
+          }
+        }
+
+        if (!demo20VideoRef.current || !demo20CanvasRef.current) {
+          throw new Error('Video or canvas element not ready');
+        }
+
+        const video = demo20VideoRef.current;
+        const canvas = demo20CanvasRef.current;
+        
+        video.srcObject = stream;
+        await video.play();
+        
+        // Check for torch capability
+        const liveCapabilities = track.getCapabilities() as any;
+        const hasTorch = liveCapabilities?.torch === true || storedDatabaseCaps?.torch === true;
+        
+        console.log('[Demo20] Torch available:', hasTorch);
+        
+        // AUTO-TORCH DETECTION: Monitor frame brightness and exposure settings
+        // Automatically enable/disable torch based on lighting conditions
+        const checkAutoTorch = async () => {
+          if (!demo20TrackRef.current || !hasTorch || !demo20AutoTorchEnabled) return;
+          
+          try {
+            const currentSettings = demo20TrackRef.current.getSettings() as any;
+            const capabilities = demo20TrackRef.current.getCapabilities() as any;
+            
+            // Get exposure metrics
+            const exposureTime = currentSettings.exposureTime || 0; // in microseconds
+            const iso = currentSettings.iso || 0;
+            const isoMax = capabilities?.iso?.max || 3200;
+            const exposureTimeMax = capabilities?.exposureTime?.max || 1000;
+            
+            // Calculate frame brightness from video
+            let avgBrightness = 128; // Default mid-brightness
+            if (demo20VideoRef.current && demo20CanvasRef.current) {
+              const v = demo20VideoRef.current;
+              const c = document.createElement('canvas');
+              c.width = 100; // Small sample for performance
+              c.height = 100;
+              const ctx = c.getContext('2d');
+              if (ctx && v.videoWidth > 0 && v.videoHeight > 0) {
+                ctx.drawImage(v, 0, 0, 100, 100);
+                const imageData = ctx.getImageData(0, 0, 100, 100);
+                const data = imageData.data;
+                let sum = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                  // Luminance formula
+                  sum += 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+                }
+                avgBrightness = sum / (data.length / 4);
+              }
+            }
+            
+            // Determine if torch is needed:
+            // 1. High exposure time (camera is struggling) > 200ms
+            // 2. ISO at or near maximum
+            // 3. Very dark frame (avg brightness < 40)
+            const exposureRatio = exposureTime / exposureTimeMax;
+            const isoRatio = iso / isoMax;
+            const needsTorch = (exposureRatio > 0.3) || (isoRatio > 0.8) || (avgBrightness < 40);
+            
+            // Update light level display
+            let lightLevel = "Good";
+            if (avgBrightness < 40) lightLevel = "Very Dark";
+            else if (avgBrightness < 70) lightLevel = "Low";
+            else if (avgBrightness < 100) lightLevel = "Moderate";
+            setDemo20LightLevel(`${lightLevel} (${Math.round(avgBrightness)})`);
+            
+            console.log('[Demo20] Auto-torch check:', {
+              avgBrightness: avgBrightness.toFixed(1),
+              exposureTime,
+              exposureRatio: exposureRatio.toFixed(2),
+              iso,
+              isoRatio: isoRatio.toFixed(2),
+              needsTorch,
+              currentTorchState: demo20TorchOn
+            });
+            
+            // Toggle torch if state needs to change
+            if (needsTorch && !demo20TorchOn) {
+              console.log('[Demo20] AUTO-TORCH: Enabling torch due to low light');
+              await demo20TrackRef.current.applyConstraints({
+                advanced: [{ torch: true } as any]
+              });
+              setDemo20TorchOn(true);
+              setDemo20ScanStatus("Auto-torch ENABLED (low light detected)");
+            } else if (!needsTorch && demo20TorchOn && demo20AutoTorchEnabled) {
+              // Only auto-disable if auto-torch is still controlling it
+              console.log('[Demo20] AUTO-TORCH: Disabling torch (sufficient light)');
+              await demo20TrackRef.current.applyConstraints({
+                advanced: [{ torch: false } as any]
+              });
+              setDemo20TorchOn(false);
+              setDemo20ScanStatus("Auto-torch disabled (sufficient light)");
+            }
+            
+            // Log to server
+            fetch('/api/log-debug', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                source: 'DEMO20_AUTO_TORCH',
+                avgBrightness,
+                exposureTime,
+                exposureRatio,
+                iso,
+                isoRatio,
+                needsTorch,
+                torchState: demo20TorchOn
+              })
+            }).catch(() => {});
+            
+          } catch (error) {
+            console.warn('[Demo20] Auto-torch check failed:', error);
+          }
+        };
+        
+        // Start auto-torch monitoring (check every 2 seconds)
+        if (hasTorch) {
+          demo20AutoTorchCheckRef.current = setInterval(checkAutoTorch, 2000);
+          // Initial check after 1 second
+          setTimeout(checkAutoTorch, 1000);
+        }
+        
+        setDemo20ScanStatus("Camera ready - scanning...");
+        demo20ScanningRef.current = true;
+
+        // Frame stability check function
+        const isFrameStable = (imageData: ImageData): boolean => {
+          const pixels = imageData.data;
+          const sample = new Float32Array(100);
+          const step = Math.floor(pixels.length / 4 / 100);
+          
+          for (let i = 0; i < 100; i++) {
+            const idx = i * step * 4;
+            sample[i] = (pixels[idx] + pixels[idx + 1] + pixels[idx + 2]) / 3;
+          }
+          
+          if (!demo20LastSampleRef.current) {
+            demo20LastSampleRef.current = sample;
+            return false;
+          }
+          
+          let diff = 0;
+          for (let i = 0; i < 100; i++) {
+            diff += Math.abs(sample[i] - demo20LastSampleRef.current[i]);
+          }
+          
+          demo20LastSampleRef.current = sample;
+          const avgDiff = diff / 100;
+          
+          return avgDiff < 5; // Threshold for stability
+        };
+
+        // OCR quality gate function
+        const passesOcrQualityGate = async (blob: Blob): Promise<{ pass: boolean; text: string }> => {
+          const formData = new FormData();
+          formData.append('image', blob, 'scan.jpg');
+          
+          try {
+            const response = await fetch('/api/ocr-gate', {
+              method: 'POST',
+              body: formData,
+            });
+            
+            if (!response.ok) {
+              throw new Error('OCR gate check failed');
+            }
+            
+            const result = await response.json();
+            return {
+              pass: result.passesGate,
+              text: result.extractedText || ''
+            };
+          } catch (error) {
+            console.error('[Demo20] OCR gate error:', error);
+            return { pass: false, text: '' };
+          }
+        };
+
+        // Main scanning loop
+        const scanLoop = async () => {
+          if (stopped || !demo20ScanningRef.current) return;
+          
+          if (!video || video.paused || video.ended) {
+            demo20AnimationFrameRef.current = requestAnimationFrame(scanLoop);
+            return;
+          }
+          
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            demo20AnimationFrameRef.current = requestAnimationFrame(scanLoop);
+            return;
+          }
+          
+          ctx.drawImage(video, 0, 0);
+          
+          // Calculate guide box region (same as overlay)
+          const xMarginFrac = 0.01;
+          const regionWidth = canvas.width * (1 - 2 * xMarginFrac);
+          const regionHeight = regionWidth * 0.618;
+          const regionX = canvas.width * xMarginFrac;
+          const regionY = (canvas.height - regionHeight) / 2;
+          
+          const regionImageData = ctx.getImageData(regionX, regionY, regionWidth, regionHeight);
+          const stable = isFrameStable(regionImageData);
+          
+          if (!stable) {
+            demo20LastUnstableTimeRef.current = Date.now();
+            setDemo20IsStable(false);
+            setDemo20Countdown(10);
+          } else {
+            const timeSinceUnstable = Date.now() - demo20LastUnstableTimeRef.current;
+            if (timeSinceUnstable >= 500) {
+              setDemo20IsStable(true);
+              
+              // Start countdown if not already running
+              if (!demo20CountdownIntervalRef.current) {
+                demo20CountdownIntervalRef.current = setInterval(() => {
+                  setDemo20Countdown(prev => {
+                    if (prev <= 1) {
+                      // Clear interval
+                      if (demo20CountdownIntervalRef.current) {
+                        clearInterval(demo20CountdownIntervalRef.current);
+                        demo20CountdownIntervalRef.current = null;
+                      }
+                      
+                      // Capture high-res image
+                      (async () => {
+                        try {
+                          setDemo20ScanStatus("Capturing high-resolution image...");
+                          
+                          let blob: Blob;
+                          
+                          // Try ImageCapture API first
+                          if (demo20ImageCaptureRef.current) {
+                            try {
+                              const photoBlob = await demo20ImageCaptureRef.current.takePhoto({
+                                imageWidth: demo20PhotoCapsRef.current?.maxWidth,
+                                imageHeight: demo20PhotoCapsRef.current?.maxHeight
+                              });
+                              
+                              // Crop to guide box region
+                              const img = await createImageBitmap(photoBlob);
+                              const cropCanvas = document.createElement('canvas');
+                              
+                              // Calculate crop coordinates for photo
+                              const photoW = img.width;
+                              const photoH = img.height;
+                              const photoAspect = photoW / photoH;
+                              const streamAspect = demo20VideoStreamAspectRef.current || (videoW / videoH);
+                              
+                              // Map guide box from display to photo coordinates
+                              const displayW = video.clientWidth;
+                              const displayH = video.clientHeight;
+                              const displayAspect = displayW / displayH;
+                              
+                              // Guide box on display
+                              const guideW = displayW * (1 - 2 * xMarginFrac);
+                              const guideH = guideW * 0.618;
+                              const guideX = displayW * xMarginFrac;
+                              const guideY = (displayH - guideH) / 2;
+                              
+                              // Normalize to 0-1
+                              const normX = guideX / displayW;
+                              const normY = guideY / displayH;
+                              const normW = guideW / displayW;
+                              const normH = guideH / displayH;
+                              
+                              // Map to photo coordinates
+                              const cropX = normX * photoW;
+                              const cropY = normY * photoH;
+                              const cropW = normW * photoW;
+                              const cropH = normH * photoH;
+                              
+                              cropCanvas.width = cropW;
+                              cropCanvas.height = cropH;
+                              const cropCtx = cropCanvas.getContext('2d');
+                              if (cropCtx) {
+                                cropCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+                              }
+                              
+                              blob = await new Promise<Blob>((resolve, reject) => {
+                                cropCanvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.95);
+                              });
+                              
+                              console.log('[Demo20] Cropped high-res photo:', cropW, 'x', cropH);
+                            } catch (photoError) {
+                              console.warn('[Demo20] ImageCapture failed, using canvas:', photoError);
+                              blob = await new Promise<Blob>((resolve, reject) => {
+                                canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.92);
+                              });
+                            }
+                          } else {
+                            blob = await new Promise<Blob>((resolve, reject) => {
+                              canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.92);
+                            });
+                          }
+                          
+                          setDemo20ScanStatus("Running OCR quality check...");
+                          
+                          const ocrResult = await passesOcrQualityGate(blob);
+                          
+                          if (ocrResult.pass) {
+                            setDemo20OcrGatePassed(true);
+                            setDemo20DecodedText(ocrResult.text);
+                            
+                            const imageUrl = URL.createObjectURL(blob);
+                            setDemo20CapturedImage(imageUrl);
+                            setDemo20ShowResults(true);
+                            setDemo20ScanStatus("Scan complete!");
+                            demo20ScanningRef.current = false;
+                          } else {
+                            setDemo20ScanStatus("OCR check failed - please try again");
+                            setDemo20Countdown(10);
+                            demo20LastUnstableTimeRef.current = Date.now();
+                          }
+                        } catch (captureError) {
+                          console.error('[Demo20] Capture error:', captureError);
+                          setDemo20ScanStatus("Capture failed - please try again");
+                          setDemo20Countdown(10);
+                        }
+                      })();
+                      
+                      return 0;
+                    }
+                    return prev - 1;
+                  });
+                }, 1000);
+              }
+            }
+          }
+          
+          if (!stopped && demo20ScanningRef.current) {
+            demo20AnimationFrameRef.current = requestAnimationFrame(scanLoop);
+          }
+        };
+
+        scanLoop();
+
+      } catch (error: any) {
+        console.error('[Demo20] Scanning error:', error);
+        const errMsg = error?.message || error?.toString() || 'Failed to start scanning';
+        setDemo20Error(errMsg);
+      }
+    };
+
+    startScanning();
+
+    return () => {
+      stopped = true;
+      demo20ScanningRef.current = false;
+      
+      if (demo20StreamRef.current) {
+        demo20StreamRef.current.getTracks().forEach(track => track.stop());
+        demo20StreamRef.current = null;
+      }
+      
+      if (demo20CountdownIntervalRef.current) {
+        clearInterval(demo20CountdownIntervalRef.current);
+        demo20CountdownIntervalRef.current = null;
+      }
+      
+      if (demo20AutoTorchCheckRef.current) {
+        clearInterval(demo20AutoTorchCheckRef.current);
+        demo20AutoTorchCheckRef.current = null;
+      }
+      
+      setDemo20ScanStatus("Initializing camera...");
+      
+      if (demo20AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo20AnimationFrameRef.current);
+        demo20AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo20, demo20ShowConstraintsDialog, demo20AutoTorchEnabled, toast]);
+
+  // Demo 20 - Draw Overlay with Stability Detection
+  useEffect(() => {
+    if (!showDemo20 || demo20ShowResults) return;
+
+    const drawGuideLines = () => {
+      const canvas = demo20OverlayCanvasRef.current;
+      const video = demo20VideoRef.current;
+      
+      if (!canvas || !video) return;
+      
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const xMarginFrac = 0.01;
+      const regionWidth = canvas.width * (1 - 2 * xMarginFrac);
+      const regionHeight = regionWidth * 0.618;
+      const regionX = canvas.width * xMarginFrac;
+      const regionY = (canvas.height - regionHeight) / 2;
+      
+      const region = {
+        x: regionX,
+        y: regionY,
+        width: regionWidth,
+        height: regionHeight
+      };
+      
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(0, 0, canvas.width, region.y);
+      ctx.fillRect(0, region.y, region.x, region.height);
+      ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height);
+      ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height));
+      
+      const boxColor = demo20IsStable ? '#00c800' : '#ff6600';
+      
+      ctx.strokeStyle = boxColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      
+      const cornerLength = Math.min(region.width, region.height) * 0.15;
+      ctx.lineWidth = 6;
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + cornerLength);
+      ctx.lineTo(region.x, region.y);
+      ctx.lineTo(region.x + cornerLength, region.y);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y);
+      ctx.lineTo(region.x + region.width, region.y);
+      ctx.lineTo(region.x + region.width, region.y + cornerLength);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x, region.y + region.height - cornerLength);
+      ctx.lineTo(region.x, region.y + region.height);
+      ctx.lineTo(region.x + cornerLength, region.y + region.height);
+      ctx.stroke();
+      
+      ctx.beginPath();
+      ctx.moveTo(region.x + region.width - cornerLength, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height);
+      ctx.lineTo(region.x + region.width, region.y + region.height - cornerLength);
+      ctx.stroke();
+      
+      // Draw instruction box with "III" to indicate version 3
+      const instructionText = "Fit your ID in the box below (III - Auto Torch)";
+      ctx.font = 'bold 16px sans-serif';
+      const textMetrics = ctx.measureText(instructionText);
+      const boxPadding = 14;
+      const boxWidth = textMetrics.width + boxPadding * 2;
+      const boxHeight = 34;
+      const boxX = (canvas.width - boxWidth) / 2;
+      const boxY = region.y - 70;
+      
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      ctx.fill();
+      
+      ctx.strokeStyle = '#00aaff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      ctx.stroke();
+      
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
+      
+      if (showDemo20 && !demo20ShowResults) {
+        demo20AnimationFrameRef.current = requestAnimationFrame(drawGuideLines);
+      }
+    };
+    
+    const timer = setTimeout(() => {
+      drawGuideLines();
+    }, 100);
+    
+    return () => {
+      clearTimeout(timer);
+      if (demo20AnimationFrameRef.current !== null) {
+        cancelAnimationFrame(demo20AnimationFrameRef.current);
+        demo20AnimationFrameRef.current = null;
+      }
+    };
+  }, [showDemo20, demo20ShowResults, demo20IsStable]);
+
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
     const newShowDemo10 = !showDemo10;
@@ -7994,6 +8637,106 @@ export default function ScanIdII() {
     setDemo19CapturedImage("");
     setDemo19OcrGatePassed(false);
     setShowDemo19(false);
+  };
+
+  // Toggle Demo 20 - Card Scan - Android (ocrIII) with Auto-Torch
+  const toggleDemo20 = () => {
+    if (showDemo20) {
+      setShowDemo20(false);
+      setDemo20Error("");
+      setDemo20OcrGatePassed(false);
+      setDemo20TorchOn(false);
+      setDemo20AutoTorchEnabled(true);
+    } else {
+      if (demo20DebugMode) {
+        showDiagnosticBeforeDemo('demo20');
+      } else {
+        setDemo20DecodedText("");
+        setDemo20CapturedImage("");
+        setDemo20ShowResults(false);
+        setDemo20OcrGatePassed(false);
+        setDemo20ScanStatus("Initializing camera...");
+        setShowDemo20(true);
+        setDemo20Error("");
+        setDemo20TorchOn(false);
+        setDemo20AutoTorchEnabled(true);
+        setDemo20LightLevel("detecting...");
+      }
+    }
+  };
+  
+  // Toggle torch for Demo 20 (manual override)
+  const toggleDemo20Torch = async () => {
+    if (!demo20TrackRef.current) return;
+    
+    try {
+      const newTorchState = !demo20TorchOn;
+      await demo20TrackRef.current.applyConstraints({
+        advanced: [{ torch: newTorchState } as any]
+      });
+      setDemo20TorchOn(newTorchState);
+      // When user manually toggles, disable auto-torch
+      setDemo20AutoTorchEnabled(false);
+      console.log('[Demo20] Manual torch toggle:', newTorchState ? 'ON' : 'OFF', '(auto-torch disabled)');
+    } catch (error) {
+      console.warn('[Demo20] Could not toggle torch:', error);
+    }
+  };
+  
+  // Toggle auto-torch for Demo 20
+  const toggleDemo20AutoTorch = () => {
+    setDemo20AutoTorchEnabled(prev => !prev);
+    console.log('[Demo20] Auto-torch toggled:', !demo20AutoTorchEnabled ? 'ENABLED' : 'DISABLED');
+  };
+
+  // Save Demo 20 results
+  const handleDemo20Save = async () => {
+    try {
+      setIsSavingDemo20(true);
+      const imagePath = await uploadScanImage(demo20CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo20-${Date.now()}`,
+          useCase: 'hello-world-demo-20-id-ocr-iii-auto-torch',
+          imageUrl: imagePath,
+          rawText: demo20DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "ID OCR III (Auto-Torch) Scanned!", 
+          description: `Saved ${demo20DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo20ShowResults(false);
+        setShowDemo20(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo20] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo20(false);
+    }
+  };
+
+  // Discard Demo 20 results and restart scanning
+  const handleDemo20Discard = () => {
+    setDemo20ShowResults(false);
+    setDemo20DecodedText("");
+    setDemo20CapturedImage("");
+    setDemo20OcrGatePassed(false);
+    setShowDemo20(false);
   };
 
   // ZXing PDF417 Decode Function
@@ -9649,7 +10392,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (ocrII) Section - ID OCR Scanner with ImageCapture API */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && !showDemo20 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -9675,6 +10418,45 @@ export default function ScanIdII() {
                     onChange={(e) => setDemo19DebugMode(e.target.checked)}
                     className="h-4 w-4 rounded border-gray-300"
                     data-testid="checkbox-demo19-debug"
+                  />
+                  Debug Mode (show device & camera config dialogs)
+                </label>
+              </div>
+            </CardHeader>
+          </Card>
+        )}
+
+        {/* Card Scan - Android (ocrIII) Section - ID OCR Scanner with AUTO-TORCH Detection */}
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && !showDemo20 && (
+          <Card className="mb-4 border-cyan-500/30">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  Card Scan - Android (ocrIII)
+                  <span className="text-xs bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 px-2 py-0.5 rounded">AUTO-TORCH</span>
+                </CardTitle>
+                <Button 
+                  onClick={toggleDemo20} 
+                  variant="default"
+                  size="sm"
+                  className="bg-cyan-600 hover:bg-cyan-700"
+                  data-testid="button-toggle-demo20"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                ID OCR scanner with <strong>automatic torch detection</strong> - enables flashlight when low light is detected
+              </CardDescription>
+              <div className="flex items-center gap-2 mt-2">
+                <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={demo20DebugMode}
+                    onChange={(e) => setDemo20DebugMode(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-demo20-debug"
                   />
                   Debug Mode (show device & camera config dialogs)
                 </label>
@@ -10593,6 +11375,274 @@ export default function ScanIdII() {
                         variant="outline"
                         disabled={isSavingDemo19}
                         data-testid="button-demo19-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Demo 20 - Card Scan Android (ocrIII) with AUTO-TORCH Detection */}
+        {showDemo20 && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* DEBUG STATUS BAR - Only visible when debug mode is on */}
+            {demo20DebugMode && (
+              <div className="absolute top-16 left-2 right-2 z-[100] bg-cyan-500 text-black text-xs p-2 rounded font-mono">
+                GATE:{demo20OcrGatePassed?'YES':'no'} | RESULTS:{demo20ShowResults?'YES':'no'} | TEXT:{demo20DecodedText.length} | TIMEOUT:{demo20ShowTimeout?'YES':'no'} | SAVING:{isSavingDemo20?'YES':'no'} | LIGHT:{demo20LightLevel} | TORCH:{demo20TorchOn?'ON':'off'} | AUTO:{demo20AutoTorchEnabled?'ON':'off'}
+              </div>
+            )}
+            
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo20VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo20-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo20OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo20-overlay-canvas"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo20CanvasRef}
+              className="hidden"
+              data-testid="demo20-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-white hover:bg-white/20" 
+                    data-testid="button-demo20-back"
+                    onClick={toggleDemo20}
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                  <div className="text-white">
+                    <h1 className="text-lg font-bold">Card Scan - Android (ocrIII)</h1>
+                    <p className="text-xs text-white/80">AUTO-TORCH + ImageCapture API</p>
+                  </div>
+                </div>
+                {/* Torch Controls - Manual toggle + Auto indicator */}
+                <div className="flex items-center gap-2">
+                  {/* Auto-Torch Toggle */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`text-xs px-2 py-1 ${demo20AutoTorchEnabled ? 'bg-cyan-500/30 text-cyan-400' : 'bg-black/30 text-white/50'}`}
+                    onClick={toggleDemo20AutoTorch}
+                    data-testid="button-demo20-auto-torch"
+                  >
+                    {demo20AutoTorchEnabled ? 'AUTO' : 'MANUAL'}
+                  </Button>
+                  {/* Manual Torch Button */}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={`${demo20TorchOn ? 'bg-yellow-500/30' : 'bg-black/30'}`}
+                    onClick={toggleDemo20Torch}
+                    data-testid="button-demo20-torch"
+                  >
+                    {demo20TorchOn ? (
+                      <Sun className="h-5 w-5 text-yellow-400" />
+                    ) : (
+                      <Flashlight className="h-5 w-5 text-white/50" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+              {/* Light Level Indicator */}
+              <div className="mt-2 text-xs text-white/70 text-center">
+                Light: <span className={demo20LightLevel === 'low' ? 'text-red-400' : demo20LightLevel === 'good' ? 'text-green-400' : 'text-white/50'}>{demo20LightLevel}</span>
+                {demo20AutoTorchEnabled && demo20LightLevel === 'low' && <span className="ml-2 text-yellow-400">(torch auto-enabled)</span>}
+              </div>
+            </div>
+
+            {/* Countdown Display (above scan box) */}
+            {!isSavingDemo20 && !demo20ShowResults && demo20Countdown > 0 && (
+              <div 
+                className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo20Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
+                style={{ top: 'calc(35vh - 70px)' }}
+                data-testid="demo20-countdown"
+              >
+                {demo20Countdown}
+              </div>
+            )}
+            
+            {/* BIG GREEN CHECKMARK with OK button - Shows when OCR gate passes */}
+            {demo20OcrGatePassed && !demo20ShowResults && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-50 animate-in fade-in zoom-in duration-300">
+                <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                <div className="mt-2 text-white text-xs bg-black/50 px-2 py-1 rounded">
+                  Image in state: {demo20CapturedImage.length} chars
+                </div>
+                <Button 
+                  onClick={() => {
+                    console.log('[Demo20] OK clicked - image state length:', demo20CapturedImage.length);
+                    fetch('/api/log-debug', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        source: 'DEMO20_OK_CLICKED',
+                        imageStateLength: demo20CapturedImage.length,
+                        timestamp: Date.now()
+                      })
+                    }).catch(() => {});
+                    setDemo20ShowResults(true);
+                  }}
+                  className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
+                  data-testid="button-demo20-ok"
+                >
+                  OK - View Results
+                </Button>
+              </div>
+            )}
+            
+            {/* Status Display - Shows OCR gate and full OCR status (only in debug mode) */}
+            {demo20DebugMode && !isSavingDemo20 && !demo20ShowResults && !demo20ShowTimeout && (
+              <div 
+                className="absolute left-0 right-0 z-40 text-center px-4"
+                style={{ bottom: 'calc(40vh + 30px)' }}
+              >
+                <div className={`rounded-lg px-4 py-2 inline-block ${demo20OcrGatePassed ? 'bg-green-500/90' : 'bg-black/70'}`}>
+                  <p className="text-white text-sm font-medium" data-testid="demo20-status">
+                    {demo20ScanStatus}
+                  </p>
+                  <p className="text-white/60 text-xs mt-1">
+                    Gate: {demo20OcrGatePassed ? 'PASSED' : 'pending'} | Results: {demo20ShowResults ? 'yes' : 'no'} | Text: {demo20DecodedText.length}
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            {/* Bottom Hint */}
+            {!isSavingDemo20 && !demo20ShowResults && !demo20ShowTimeout && (
+              <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
+                Hold the ID steady inside the frame.
+              </div>
+            )}
+            
+            {/* Timeout Message */}
+            {demo20ShowTimeout && (
+              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
+                data-testid="demo20-timeout-message"
+              >
+                No ID Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Saving Overlay */}
+            {isSavingDemo20 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                <div className="text-center px-4">
+                  <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                  <p className="text-sm text-white/80">Please wait</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error Overlay */}
+            {demo20Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo20Error}</p>
+                  <Button onClick={toggleDemo20} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo20ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-bold flex items-center gap-2">
+                        <Check className="h-5 w-5 text-green-500" />
+                        ID OCR III (Auto-Torch) Result
+                      </h2>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleDemo20Discard}
+                        data-testid="button-demo20-close"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    
+                    {/* Captured Image */}
+                    {demo20CapturedImage && (
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold text-muted-foreground">Captured Image:</h3>
+                        <div className="bg-muted rounded-lg overflow-hidden">
+                          <img 
+                            src={demo20CapturedImage} 
+                            alt="Captured ID" 
+                            className="w-full h-auto object-contain max-h-48"
+                            data-testid="img-demo20-captured"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* OCR Text */}
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold text-muted-foreground">
+                        Extracted Text ({demo20DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo20DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo20Save}
+                        disabled={isSavingDemo20}
+                        className="flex-1"
+                        data-testid="button-demo20-save"
+                      >
+                        {isSavingDemo20 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo20Discard}
+                        variant="outline"
+                        disabled={isSavingDemo20}
+                        data-testid="button-demo20-discard"
                       >
                         <X className="h-4 w-4 mr-2" />
                         Discard
