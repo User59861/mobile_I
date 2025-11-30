@@ -5441,31 +5441,10 @@ export default function ScanIdII() {
                       });
                       
                       const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
+                      const items = (captureResult as any).barcodeResultItems;
                       
-                      // Dynamsoft returns barcode data in decodedBarcodesResult.items or items array
-                      const decodedResult = (captureResult as any).decodedBarcodesResult;
-                      const barcodeItems = decodedResult?.items || (captureResult as any).items;
-                      
-                      // Log capture result (throttled - only every 2 seconds)
-                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
-                        fetch('/api/log-debug', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            source: 'Demo18-Dynamsoft-Capture-Result',
-                            hasDecodedResult: !!decodedResult,
-                            decodedItemCount: decodedResult?.items?.length || 0,
-                            barcodeItemCount: barcodeItems?.length || 0,
-                            firstItemText: barcodeItems?.[0]?.text?.substring(0, 50),
-                            firstItemFormat: barcodeItems?.[0]?.formatString || barcodeItems?.[0]?.format,
-                            blobSize: blob.size,
-                            timestamp: new Date().toISOString()
-                          })
-                        }).catch(() => {});
-                      }
-                      
-                      if (barcodeItems && barcodeItems.length > 0) {
-                        barcodeText = barcodeItems[0].text;
+                      if (items && items.length > 0) {
+                        barcodeText = items[0].text;
                         console.log('[Demo18] Dynamsoft decoded:', barcodeText);
                         
                         // Log successful decode
@@ -5480,57 +5459,18 @@ export default function ScanIdII() {
                         }).catch(() => {});
                       }
                     } catch (dynErr: any) {
-                      // Log Dynamsoft-specific errors (throttled)
-                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
-                        fetch('/api/log-debug', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            source: 'Demo18-Dynamsoft-Error',
-                            error: dynErr?.message || String(dynErr),
-                            timestamp: new Date().toISOString()
-                          })
-                        }).catch(() => {});
-                      }
+                      // Log Dynamsoft-specific errors (only once per second)
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
                     // Use ZXing to decode
                     usedDecoder = 'ZXing';
-                    try {
-                      const dataUrl = canvas.toDataURL('image/png');
-                      const result = await zxingReader.decodeFromImageUrl(dataUrl);
-                      
-                      if (result && result.getText) {
-                        barcodeText = result.getText();
-                        console.log('[Demo18] ZXing decoded:', barcodeText);
-                        
-                        // Log successful ZXing decode
-                        fetch('/api/log-debug', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            source: 'Demo18-ZXing-Decoded',
-                            textLength: barcodeText?.length,
-                            timestamp: new Date().toISOString()
-                          })
-                        }).catch(() => {});
-                      }
-                    } catch (zxingErr: any) {
-                      // ZXing throws NotFoundException when no barcode - this is normal, don't log it
-                      // Only log actual errors
-                      if (zxingErr?.name !== 'NotFoundException' && currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
-                        fetch('/api/log-debug', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            source: 'Demo18-ZXing-Error',
-                            error: zxingErr?.message || String(zxingErr),
-                            errorName: zxingErr?.name,
-                            timestamp: new Date().toISOString()
-                          })
-                        }).catch(() => {});
-                      }
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const result = await zxingReader.decodeFromImageUrl(dataUrl);
+                    
+                    if (result && result.getText) {
+                      barcodeText = result.getText();
+                      console.log('[Demo18] ZXing decoded:', barcodeText);
                     }
                   }
 
