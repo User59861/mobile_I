@@ -5445,6 +5445,10 @@ export default function ScanIdII() {
                       
                       // Log capture result (throttled - only every 2 seconds)
                       if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        // Log ALL properties of captureResult to debug
+                        const resultKeys = Object.keys(captureResult || {});
+                        const allItems = (captureResult as any).items;
+                        
                         fetch('/api/log-debug', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
@@ -5453,6 +5457,9 @@ export default function ScanIdII() {
                             hasItems: !!(items && items.length > 0),
                             itemCount: items?.length || 0,
                             blobSize: blob.size,
+                            resultKeys: resultKeys,
+                            hasAllItems: !!(allItems && allItems.length > 0),
+                            allItemsCount: allItems?.length || 0,
                             timestamp: new Date().toISOString()
                           })
                         }).catch(() => {});
