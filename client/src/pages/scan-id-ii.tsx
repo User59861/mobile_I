@@ -23,6 +23,25 @@ import type { CapturedResultReceiver } from "dynamsoft-barcode-reader-bundle";
 import { DeviceDiagnosticDialog } from "@/components/DeviceDiagnosticDialog";
 import samplePdf417Image from "@assets/SamplePDF417_1764453393275.png";
 
+// TypeScript declaration for ImageCapture API (not in default lib)
+declare class ImageCapture {
+  constructor(track: MediaStreamTrack);
+  takePhoto(photoSettings?: { fillLightMode?: string; imageHeight?: number; imageWidth?: number }): Promise<Blob>;
+  getPhotoCapabilities(): Promise<{
+    fillLightMode?: string[];
+    imageHeight?: { min: number; max: number; step: number };
+    imageWidth?: { min: number; max: number; step: number };
+    redEyeReduction?: boolean;
+  }>;
+  getPhotoSettings(): Promise<{
+    fillLightMode?: string;
+    imageHeight?: number;
+    imageWidth?: number;
+    redEyeReduction?: boolean;
+  }>;
+  grabFrame(): Promise<ImageBitmap>;
+}
+
 export default function ScanIdII() {
   const { toast } = useToast();
   
