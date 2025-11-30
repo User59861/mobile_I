@@ -8716,11 +8716,11 @@ export default function ScanIdII() {
               </div>
             </div>
 
-            {/* Countdown Display (above scan box) */}
+            {/* Countdown Display (below scan box) */}
             {!isSavingDemo18 && !demo18ShowResults && demo18Countdown > 0 && (
               <div 
                 className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo18Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
-                style={{ top: 'calc(35vh - 70px)' }}
+                style={{ top: 'calc(62.5vh + 15px)' }}
                 data-testid="demo18-countdown"
               >
                 {demo18Countdown}
