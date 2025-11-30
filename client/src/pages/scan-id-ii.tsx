@@ -3957,13 +3957,8 @@ export default function ScanIdII() {
         console.log('[Demo17] Sharpness set to max:', caps.sharpness.max);
       }
       
-      // Use 1x zoom for OCR scanning - no zoom applied
-      // Let the camera use its native 1x zoom from optimal constraints
-      let optimalZoom: number | null = null;
-      if (caps.zoom && caps.zoom.min) {
-        optimalZoom = caps.zoom.min; // Use minimum (1x) zoom
-        console.log('[Demo17] Using 1x zoom:', optimalZoom);
-      }
+      // NO ZOOM - use native camera zoom level
+      console.log('[Demo17] No zoom applied - using native camera settings');
       
       // Apply combined base constraints (focusMode + frameRate + sharpness) in ONE call
       if (Object.keys(combinedConstraint).length > 0) {
@@ -3982,36 +3977,6 @@ export default function ScanIdII() {
             }
           }
         }
-      }
-      
-      // Apply smooth zoom animation if zoom is supported
-      // Include focusMode in each zoom step to maintain continuous autofocus
-      if (optimalZoom !== null && caps.zoom) {
-        setDemo17ScanStatus("Applying zoom...");
-        const focusMode = combinedConstraint.focusMode || null;
-        
-        const currentSettings = track.getSettings ? track.getSettings() : {} as any;
-        const currentZoom = typeof currentSettings.zoom === 'number' ? currentSettings.zoom : caps.zoom.min;
-        const clampedTarget = clamp(optimalZoom, caps.zoom.min, caps.zoom.max);
-        const diff = (clampedTarget - currentZoom) / 6;
-        
-        console.log('[Demo17] Smooth zoom from', currentZoom.toFixed(2), 'to', clampedTarget.toFixed(2), 'in 6 steps');
-        
-        for (let i = 1; i <= 6; i++) {
-          if (stopped) break;
-          const z = currentZoom + diff * i;
-          try {
-            // CRITICAL: Include focusMode in EVERY zoom step to prevent override
-            const zoomConstraint: any = { zoom: z };
-            if (focusMode) zoomConstraint.focusMode = focusMode;
-            await track.applyConstraints({ advanced: [zoomConstraint] } as any);
-          } catch (err) {
-            console.warn('[Demo17] Smooth zoom step failed:', err);
-            break;
-          }
-          await wait(50);
-        }
-        console.log('[Demo17] Smooth zoom complete');
       }
       
       // Verify final settings
