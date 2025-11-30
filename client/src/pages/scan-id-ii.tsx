@@ -5666,19 +5666,27 @@ export default function ScanIdII() {
       // Use countdown || 10 so initial state (0 before countdown starts) shows full opacity
       const guideOpacity = !demo18UseDynamsoft ? Math.max(0, ((demo18Countdown || 10) / 10) * 0.4) : 0;
       
-      if (guideOpacity > 0 && sampleImg.complete && sampleImg.naturalWidth > 0) {
-        const imgAspectRatio = sampleImg.naturalWidth / sampleImg.naturalHeight;
+      // Show instruction box during first scan (with barcode image) OR during second scan (Dynamsoft)
+      const showInstructionBox = guideOpacity > 0 || demo18UseDynamsoft;
+      
+      if (showInstructionBox) {
+        const imgAspectRatio = sampleImg.complete && sampleImg.naturalWidth > 0 ? sampleImg.naturalWidth / sampleImg.naturalHeight : 3;
         const drawWidth = region.width;
         const drawHeight = drawWidth / imgAspectRatio;
         const drawY = region.y + (region.height - drawHeight) / 2; // Center vertically
         
-        // Only fade the barcode image itself
-        ctx.globalAlpha = guideOpacity;
-        ctx.drawImage(sampleImg, region.x, drawY, drawWidth, drawHeight);
-        ctx.globalAlpha = 1.0; // Reset for instruction box
+        // Only draw barcode image during first scan (ZXing)
+        if (guideOpacity > 0 && sampleImg.complete && sampleImg.naturalWidth > 0) {
+          ctx.globalAlpha = guideOpacity;
+          ctx.drawImage(sampleImg, region.x, drawY, drawWidth, drawHeight);
+          ctx.globalAlpha = 1.0; // Reset for instruction box
+        }
         
         // Draw instruction box above the guide region (no fade)
-        const instructionText = "Fit your barcode in the box like this";
+        // Different text for first scan vs second scan (Dynamsoft fallback)
+        const instructionText = demo18UseDynamsoft 
+          ? "Second scan - Increasing sensitivity" 
+          : "Fit your barcode in the box like this";
         ctx.font = 'bold 14px sans-serif';
         const textMetrics = ctx.measureText(instructionText);
         const boxPadding = 12;
@@ -5706,28 +5714,30 @@ export default function ScanIdII() {
         ctx.textBaseline = 'middle';
         ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
         
-        // Draw arrow from instruction box to orange scan box (full opacity)
-        const arrowStartX = canvas.width / 2;
-        const arrowStartY = boxY + boxHeight;
-        const arrowEndX = canvas.width / 2;
-        const arrowEndY = region.y - 5;
-        
-        ctx.strokeStyle = '#ff6600';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(arrowStartX, arrowStartY);
-        ctx.lineTo(arrowEndX, arrowEndY);
-        ctx.stroke();
-        
-        // Draw arrowhead (full opacity)
-        const arrowHeadSize = 8;
-        ctx.fillStyle = '#ff6600';
-        ctx.beginPath();
-        ctx.moveTo(arrowEndX, arrowEndY);
-        ctx.lineTo(arrowEndX - arrowHeadSize, arrowEndY - arrowHeadSize);
-        ctx.lineTo(arrowEndX + arrowHeadSize, arrowEndY - arrowHeadSize);
-        ctx.closePath();
-        ctx.fill();
+        // Draw arrow from instruction box to orange scan box (only during first scan)
+        if (!demo18UseDynamsoft) {
+          const arrowStartX = canvas.width / 2;
+          const arrowStartY = boxY + boxHeight;
+          const arrowEndX = canvas.width / 2;
+          const arrowEndY = region.y - 5;
+          
+          ctx.strokeStyle = '#ff6600';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(arrowStartX, arrowStartY);
+          ctx.lineTo(arrowEndX, arrowEndY);
+          ctx.stroke();
+          
+          // Draw arrowhead (full opacity)
+          const arrowHeadSize = 8;
+          ctx.fillStyle = '#ff6600';
+          ctx.beginPath();
+          ctx.moveTo(arrowEndX, arrowEndY);
+          ctx.lineTo(arrowEndX - arrowHeadSize, arrowEndY - arrowHeadSize);
+          ctx.lineTo(arrowEndX + arrowHeadSize, arrowEndY - arrowHeadSize);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
       
       // Color changes based on stability: green when stable, orange otherwise
