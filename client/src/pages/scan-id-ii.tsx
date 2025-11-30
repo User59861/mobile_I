@@ -10161,8 +10161,23 @@ export default function ScanIdII() {
             {demo19OcrGatePassed && !demo19ShowResults && (
               <div className="absolute inset-0 flex flex-col items-center justify-center z-50 animate-in fade-in zoom-in duration-300">
                 <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                <div className="mt-2 text-white text-xs bg-black/50 px-2 py-1 rounded">
+                  Image in state: {demo19CapturedImage.length} chars
+                </div>
                 <Button 
-                  onClick={() => setDemo19ShowResults(true)}
+                  onClick={() => {
+                    console.log('[Demo19] OK clicked - image state length:', demo19CapturedImage.length);
+                    fetch('/api/log-debug', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        source: 'DEMO19_OK_CLICKED',
+                        imageStateLength: demo19CapturedImage.length,
+                        timestamp: Date.now()
+                      })
+                    }).catch(() => {});
+                    setDemo19ShowResults(true);
+                  }}
                   className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
                   data-testid="button-demo19-ok"
                 >
@@ -10241,28 +10256,35 @@ export default function ScanIdII() {
                     {/* Captured Image Preview */}
                     {demo19CapturedImage && (
                       <div className="mb-4">
-                        <h3 className="text-sm font-semibold mb-2">High-Resolution Captured Image:</h3>
-                        <img 
-                          src={demo19CapturedImage} 
-                          alt="Captured ID" 
-                          className="w-full rounded-lg border"
-                          onLoad={(e) => {
-                            const img = e.target as HTMLImageElement;
-                            console.log('[Demo19] Preview image dimensions:', img.naturalWidth, 'x', img.naturalHeight);
-                            // Show dimensions on the image
-                            const parent = img.parentElement;
-                            if (parent) {
-                              let label = parent.querySelector('.dimension-label');
-                              if (!label) {
-                                label = document.createElement('div');
-                                label.className = 'dimension-label absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded';
-                                parent.style.position = 'relative';
-                                parent.appendChild(label);
-                              }
-                              label.textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
-                            }
-                          }}
-                        />
+                        <h3 className="text-sm font-semibold mb-2">
+                          High-Resolution Captured Image (Data URL: {demo19CapturedImage.length} chars):
+                        </h3>
+                        <div className="relative">
+                          <img 
+                            src={demo19CapturedImage} 
+                            alt="Captured ID" 
+                            className="w-full rounded-lg border"
+                            onLoad={(e) => {
+                              const img = e.target as HTMLImageElement;
+                              console.log('[Demo19] PREVIEW RENDER: naturalWidth=' + img.naturalWidth + ' naturalHeight=' + img.naturalHeight);
+                              
+                              // Send to server for logging
+                              fetch('/api/log-debug', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  source: 'DEMO19_PREVIEW_RENDER',
+                                  naturalDimensions: { width: img.naturalWidth, height: img.naturalHeight },
+                                  dataUrlLength: demo19CapturedImage.length
+                                })
+                              }).catch(() => {});
+                            }}
+                          />
+                          {/* Dimension overlay */}
+                          <div className="absolute top-2 left-2 bg-black/80 text-white text-sm px-3 py-1 rounded font-mono">
+                            Showing image from state...
+                          </div>
+                        </div>
                       </div>
                     )}
                     
