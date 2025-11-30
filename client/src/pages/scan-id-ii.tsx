@@ -6253,31 +6253,48 @@ export default function ScanIdII() {
                             const displayHeight = video.clientHeight;
                             const displayAspect = displayWidth / displayHeight;
                             
+                            // Get the video's actual stream dimensions
+                            const videoStreamWidth = video.videoWidth;
+                            const videoStreamHeight = video.videoHeight;
+                            const videoStreamAspect = videoStreamWidth / videoStreamHeight;
+                            
                             // Get the photo's dimensions
                             const photoWidth = photoImg.width;
                             const photoHeight = photoImg.height;
                             const photoAspect = photoWidth / photoHeight;
                             
-                            console.log('[Demo19] Display aspect:', displayAspect.toFixed(3), 
-                                        'Photo aspect:', photoAspect.toFixed(3));
+                            console.log('[Demo19] DIMENSIONS DEBUG:');
+                            console.log('[Demo19] - Display (element):', displayWidth, 'x', displayHeight, 'aspect:', displayAspect.toFixed(3));
+                            console.log('[Demo19] - Video stream:', videoStreamWidth, 'x', videoStreamHeight, 'aspect:', videoStreamAspect.toFixed(3));
+                            console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(3));
                             
                             // Calculate the crop region to match object-fit: cover behavior
                             // object-fit: cover shows the CENTER portion that fills the display
                             let cropX = 0, cropY = 0, cropW = photoWidth, cropH = photoHeight;
                             
+                            // First, check if photo orientation matches video orientation
+                            // If video is portrait but photo is landscape (or vice versa), we need to account for this
+                            const videoIsPortrait = videoStreamHeight > videoStreamWidth;
+                            const photoIsPortrait = photoHeight > photoWidth;
+                            
+                            console.log('[Demo19] - Video is portrait:', videoIsPortrait, '| Photo is portrait:', photoIsPortrait);
+                            
                             if (photoAspect > displayAspect) {
                               // Photo is wider than display - crop sides
                               cropW = Math.floor(photoHeight * displayAspect);
                               cropX = Math.floor((photoWidth - cropW) / 2);
-                              console.log('[Demo19] Cropping sides:', cropX, 'pixels from each side');
+                              console.log('[Demo19] Cropping SIDES:', cropX, 'pixels from each side');
                             } else if (photoAspect < displayAspect) {
                               // Photo is taller than display - crop top/bottom
                               cropH = Math.floor(photoWidth / displayAspect);
                               cropY = Math.floor((photoHeight - cropH) / 2);
-                              console.log('[Demo19] Cropping top/bottom:', cropY, 'pixels from each');
+                              console.log('[Demo19] Cropping TOP/BOTTOM:', cropY, 'pixels from each');
+                            } else {
+                              console.log('[Demo19] Aspect ratios match - no cropping needed');
                             }
                             
-                            console.log('[Demo19] Crop region:', cropX, cropY, cropW, 'x', cropH);
+                            console.log('[Demo19] Crop region: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
+                            console.log('[Demo19] Cropped aspect:', (cropW / cropH).toFixed(3), 'should match display aspect:', displayAspect.toFixed(3));
                             
                             // Create a canvas to draw the cropped image
                             const cropCanvas = document.createElement('canvas');
