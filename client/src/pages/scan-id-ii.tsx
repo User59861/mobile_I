@@ -6268,6 +6268,16 @@ export default function ScanIdII() {
                             console.log('[Demo19] - Video stream:', videoStreamWidth, 'x', videoStreamHeight, 'aspect:', videoStreamAspect.toFixed(3));
                             console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(3));
                             
+                            // DEBUG ALERT - remove after testing
+                            const debugMsg = `DIMENSIONS:
+Display: ${displayWidth}x${displayHeight} (${displayAspect.toFixed(3)})
+Video: ${videoStreamWidth}x${videoStreamHeight} (${videoStreamAspect.toFixed(3)})
+Photo: ${photoWidth}x${photoHeight} (${photoAspect.toFixed(3)})
+
+photoAspect ${photoAspect > displayAspect ? '>' : '<'} displayAspect
+→ Will crop ${photoAspect > displayAspect ? 'SIDES' : 'TOP/BOTTOM'}`;
+                            alert(debugMsg);
+                            
                             // Calculate the crop region to match object-fit: cover behavior
                             // object-fit: cover shows the CENTER portion that fills the display
                             let cropX = 0, cropY = 0, cropW = photoWidth, cropH = photoHeight;
