@@ -6644,6 +6644,77 @@ export default function ScanIdII() {
     }
   };
 
+  // Demo 19 - Card Scan - Android (ocrII) with ImageCapture API
+  const toggleDemo19 = () => {
+    if (showDemo19) {
+      setShowDemo19(false);
+      setDemo19Error("");
+      setDemo19OcrGatePassed(false);
+    } else {
+      if (demo19DebugMode) {
+        showDiagnosticBeforeDemo('demo19');
+      } else {
+        setDemo19DecodedText("");
+        setDemo19CapturedImage("");
+        setDemo19ShowResults(false);
+        setDemo19OcrGatePassed(false);
+        setDemo19ScanStatus("Initializing camera...");
+        setShowDemo19(true);
+        setDemo19Error("");
+      }
+    }
+  };
+
+  // Save Demo 19 results
+  const handleDemo19Save = async () => {
+    try {
+      setIsSavingDemo19(true);
+      const imagePath = await uploadScanImage(demo19CapturedImage);
+      
+      const response = await fetch('/api/scans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scanId: `demo19-${Date.now()}`,
+          useCase: 'hello-world-demo-19-id-ocr-ii',
+          imageUrl: imagePath,
+          rawText: demo19DecodedText,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+
+      if (response.ok) {
+        toast({ 
+          title: "ID OCR II Scanned!", 
+          description: `Saved ${demo19DecodedText.length} characters` 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
+        setDemo19ShowResults(false);
+        setShowDemo19(false);
+      } else {
+        throw new Error('Failed to save scan');
+      }
+    } catch (error) {
+      console.error('[Demo19] Error saving:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to save scan result", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSavingDemo19(false);
+    }
+  };
+
+  // Discard Demo 19 results and restart scanning
+  const handleDemo19Discard = () => {
+    setDemo19ShowResults(false);
+    setDemo19DecodedText("");
+    setDemo19CapturedImage("");
+    setDemo19OcrGatePassed(false);
+    setShowDemo19(false);
+  };
+
   // ZXing PDF417 Decode Function
   const decodeImageWithZXing = async (imageUrl: string) => {
     setSelectedScanImage(imageUrl);
