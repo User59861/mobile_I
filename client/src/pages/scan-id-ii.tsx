@@ -6268,30 +6268,51 @@ export default function ScanIdII() {
                             console.log('[Demo19] - Video stream:', videoStreamWidth, 'x', videoStreamHeight, 'aspect:', videoStreamAspect.toFixed(3));
                             console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(3));
                             
-                            // Calculate the crop region to match object-fit: cover behavior
-                            // object-fit: cover shows the CENTER portion that fills the display
+                            // Calculate the crop region to match what user sees in the video preview
+                            // Step 1: Crop photo to match VIDEO STREAM aspect (same field of view as preview)
+                            // Step 2: Then crop that to match DISPLAY aspect (what's visible on screen)
                             let cropX = 0, cropY = 0, cropW = photoWidth, cropH = photoHeight;
                             
-                            // First, check if photo orientation matches video orientation
-                            // If video is portrait but photo is landscape (or vice versa), we need to account for this
                             const videoIsPortrait = videoStreamHeight > videoStreamWidth;
                             const photoIsPortrait = photoHeight > photoWidth;
                             
-                            const cropDirection = photoAspect > displayAspect ? 'SIDES' : (photoAspect < displayAspect ? 'TOP_BOTTOM' : 'NONE');
-                            
-                            if (photoAspect > displayAspect) {
-                              // Photo is wider than display - crop sides
-                              cropW = Math.floor(photoHeight * displayAspect);
+                            // STEP 1: Crop photo to match video stream aspect ratio
+                            // This ensures the photo shows the same field of view as the video preview
+                            if (photoAspect > videoStreamAspect) {
+                              // Photo is wider than video stream - crop sides to match video
+                              cropW = Math.floor(photoHeight * videoStreamAspect);
                               cropX = Math.floor((photoWidth - cropW) / 2);
-                              console.log('[Demo19] Cropping SIDES:', cropX, 'pixels from each side');
-                            } else if (photoAspect < displayAspect) {
-                              // Photo is taller than display - crop top/bottom
-                              cropH = Math.floor(photoWidth / displayAspect);
+                              console.log('[Demo19] Step1: Cropping SIDES to match video stream:', cropX, 'px each side');
+                            } else if (photoAspect < videoStreamAspect) {
+                              // Photo is taller than video stream - crop top/bottom to match video
+                              cropH = Math.floor(photoWidth / videoStreamAspect);
                               cropY = Math.floor((photoHeight - cropH) / 2);
-                              console.log('[Demo19] Cropping TOP/BOTTOM:', cropY, 'pixels from each');
-                            } else {
-                              console.log('[Demo19] Aspect ratios match - no cropping needed');
+                              console.log('[Demo19] Step1: Cropping TOP/BOTTOM to match video stream:', cropY, 'px each');
                             }
+                            
+                            // Now we have intermediate dimensions matching video stream aspect
+                            const step1W = cropW;
+                            const step1H = cropH;
+                            const step1Aspect = step1W / step1H;
+                            
+                            // STEP 2: Further crop to match display aspect (object-fit: cover behavior)
+                            if (step1Aspect > displayAspect) {
+                              // Intermediate is wider than display - crop more sides
+                              const finalW = Math.floor(step1H * displayAspect);
+                              const additionalCropX = Math.floor((step1W - finalW) / 2);
+                              cropX += additionalCropX;
+                              cropW = finalW;
+                              console.log('[Demo19] Step2: Additional SIDES crop:', additionalCropX, 'px each side');
+                            } else if (step1Aspect < displayAspect) {
+                              // Intermediate is taller than display - crop more top/bottom
+                              const finalH = Math.floor(step1W / displayAspect);
+                              const additionalCropY = Math.floor((step1H - finalH) / 2);
+                              cropY += additionalCropY;
+                              cropH = finalH;
+                              console.log('[Demo19] Step2: Additional TOP/BOTTOM crop:', additionalCropY, 'px each');
+                            }
+                            
+                            const cropDirection = `video:${photoAspect > videoStreamAspect ? 'SIDES' : 'TOP_BOTTOM'}_display:${step1Aspect > displayAspect ? 'SIDES' : 'TOP_BOTTOM'}`;
                             
                             const croppedAspect = cropW / cropH;
                             
@@ -6308,9 +6329,17 @@ export default function ScanIdII() {
                                   display: { width: displayWidth, height: displayHeight, aspect: displayAspect },
                                   videoStream: { width: videoStreamWidth, height: videoStreamHeight, aspect: videoStreamAspect, isPortrait: videoIsPortrait },
                                   photo: { width: photoWidth, height: photoHeight, aspect: photoAspect, isPortrait: photoIsPortrait },
-                                  crop: { direction: cropDirection, x: cropX, y: cropY, w: cropW, h: cropH, resultAspect: croppedAspect },
+                                  step1_matchVideo: {
+                                    action: photoAspect > videoStreamAspect ? 'crop_sides' : (photoAspect < videoStreamAspect ? 'crop_top_bottom' : 'none'),
+                                    result: { width: step1W, height: step1H, aspect: step1Aspect }
+                                  },
+                                  step2_matchDisplay: {
+                                    action: step1Aspect > displayAspect ? 'crop_sides' : (step1Aspect < displayAspect ? 'crop_top_bottom' : 'none'),
+                                  },
+                                  finalCrop: { x: cropX, y: cropY, w: cropW, h: cropH, resultAspect: croppedAspect },
                                   comparison: {
-                                    photoVsDisplay: photoAspect > displayAspect ? 'photo_wider' : (photoAspect < displayAspect ? 'photo_taller' : 'equal'),
+                                    photoVsVideo: photoAspect > videoStreamAspect ? 'photo_wider' : (photoAspect < videoStreamAspect ? 'photo_taller' : 'match'),
+                                    videoVsDisplay: videoStreamAspect > displayAspect ? 'video_wider' : (videoStreamAspect < displayAspect ? 'video_taller' : 'match'),
                                     aspectMatch: Math.abs(croppedAspect - displayAspect) < 0.01
                                   }
                                 })
