@@ -255,7 +255,7 @@ export default function ScanIdII() {
   const demo18LastFrameCaptureTimeRef = useRef<number>(0);
   const [demo18UseDynamsoft, setDemo18UseDynamsoft] = useState<boolean>(false);
   const demo18DynamsoftRouterRef = useRef<CaptureVisionRouter | null>(null);
-  const [demo18DebugMode, setDemo18DebugMode] = useState<boolean>(true);
+  const [demo18DebugMode, setDemo18DebugMode] = useState<boolean>(false);
   const [demo18ShowSuccess, setDemo18ShowSuccess] = useState<boolean>(false);
   const [demo18DecoderEngine, setDemo18DecoderEngine] = useState<'ZXing' | 'Dynamsoft'>('ZXing');
   const [demo18ParsedData, setDemo18ParsedData] = useState<{ name: string; cityState: string } | null>(null);
