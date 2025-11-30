@@ -5698,8 +5698,8 @@ export default function ScanIdII() {
         ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
         ctx.stroke();
         
-        // Draw instruction text
-        ctx.fillStyle = `rgba(255, 255, 255, ${guideOpacity / 0.4})`;
+        // Draw instruction text (always full white)
+        ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
