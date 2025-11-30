@@ -12,9 +12,7 @@ div[class*="dce-dlg"],
 /* Only hide divs with high z-index that also have message/dialog-like classes */
 div[class*="msg"][style*="z-index"],
 div[class*="dialog"][style*="z-index"],
-div[class*="banner"][style*="z-index"],
-/* Kill root-level divs that are likely banners (but not video containers) */
-body > div:not(#root):not([id]):not([class]):not(.dce-video-container) {
+div[class*="banner"][style*="z-index"] {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
