@@ -6078,23 +6078,6 @@ export default function ScanIdII() {
           console.log('[Demo19] ImageCapture API not supported by browser');
         }
         
-        // Enable torch (flashlight) if supported
-        try {
-          const capabilities = track.getCapabilities() as any;
-          if (capabilities?.torch) {
-            console.log('[Demo19] Torch is supported, enabling...');
-            await track.applyConstraints({
-              advanced: [{ torch: true } as any]
-            });
-            setDemo19TorchOn(true);
-            console.log('[Demo19] Torch enabled successfully');
-          } else {
-            console.log('[Demo19] Torch not supported on this device');
-          }
-        } catch (torchError) {
-          console.warn('[Demo19] Could not enable torch:', torchError);
-        }
-
         if (isAndroid) {
           await enhanceAndroidCamera(track);
         }
@@ -6108,6 +6091,47 @@ export default function ScanIdII() {
         
         video.srcObject = stream;
         await video.play();
+        
+        // Enable torch (flashlight) AFTER video plays - more reliable on mobile
+        try {
+          const capabilities = track.getCapabilities() as any;
+          const hasTorch = capabilities?.torch === true;
+          console.log('[Demo19] Torch capability check:', { hasTorch, capabilities: JSON.stringify(capabilities) });
+          
+          // Log to server for debugging
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: 'DEMO19_TORCH_CHECK',
+              hasTorch,
+              allCapabilities: capabilities
+            })
+          }).catch(() => {});
+          
+          if (hasTorch) {
+            console.log('[Demo19] Enabling torch...');
+            await track.applyConstraints({
+              advanced: [{ torch: true } as any]
+            });
+            setDemo19TorchOn(true);
+            console.log('[Demo19] Torch enabled successfully');
+          } else {
+            console.log('[Demo19] Torch not supported - trying direct constraint anyway...');
+            // Try anyway - some devices don't report capability but still support it
+            try {
+              await track.applyConstraints({
+                advanced: [{ torch: true } as any]
+              });
+              setDemo19TorchOn(true);
+              console.log('[Demo19] Torch enabled (capability unreported)');
+            } catch (e) {
+              console.log('[Demo19] Torch truly not supported');
+            }
+          }
+        } catch (torchError) {
+          console.warn('[Demo19] Could not enable torch:', torchError);
+        }
         
         setDemo19ScanStatus(imageCapture 
           ? "Scanning OCR (High-res capture ready)..." 
@@ -6190,10 +6214,32 @@ export default function ScanIdII() {
         }, 1000);
 
         let frameCount = 0;
+        let lastTorchRefresh = 0;
+        
+        // Helper to keep torch on during scan
+        const refreshTorch = async () => {
+          try {
+            const currentTrack = demo19StreamRef.current?.getVideoTracks()[0];
+            if (currentTrack && currentTrack.readyState === 'live') {
+              await currentTrack.applyConstraints({
+                advanced: [{ torch: true } as any]
+              });
+            }
+          } catch (e) {
+            // Ignore torch errors during refresh
+          }
+        };
+        
         const scanLoop = async () => {
           if (stopped || !demo19ScanningRef.current) return;
           
           frameCount++;
+          
+          // Refresh torch every 60 frames (~2 seconds at 30fps) to ensure it stays on
+          if (frameCount - lastTorchRefresh >= 60) {
+            lastTorchRefresh = frameCount;
+            refreshTorch();
+          }
 
           if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
             const w = video.videoWidth;
@@ -10054,19 +10100,20 @@ export default function ScanIdII() {
                     <p className="text-xs text-white/80">ImageCapture API + High-Res Photo</p>
                   </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={`text-white hover:bg-white/20 ${demo19TorchOn ? 'bg-yellow-500/30' : ''}`}
-                  onClick={toggleDemo19Torch}
-                  data-testid="button-demo19-torch"
+                {/* Torch Status Indicator (auto-enabled, not toggleable) */}
+                <div 
+                  className={`flex items-center gap-1 px-2 py-1 rounded ${demo19TorchOn ? 'bg-yellow-500/30' : 'bg-black/30'}`}
+                  data-testid="demo19-torch-status"
                 >
                   {demo19TorchOn ? (
-                    <Sun className="h-5 w-5 text-yellow-400" />
+                    <Sun className="h-4 w-4 text-yellow-400" />
                   ) : (
-                    <Flashlight className="h-5 w-5" />
+                    <Flashlight className="h-4 w-4 text-white/50" />
                   )}
-                </Button>
+                  <span className={`text-xs ${demo19TorchOn ? 'text-yellow-400' : 'text-white/50'}`}>
+                    {demo19TorchOn ? 'ON' : 'OFF'}
+                  </span>
+                </div>
               </div>
             </div>
 
