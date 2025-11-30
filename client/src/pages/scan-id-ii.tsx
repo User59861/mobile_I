@@ -6219,16 +6219,64 @@ export default function ScanIdII() {
                             const photoBlob = await imageCapture.takePhoto();
                             console.log('[Demo19] Photo captured! Blob size:', photoBlob.size, 'type:', photoBlob.type);
                             
-                            // Convert blob to data URL
-                            highResImageDataUrl = await new Promise<string>((resolve, reject) => {
-                              const reader = new FileReader();
-                              reader.onloadend = () => resolve(reader.result as string);
-                              reader.onerror = reject;
-                              reader.readAsDataURL(photoBlob);
+                            // Load the photo into an Image element to crop it
+                            const photoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                              const img = new Image();
+                              img.onload = () => resolve(img);
+                              img.onerror = reject;
+                              img.src = URL.createObjectURL(photoBlob);
                             });
                             
-                            console.log('[Demo19] High-res photo converted to data URL, length:', highResImageDataUrl.length);
-                            setDemo19ScanStatus("High-res photo captured!");
+                            console.log('[Demo19] Photo loaded - full size:', photoImg.width, 'x', photoImg.height);
+                            
+                            // Get the video element's displayed dimensions
+                            const displayWidth = video.clientWidth;
+                            const displayHeight = video.clientHeight;
+                            const displayAspect = displayWidth / displayHeight;
+                            
+                            // Get the photo's dimensions
+                            const photoWidth = photoImg.width;
+                            const photoHeight = photoImg.height;
+                            const photoAspect = photoWidth / photoHeight;
+                            
+                            console.log('[Demo19] Display aspect:', displayAspect.toFixed(3), 
+                                        'Photo aspect:', photoAspect.toFixed(3));
+                            
+                            // Calculate the crop region to match object-fit: cover behavior
+                            // object-fit: cover shows the CENTER portion that fills the display
+                            let cropX = 0, cropY = 0, cropW = photoWidth, cropH = photoHeight;
+                            
+                            if (photoAspect > displayAspect) {
+                              // Photo is wider than display - crop sides
+                              cropW = Math.floor(photoHeight * displayAspect);
+                              cropX = Math.floor((photoWidth - cropW) / 2);
+                              console.log('[Demo19] Cropping sides:', cropX, 'pixels from each side');
+                            } else if (photoAspect < displayAspect) {
+                              // Photo is taller than display - crop top/bottom
+                              cropH = Math.floor(photoWidth / displayAspect);
+                              cropY = Math.floor((photoHeight - cropH) / 2);
+                              console.log('[Demo19] Cropping top/bottom:', cropY, 'pixels from each');
+                            }
+                            
+                            console.log('[Demo19] Crop region:', cropX, cropY, cropW, 'x', cropH);
+                            
+                            // Create a canvas to draw the cropped image
+                            const cropCanvas = document.createElement('canvas');
+                            cropCanvas.width = cropW;
+                            cropCanvas.height = cropH;
+                            const cropCtx = cropCanvas.getContext('2d');
+                            
+                            if (cropCtx) {
+                              cropCtx.drawImage(photoImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+                              highResImageDataUrl = cropCanvas.toDataURL('image/jpeg', 0.95);
+                              console.log('[Demo19] Cropped image size:', cropW, 'x', cropH, 
+                                          'data URL length:', highResImageDataUrl.length);
+                            }
+                            
+                            // Clean up the object URL
+                            URL.revokeObjectURL(photoImg.src);
+                            
+                            setDemo19ScanStatus("High-res photo captured and cropped!");
                           } catch (photoError) {
                             console.warn('[Demo19] ImageCapture.takePhoto() failed, falling back to canvas:', photoError);
                             // Fall back to canvas capture
