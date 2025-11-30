@@ -6416,14 +6416,12 @@ export default function ScanIdII() {
                             console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(4));
                             
                             // =====================================================================
-                            // NEW CROPPING ALGORITHM: Calculate visible region using object-fit:cover math
+                            // CROPPING ALGORITHM v3: Assume video and photo share VERTICAL FOV
                             // =====================================================================
-                            // With object-fit: cover, the video stream is scaled to fill the display
-                            // while maintaining aspect ratio. Excess content is cropped (centered).
-                            //
-                            // For the photo, we assume it shares the SAME HORIZONTAL field of view
-                            // as the video stream (common on phone cameras). The photo may have
-                            // different vertical coverage.
+                            // On most phone cameras, switching from video to photo mode:
+                            // - Photo uses more of the sensor horizontally
+                            // - Photo maintains same vertical field of view
+                            // - So we scale by HEIGHT, not width
                             // =====================================================================
                             
                             const videoIsPortrait = videoStreamHeight > videoStreamWidth;
@@ -6435,19 +6433,17 @@ export default function ScanIdII() {
                             
                             if (videoStreamAspect > displayAspect) {
                               // Video is wider than display - sides are cropped
-                              // Video is scaled so HEIGHT fills the display
                               const scaleFactor = displayHeight / videoStreamHeight;
                               const scaledVideoWidth = videoStreamWidth * scaleFactor;
-                              const croppedSides = (scaledVideoWidth - displayWidth) / scaleFactor; // in video coords
+                              const croppedSides = (scaledVideoWidth - displayWidth) / scaleFactor;
                               visibleVideoX = croppedSides / 2;
                               visibleVideoW = videoStreamWidth - croppedSides;
                               console.log('[Demo19] object-fit:cover - VIDEO WIDER: cropping', (croppedSides/2).toFixed(1), 'px from each side');
                             } else if (videoStreamAspect < displayAspect) {
                               // Video is taller than display - top/bottom are cropped
-                              // Video is scaled so WIDTH fills the display
                               const scaleFactor = displayWidth / videoStreamWidth;
                               const scaledVideoHeight = videoStreamHeight * scaleFactor;
-                              const croppedTopBottom = (scaledVideoHeight - displayHeight) / scaleFactor; // in video coords
+                              const croppedTopBottom = (scaledVideoHeight - displayHeight) / scaleFactor;
                               visibleVideoY = croppedTopBottom / 2;
                               visibleVideoH = videoStreamHeight - croppedTopBottom;
                               console.log('[Demo19] object-fit:cover - VIDEO TALLER: cropping', (croppedTopBottom/2).toFixed(1), 'px from top/bottom');
@@ -6456,23 +6452,22 @@ export default function ScanIdII() {
                             console.log('[Demo19] Visible video region:', visibleVideoX.toFixed(1), visibleVideoY.toFixed(1), visibleVideoW.toFixed(1), visibleVideoH.toFixed(1));
                             
                             // Step B: Map visible video region to photo coordinates
-                            // Assume photo and video share SAME HORIZONTAL field of view
-                            const horizontalScale = photoWidth / videoStreamWidth;
+                            // VERTICAL scale - photo and video share same vertical FOV
+                            const verticalScale = photoHeight / videoStreamHeight;
                             
-                            // Photo may have different vertical FoV - calculate expected vs actual
-                            const expectedPhotoH = videoStreamHeight * horizontalScale;
-                            const verticalOffset = (photoHeight - expectedPhotoH) / 2; // extra content in photo
+                            // Calculate where video content sits horizontally in the wider photo
+                            const videoWidthInPhoto = videoStreamWidth * verticalScale;
+                            const horizontalOffset = (photoWidth - videoWidthInPhoto) / 2;
                             
-                            console.log('[Demo19] Photo mapping: hScale=' + horizontalScale.toFixed(3) + 
-                                        ', expectedH=' + expectedPhotoH.toFixed(0) + 
-                                        ', actualH=' + photoHeight + 
-                                        ', vOffset=' + verticalOffset.toFixed(0));
+                            console.log('[Demo19] Photo mapping v3: vScale=' + verticalScale.toFixed(3) + 
+                                        ', videoWidthInPhoto=' + videoWidthInPhoto.toFixed(0) + 
+                                        ', hOffset=' + horizontalOffset.toFixed(0));
                             
-                            // Map visible video region to photo
-                            let cropX = Math.floor(visibleVideoX * horizontalScale);
-                            let cropY = Math.floor(visibleVideoY * horizontalScale + verticalOffset);
-                            let cropW = Math.floor(visibleVideoW * horizontalScale);
-                            let cropH = Math.floor(visibleVideoH * horizontalScale);
+                            // Map visible video region to photo using vertical scale
+                            let cropX = Math.floor(visibleVideoX * verticalScale + horizontalOffset);
+                            let cropY = Math.floor(visibleVideoY * verticalScale);
+                            let cropW = Math.floor(visibleVideoW * verticalScale);
+                            let cropH = Math.floor(visibleVideoH * verticalScale);
                             
                             // Ensure crop stays within photo bounds
                             cropX = Math.max(0, Math.min(cropX, photoWidth - 1));
@@ -6480,19 +6475,11 @@ export default function ScanIdII() {
                             cropW = Math.min(cropW, photoWidth - cropX);
                             cropH = Math.min(cropH, photoHeight - cropY);
                             
-                            // Calculate intermediate values for logging
-                            const step1W = cropW;
-                            const step1H = cropH;
-                            const step1Aspect = step1W / step1H;
-                            
-                            console.log('[Demo19] Mapped crop region: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH + ', aspect=' + step1Aspect.toFixed(4));
-                            
-                            const cropDirection = `video:${photoAspect > videoStreamAspect ? 'SIDES' : 'TOP_BOTTOM'}_display:${step1Aspect > displayAspect ? 'SIDES' : 'TOP_BOTTOM'}`;
-                            
                             const croppedAspect = cropW / cropH;
                             
-                            console.log('[Demo19] Crop region: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
-                            console.log('[Demo19] Cropped aspect:', croppedAspect.toFixed(3), 'should match display aspect:', displayAspect.toFixed(3));
+                            console.log('[Demo19] Final crop: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
+                            console.log('[Demo19] Cropped aspect:', croppedAspect.toFixed(4), 'display aspect:', displayAspect.toFixed(4), 
+                                        'match:', Math.abs(croppedAspect - displayAspect) < 0.02 ? 'YES' : 'NO');
                             
                             // Send diagnostic data to server for debugging
                             try {
@@ -6501,7 +6488,7 @@ export default function ScanIdII() {
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                   source: 'DEMO19_CAPTURE',
-                                  algorithm: 'object-fit-cover-mapping',
+                                  algorithm: 'vertical-fov-mapping-v3',
                                   display: { width: displayWidth, height: displayHeight, aspect: displayAspect },
                                   videoStream: { width: videoStreamWidth, height: videoStreamHeight, aspect: videoStreamAspect, isPortrait: videoIsPortrait },
                                   photo: { width: photoWidth, height: photoHeight, aspect: photoAspect, isPortrait: photoIsPortrait },
@@ -6510,13 +6497,16 @@ export default function ScanIdII() {
                                     cropMode: videoStreamAspect > displayAspect ? 'sides_cropped' : (videoStreamAspect < displayAspect ? 'top_bottom_cropped' : 'exact_fit')
                                   },
                                   photoMapping: {
-                                    horizontalScale: horizontalScale,
-                                    expectedPhotoH: expectedPhotoH,
-                                    verticalOffset: verticalOffset
+                                    verticalScale: verticalScale,
+                                    videoWidthInPhoto: videoWidthInPhoto,
+                                    horizontalOffset: horizontalOffset
                                   },
                                   finalCrop: { x: cropX, y: cropY, w: cropW, h: cropH, resultAspect: croppedAspect },
                                   comparison: {
-                                    cropMatchesDisplay: Math.abs(croppedAspect - displayAspect) < 0.01
+                                    displayAspect: displayAspect,
+                                    cropAspect: croppedAspect,
+                                    difference: Math.abs(croppedAspect - displayAspect),
+                                    cropMatchesDisplay: Math.abs(croppedAspect - displayAspect) < 0.02
                                   }
                                 })
                               }).catch(() => {});
