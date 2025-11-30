@@ -5661,16 +5661,18 @@ export default function ScanIdII() {
       ctx.fillRect(region.x + region.width, region.y, canvas.width - (region.x + region.width), region.height); // Right
       ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
       
-      // Draw sample PDF417 image stretched horizontally, maintaining aspect ratio, centered vertically
-      if (sampleImg.complete && sampleImg.naturalWidth > 0) {
+      // Draw sample PDF417 image - only during first scan (ZXing), fading out over countdown
+      // Calculate fade: starts at 0.4 opacity when countdown=10, fades to 0 when countdown=0
+      const guideOpacity = !demo18UseDynamsoft ? Math.max(0, (demo18Countdown / 10) * 0.4) : 0;
+      
+      if (guideOpacity > 0 && sampleImg.complete && sampleImg.naturalWidth > 0) {
         const imgAspectRatio = sampleImg.naturalWidth / sampleImg.naturalHeight;
         const drawWidth = region.width;
         const drawHeight = drawWidth / imgAspectRatio;
         const drawY = region.y + (region.height - drawHeight) / 2; // Center vertically
         
-        ctx.globalAlpha = 0.4;
+        ctx.globalAlpha = guideOpacity;
         ctx.drawImage(sampleImg, region.x, drawY, drawWidth, drawHeight);
-        ctx.globalAlpha = 1.0;
         
         // Draw instruction box above the guide region
         const instructionText = "Fit your barcode in the box like this";
@@ -5682,21 +5684,21 @@ export default function ScanIdII() {
         const boxX = (canvas.width - boxWidth) / 2;
         const boxY = region.y - 70;
         
-        // Draw instruction box background
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        // Draw instruction box background (scale opacity)
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.8 * (guideOpacity / 0.4)})`;
         ctx.beginPath();
         ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
         ctx.fill();
         
         // Draw instruction box border
-        ctx.strokeStyle = '#ff6600';
+        ctx.strokeStyle = `rgba(255, 102, 0, ${guideOpacity / 0.4})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
         ctx.stroke();
         
         // Draw instruction text
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = `rgba(255, 255, 255, ${guideOpacity / 0.4})`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(instructionText, canvas.width / 2, boxY + boxHeight / 2);
@@ -5707,7 +5709,7 @@ export default function ScanIdII() {
         const arrowEndX = canvas.width / 2;
         const arrowEndY = drawY - 5;
         
-        ctx.strokeStyle = '#ff6600';
+        ctx.strokeStyle = `rgba(255, 102, 0, ${guideOpacity / 0.4})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(arrowStartX, arrowStartY);
@@ -5716,13 +5718,15 @@ export default function ScanIdII() {
         
         // Draw arrowhead
         const arrowHeadSize = 8;
-        ctx.fillStyle = '#ff6600';
+        ctx.fillStyle = `rgba(255, 102, 0, ${guideOpacity / 0.4})`;
         ctx.beginPath();
         ctx.moveTo(arrowEndX, arrowEndY);
         ctx.lineTo(arrowEndX - arrowHeadSize, arrowEndY - arrowHeadSize);
         ctx.lineTo(arrowEndX + arrowHeadSize, arrowEndY - arrowHeadSize);
         ctx.closePath();
         ctx.fill();
+        
+        ctx.globalAlpha = 1.0;
       }
       
       // Color changes based on stability: green when stable, orange otherwise
@@ -5785,7 +5789,7 @@ export default function ScanIdII() {
         demo18AnimationFrameRef.current = null;
       }
     };
-  }, [showDemo18, demo18ShowResults, demo18IsStable]);
+  }, [showDemo18, demo18ShowResults, demo18IsStable, demo18Countdown, demo18UseDynamsoft]);
 
   // Toggle Demo 10 - Auto-start camera in Zonal Scan mode
   const toggleDemo10 = async () => { 
