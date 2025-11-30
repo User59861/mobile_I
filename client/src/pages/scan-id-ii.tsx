@@ -4518,9 +4518,9 @@ export default function ScanIdII() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       // Define scan region (smaller 30% tall box, matching HTML version)
-      // 2.5% margin on each side = 95% width for mobile screens
+      // 1% margin on each side = 98% width for mobile screens
       const SCAN_REGION = {
-        xMarginFrac: 0.025,
+        xMarginFrac: 0.01,
         yTopFrac: 0.35,
         yBottomFrac: 0.6024
       };
