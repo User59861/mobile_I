@@ -5441,32 +5441,31 @@ export default function ScanIdII() {
                       });
                       
                       const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
-                      const items = (captureResult as any).barcodeResultItems;
+                      
+                      // Dynamsoft returns barcode data in decodedBarcodesResult.items or items array
+                      const decodedResult = (captureResult as any).decodedBarcodesResult;
+                      const barcodeItems = decodedResult?.items || (captureResult as any).items;
                       
                       // Log capture result (throttled - only every 2 seconds)
                       if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
-                        // Log ALL properties of captureResult to debug
-                        const resultKeys = Object.keys(captureResult || {});
-                        const allItems = (captureResult as any).items;
-                        
                         fetch('/api/log-debug', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             source: 'Demo18-Dynamsoft-Capture-Result',
-                            hasItems: !!(items && items.length > 0),
-                            itemCount: items?.length || 0,
+                            hasDecodedResult: !!decodedResult,
+                            decodedItemCount: decodedResult?.items?.length || 0,
+                            barcodeItemCount: barcodeItems?.length || 0,
+                            firstItemText: barcodeItems?.[0]?.text?.substring(0, 50),
+                            firstItemFormat: barcodeItems?.[0]?.formatString || barcodeItems?.[0]?.format,
                             blobSize: blob.size,
-                            resultKeys: resultKeys,
-                            hasAllItems: !!(allItems && allItems.length > 0),
-                            allItemsCount: allItems?.length || 0,
                             timestamp: new Date().toISOString()
                           })
                         }).catch(() => {});
                       }
                       
-                      if (items && items.length > 0) {
-                        barcodeText = items[0].text;
+                      if (barcodeItems && barcodeItems.length > 0) {
+                        barcodeText = barcodeItems[0].text;
                         console.log('[Demo18] Dynamsoft decoded:', barcodeText);
                         
                         // Log successful decode
