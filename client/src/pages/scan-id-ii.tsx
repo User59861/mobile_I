@@ -310,6 +310,7 @@ export default function ScanIdII() {
   const demo19TrackRef = useRef<MediaStreamTrack | null>(null);
   const demo19PhotoCapsRef = useRef<{ maxWidth: number; maxHeight: number; aspect: number } | null>(null);
   const demo19VideoStreamAspectRef = useRef<number | null>(null);
+  const demo19VideoStreamDimsRef = useRef<{ width: number; height: number } | null>(null);
   
   // Parse PDF417 driver's license fields
   const parsePDF417Fields = (rawText: string): { name: string; cityState: string } => {
@@ -6013,12 +6014,14 @@ export default function ScanIdII() {
         demo19TrackRef.current = track;
         const settings = track.getSettings();
         
-        // Store video stream aspect ratio for cropping calculations
+        // Store video stream dimensions for cropping calculations
+        // IMPORTANT: Use track settings, not video element dimensions, for consistent cropping
         const videoW = settings.width || 0;
         const videoH = settings.height || 0;
+        demo19VideoStreamDimsRef.current = { width: videoW, height: videoH };
         demo19VideoStreamAspectRef.current = videoH > 0 ? videoW / videoH : 0;
         
-        console.log('[Demo19] Camera settings:', settings, 'videoStreamAspect:', demo19VideoStreamAspectRef.current?.toFixed(4));
+        console.log('[Demo19] Camera settings:', settings, 'stored video dims:', videoW, 'x', videoH, 'aspect:', demo19VideoStreamAspectRef.current?.toFixed(4));
 
         // Initialize ImageCapture API for high-resolution photo capture
         let imageCapture: ImageCapture | null = null;
@@ -6379,10 +6382,16 @@ export default function ScanIdII() {
                             const displayHeight = video.clientHeight;
                             const displayAspect = displayWidth / displayHeight;
                             
-                            // Get the video's actual stream dimensions
-                            const videoStreamWidth = video.videoWidth;
-                            const videoStreamHeight = video.videoHeight;
+                            // Get the video's actual stream dimensions - USE STORED VALUES for consistency
+                            // video.videoWidth/videoHeight can report different values than track settings!
+                            const storedDims = demo19VideoStreamDimsRef.current;
+                            const videoStreamWidth = storedDims?.width || video.videoWidth;
+                            const videoStreamHeight = storedDims?.height || video.videoHeight;
                             const videoStreamAspect = videoStreamWidth / videoStreamHeight;
+                            
+                            console.log('[Demo19] Cropping dimensions - stored:', storedDims, 
+                                        'video element:', video.videoWidth, 'x', video.videoHeight,
+                                        'using:', videoStreamWidth, 'x', videoStreamHeight);
                             
                             // Get the photo's dimensions
                             const photoWidth = photoImg.width;
