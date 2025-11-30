@@ -7529,53 +7529,101 @@ export default function ScanIdII() {
                             const photoImg = await createImageBitmap(photoBlob);
                             console.log('[Demo20] Photo loaded - full size:', photoImg.width, 'x', photoImg.height);
                             
-                            // Use v5 cropping algorithm (same as Demo 19)
+                            // =====================================================================
+                            // CROPPING ALGORITHM v5 (EXACT COPY FROM DEMO 19)
+                            // =====================================================================
                             const displayWidth = video.clientWidth;
                             const displayHeight = video.clientHeight;
-                            const streamWidth = video.videoWidth;
-                            const streamHeight = video.videoHeight;
+                            const displayAspect = displayWidth / displayHeight;
+                            
+                            const videoStreamWidth = video.videoWidth;
+                            const videoStreamHeight = video.videoHeight;
+                            const videoStreamAspect = videoStreamWidth / videoStreamHeight;
+                            
                             const photoWidth = photoImg.width;
                             const photoHeight = photoImg.height;
+                            const photoAspect = photoWidth / photoHeight;
                             
-                            const displayAspect = displayWidth / displayHeight;
-                            const streamAspect = streamWidth / streamHeight;
+                            console.log('[Demo20] DIMENSIONS DEBUG:');
+                            console.log('[Demo20] - Display:', displayWidth, 'x', displayHeight, 'aspect:', displayAspect.toFixed(4));
+                            console.log('[Demo20] - Video stream:', videoStreamWidth, 'x', videoStreamHeight, 'aspect:', videoStreamAspect.toFixed(4));
+                            console.log('[Demo20] - Photo:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(4));
                             
-                            // Guide box on display
-                            const guideW = displayWidth * (1 - 2 * xMarginFrac);
-                            const guideH = guideW * 0.618;
-                            const guideX = displayWidth * xMarginFrac;
-                            const guideY = (displayHeight - guideH) / 2;
+                            // Step 1: Guide box in display coordinates
+                            const guideXMarginFrac = 0.01;
+                            const guideWidthDisplay = displayWidth * (1 - 2 * guideXMarginFrac);
+                            const guideHeightDisplay = guideWidthDisplay * 0.618;
+                            const guideXDisplay = displayWidth * guideXMarginFrac;
+                            const guideYDisplay = (displayHeight - guideHeightDisplay) / 2;
                             
-                            // Map display -> stream coordinates (accounting for object-fit:cover)
-                            let visibleStreamX = 0, visibleStreamY = 0;
-                            let visibleStreamW = streamWidth, visibleStreamH = streamHeight;
+                            console.log('[Demo20] GUIDE BOX (display):', guideXDisplay.toFixed(1), guideYDisplay.toFixed(1), guideWidthDisplay.toFixed(1), guideHeightDisplay.toFixed(1));
                             
-                            if (streamAspect > displayAspect) {
-                              visibleStreamW = streamHeight * displayAspect;
-                              visibleStreamX = (streamWidth - visibleStreamW) / 2;
+                            // Step 2: Account for object-fit:cover
+                            let visibleVideoX: number, visibleVideoY: number;
+                            let visibleVideoW: number, visibleVideoH: number;
+                            let scaleVideoToDisplay: number;
+                            
+                            if (videoStreamAspect > displayAspect) {
+                              // Video is wider than display - sides are cropped
+                              visibleVideoH = videoStreamHeight;
+                              visibleVideoW = videoStreamHeight * displayAspect;
+                              visibleVideoX = (videoStreamWidth - visibleVideoW) / 2;
+                              visibleVideoY = 0;
+                              scaleVideoToDisplay = displayHeight / videoStreamHeight;
+                              console.log('[Demo20] Video WIDER - sides cropped');
                             } else {
-                              visibleStreamH = streamWidth / displayAspect;
-                              visibleStreamY = (streamHeight - visibleStreamH) / 2;
+                              // Video is taller than display - top/bottom cropped
+                              visibleVideoW = videoStreamWidth;
+                              visibleVideoH = videoStreamWidth / displayAspect;
+                              visibleVideoX = 0;
+                              visibleVideoY = (videoStreamHeight - visibleVideoH) / 2;
+                              scaleVideoToDisplay = displayWidth / videoStreamWidth;
+                              console.log('[Demo20] Video TALLER - top/bottom cropped');
                             }
                             
-                            const scaleX = visibleStreamW / displayWidth;
-                            const scaleY = visibleStreamH / displayHeight;
+                            console.log('[Demo20] VISIBLE VIDEO:', visibleVideoX.toFixed(1), visibleVideoY.toFixed(1), visibleVideoW.toFixed(1), visibleVideoH.toFixed(1), 'scale:', scaleVideoToDisplay.toFixed(4));
                             
-                            const streamGuideX = visibleStreamX + guideX * scaleX;
-                            const streamGuideY = visibleStreamY + guideY * scaleY;
-                            const streamGuideW = guideW * scaleX;
-                            const streamGuideH = guideH * scaleY;
+                            // Step 2b: Map guide box from display to video coordinates
+                            const guideXVideo = (guideXDisplay / scaleVideoToDisplay) + visibleVideoX;
+                            const guideYVideo = (guideYDisplay / scaleVideoToDisplay) + visibleVideoY;
+                            const guideWidthVideo = guideWidthDisplay / scaleVideoToDisplay;
+                            const guideHeightVideo = guideHeightDisplay / scaleVideoToDisplay;
                             
-                            // Map stream -> photo coordinates
-                            const photoScaleX = photoWidth / streamWidth;
-                            const photoScaleY = photoHeight / streamHeight;
+                            console.log('[Demo20] GUIDE BOX (video):', guideXVideo.toFixed(1), guideYVideo.toFixed(1), guideWidthVideo.toFixed(1), guideHeightVideo.toFixed(1));
                             
-                            const cropX = Math.round(streamGuideX * photoScaleX);
-                            const cropY = Math.round(streamGuideY * photoScaleY);
-                            const cropW = Math.round(streamGuideW * photoScaleX);
-                            const cropH = Math.round(streamGuideH * photoScaleY);
+                            // Step 3: Map guide box from video coordinates to photo coordinates
+                            let scaleVideoToPhoto: number;
+                            let photoOffsetX: number, photoOffsetY: number;
                             
-                            console.log('[Demo20] v5 crop:', cropX, cropY, cropW, cropH);
+                            if (photoAspect > videoStreamAspect) {
+                              // Photo is wider than video - match vertical FOV
+                              scaleVideoToPhoto = photoHeight / videoStreamHeight;
+                              photoOffsetX = (photoWidth - videoStreamWidth * scaleVideoToPhoto) / 2;
+                              photoOffsetY = 0;
+                              console.log('[Demo20] Photo WIDER - matching vertical FOV');
+                            } else {
+                              // Photo is narrower than video - match horizontal FOV
+                              scaleVideoToPhoto = photoWidth / videoStreamWidth;
+                              photoOffsetX = 0;
+                              photoOffsetY = (photoHeight - videoStreamHeight * scaleVideoToPhoto) / 2;
+                              console.log('[Demo20] Photo NARROWER - matching horizontal FOV');
+                            }
+                            
+                            console.log('[Demo20] VIDEO->PHOTO: scale=', scaleVideoToPhoto.toFixed(4), 'offset=(', photoOffsetX.toFixed(1), ',', photoOffsetY.toFixed(1), ')');
+                            
+                            // Map guide box from video to photo coordinates
+                            let cropX = Math.floor(guideXVideo * scaleVideoToPhoto + photoOffsetX);
+                            let cropY = Math.floor(guideYVideo * scaleVideoToPhoto + photoOffsetY);
+                            let cropW = Math.floor(guideWidthVideo * scaleVideoToPhoto);
+                            let cropH = Math.floor(guideHeightVideo * scaleVideoToPhoto);
+                            
+                            // Ensure crop stays within bounds
+                            cropX = Math.max(0, Math.min(cropX, photoWidth - 1));
+                            cropY = Math.max(0, Math.min(cropY, photoHeight - 1));
+                            cropW = Math.min(cropW, photoWidth - cropX);
+                            cropH = Math.min(cropH, photoHeight - cropY);
+                            
+                            console.log('[Demo20] CROP v5 FINAL:', cropX, cropY, cropW, cropH, 'aspect:', (cropW/cropH).toFixed(4));
                             
                             const cropCanvas = document.createElement('canvas');
                             cropCanvas.width = cropW;
