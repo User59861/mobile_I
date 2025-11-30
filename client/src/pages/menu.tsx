@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScanBarcode, Scan, Settings, TestTube, Wrench, Smartphone, HelpCircle } from "lucide-react";
 import { MobileQR } from "@/components/mobile-qr";
+import { DeviceConfig00Dialog } from "@/components/DeviceConfig00Dialog";
+import { DeviceConfigDialog } from "@/components/DeviceConfigDialog";
 
 export default function Menu() {
+  const [showDeviceConfig00, setShowDeviceConfig00] = useState(false);
+  const [showDeviceConfig, setShowDeviceConfig] = useState(false);
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="border-b border-border bg-card sticky top-0 z-50">
@@ -28,9 +34,7 @@ export default function Menu() {
                 <DropdownMenuItem 
                   className="cursor-pointer" 
                   data-testid="menu-device-config-00"
-                  onSelect={() => {
-                    window.location.href = "/scan-id-ii?action=device-config-00";
-                  }}
+                  onSelect={() => setShowDeviceConfig00(true)}
                 >
                   <HelpCircle className="w-4 h-4 mr-2" />
                   Device Config 0.0
@@ -38,9 +42,7 @@ export default function Menu() {
                 <DropdownMenuItem 
                   className="cursor-pointer" 
                   data-testid="menu-device-config"
-                  onSelect={() => {
-                    window.location.href = "/scan-id-ii?action=device-config";
-                  }}
+                  onSelect={() => setShowDeviceConfig(true)}
                 >
                   <Smartphone className="w-4 h-4 mr-2" />
                   Device Configuration
@@ -143,6 +145,16 @@ export default function Menu() {
           </div>
         </div>
       </main>
+
+      {/* Device Configuration Dialogs */}
+      <DeviceConfig00Dialog 
+        open={showDeviceConfig00} 
+        onOpenChange={setShowDeviceConfig00} 
+      />
+      <DeviceConfigDialog 
+        open={showDeviceConfig} 
+        onOpenChange={setShowDeviceConfig} 
+      />
     </div>
   );
 }
