@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, XCircle, ScanLine, FileSearch, Save, RotateCcw, Images } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, XCircle, ScanLine, FileSearch, Save, RotateCcw, Images, Flashlight, Sun } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, generateStableFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
@@ -302,6 +302,7 @@ export default function ScanIdII() {
   const [demo19IsStable, setDemo19IsStable] = useState<boolean>(false);
   const [demo19ShowTimeout, setDemo19ShowTimeout] = useState<boolean>(false);
   const [demo19DebugMode, setDemo19DebugMode] = useState<boolean>(false);
+  const [demo19TorchOn, setDemo19TorchOn] = useState<boolean>(false);
   const demo19LastSampleRef = useRef<Float32Array | null>(null);
   const demo19LastUnstableTimeRef = useRef<number>(0);
   const demo19CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -6076,6 +6077,23 @@ export default function ScanIdII() {
         } else {
           console.log('[Demo19] ImageCapture API not supported by browser');
         }
+        
+        // Enable torch (flashlight) if supported
+        try {
+          const capabilities = track.getCapabilities() as any;
+          if (capabilities?.torch) {
+            console.log('[Demo19] Torch is supported, enabling...');
+            await track.applyConstraints({
+              advanced: [{ torch: true } as any]
+            });
+            setDemo19TorchOn(true);
+            console.log('[Demo19] Torch enabled successfully');
+          } else {
+            console.log('[Demo19] Torch not supported on this device');
+          }
+        } catch (torchError) {
+          console.warn('[Demo19] Could not enable torch:', torchError);
+        }
 
         if (isAndroid) {
           await enhanceAndroidCamera(track);
@@ -7552,6 +7570,7 @@ export default function ScanIdII() {
       setShowDemo19(false);
       setDemo19Error("");
       setDemo19OcrGatePassed(false);
+      setDemo19TorchOn(false);
     } else {
       if (demo19DebugMode) {
         showDiagnosticBeforeDemo('demo19');
@@ -7563,7 +7582,24 @@ export default function ScanIdII() {
         setDemo19ScanStatus("Initializing camera...");
         setShowDemo19(true);
         setDemo19Error("");
+        setDemo19TorchOn(false);
       }
+    }
+  };
+  
+  // Toggle torch for Demo 19
+  const toggleDemo19Torch = async () => {
+    if (!demo19TrackRef.current) return;
+    
+    try {
+      const newTorchState = !demo19TorchOn;
+      await demo19TrackRef.current.applyConstraints({
+        advanced: [{ torch: newTorchState } as any]
+      });
+      setDemo19TorchOn(newTorchState);
+      console.log('[Demo19] Torch toggled:', newTorchState ? 'ON' : 'OFF');
+    } catch (error) {
+      console.warn('[Demo19] Could not toggle torch:', error);
     }
   };
 
@@ -10002,20 +10038,35 @@ export default function ScanIdII() {
             
             {/* Top Controls Overlay */}
             <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
-              <div className="flex items-center gap-3">
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="text-white hover:bg-white/20" 
-                  data-testid="button-demo19-back"
-                  onClick={toggleDemo19}
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </Button>
-                <div className="text-white">
-                  <h1 className="text-lg font-bold">Card Scan - Android (ocrII)</h1>
-                  <p className="text-xs text-white/80">ImageCapture API + High-Res Photo</p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-white hover:bg-white/20" 
+                    data-testid="button-demo19-back"
+                    onClick={toggleDemo19}
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </Button>
+                  <div className="text-white">
+                    <h1 className="text-lg font-bold">Card Scan - Android (ocrII)</h1>
+                    <p className="text-xs text-white/80">ImageCapture API + High-Res Photo</p>
+                  </div>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`text-white hover:bg-white/20 ${demo19TorchOn ? 'bg-yellow-500/30' : ''}`}
+                  onClick={toggleDemo19Torch}
+                  data-testid="button-demo19-torch"
+                >
+                  {demo19TorchOn ? (
+                    <Sun className="h-5 w-5 text-yellow-400" />
+                  ) : (
+                    <Flashlight className="h-5 w-5" />
+                  )}
+                </Button>
               </div>
             </div>
 
