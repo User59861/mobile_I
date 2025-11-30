@@ -6483,6 +6483,9 @@ export default function ScanIdII() {
                               highResImageDataUrl = cropCanvas.toDataURL('image/jpeg', 0.95);
                               console.log('[Demo19] Cropped image size:', cropW, 'x', cropH, 
                                           'data URL length:', highResImageDataUrl.length);
+                              
+                              // VISIBLE DEBUG: Show crop info in alert
+                              alert(`CROP DEBUG:\nPhoto: ${photoWidth}x${photoHeight}\nCrop: ${cropW}x${cropH}\nCrop X: ${cropX}, Y: ${cropY}\nCropped aspect: ${croppedAspect.toFixed(4)}\nDisplay aspect: ${displayAspect.toFixed(4)}`);
                             }
                             
                             // Clean up the object URL
