@@ -6096,10 +6096,22 @@ export default function ScanIdII() {
         await video.play();
         
         // Enable torch (flashlight) AFTER video plays - more reliable on mobile
+        // CRITICAL: Include focusMode when applying ANY constraint to prevent reset
+        let activeFocusMode: string | null = null;
         try {
           const capabilities = track.getCapabilities() as any;
           const hasTorch = capabilities?.torch === true;
-          console.log('[Demo19] Torch capability check:', { hasTorch, capabilities: JSON.stringify(capabilities) });
+          
+          // Determine the best focusMode to maintain
+          if (capabilities.focusMode) {
+            if (capabilities.focusMode.includes('continuous')) {
+              activeFocusMode = 'continuous';
+            } else if (capabilities.focusMode.includes('auto')) {
+              activeFocusMode = 'auto';
+            }
+          }
+          
+          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, capabilities: JSON.stringify(capabilities) });
           
           // Log to server for debugging
           fetch('/api/log-debug', {
@@ -6108,33 +6120,54 @@ export default function ScanIdII() {
             body: JSON.stringify({
               source: 'DEMO19_TORCH_CHECK',
               hasTorch,
+              activeFocusMode,
               allCapabilities: capabilities
             })
           }).catch(() => {});
           
+          // Build constraint that includes BOTH torch AND focusMode
+          const torchConstraint: any = { torch: true };
+          if (activeFocusMode) {
+            torchConstraint.focusMode = activeFocusMode;
+          }
+          
           if (hasTorch) {
-            console.log('[Demo19] Enabling torch...');
+            console.log('[Demo19] Enabling torch with focusMode:', torchConstraint);
             await track.applyConstraints({
-              advanced: [{ torch: true } as any]
+              advanced: [torchConstraint]
             });
             setDemo19TorchOn(true);
-            console.log('[Demo19] Torch enabled successfully');
+            console.log('[Demo19] Torch enabled successfully (with focusMode preserved)');
           } else {
             console.log('[Demo19] Torch not supported - trying direct constraint anyway...');
             // Try anyway - some devices don't report capability but still support it
             try {
               await track.applyConstraints({
-                advanced: [{ torch: true } as any]
+                advanced: [torchConstraint]
               });
               setDemo19TorchOn(true);
-              console.log('[Demo19] Torch enabled (capability unreported)');
+              console.log('[Demo19] Torch enabled (capability unreported, focusMode preserved)');
             } catch (e) {
               console.log('[Demo19] Torch truly not supported');
+              // Still apply focusMode even if torch fails
+              if (activeFocusMode) {
+                try {
+                  await track.applyConstraints({
+                    advanced: [{ focusMode: activeFocusMode } as any]
+                  });
+                  console.log('[Demo19] FocusMode reapplied after torch failure');
+                } catch (fe) {
+                  console.warn('[Demo19] FocusMode reapplication failed:', fe);
+                }
+              }
             }
           }
         } catch (torchError) {
           console.warn('[Demo19] Could not enable torch:', torchError);
         }
+        
+        // Store activeFocusMode in a ref for use in scan loop
+        const focusModeToMaintain = activeFocusMode;
         
         setDemo19ScanStatus(imageCapture 
           ? "Scanning OCR (High-res capture ready)..." 
@@ -6218,18 +6251,40 @@ export default function ScanIdII() {
 
         let frameCount = 0;
         let lastTorchRefresh = 0;
+        let lastFocusRefresh = 0;
         
-        // Helper to keep torch on during scan
-        const refreshTorch = async () => {
+        // Helper to keep torch AND focusMode on during scan
+        const refreshTorchAndFocus = async () => {
           try {
             const currentTrack = demo19StreamRef.current?.getVideoTracks()[0];
             if (currentTrack && currentTrack.readyState === 'live') {
+              // CRITICAL: Always include focusMode when applying constraints
+              const refreshConstraint: any = { torch: true };
+              if (focusModeToMaintain) {
+                refreshConstraint.focusMode = focusModeToMaintain;
+              }
               await currentTrack.applyConstraints({
-                advanced: [{ torch: true } as any]
+                advanced: [refreshConstraint]
               });
             }
           } catch (e) {
             // Ignore torch errors during refresh
+          }
+        };
+        
+        // Helper to refresh ONLY focus (for more frequent focus maintenance)
+        const refreshFocusOnly = async () => {
+          if (!focusModeToMaintain) return;
+          try {
+            const currentTrack = demo19StreamRef.current?.getVideoTracks()[0];
+            if (currentTrack && currentTrack.readyState === 'live') {
+              await currentTrack.applyConstraints({
+                advanced: [{ focusMode: focusModeToMaintain } as any]
+              });
+              console.log('[Demo19] Focus refreshed:', focusModeToMaintain);
+            }
+          } catch (e) {
+            // Ignore focus errors during refresh
           }
         };
         
@@ -6238,10 +6293,17 @@ export default function ScanIdII() {
           
           frameCount++;
           
-          // Refresh torch every 60 frames (~2 seconds at 30fps) to ensure it stays on
+          // Refresh torch AND focus every 60 frames (~2 seconds at 30fps)
           if (frameCount - lastTorchRefresh >= 60) {
             lastTorchRefresh = frameCount;
-            refreshTorch();
+            refreshTorchAndFocus();
+          }
+          
+          // CRITICAL: Refresh focus more frequently (every 30 frames, ~1 second)
+          // This helps maintain continuous autofocus on Android
+          if (isAndroid && frameCount - lastFocusRefresh >= 30) {
+            lastFocusRefresh = frameCount;
+            refreshFocusOnly();
           }
 
           if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
