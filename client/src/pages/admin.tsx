@@ -14,7 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice } from "@shared/schema";
+import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice, DeviceCamera } from "@shared/schema";
 import { TestingHierarchy } from "@/components/TestingHierarchy";
 import DeviceHistory from "@/components/DeviceHistory";
 
@@ -2008,6 +2008,13 @@ export default function Admin() {
     queryKey: ['/api/device-configurations'],
   });
 
+  // Fetch normalized camera data for the selected individual device
+  const { data: deviceCamerasData, isLoading: deviceCamerasLoading } = useQuery<{ cameras: DeviceCamera[]; count: number }>({
+    queryKey: ['/api/individual-devices', selectedIndividualDevice?.id, 'cameras'],
+    enabled: !!selectedIndividualDevice?.id,
+  });
+  const deviceCameras = deviceCamerasData?.cameras || [];
+
   const deviceTypes = deviceData?.devices || [];
   const individualDevices = individualDevicesData?.devices || [];
   const scans = scanData?.scans || [];
@@ -3616,6 +3623,126 @@ export default function Admin() {
                     </Card>
                   </div>
                 )}
+
+                {/* Normalized Camera Data (from device_cameras table) */}
+                <div>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Camera className="w-5 h-5" />
+                    Camera Resolution Details
+                    {deviceCameras.length > 0 && (
+                      <Badge variant="outline" className="ml-2">{deviceCameras.length} {deviceCameras.length === 1 ? 'camera' : 'cameras'}</Badge>
+                    )}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    Video stream vs Photo capture resolution comparison (from device_cameras table)
+                  </p>
+                  
+                  {deviceCamerasLoading ? (
+                    <div className="text-sm text-muted-foreground">Loading camera data...</div>
+                  ) : deviceCameras.length === 0 ? (
+                    <div className="text-sm text-muted-foreground italic">
+                      No normalized camera data available. Run "Open Device Config" to collect.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {deviceCameras.map((camera, idx) => (
+                        <Card key={camera.id} data-testid={`card-normalized-camera-${idx}`}>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <Camera className="w-4 h-4" />
+                              Camera {camera.cameraIndex + 1}
+                              {camera.label && <Badge variant="secondary" className="ml-2 text-xs">{camera.label}</Badge>}
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-4">
+                            {/* Resolution Comparison - Video vs Photo */}
+                            <div className="grid grid-cols-2 gap-4">
+                              {/* Video Stream Resolution */}
+                              <div className="space-y-2">
+                                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                                  Video Stream
+                                </div>
+                                <div className="bg-muted rounded-lg p-3">
+                                  <div className="text-lg font-semibold text-foreground">
+                                    {camera.widthMax && camera.heightMax 
+                                      ? `${camera.widthMax} x ${camera.heightMax}`
+                                      : 'N/A'
+                                    }
+                                  </div>
+                                  {camera.aspectRatioMax && (
+                                    <div className="text-xs text-muted-foreground">
+                                      Aspect: {camera.aspectRatioMax}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              {/* Photo Capture Resolution */}
+                              <div className="space-y-2">
+                                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+                                  Photo Capture
+                                  {camera.photoWidthMax && camera.photoHeightMax && (
+                                    <Badge variant="default" className="text-[10px] px-1 py-0">ImageCapture API</Badge>
+                                  )}
+                                </div>
+                                <div className="bg-primary/10 rounded-lg p-3 border border-primary/20">
+                                  <div className="text-lg font-semibold text-primary">
+                                    {camera.photoWidthMax && camera.photoHeightMax 
+                                      ? `${camera.photoWidthMax} x ${camera.photoHeightMax}`
+                                      : 'N/A'
+                                    }
+                                  </div>
+                                  {camera.photoAspectRatio && (
+                                    <div className="text-xs text-primary/80">
+                                      Aspect: {camera.photoAspectRatio}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            
+                            {/* Additional Camera Details */}
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              {camera.torch !== null && camera.torch !== undefined && (
+                                <div className="flex items-center justify-between py-1 border-b">
+                                  <span className="text-muted-foreground">Torch:</span>
+                                  <Badge variant={camera.torch ? "default" : "outline"}>{camera.torch ? 'Yes' : 'No'}</Badge>
+                                </div>
+                              )}
+                              {camera.focusMode && camera.focusMode.length > 0 && (
+                                <div className="flex items-center justify-between py-1 border-b">
+                                  <span className="text-muted-foreground">Focus:</span>
+                                  <span className="font-mono">{camera.focusMode.join(', ')}</span>
+                                </div>
+                              )}
+                              {camera.exposureMode && camera.exposureMode.length > 0 && (
+                                <div className="flex items-center justify-between py-1 border-b col-span-2">
+                                  <span className="text-muted-foreground">Exposure:</span>
+                                  <span className="font-mono">{camera.exposureMode.join(', ')}</span>
+                                </div>
+                              )}
+                            </div>
+                            
+                            {/* Raw Photo Capabilities (collapsible) */}
+                            {camera.rawPhotoCapabilities && (
+                              <Collapsible>
+                                <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                                  <ChevronRight className="w-3 h-3" />
+                                  View Raw Photo Capabilities
+                                </CollapsibleTrigger>
+                                <CollapsibleContent className="mt-2">
+                                  <pre className="text-xs text-foreground bg-muted p-2 rounded overflow-x-auto">
+                                    {JSON.stringify(camera.rawPhotoCapabilities, null, 2)}
+                                  </pre>
+                                </CollapsibleContent>
+                              </Collapsible>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* Optimal Camera Constraints */}
                 {selectedIndividualDevice.optimalConstraints && (
