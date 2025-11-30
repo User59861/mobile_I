@@ -302,7 +302,6 @@ export default function ScanIdII() {
   const [demo19IsStable, setDemo19IsStable] = useState<boolean>(false);
   const [demo19ShowTimeout, setDemo19ShowTimeout] = useState<boolean>(false);
   const [demo19DebugMode, setDemo19DebugMode] = useState<boolean>(false);
-  const [demo19TorchOn, setDemo19TorchOn] = useState<boolean>(false);
   const demo19LastSampleRef = useRef<Float32Array | null>(null);
   const demo19LastUnstableTimeRef = useRef<number>(0);
   const demo19CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -6092,23 +6091,6 @@ export default function ScanIdII() {
         video.srcObject = stream;
         await video.play();
         
-        // Enable torch (flashlight) if supported
-        try {
-          const capabilities = track.getCapabilities() as any;
-          if (capabilities?.torch) {
-            console.log('[Demo19] Torch is supported, enabling...');
-            await track.applyConstraints({
-              advanced: [{ torch: true } as any]
-            });
-            setDemo19TorchOn(true);
-            console.log('[Demo19] Torch enabled successfully');
-          } else {
-            console.log('[Demo19] Torch not supported on this device');
-          }
-        } catch (torchError) {
-          console.warn('[Demo19] Could not enable torch:', torchError);
-        }
-        
         setDemo19ScanStatus(imageCapture 
           ? "Scanning OCR (High-res capture ready)..." 
           : (isAndroid ? "Scanning OCR (Android - no ImageCapture)..." : "Scanning for ID text..."));
@@ -7567,8 +7549,6 @@ export default function ScanIdII() {
   // Demo 19 - Card Scan - Android (ocrII) with ImageCapture API
   const toggleDemo19 = () => {
     if (showDemo19) {
-      // Turn off torch when closing
-      setDemo19TorchOn(false);
       setShowDemo19(false);
       setDemo19Error("");
       setDemo19OcrGatePassed(false);
@@ -7583,7 +7563,6 @@ export default function ScanIdII() {
         setDemo19ScanStatus("Initializing camera...");
         setShowDemo19(true);
         setDemo19Error("");
-        setDemo19TorchOn(false);
       }
     }
   };
