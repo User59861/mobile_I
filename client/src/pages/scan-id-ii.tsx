@@ -7662,11 +7662,30 @@ export default function ScanIdII() {
                             highResDataUrl = cropCanvas.toDataURL('image/jpeg', 0.95);
                             console.log('[Demo20] High-res cropped image data URL length:', highResDataUrl.length);
                           } catch (photoError) {
-                            console.warn('[Demo20] ImageCapture failed, using canvas:', photoError);
-                            highResDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+                            console.warn('[Demo20] ImageCapture failed, using canvas fallback with cropping:', photoError);
+                            // iOS FALLBACK: Crop from video to guide box region (same as Demo 19)
+                            const fallbackCanvas = document.createElement('canvas');
+                            fallbackCanvas.width = rw;
+                            fallbackCanvas.height = rh;
+                            const fallbackCtx = fallbackCanvas.getContext('2d');
+                            if (fallbackCtx) {
+                              fallbackCtx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+                            }
+                            highResDataUrl = fallbackCanvas.toDataURL('image/jpeg', 0.92);
+                            console.log('[Demo20] iOS fallback cropped to:', rw, 'x', rh, 'from region:', rx, ry, rw, rh);
                           }
                         } else {
-                          highResDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+                          // iOS: No ImageCapture API - use video canvas with proper cropping
+                          console.log('[Demo20] No ImageCapture API (iOS) - cropping from video');
+                          const fallbackCanvas = document.createElement('canvas');
+                          fallbackCanvas.width = rw;
+                          fallbackCanvas.height = rh;
+                          const fallbackCtx = fallbackCanvas.getContext('2d');
+                          if (fallbackCtx) {
+                            fallbackCtx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+                          }
+                          highResDataUrl = fallbackCanvas.toDataURL('image/jpeg', 0.92);
+                          console.log('[Demo20] iOS cropped to:', rw, 'x', rh, 'from region:', rx, ry, rw, rh);
                         }
                         
                         // Set results
