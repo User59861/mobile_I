@@ -7338,210 +7338,293 @@ export default function ScanIdII() {
         setDemo20ScanStatus("Camera ready - scanning...");
         demo20ScanningRef.current = true;
 
-        // Frame stability check function
+        // Frame stability check function (same as Demo 19)
+        const STABLE_THRESHOLD = 3;
         const isFrameStable = (imageData: ImageData): boolean => {
-          const pixels = imageData.data;
-          const sample = new Float32Array(100);
-          const step = Math.floor(pixels.length / 4 / 100);
+          const data = imageData.data;
+          const step = 16;
+          const count = Math.floor(data.length / (4 * step));
           
-          for (let i = 0; i < 100; i++) {
-            const idx = i * step * 4;
-            sample[i] = (pixels[idx] + pixels[idx + 1] + pixels[idx + 2]) / 3;
-          }
-          
-          if (!demo20LastSampleRef.current) {
-            demo20LastSampleRef.current = sample;
+          if (!demo20LastSampleRef.current || demo20LastSampleRef.current.length !== count) {
+            demo20LastSampleRef.current = new Float32Array(count);
+            let idx = 0;
+            for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+              demo20LastSampleRef.current[idx] =
+                0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            }
             return false;
           }
           
           let diff = 0;
-          for (let i = 0; i < 100; i++) {
-            diff += Math.abs(sample[i] - demo20LastSampleRef.current[i]);
+          let idx = 0;
+          for (let i = 0; i < data.length && idx < count; i += 4 * step, idx++) {
+            const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            diff += Math.abs(gray - demo20LastSampleRef.current[idx]);
+            demo20LastSampleRef.current[idx] = gray;
           }
           
-          demo20LastSampleRef.current = sample;
-          const avgDiff = diff / 100;
-          
-          return avgDiff < 5; // Threshold for stability
+          return (diff / count) < STABLE_THRESHOLD;
         };
 
-        // OCR quality gate function
-        const passesOcrQualityGate = async (blob: Blob): Promise<{ pass: boolean; text: string }> => {
-          const formData = new FormData();
-          formData.append('image', blob, 'scan.jpg');
+        // Start countdown IMMEDIATELY (like Demo 19)
+        let countdownValue = 10;
+        setDemo20Countdown(10);
+        demo20CountdownIntervalRef.current = setInterval(() => {
+          if (!demo20ScanningRef.current) {
+            if (demo20CountdownIntervalRef.current) {
+              clearInterval(demo20CountdownIntervalRef.current);
+              demo20CountdownIntervalRef.current = null;
+            }
+            return;
+          }
           
-          try {
-            const response = await fetch('/api/ocr-gate', {
-              method: 'POST',
-              body: formData,
-            });
-            
-            if (!response.ok) {
-              throw new Error('OCR gate check failed');
+          countdownValue--;
+          setDemo20Countdown(countdownValue);
+          console.log('[Demo20] Countdown:', countdownValue);
+          
+          if (countdownValue === 0) {
+            if (demo20CountdownIntervalRef.current) {
+              clearInterval(demo20CountdownIntervalRef.current);
+              demo20CountdownIntervalRef.current = null;
             }
             
-            const result = await response.json();
-            return {
-              pass: result.passesGate,
-              text: result.extractedText || ''
-            };
-          } catch (error) {
-            console.error('[Demo20] OCR gate error:', error);
-            return { pass: false, text: '' };
+            stopped = true;
+            demo20ScanningRef.current = false;
+            
+            if (demo20StreamRef.current) {
+              demo20StreamRef.current.getTracks().forEach(t => t.stop());
+              demo20StreamRef.current = null;
+            }
+            
+            setDemo20ShowTimeout(true);
+            
+            setTimeout(() => {
+              setShowDemo20(false);
+            }, 2000);
           }
-        };
+        }, 1000);
 
-        // Main scanning loop
+        let ocrInProgress = false;
+        let frameCount = 0;
+        const SETTLE_DELAY_MS = 500;
+        const STABLE_HOLD_MS = 500;
+
+        // Main scanning loop with continuous OCR (like Demo 19)
         const scanLoop = async () => {
           if (stopped || !demo20ScanningRef.current) return;
           
-          if (!video || video.paused || video.ended) {
-            demo20AnimationFrameRef.current = requestAnimationFrame(scanLoop);
-            return;
-          }
+          frameCount++;
           
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            demo20AnimationFrameRef.current = requestAnimationFrame(scanLoop);
-            return;
-          }
-          
-          ctx.drawImage(video, 0, 0);
-          
-          // Calculate guide box region (same as overlay)
-          const xMarginFrac = 0.01;
-          const regionWidth = canvas.width * (1 - 2 * xMarginFrac);
-          const regionHeight = regionWidth * 0.618;
-          const regionX = canvas.width * xMarginFrac;
-          const regionY = (canvas.height - regionHeight) / 2;
-          
-          const regionImageData = ctx.getImageData(regionX, regionY, regionWidth, regionHeight);
-          const stable = isFrameStable(regionImageData);
-          
-          if (!stable) {
-            demo20LastUnstableTimeRef.current = Date.now();
-            setDemo20IsStable(false);
-            setDemo20Countdown(10);
-          } else {
-            const timeSinceUnstable = Date.now() - demo20LastUnstableTimeRef.current;
-            if (timeSinceUnstable >= 500) {
-              setDemo20IsStable(true);
+          if (video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            const w = video.videoWidth;
+            const h = video.videoHeight;
+            
+            if (w > 0 && h > 0) {
+              // Use same guide box as overlay: xMarginFrac=0.01, golden ratio height
+              const xMarginFrac = 0.01;
+              const rx = Math.floor(w * xMarginFrac);
+              const rw = Math.floor(w * (1 - 2 * xMarginFrac));
+              const rh = Math.floor(rw * 0.618);
+              const ry = Math.floor((h - rh) / 2);
               
-              // Start countdown if not already running
-              if (!demo20CountdownIntervalRef.current) {
-                demo20CountdownIntervalRef.current = setInterval(() => {
-                  setDemo20Countdown(prev => {
-                    if (prev <= 1) {
-                      // Clear interval
-                      if (demo20CountdownIntervalRef.current) {
-                        clearInterval(demo20CountdownIntervalRef.current);
-                        demo20CountdownIntervalRef.current = null;
+              canvas.width = rw;
+              canvas.height = rh;
+              const ctx = canvas.getContext('2d');
+              
+              if (ctx) {
+                ctx.drawImage(video, rx, ry, rw, rh, 0, 0, rw, rh);
+                
+                const now = performance.now();
+                
+                try {
+                  const imgData = ctx.getImageData(0, 0, rw, rh);
+                  const stable = isFrameStable(imgData);
+                  
+                  if (!stable) {
+                    demo20LastUnstableTimeRef.current = now;
+                    setDemo20IsStable(false);
+                  } else if (now - demo20LastUnstableTimeRef.current > (SETTLE_DELAY_MS + STABLE_HOLD_MS)) {
+                    setDemo20IsStable(true);
+                  }
+                } catch {
+                  // ignore getImageData exceptions
+                }
+
+                // Run OCR continuously (like Demo 19)
+                if (!stopped && demo20ScanningRef.current && !ocrInProgress) {
+                  console.log('[Demo20] Starting OCR quality check...');
+                  ocrInProgress = true;
+                  setDemo20ScanStatus("Checking image quality...");
+                  
+                  try {
+                    const snippetDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    
+                    const snippetResponse = await fetch("/api/ocr/id", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ 
+                        imageDataUrl: snippetDataUrl,
+                        isBarcodeFallback: false
+                      }),
+                    });
+                    
+                    if (snippetResponse.ok) {
+                      const snippetData = await snippetResponse.json();
+                      const snippetText = snippetData.text || "";
+                      
+                      const isErrorResponse = snippetText.toLowerCase().includes("sorry") ||
+                                              snippetText.toLowerCase().includes("cannot") ||
+                                              snippetText.toLowerCase().includes("unable") ||
+                                              snippetText.toLowerCase().includes("no text");
+                      
+                      const lowerText = snippetText.toLowerCase();
+                      const hasIdFields = lowerText.includes("name") || 
+                                          lowerText.includes("dob") || 
+                                          lowerText.includes("date") ||
+                                          lowerText.includes("address") ||
+                                          lowerText.includes("license") ||
+                                          lowerText.includes("driver") ||
+                                          lowerText.includes("type") ||
+                                          lowerText.includes("sex") ||
+                                          lowerText.includes("height") ||
+                                          lowerText.includes("weight") ||
+                                          lowerText.includes("eyes") ||
+                                          lowerText.includes("exp") ||
+                                          lowerText.includes("iss") ||
+                                          lowerText.includes("class");
+                      
+                      const hasIdData = snippetText.length > 10 && !isErrorResponse && hasIdFields;
+                      
+                      console.log('[Demo20] Quality check - length:', snippetText.length, 
+                                  'isError:', isErrorResponse, 'hasIdFields:', hasIdFields, 
+                                  'PASS:', hasIdData);
+                      
+                      if (isErrorResponse) {
+                        setDemo20ScanStatus(`OCR: API error response`);
+                      } else if (!hasIdFields) {
+                        setDemo20ScanStatus(`OCR: No ID fields (${snippetText.length} chars)`);
                       }
                       
-                      // Capture high-res image
-                      (async () => {
-                        try {
-                          setDemo20ScanStatus("Capturing high-resolution image...");
-                          
-                          let blob: Blob;
-                          
-                          // Try ImageCapture API first
-                          if (demo20ImageCaptureRef.current) {
-                            try {
-                              const photoBlob = await demo20ImageCaptureRef.current.takePhoto({
-                                imageWidth: demo20PhotoCapsRef.current?.maxWidth,
-                                imageHeight: demo20PhotoCapsRef.current?.maxHeight
-                              });
-                              
-                              // Crop to guide box region
-                              const img = await createImageBitmap(photoBlob);
-                              const cropCanvas = document.createElement('canvas');
-                              
-                              // Calculate crop coordinates for photo
-                              const photoW = img.width;
-                              const photoH = img.height;
-                              const photoAspect = photoW / photoH;
-                              const streamAspect = demo20VideoStreamAspectRef.current || (videoW / videoH);
-                              
-                              // Map guide box from display to photo coordinates
-                              const displayW = video.clientWidth;
-                              const displayH = video.clientHeight;
-                              const displayAspect = displayW / displayH;
-                              
-                              // Guide box on display
-                              const guideW = displayW * (1 - 2 * xMarginFrac);
-                              const guideH = guideW * 0.618;
-                              const guideX = displayW * xMarginFrac;
-                              const guideY = (displayH - guideH) / 2;
-                              
-                              // Normalize to 0-1
-                              const normX = guideX / displayW;
-                              const normY = guideY / displayH;
-                              const normW = guideW / displayW;
-                              const normH = guideH / displayH;
-                              
-                              // Map to photo coordinates
-                              const cropX = normX * photoW;
-                              const cropY = normY * photoH;
-                              const cropW = normW * photoW;
-                              const cropH = normH * photoH;
-                              
-                              cropCanvas.width = cropW;
-                              cropCanvas.height = cropH;
-                              const cropCtx = cropCanvas.getContext('2d');
-                              if (cropCtx) {
-                                cropCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-                              }
-                              
-                              blob = await new Promise<Blob>((resolve, reject) => {
-                                cropCanvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.95);
-                              });
-                              
-                              console.log('[Demo20] Cropped high-res photo:', cropW, 'x', cropH);
-                            } catch (photoError) {
-                              console.warn('[Demo20] ImageCapture failed, using canvas:', photoError);
-                              blob = await new Promise<Blob>((resolve, reject) => {
-                                canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.92);
-                              });
+                      if (hasIdData) {
+                        console.log('[Demo20] Quality gate PASSED - capturing HIGH-RES image!');
+                        
+                        // IMMEDIATELY stop countdown timer
+                        if (demo20CountdownIntervalRef.current) {
+                          clearInterval(demo20CountdownIntervalRef.current);
+                          demo20CountdownIntervalRef.current = null;
+                        }
+                        setDemo20Countdown(0);
+                        
+                        // Capture high-res photo using ImageCapture API
+                        let highResBlob: Blob;
+                        
+                        if (demo20ImageCaptureRef.current && demo20TrackRef.current?.readyState === 'live') {
+                          try {
+                            setDemo20ScanStatus("Capturing high-resolution photo...");
+                            
+                            const photoBlob = await demo20ImageCaptureRef.current.takePhoto({});
+                            console.log('[Demo20] Photo captured! Blob size:', photoBlob.size);
+                            
+                            // Load and crop the photo to guide box
+                            const photoImg = await createImageBitmap(photoBlob);
+                            console.log('[Demo20] Photo loaded - full size:', photoImg.width, 'x', photoImg.height);
+                            
+                            // Use v5 cropping algorithm (same as Demo 19)
+                            const displayWidth = video.clientWidth;
+                            const displayHeight = video.clientHeight;
+                            const streamWidth = video.videoWidth;
+                            const streamHeight = video.videoHeight;
+                            const photoWidth = photoImg.width;
+                            const photoHeight = photoImg.height;
+                            
+                            const displayAspect = displayWidth / displayHeight;
+                            const streamAspect = streamWidth / streamHeight;
+                            
+                            // Guide box on display
+                            const guideW = displayWidth * (1 - 2 * xMarginFrac);
+                            const guideH = guideW * 0.618;
+                            const guideX = displayWidth * xMarginFrac;
+                            const guideY = (displayHeight - guideH) / 2;
+                            
+                            // Map display -> stream coordinates (accounting for object-fit:cover)
+                            let visibleStreamX = 0, visibleStreamY = 0;
+                            let visibleStreamW = streamWidth, visibleStreamH = streamHeight;
+                            
+                            if (streamAspect > displayAspect) {
+                              visibleStreamW = streamHeight * displayAspect;
+                              visibleStreamX = (streamWidth - visibleStreamW) / 2;
+                            } else {
+                              visibleStreamH = streamWidth / displayAspect;
+                              visibleStreamY = (streamHeight - visibleStreamH) / 2;
                             }
-                          } else {
-                            blob = await new Promise<Blob>((resolve, reject) => {
-                              canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.92);
+                            
+                            const scaleX = visibleStreamW / displayWidth;
+                            const scaleY = visibleStreamH / displayHeight;
+                            
+                            const streamGuideX = visibleStreamX + guideX * scaleX;
+                            const streamGuideY = visibleStreamY + guideY * scaleY;
+                            const streamGuideW = guideW * scaleX;
+                            const streamGuideH = guideH * scaleY;
+                            
+                            // Map stream -> photo coordinates
+                            const photoScaleX = photoWidth / streamWidth;
+                            const photoScaleY = photoHeight / streamHeight;
+                            
+                            const cropX = Math.round(streamGuideX * photoScaleX);
+                            const cropY = Math.round(streamGuideY * photoScaleY);
+                            const cropW = Math.round(streamGuideW * photoScaleX);
+                            const cropH = Math.round(streamGuideH * photoScaleY);
+                            
+                            console.log('[Demo20] v5 crop:', cropX, cropY, cropW, cropH);
+                            
+                            const cropCanvas = document.createElement('canvas');
+                            cropCanvas.width = cropW;
+                            cropCanvas.height = cropH;
+                            const cropCtx = cropCanvas.getContext('2d');
+                            if (cropCtx) {
+                              cropCtx.drawImage(photoImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+                            }
+                            
+                            highResBlob = await new Promise<Blob>((resolve, reject) => {
+                              cropCanvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.95);
+                            });
+                          } catch (photoError) {
+                            console.warn('[Demo20] ImageCapture failed, using canvas:', photoError);
+                            highResBlob = await new Promise<Blob>((resolve, reject) => {
+                              canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed')), 'image/jpeg', 0.92);
                             });
                           }
-                          
-                          setDemo20ScanStatus("Running OCR quality check...");
-                          
-                          const ocrResult = await passesOcrQualityGate(blob);
-                          
-                          if (ocrResult.pass) {
-                            setDemo20OcrGatePassed(true);
-                            setDemo20DecodedText(ocrResult.text);
-                            
-                            const imageUrl = URL.createObjectURL(blob);
-                            setDemo20CapturedImage(imageUrl);
-                            setDemo20ShowResults(true);
-                            setDemo20ScanStatus("Scan complete!");
-                            demo20ScanningRef.current = false;
-                          } else {
-                            setDemo20ScanStatus("OCR check failed - please try again");
-                            setDemo20Countdown(10);
-                            demo20LastUnstableTimeRef.current = Date.now();
-                          }
-                        } catch (captureError) {
-                          console.error('[Demo20] Capture error:', captureError);
-                          setDemo20ScanStatus("Capture failed - please try again");
-                          setDemo20Countdown(10);
+                        } else {
+                          highResBlob = await new Promise<Blob>((resolve, reject) => {
+                            canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed')), 'image/jpeg', 0.92);
+                          });
                         }
-                      })();
-                      
-                      return 0;
+                        
+                        // Set results
+                        setDemo20OcrGatePassed(true);
+                        setDemo20DecodedText(snippetText);
+                        
+                        const imageUrl = URL.createObjectURL(highResBlob);
+                        setDemo20CapturedImage(imageUrl);
+                        
+                        stopped = true;
+                        demo20ScanningRef.current = false;
+                        
+                        if (demo20StreamRef.current) {
+                          demo20StreamRef.current.getTracks().forEach(t => t.stop());
+                        }
+                        
+                        setDemo20ScanStatus("Scan complete!");
+                        return; // Exit scan loop
+                      }
                     }
-                    return prev - 1;
-                  });
-                }, 1000);
+                  } catch (ocrError) {
+                    console.error('[Demo20] OCR error:', ocrError);
+                    setDemo20ScanStatus("OCR check failed");
+                  } finally {
+                    ocrInProgress = false;
+                  }
+                }
               }
             }
           }
