@@ -9044,6 +9044,41 @@ export default function ScanIdII() {
           </Card>
         )}
 
+        {/* Card Scan - Android (ocrII) Section - ID OCR Scanner with ImageCapture API */}
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && (
+          <Card className="mb-4">
+            <CardHeader className="py-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Card Scan - Android (ocrII)</CardTitle>
+                <Button 
+                  onClick={toggleDemo19} 
+                  variant="default"
+                  size="sm"
+                  data-testid="button-toggle-demo19"
+                >
+                  <Camera className="h-4 w-4 mr-1" />
+                  Start Demo
+                </Button>
+              </div>
+              <CardDescription className="text-sm">
+                ID OCR scanner with ImageCapture API for high-resolution photo capture
+              </CardDescription>
+              <div className="flex items-center gap-2 mt-2">
+                <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={demo19DebugMode}
+                    onChange={(e) => setDemo19DebugMode(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-demo19-debug"
+                  />
+                  Debug Mode (show device & camera config dialogs)
+                </label>
+              </div>
+            </CardHeader>
+          </Card>
+        )}
+
         {showDemo16 && (
           <div className="fixed inset-0 z-50 bg-black">
             {/* Video Element for Camera Feed */}
@@ -9700,6 +9735,211 @@ export default function ScanIdII() {
                       <RotateCcw className="h-4 w-4 mr-2" />
                       Rescan
                     </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {showDemo19 && (
+          <div className="fixed inset-0 z-50 bg-black">
+            {/* DEBUG STATUS BAR - Only visible when debug mode is on */}
+            {demo19DebugMode && (
+              <div className="absolute top-16 left-2 right-2 z-[100] bg-cyan-500 text-black text-xs p-2 rounded font-mono">
+                GATE:{demo19OcrGatePassed?'YES':'no'} | RESULTS:{demo19ShowResults?'YES':'no'} | TEXT:{demo19DecodedText.length} | TIMEOUT:{demo19ShowTimeout?'YES':'no'} | SAVING:{isSavingDemo19?'YES':'no'}
+              </div>
+            )}
+            
+            {/* Video Element for Camera Feed */}
+            <video
+              ref={demo19VideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 w-full h-full object-cover"
+              data-testid="demo19-video"
+            />
+            
+            {/* Overlay Canvas for Orange Guide Lines */}
+            <canvas
+              ref={demo19OverlayCanvasRef}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              data-testid="demo19-overlay-canvas"
+            />
+            
+            {/* Hidden Canvas for Frame Capture */}
+            <canvas
+              ref={demo19CanvasRef}
+              className="hidden"
+              data-testid="demo19-canvas"
+            />
+            
+            {/* Top Controls Overlay */}
+            <div className="absolute top-0 left-0 right-0 z-40 bg-gradient-to-b from-black/70 to-transparent p-4">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="text-white hover:bg-white/20" 
+                  data-testid="button-demo19-back"
+                  onClick={toggleDemo19}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div className="text-white">
+                  <h1 className="text-lg font-bold">Card Scan - Android (ocrII)</h1>
+                  <p className="text-xs text-white/80">ImageCapture API + High-Res Photo</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Countdown Display (above scan box) */}
+            {!isSavingDemo19 && !demo19ShowResults && demo19Countdown > 0 && (
+              <div 
+                className={`absolute left-1/2 -translate-x-1/2 z-40 text-white text-6xl font-black drop-shadow-[0_0_10px_rgba(0,0,0,0.9)] transition-opacity duration-300 ${demo19Countdown === 0 ? 'opacity-0 scale-90' : 'opacity-100'}`}
+                style={{ top: 'calc(35vh - 70px)' }}
+                data-testid="demo19-countdown"
+              >
+                {demo19Countdown}
+              </div>
+            )}
+            
+            {/* BIG GREEN CHECKMARK with OK button - Shows when OCR gate passes */}
+            {demo19OcrGatePassed && !demo19ShowResults && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-50 animate-in fade-in zoom-in duration-300">
+                <Check className="h-48 w-48 text-green-500 drop-shadow-[0_0_20px_rgba(34,197,94,0.8)]" strokeWidth={4} />
+                <Button 
+                  onClick={() => setDemo19ShowResults(true)}
+                  className="mt-8 px-8 py-3 text-lg font-bold bg-green-500 hover:bg-green-600"
+                  data-testid="button-demo19-ok"
+                >
+                  OK - View Results
+                </Button>
+              </div>
+            )}
+            
+            {/* Status Display - Shows OCR gate and full OCR status (only in debug mode) */}
+            {demo19DebugMode && !isSavingDemo19 && !demo19ShowResults && !demo19ShowTimeout && (
+              <div 
+                className="absolute left-0 right-0 z-40 text-center px-4"
+                style={{ bottom: 'calc(40vh + 30px)' }}
+              >
+                <div className={`rounded-lg px-4 py-2 inline-block ${demo19OcrGatePassed ? 'bg-green-500/90' : 'bg-black/70'}`}>
+                  <p className="text-white text-sm font-medium" data-testid="demo19-status">
+                    {demo19ScanStatus}
+                  </p>
+                  <p className="text-white/60 text-xs mt-1">
+                    Gate: {demo19OcrGatePassed ? 'PASSED' : 'pending'} | Results: {demo19ShowResults ? 'yes' : 'no'} | Text: {demo19DecodedText.length}
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            {/* Bottom Hint */}
+            {!isSavingDemo19 && !demo19ShowResults && !demo19ShowTimeout && (
+              <div className="absolute left-0 right-0 bottom-8 text-center text-sm text-white/80 drop-shadow-[0_0_4px_rgba(0,0,0,0.9)] z-25 pointer-events-none">
+                Hold the ID steady inside the frame.
+              </div>
+            )}
+            
+            {/* Timeout Message */}
+            {demo19ShowTimeout && (
+              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
+                data-testid="demo19-timeout-message"
+              >
+                No ID Detected. Ending Scan…
+              </div>
+            )}
+            
+            {/* Saving Overlay */}
+            {isSavingDemo19 && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 z-10 pointer-events-none">
+                <Loader2 className="h-20 w-20 text-white/60 animate-spin" />
+                <div className="text-center px-4">
+                  <p className="text-xl font-semibold mb-2 text-white">Saving Scan...</p>
+                  <p className="text-sm text-white/80">Please wait</p>
+                </div>
+              </div>
+            )}
+
+            {/* Error Overlay */}
+            {demo19Error && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-50">
+                <div className="bg-destructive/20 border border-destructive text-white p-6 rounded-lg max-w-md mx-4">
+                  <h3 className="text-lg font-semibold mb-2">Error</h3>
+                  <p className="text-sm mb-4">{demo19Error}</p>
+                  <Button onClick={toggleDemo19} variant="destructive">
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Results Dialog Overlay */}
+            {demo19ShowResults && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/90 z-50 p-4 overflow-y-auto">
+                <div className="bg-card border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                      <CheckCircle className="h-6 w-6 text-green-500" />
+                      ID OCR II - High-Res Captured!
+                    </h2>
+                    
+                    {/* Captured Image Preview */}
+                    {demo19CapturedImage && (
+                      <div className="mb-4">
+                        <h3 className="text-sm font-semibold mb-2">High-Resolution Captured Image:</h3>
+                        <img 
+                          src={demo19CapturedImage} 
+                          alt="Captured ID" 
+                          className="w-full rounded-lg border"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Decoded Text */}
+                    <div className="mb-6">
+                      <h3 className="text-sm font-semibold mb-2">
+                        Decoded Text ({demo19DecodedText.length} characters):
+                      </h3>
+                      <div className="bg-muted p-4 rounded-lg border max-h-60 overflow-y-auto">
+                        <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                          {demo19DecodedText}
+                        </pre>
+                      </div>
+                    </div>
+                    
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={handleDemo19Save}
+                        disabled={isSavingDemo19}
+                        className="flex-1"
+                        data-testid="button-demo19-save"
+                      >
+                        {isSavingDemo19 ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save & Continue
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={handleDemo19Discard}
+                        variant="outline"
+                        disabled={isSavingDemo19}
+                        data-testid="button-demo19-discard"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Discard
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
