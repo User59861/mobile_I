@@ -11,7 +11,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight, Upload, Loader2 } from "lucide-react";
+import { SiGithub } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice, DeviceCamera } from "@shared/schema";
@@ -1984,6 +1985,27 @@ export default function Admin() {
     },
   });
 
+  const githubPushMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest('POST', '/api/github/push', {
+        commitMessage: `Admin Dashboard push - ${new Date().toLocaleString()}`
+      });
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Push Successful",
+        description: data.message || "Project pushed to GitHub successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Push Failed",
+        description: error.message || "Failed to push to GitHub",
+        variant: "destructive",
+      });
+    },
+  });
+
   const { data: deviceData, isLoading: devicesLoading } = useQuery<{ devices: DeviceInfo[]; count: number }>({
     queryKey: ['/api/devices'],
   });
@@ -2073,19 +2095,34 @@ export default function Admin() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-4 max-w-7xl">
-        <div className="flex items-center gap-4 mb-6">
-          <Link href="/">
-            <Button variant="ghost" size="icon" data-testid="button-back">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <Database className="w-8 h-8" />
-              Admin Dashboard
-            </h1>
-            <p className="text-muted-foreground">View scan history and manage devices</p>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <Link href="/">
+              <Button variant="ghost" size="icon" data-testid="button-back">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div>
+              <h1 className="text-3xl font-bold flex items-center gap-2">
+                <Database className="w-8 h-8" />
+                Admin Dashboard
+              </h1>
+              <p className="text-muted-foreground">View scan history and manage devices</p>
+            </div>
           </div>
+          <Button 
+            variant="outline"
+            onClick={() => githubPushMutation.mutate()}
+            disabled={githubPushMutation.isPending}
+            data-testid="button-github-push"
+          >
+            {githubPushMutation.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <SiGithub className="w-4 h-4 mr-2" />
+            )}
+            {githubPushMutation.isPending ? "Pushing..." : "Push to GitHub"}
+          </Button>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">

@@ -13,6 +13,7 @@ import { parseDeviceLogs } from "./logAnalyzer";
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { glob } from "glob";
+import { pushToGitHub } from "./gitService";
 
 interface RemoteLog {
   timestamp: string;
@@ -3455,6 +3456,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ 
         error: "Failed to read logs",
         details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // GitHub Push endpoint
+  app.post("/api/github/push", async (req, res) => {
+    try {
+      const { commitMessage } = req.body;
+      const result = await pushToGitHub(commitMessage);
+      
+      if (result.success) {
+        res.json(result);
+      } else {
+        res.status(400).json(result);
+      }
+    } catch (error) {
+      console.error("GitHub push error:", error);
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Unknown error",
       });
     }
   });
