@@ -8952,7 +8952,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (pdf417) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 15) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -8975,7 +8975,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (ocr) Section - ID OCR Scanner */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
@@ -9010,7 +9010,7 @@ export default function ScanIdII() {
         )}
 
         {/* Card Scan - Android (pdf417f2) Section - ZXing PDF417 (Copy of Demo 16) */}
-        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
+        {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && !showDemo19 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
               <div className="flex items-center justify-between">
