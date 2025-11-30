@@ -3870,7 +3870,7 @@ export default function ScanIdII() {
     }
   }, [showDemo17, demo17DebugMode]);
   
-  // Handle Card Scan - Android (ocr) - ZXing PDF417 with Frame Stability & Countdown
+  // Handle Card Scan - Android (ocr) - ID OCR with Frame Stability & Countdown
   useEffect(() => {
     // Only start camera after constraints dialog is dismissed
     if (!showDemo17 || demo17ShowConstraintsDialog) return;
@@ -6373,7 +6373,7 @@ export default function ScanIdII() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           scanId: `demo17-${Date.now()}`,
-          useCase: 'hello-world-demo-17-zxing',
+          useCase: 'hello-world-demo-17-id-ocr',
           imageUrl: imagePath,
           rawText: demo17DecodedText,
           timestamp: new Date().toISOString(),
@@ -6382,7 +6382,7 @@ export default function ScanIdII() {
 
       if (response.ok) {
         toast({ 
-          title: "PDF417 Barcode Scanned!", 
+          title: "ID OCR Scanned!", 
           description: `Saved ${demo17DecodedText.length} characters` 
         });
         queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
@@ -8197,7 +8197,7 @@ export default function ScanIdII() {
           </Card>
         )}
 
-        {/* Card Scan - Android (ocr) Section - ZXing PDF417 Continuous Scanning (Copy of Demo 16) */}
+        {/* Card Scan - Android (ocr) Section - ID OCR Scanner */}
         {!showDemo14 && !showDemo15 && !showDemo16 && !showDemo17 && !showDemo18 && (
           <Card className="mb-4">
             <CardHeader className="py-3">
@@ -8214,7 +8214,7 @@ export default function ScanIdII() {
                 </Button>
               </div>
               <CardDescription className="text-sm">
-                PDF417 scanner with frame stability detection and 10-second countdown
+                ID OCR scanner with frame stability detection and 10-second countdown
               </CardDescription>
               <div className="flex items-center gap-2 mt-2">
                 <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
@@ -8575,7 +8575,7 @@ export default function ScanIdII() {
                   <div className="p-6">
                     <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
                       <CheckCircle className="h-6 w-6 text-green-500" />
-                      PDF417 Decoded Successfully!
+                      ID OCR Scanned Successfully!
                     </h2>
                     
                     {/* Captured Image Preview */}
