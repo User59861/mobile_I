@@ -40,25 +40,6 @@ export default function Menu() {
             </Card>
           </Link>
 
-          <Link href="/dynamsoft-30">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-dynamsoft-30">
-              <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
-                <div className="rounded-full bg-blue-500/10 p-6">
-                  <ScanBarcode className="h-12 w-12 text-blue-600" />
-                </div>
-                <CardTitle className="text-2xl">Dynamsoft 30</CardTitle>
-              </CardHeader>
-              <CardContent className="text-center pb-8">
-                <CardDescription className="text-base">
-                  Advanced barcode scanner with transparent canvas (iOS ID #273)
-                </CardDescription>
-                <Button className="mt-6" size="lg" data-testid="button-dynamsoft-30">
-                  Scan Barcode
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
-
           <Link href="/zxing-pdf417">
             <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid="card-zxing-pdf417">
               <CardHeader className="flex flex-col items-center justify-center gap-4 py-8">
