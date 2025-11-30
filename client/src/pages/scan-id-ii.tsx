@@ -5250,6 +5250,13 @@ export default function ScanIdII() {
             if (!demo18UseDynamsoft) {
               // ZXing failed - automatically switch to Dynamsoft
               console.log('[Demo18] ZXing timeout - switching to Dynamsoft fallback');
+              
+              // CRITICAL: Stop the scan loop animation frame to prevent stale closure
+              if (demo18AnimationFrameRef.current !== null) {
+                cancelAnimationFrame(demo18AnimationFrameRef.current);
+                demo18AnimationFrameRef.current = null;
+              }
+              
               setDemo18ShowTimeout(true);
               
               // Switch to Dynamsoft after brief timeout message
@@ -5268,12 +5275,12 @@ export default function ScanIdII() {
                   demo18DynamsoftRouterRef.current = null;
                 }
                 
-                // Reset states for new scan
+                // Reset states for new scan - this triggers useEffect to restart with Dynamsoft
                 setDemo18Countdown(0);
                 setDemo18IsStable(false);
                 setDemo18Error("");
                 
-                // Enable Dynamsoft mode - the useEffect will restart scanning automatically
+                // Enable Dynamsoft mode - the useEffect will restart with fresh scan loop
                 console.log('[Demo18] Enabling Dynamsoft mode for fallback scan');
                 setDemo18UseDynamsoft(true);
                 setDemo18ScanStatus("Switching to Dynamsoft scanner...");
