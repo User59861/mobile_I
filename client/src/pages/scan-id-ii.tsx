@@ -5209,6 +5209,19 @@ export default function ScanIdII() {
           zxingReader = new BrowserPDF417Reader();
         }
         
+        // Log that we're past the decoder initialization
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-Decoder-Init-Complete',
+            useDynamsoft: demo18UseDynamsoft,
+            hasRouter: !!demo18DynamsoftRouterRef.current,
+            hasZxing: !!zxingReader,
+            timestamp: new Date().toISOString()
+          })
+        }).catch(() => {});
+        
         const ctx = canvas.getContext('2d');
         
         if (!ctx) {
