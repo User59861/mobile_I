@@ -5017,21 +5017,26 @@ export default function ScanIdII() {
         demo18TrackRef.current = track;
         const settings = track.getSettings();
         
-        // Try to enable torch (flashlight) if supported
-        try {
-          const capabilities = track.getCapabilities() as any;
-          if (capabilities?.torch) {
-            console.log('[Demo18] Torch is supported, enabling...');
-            await track.applyConstraints({
-              advanced: [{ torch: true } as any]
-            });
-            setDemo18TorchOn(true);
-            console.log('[Demo18] Torch enabled successfully');
-          } else {
-            console.log('[Demo18] Torch not supported on this device');
+        // Try to enable torch (flashlight) if supported - but NOT for Dynamsoft mode
+        // Torch can cause issues with Dynamsoft scanning on some devices
+        if (!demo18UseDynamsoft) {
+          try {
+            const capabilities = track.getCapabilities() as any;
+            if (capabilities?.torch) {
+              console.log('[Demo18] Torch is supported, enabling...');
+              await track.applyConstraints({
+                advanced: [{ torch: true } as any]
+              });
+              setDemo18TorchOn(true);
+              console.log('[Demo18] Torch enabled successfully');
+            } else {
+              console.log('[Demo18] Torch not supported on this device');
+            }
+          } catch (torchError) {
+            console.warn('[Demo18] Could not enable torch:', torchError);
           }
-        } catch (torchError) {
-          console.warn('[Demo18] Could not enable torch:', torchError);
+        } else {
+          console.log('[Demo18] Skipping torch for Dynamsoft mode');
         }
         
         // CRITICAL: Log actual resolution vs requested
@@ -5099,7 +5104,8 @@ export default function ScanIdII() {
         await video.play();
         
         // Ensure torch is enabled after video starts (fixes issue when debug mode is off)
-        if (!demo18TorchOn && demo18TrackRef.current) {
+        // Skip for Dynamsoft mode - torch can interfere with scanning
+        if (!demo18TorchOn && demo18TrackRef.current && !demo18UseDynamsoft) {
           try {
             const caps = demo18TrackRef.current.getCapabilities() as any;
             if (caps?.torch) {
