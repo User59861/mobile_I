@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, ScanLine, FileSearch, Save, RotateCcw, Images } from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, Upload, Settings, HelpCircle, ScanBarcode, Loader2, CheckCircle, Check, X, XCircle, ScanLine, FileSearch, Save, RotateCcw, Images } from "lucide-react";
 import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
 import { collectFingerprintComponents, generateDeviceFingerprintHash, generateStableFingerprintHash, collectDeviceTypeComponents, generateDeviceTypeFingerprint, collectUserAgentClientHints, collectPermissionFreeDeviceInfo } from "@/lib/deviceFingerprint";
 import { discoverCameraCapabilities, generateOptimalConstraints, sanitizeCameraCapabilities, sanitizeOptimalConstraints, discoverAndroidCamerasComprehensive, type CameraCapabilities, type AndroidCameraProbeResult } from "@/lib/cameraConfig";
@@ -8758,12 +8758,30 @@ export default function ScanIdII() {
               </div>
             )}
             
-            {/* Timeout Message */}
+            {/* No Barcode Error Overlay */}
             {demo18ShowTimeout && (
-              <div className="absolute inset-0 flex items-center justify-center text-center px-6 text-black text-4xl font-black z-45 pointer-events-none transition-opacity duration-400 animate-in fade-in"
-                data-testid="demo18-timeout-message"
+              <div 
+                className="absolute inset-0 flex flex-col items-center justify-center bg-black/85 z-50 animate-in fade-in duration-300"
+                data-testid="demo18-error-overlay"
               >
-                No Barcode Detected. Ending Scan…
+                {/* Red X */}
+                <div className="bg-red-500/20 rounded-full p-6 mb-6">
+                  <XCircle className="h-24 w-24 text-red-500 drop-shadow-lg" />
+                </div>
+                
+                {/* Error Message */}
+                <p className="text-white text-2xl font-bold text-center px-4 mb-8" data-testid="demo18-error-message">
+                  No Barcode Detected
+                </p>
+                
+                {/* OK Button */}
+                <Button
+                  onClick={toggleDemo18}
+                  className="px-12 py-6 text-xl font-bold bg-red-600 hover:bg-red-700"
+                  data-testid="button-demo18-error-ok"
+                >
+                  OK
+                </Button>
               </div>
             )}
             
