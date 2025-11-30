@@ -42,6 +42,31 @@ declare class ImageCapture {
   grabFrame(): Promise<ImageBitmap>;
 }
 
+// Polyfill for roundRect - not supported on older browsers (iOS Safari < 16)
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, radius);
+  } else {
+    // Manual implementation for browsers without roundRect
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.arcTo(x + width, y, x + width, y + radius, radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.arcTo(x + width, y + height, x + width - radius, y + height, radius);
+    ctx.lineTo(x + radius, y + height);
+    ctx.arcTo(x, y + height, x, y + height - radius, radius);
+    ctx.lineTo(x, y + radius);
+    ctx.arcTo(x, y, x + radius, y, radius);
+  }
+}
+
 export default function ScanIdII() {
   const { toast } = useToast();
   
@@ -5771,14 +5796,14 @@ export default function ScanIdII() {
         // Draw instruction box background (full opacity)
         ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
         ctx.beginPath();
-        ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+        drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
         ctx.fill();
         
         // Draw instruction box border (full opacity)
         ctx.strokeStyle = '#ff6600';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+        drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
         ctx.stroke();
         
         // Draw instruction text (full white)
@@ -7064,13 +7089,13 @@ export default function ScanIdII() {
       
       ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
       ctx.fill();
       
       ctx.strokeStyle = '#ff6600';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
       ctx.stroke();
       
       ctx.fillStyle = '#ffffff';
@@ -7798,13 +7823,13 @@ export default function ScanIdII() {
       
       ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
       ctx.fill();
       
       ctx.strokeStyle = '#00aaff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 6);
+      drawRoundRect(ctx, boxX, boxY, boxWidth, boxHeight, 6);
       ctx.stroke();
       
       ctx.fillStyle = '#ffffff';
