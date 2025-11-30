@@ -5456,7 +5456,10 @@ export default function ScanIdII() {
                       }
                       
                       const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
-                      const items = (captureResult as any).barcodeResultItems;
+                      
+                      // Dynamsoft returns barcode data in decodedBarcodesResult.items or items array
+                      const decodedResult = (captureResult as any).decodedBarcodesResult;
+                      const barcodeItems = decodedResult?.items || (captureResult as any).items;
                       
                       // Log result (throttled)
                       if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
@@ -5465,15 +5468,15 @@ export default function ScanIdII() {
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             source: 'Demo18-Dynamsoft-Decode-Result',
-                            hasItems: !!items,
-                            itemCount: items?.length || 0,
+                            hasItems: !!barcodeItems,
+                            itemCount: barcodeItems?.length || 0,
                             timestamp: new Date().toISOString()
                           })
                         }).catch(() => {});
                       }
                       
-                      if (items && items.length > 0) {
-                        barcodeText = items[0].text;
+                      if (barcodeItems && barcodeItems.length > 0) {
+                        barcodeText = barcodeItems[0].text;
                         console.log('[Demo18] Dynamsoft decoded:', barcodeText);
                         
                         // Log successful decode
