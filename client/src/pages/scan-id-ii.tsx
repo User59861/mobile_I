@@ -7516,7 +7516,7 @@ export default function ScanIdII() {
                         setDemo20Countdown(0);
                         
                         // Capture high-res photo using ImageCapture API
-                        let highResBlob: Blob;
+                        let highResDataUrl: string;
                         
                         if (demo20ImageCaptureRef.current && demo20TrackRef.current?.readyState === 'live') {
                           try {
@@ -7633,27 +7633,22 @@ export default function ScanIdII() {
                               cropCtx.drawImage(photoImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
                             }
                             
-                            highResBlob = await new Promise<Blob>((resolve, reject) => {
-                              cropCanvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed to create blob')), 'image/jpeg', 0.95);
-                            });
+                            // Convert to base64 data URL (required for uploadScanImage)
+                            highResDataUrl = cropCanvas.toDataURL('image/jpeg', 0.95);
+                            console.log('[Demo20] High-res cropped image data URL length:', highResDataUrl.length);
                           } catch (photoError) {
                             console.warn('[Demo20] ImageCapture failed, using canvas:', photoError);
-                            highResBlob = await new Promise<Blob>((resolve, reject) => {
-                              canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed')), 'image/jpeg', 0.92);
-                            });
+                            highResDataUrl = canvas.toDataURL('image/jpeg', 0.92);
                           }
                         } else {
-                          highResBlob = await new Promise<Blob>((resolve, reject) => {
-                            canvas.toBlob(b => b ? resolve(b) : reject(new Error('Failed')), 'image/jpeg', 0.92);
-                          });
+                          highResDataUrl = canvas.toDataURL('image/jpeg', 0.92);
                         }
                         
                         // Set results
                         setDemo20OcrGatePassed(true);
                         setDemo20DecodedText(snippetText);
                         
-                        const imageUrl = URL.createObjectURL(highResBlob);
-                        setDemo20CapturedImage(imageUrl);
+                        setDemo20CapturedImage(highResDataUrl);
                         
                         stopped = true;
                         demo20ScanningRef.current = false;
