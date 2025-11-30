@@ -6416,29 +6416,120 @@ export default function ScanIdII() {
                             console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(4));
                             
                             // =====================================================================
-                            // CROPPING ALGORITHM v4: Simple center crop to match display aspect
+                            // CROPPING ALGORITHM v5: Crop to GUIDE BOX, not full display
                             // =====================================================================
-                            // Forget about video/photo FOV relationships - just crop the photo
-                            // to match the display aspect ratio, centered.
+                            // The guide box is defined as:
+                            //   xMarginFrac = 0.01 (1% margin on each side)
+                            //   regionWidth = displayWidth * 0.98
+                            //   regionHeight = regionWidth * 0.618 (golden ratio)
+                            //   regionX = displayWidth * 0.01
+                            //   regionY = (displayHeight - regionHeight) / 2 (vertically centered)
+                            //
+                            // Step 1: Calculate guide box in display coordinates
+                            // Step 2: Account for object-fit:cover (video -> display mapping)
+                            // Step 3: Map guide box from video coordinates to photo coordinates
+                            // Step 4: Crop the photo to the guide box region
                             // =====================================================================
                             
-                            let cropX: number, cropY: number, cropW: number, cropH: number;
+                            // Step 1: Guide box in display coordinates (matching the overlay canvas)
+                            const guideXMarginFrac = 0.01;
+                            const guideWidthDisplay = displayWidth * (1 - 2 * guideXMarginFrac);
+                            const guideHeightDisplay = guideWidthDisplay * 0.618;
+                            const guideXDisplay = displayWidth * guideXMarginFrac;
+                            const guideYDisplay = (displayHeight - guideHeightDisplay) / 2;
                             
-                            if (photoAspect > displayAspect) {
-                              // Photo is wider than display - crop sides
-                              cropH = photoHeight;
-                              cropW = Math.floor(photoHeight * displayAspect);
-                              cropX = Math.floor((photoWidth - cropW) / 2);
-                              cropY = 0;
-                              console.log('[Demo19] Photo WIDER than display - cropping sides');
+                            console.log('[Demo19] GUIDE BOX (display coords):');
+                            console.log('[Demo19]   x=' + guideXDisplay.toFixed(1) + ', y=' + guideYDisplay.toFixed(1));
+                            console.log('[Demo19]   w=' + guideWidthDisplay.toFixed(1) + ', h=' + guideHeightDisplay.toFixed(1));
+                            console.log('[Demo19]   aspect=' + (guideWidthDisplay / guideHeightDisplay).toFixed(4) + ' (should be ~1.618)');
+                            
+                            // Step 2: Account for object-fit:cover
+                            // The video element uses object-fit:cover, which scales the video to fill
+                            // the display while maintaining aspect ratio, cropping overflow.
+                            //
+                            // If videoAspect > displayAspect: video is wider, sides are cropped
+                            // If videoAspect < displayAspect: video is taller, top/bottom are cropped
+                            
+                            let visibleVideoX: number, visibleVideoY: number;
+                            let visibleVideoW: number, visibleVideoH: number;
+                            let scaleVideoToDisplay: number;
+                            
+                            if (videoStreamAspect > displayAspect) {
+                              // Video is wider than display - sides are cropped
+                              // The display shows the full height of the video, centered horizontally
+                              visibleVideoH = videoStreamHeight;
+                              visibleVideoW = videoStreamHeight * displayAspect;
+                              visibleVideoX = (videoStreamWidth - visibleVideoW) / 2;
+                              visibleVideoY = 0;
+                              scaleVideoToDisplay = displayHeight / videoStreamHeight;
+                              console.log('[Demo19] Video WIDER than display - sides cropped');
                             } else {
-                              // Photo is taller than display - crop top/bottom
-                              cropW = photoWidth;
-                              cropH = Math.floor(photoWidth / displayAspect);
-                              cropX = 0;
-                              cropY = Math.floor((photoHeight - cropH) / 2);
-                              console.log('[Demo19] Photo TALLER than display - cropping top/bottom');
+                              // Video is taller than display - top/bottom are cropped
+                              // The display shows the full width of the video, centered vertically
+                              visibleVideoW = videoStreamWidth;
+                              visibleVideoH = videoStreamWidth / displayAspect;
+                              visibleVideoX = 0;
+                              visibleVideoY = (videoStreamHeight - visibleVideoH) / 2;
+                              scaleVideoToDisplay = displayWidth / videoStreamWidth;
+                              console.log('[Demo19] Video TALLER than display - top/bottom cropped');
                             }
+                            
+                            console.log('[Demo19] VISIBLE VIDEO REGION:');
+                            console.log('[Demo19]   x=' + visibleVideoX.toFixed(1) + ', y=' + visibleVideoY.toFixed(1));
+                            console.log('[Demo19]   w=' + visibleVideoW.toFixed(1) + ', h=' + visibleVideoH.toFixed(1));
+                            console.log('[Demo19]   scale=' + scaleVideoToDisplay.toFixed(4));
+                            
+                            // Step 2b: Map guide box from display coordinates to video coordinates
+                            // displayCoord = (videoCoord - visibleVideoOffset) * scale
+                            // So: videoCoord = (displayCoord / scale) + visibleVideoOffset
+                            const guideXVideo = (guideXDisplay / scaleVideoToDisplay) + visibleVideoX;
+                            const guideYVideo = (guideYDisplay / scaleVideoToDisplay) + visibleVideoY;
+                            const guideWidthVideo = guideWidthDisplay / scaleVideoToDisplay;
+                            const guideHeightVideo = guideHeightDisplay / scaleVideoToDisplay;
+                            
+                            console.log('[Demo19] GUIDE BOX (video coords):');
+                            console.log('[Demo19]   x=' + guideXVideo.toFixed(1) + ', y=' + guideYVideo.toFixed(1));
+                            console.log('[Demo19]   w=' + guideWidthVideo.toFixed(1) + ', h=' + guideHeightVideo.toFixed(1));
+                            
+                            // Step 3: Map guide box from video coordinates to photo coordinates
+                            // The photo and video may have different aspect ratios and resolutions.
+                            // We assume they share the same field of view (FOV) in one dimension.
+                            //
+                            // Strategy: Scale video coords to photo coords proportionally
+                            // If photo is wider than video (in aspect ratio), photo shows more horizontally
+                            // If photo is narrower than video, photo shows less horizontally
+                            
+                            let scaleVideoToPhoto: number;
+                            let photoOffsetX: number, photoOffsetY: number;
+                            
+                            if (photoAspect > videoStreamAspect) {
+                              // Photo is wider than video - photo shows more on sides
+                              // Match vertical FOV: scale by height ratio
+                              scaleVideoToPhoto = photoHeight / videoStreamHeight;
+                              photoOffsetX = (photoWidth - videoStreamWidth * scaleVideoToPhoto) / 2;
+                              photoOffsetY = 0;
+                              console.log('[Demo19] Photo WIDER than video - matching vertical FOV');
+                            } else {
+                              // Photo is narrower than video - photo shows more on top/bottom
+                              // Match horizontal FOV: scale by width ratio
+                              scaleVideoToPhoto = photoWidth / videoStreamWidth;
+                              photoOffsetX = 0;
+                              photoOffsetY = (photoHeight - videoStreamHeight * scaleVideoToPhoto) / 2;
+                              console.log('[Demo19] Photo NARROWER than video - matching horizontal FOV');
+                            }
+                            
+                            console.log('[Demo19] VIDEO->PHOTO MAPPING:');
+                            console.log('[Demo19]   scale=' + scaleVideoToPhoto.toFixed(4));
+                            console.log('[Demo19]   offset=(' + photoOffsetX.toFixed(1) + ', ' + photoOffsetY.toFixed(1) + ')');
+                            
+                            // Map guide box from video to photo coordinates
+                            let cropX = Math.floor(guideXVideo * scaleVideoToPhoto + photoOffsetX);
+                            let cropY = Math.floor(guideYVideo * scaleVideoToPhoto + photoOffsetY);
+                            let cropW = Math.floor(guideWidthVideo * scaleVideoToPhoto);
+                            let cropH = Math.floor(guideHeightVideo * scaleVideoToPhoto);
+                            
+                            console.log('[Demo19] GUIDE BOX (photo coords - initial):');
+                            console.log('[Demo19]   x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
                             
                             // Ensure crop stays within photo bounds
                             cropX = Math.max(0, Math.min(cropX, photoWidth - 1));
@@ -6447,13 +6538,14 @@ export default function ScanIdII() {
                             cropH = Math.min(cropH, photoHeight - cropY);
                             
                             const croppedAspect = cropW / cropH;
+                            const expectedAspect = 1 / 0.618; // Golden ratio ~1.618
                             
-                            console.log('[Demo19] CROP v4: photo=' + photoWidth + 'x' + photoHeight + 
-                                        ' display=' + displayWidth + 'x' + displayHeight);
-                            console.log('[Demo19] CROP v4: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
-                            console.log('[Demo19] CROP v4: cropAspect=' + croppedAspect.toFixed(4) + 
-                                        ' displayAspect=' + displayAspect.toFixed(4) + 
-                                        ' MATCH=' + (Math.abs(croppedAspect - displayAspect) < 0.01 ? 'YES' : 'NO'));
+                            console.log('[Demo19] CROP v5 FINAL:');
+                            console.log('[Demo19]   photo=' + photoWidth + 'x' + photoHeight);
+                            console.log('[Demo19]   crop: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
+                            console.log('[Demo19]   cropAspect=' + croppedAspect.toFixed(4) + 
+                                        ' expectedAspect=' + expectedAspect.toFixed(4) + 
+                                        ' MATCH=' + (Math.abs(croppedAspect - expectedAspect) < 0.1 ? 'YES' : 'NO'));
                             
                             // Send diagnostic data to server for debugging
                             try {
@@ -6462,12 +6554,18 @@ export default function ScanIdII() {
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                   source: 'DEMO19_CAPTURE',
-                                  algorithm: 'center-crop-v4',
+                                  algorithm: 'guide-box-crop-v5',
                                   display: { width: displayWidth, height: displayHeight, aspect: displayAspect },
+                                  videoStream: { width: videoStreamWidth, height: videoStreamHeight, aspect: videoStreamAspect },
                                   photo: { width: photoWidth, height: photoHeight, aspect: photoAspect },
-                                  cropMode: photoAspect > displayAspect ? 'sides_cropped' : 'top_bottom_cropped',
+                                  guideBoxDisplay: { x: guideXDisplay, y: guideYDisplay, w: guideWidthDisplay, h: guideHeightDisplay },
+                                  guideBoxVideo: { x: guideXVideo, y: guideYVideo, w: guideWidthVideo, h: guideHeightVideo },
+                                  visibleVideoRegion: { x: visibleVideoX, y: visibleVideoY, w: visibleVideoW, h: visibleVideoH },
+                                  videoToPhotoScale: scaleVideoToPhoto,
+                                  photoOffset: { x: photoOffsetX, y: photoOffsetY },
                                   finalCrop: { x: cropX, y: cropY, w: cropW, h: cropH, resultAspect: croppedAspect },
-                                  cropMatchesDisplay: Math.abs(croppedAspect - displayAspect) < 0.01
+                                  expectedAspect: expectedAspect,
+                                  cropMatchesGuideBox: Math.abs(croppedAspect - expectedAspect) < 0.1
                                 })
                               }).catch(() => {});
                             } catch (e) {}
@@ -6506,18 +6604,23 @@ export default function ScanIdII() {
                               const verifyImg = new Image();
                               verifyImg.onload = () => {
                                 console.log('[Demo19] VERIFY: Data URL image dimensions:', verifyImg.width, 'x', verifyImg.height);
+                                const verifyAspect = verifyImg.width / verifyImg.height;
                                 fetch('/api/log-debug', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
                                   body: JSON.stringify({
                                     source: 'DEMO19_VERIFY_DATAURL',
                                     verifiedDimensions: { width: verifyImg.width, height: verifyImg.height },
+                                    verifiedAspect: verifyAspect,
                                     expectedDimensions: { width: cropW, height: cropH },
-                                    match: verifyImg.width === cropW && verifyImg.height === cropH
+                                    expectedAspect: expectedAspect,
+                                    match: verifyImg.width === cropW && verifyImg.height === cropH,
+                                    aspectMatch: Math.abs(verifyAspect - expectedAspect) < 0.1
                                   })
                                 }).catch(() => {});
                                 
-                                alert(`VERIFIED IMAGE:\nData URL image: ${verifyImg.width}x${verifyImg.height}\nExpected crop: ${cropW}x${cropH}\nMatch: ${verifyImg.width === cropW && verifyImg.height === cropH ? 'YES' : 'NO'}`);
+                                const isLandscape = verifyImg.width > verifyImg.height;
+                                alert(`CROP v5 - GUIDE BOX:\nPhoto: ${photoWidth}x${photoHeight}\nCrop: ${verifyImg.width}x${verifyImg.height}\nAspect: ${verifyAspect.toFixed(3)} (expected ~1.618)\nOrientation: ${isLandscape ? 'LANDSCAPE ✓' : 'PORTRAIT ✗'}`);
                               };
                               verifyImg.src = highResImageDataUrl;
                             } else {
