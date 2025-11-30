@@ -6102,31 +6102,47 @@ export default function ScanIdII() {
         let focusDistanceRange: { min: number; max: number; step: number } | null = null;
         try {
           const capabilities = track.getCapabilities() as any;
+          const settings = track.getSettings() as any;
           const hasTorch = capabilities?.torch === true;
           
-          // Determine the best focusMode to maintain
-          if (capabilities.focusMode) {
-            if (capabilities.focusMode.includes('continuous')) {
-              activeFocusMode = 'continuous';
-            } else if (capabilities.focusMode.includes('auto')) {
-              activeFocusMode = 'auto';
-            } else if (capabilities.focusMode.includes('manual') && capabilities.focusDistance) {
-              // Device only supports manual focus - we'll use focusDistance
-              activeFocusMode = 'manual';
-              focusDistanceRange = {
-                min: capabilities.focusDistance.min ?? 0,
-                max: capabilities.focusDistance.max ?? 1,
-                step: capabilities.focusDistance.step ?? 0.01
-              };
-              // Set optimal focus distance for document scanning (~30-40cm)
-              // focusDistance is in diopters where higher = closer
-              // For ID scanning, we want close focus (around 0.3-0.5 of max range)
-              manualFocusDistance = focusDistanceRange.min + (focusDistanceRange.max - focusDistanceRange.min) * 0.5;
-              console.log('[Demo19] Manual focus mode - setting focusDistance:', manualFocusDistance, 'range:', focusDistanceRange);
-            }
+          // CRITICAL: Trust getSettings().focusMode over getCapabilities().focusMode!
+          // Chrome/Android often LIES in capabilities (reports ["manual"] only)
+          // but getSettings() shows the ACTUAL mode the camera is using (often "continuous")
+          // See device 1062: capabilities.focusMode=["manual"] but settings.focusMode="continuous"
+          
+          const settingsFocusMode = settings?.focusMode; // What the camera is ACTUALLY using
+          const capabilitiesFocusModes = capabilities?.focusMode || []; // What camera CLAIMS to support
+          
+          console.log('[Demo19] Focus mode detection:', {
+            settingsFocusMode,
+            capabilitiesFocusModes,
+            trustingSettings: !!settingsFocusMode
+          });
+          
+          // Priority: Trust settings first, then fall back to capabilities
+          if (settingsFocusMode === 'continuous' || settingsFocusMode === 'auto') {
+            // Camera is ACTUALLY running continuous/auto focus - maintain it!
+            activeFocusMode = settingsFocusMode;
+            console.log('[Demo19] Using SETTINGS focusMode (actual):', activeFocusMode);
+          } else if (capabilitiesFocusModes.includes('continuous')) {
+            activeFocusMode = 'continuous';
+            console.log('[Demo19] Using CAPABILITIES continuous focusMode');
+          } else if (capabilitiesFocusModes.includes('auto')) {
+            activeFocusMode = 'auto';
+            console.log('[Demo19] Using CAPABILITIES auto focusMode');
+          } else if (capabilitiesFocusModes.includes('manual') && capabilities.focusDistance) {
+            // Only fall back to manual focus if nothing else is available
+            activeFocusMode = 'manual';
+            focusDistanceRange = {
+              min: capabilities.focusDistance.min ?? 0,
+              max: capabilities.focusDistance.max ?? 1,
+              step: capabilities.focusDistance.step ?? 0.01
+            };
+            manualFocusDistance = focusDistanceRange.min + (focusDistanceRange.max - focusDistanceRange.min) * 0.5;
+            console.log('[Demo19] Fallback to MANUAL focus - setting focusDistance:', manualFocusDistance);
           }
           
-          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, manualFocusDistance, capabilities: JSON.stringify(capabilities) });
+          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, manualFocusDistance, settingsFocusMode, capabilitiesFocusModes });
           
           // Log to server for debugging
           fetch('/api/log-debug', {
@@ -6136,7 +6152,11 @@ export default function ScanIdII() {
               source: 'DEMO19_TORCH_CHECK',
               hasTorch,
               activeFocusMode,
-              allCapabilities: capabilities
+              focusModeSource: settingsFocusMode ? 'settings' : 'capabilities',
+              settingsFocusMode,
+              capabilitiesFocusModes,
+              allCapabilities: capabilities,
+              allSettings: settings
             })
           }).catch(() => {});
           
