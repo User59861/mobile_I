@@ -3685,17 +3685,30 @@ export default function Admin() {
                                     <Badge variant="default" className="text-[10px] px-1 py-0">ImageCapture API</Badge>
                                   )}
                                 </div>
-                                <div className="bg-primary/10 rounded-lg p-3 border border-primary/20">
-                                  <div className="text-lg font-semibold text-primary">
-                                    {camera.photoWidthMax && camera.photoHeightMax 
-                                      ? `${camera.photoWidthMax} x ${camera.photoHeightMax}`
-                                      : 'N/A'
-                                    }
-                                  </div>
-                                  {camera.photoAspectRatio && (
-                                    <div className="text-xs text-primary/80">
-                                      Aspect: {camera.photoAspectRatio}
-                                    </div>
+                                <div className={`rounded-lg p-3 border ${camera.photoWidthMax && camera.photoHeightMax ? 'bg-primary/10 border-primary/20' : 'bg-muted/50 border-muted'}`}>
+                                  {camera.photoWidthMax && camera.photoHeightMax ? (
+                                    <>
+                                      <div className="text-lg font-semibold text-primary">
+                                        {camera.photoWidthMax} x {camera.photoHeightMax}
+                                      </div>
+                                      {camera.photoAspectRatio && (
+                                        <div className="text-xs text-primary/80">
+                                          Aspect: {camera.photoAspectRatio}
+                                        </div>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="text-sm font-medium text-muted-foreground">
+                                        Not Available
+                                      </div>
+                                      <div className="text-[10px] text-muted-foreground/80 mt-1">
+                                        {selectedIndividualDevice?.browserName === 'Safari' 
+                                          ? 'Safari/iOS does not support ImageCapture API'
+                                          : 'Run device config to collect'
+                                        }
+                                      </div>
+                                    </>
                                   )}
                                 </div>
                               </div>

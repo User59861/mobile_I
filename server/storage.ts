@@ -1035,6 +1035,18 @@ export class DbStorage implements IStorage {
       // The raw* fields contain the full track.getCapabilities()/getSettings() objects
       for (let i = 0; i < cameraCapabilities.length; i++) {
         const cam = cameraCapabilities[i];
+        
+        // DEBUG: Log photo fields received from frontend
+        console.log(`[Normalized Data] Camera ${i} photo fields:`, {
+          hasPhotoWidth: !!cam.photoWidth,
+          photoWidth: cam.photoWidth,
+          hasPhotoHeight: !!cam.photoHeight,
+          photoHeight: cam.photoHeight,
+          photoAspectRatio: cam.photoAspectRatio,
+          hasRawPhotoCapabilities: !!cam.rawPhotoCapabilities,
+          allCamKeys: Object.keys(cam)
+        });
+        
         const caps = cam.rawCapabilities || cam.capabilities || {};  // Prefer rawCapabilities, fallback to capabilities
         const settings = cam.rawSettings || cam.settings || {};       // Prefer rawSettings, fallback to settings
         await this.upsertDeviceCamera({

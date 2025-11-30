@@ -663,6 +663,15 @@ export default function ScanIdII() {
               });
             } else if (camera.status === 'ok' && camera.capabilities) {
               try {
+                // DEBUG: Log photo capabilities from Android probe
+                console.log(`[DeviceConfig] Android camera ${camera.index} photoCapabilities:`, {
+                  hasPhotoCapabilities: !!camera.photoCapabilities,
+                  imageWidth: camera.photoCapabilities?.imageWidth,
+                  imageHeight: camera.photoCapabilities?.imageHeight,
+                  aspectRatio: camera.photoCapabilities?.aspectRatio,
+                  raw: camera.photoCapabilities?.raw ? 'present' : 'undefined'
+                });
+                
                 const caps: CameraCapabilities = {
                   deviceId: camera.truthId || camera.enumeratedId, // truthId (from track.getSettings().deviceId)
                   enumeratedId: camera.enumeratedId, // enumeratedId (from enumerateDevices())
@@ -693,6 +702,11 @@ export default function ScanIdII() {
                   photoAspectRatio: camera.photoCapabilities?.aspectRatio,
                   rawPhotoCapabilities: camera.photoCapabilities?.raw,
                 };
+                
+                // DEBUG: Log what was added to the caps object
+                console.log(`[DeviceConfig] Constructed caps.photoWidth:`, caps.photoWidth);
+                console.log(`[DeviceConfig] Constructed caps.photoHeight:`, caps.photoHeight);
+                
                 allCameraCapabilities.push(caps);
                 successfulCameras++;
                 console.log(`[DeviceConfig] ✓ Android truth camera ${camera.index}: ${camera.truthLabel}`);

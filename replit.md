@@ -49,6 +49,11 @@ const items = (captureResult as any).barcodeResultItems; // BROKEN - DO NOT USE
 **Device-Specific Camera Handling**: Device Type 422 uses DynamSoft Barcode Reader SDK for iOS WebKit issues; other devices use standard `getUserMedia` with canvas overlays and ZXing.
 **Torch Management**: Torch is DISABLED for Dynamsoft mode to prevent `applyConstraints` errors. Only enabled for ZXing mode.
 **Canvas Scan Region**: 1080x360 (25% of 1080x1920 frame) for both ZXing and Dynamsoft.
+**ImageCapture API Photo Capabilities**: 
+- **Safari/iOS**: Does NOT support ImageCapture API - photo resolution fields will always be NULL/N/A for iOS devices
+- **Chrome/Android**: Full support for ImageCapture API via `getPhotoCapabilities()` - can collect photo resolution data (width, height, aspect ratio)
+- **Photo Data Storage**: `device_cameras` table stores `photo_width_min/max`, `photo_height_min/max`, `photo_aspect_ratio`, `raw_photo_capabilities` columns
+- **Admin Panel**: Camera Resolution Details section shows side-by-side comparison of Video Stream vs Photo Capture resolution, with Safari-specific message for unavailable data
 
 ### Backend Architecture
 
