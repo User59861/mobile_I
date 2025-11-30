@@ -6098,6 +6098,8 @@ export default function ScanIdII() {
         // Enable torch (flashlight) AFTER video plays - more reliable on mobile
         // CRITICAL: Include focusMode when applying ANY constraint to prevent reset
         let activeFocusMode: string | null = null;
+        let manualFocusDistance: number | null = null;
+        let focusDistanceRange: { min: number; max: number; step: number } | null = null;
         try {
           const capabilities = track.getCapabilities() as any;
           const hasTorch = capabilities?.torch === true;
@@ -6108,10 +6110,23 @@ export default function ScanIdII() {
               activeFocusMode = 'continuous';
             } else if (capabilities.focusMode.includes('auto')) {
               activeFocusMode = 'auto';
+            } else if (capabilities.focusMode.includes('manual') && capabilities.focusDistance) {
+              // Device only supports manual focus - we'll use focusDistance
+              activeFocusMode = 'manual';
+              focusDistanceRange = {
+                min: capabilities.focusDistance.min ?? 0,
+                max: capabilities.focusDistance.max ?? 1,
+                step: capabilities.focusDistance.step ?? 0.01
+              };
+              // Set optimal focus distance for document scanning (~30-40cm)
+              // focusDistance is in diopters where higher = closer
+              // For ID scanning, we want close focus (around 0.3-0.5 of max range)
+              manualFocusDistance = focusDistanceRange.min + (focusDistanceRange.max - focusDistanceRange.min) * 0.5;
+              console.log('[Demo19] Manual focus mode - setting focusDistance:', manualFocusDistance, 'range:', focusDistanceRange);
             }
           }
           
-          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, capabilities: JSON.stringify(capabilities) });
+          console.log('[Demo19] Torch capability check:', { hasTorch, activeFocusMode, manualFocusDistance, capabilities: JSON.stringify(capabilities) });
           
           // Log to server for debugging
           fetch('/api/log-debug', {
@@ -6125,10 +6140,14 @@ export default function ScanIdII() {
             })
           }).catch(() => {});
           
-          // Build constraint that includes BOTH torch AND focusMode
+          // Build constraint that includes BOTH torch AND focusMode/focusDistance
           const torchConstraint: any = { torch: true };
           if (activeFocusMode) {
             torchConstraint.focusMode = activeFocusMode;
+            // For manual focus, also set the optimal focusDistance
+            if (activeFocusMode === 'manual' && manualFocusDistance !== null) {
+              torchConstraint.focusDistance = manualFocusDistance;
+            }
           }
           
           if (hasTorch) {
@@ -6166,8 +6185,10 @@ export default function ScanIdII() {
           console.warn('[Demo19] Could not enable torch:', torchError);
         }
         
-        // Store activeFocusMode in a ref for use in scan loop
+        // Store focus settings for use in scan loop
         const focusModeToMaintain = activeFocusMode;
+        const focusDistanceToMaintain = manualFocusDistance;
+        const focusRangeForSweep = focusDistanceRange;
         
         setDemo19ScanStatus(imageCapture 
           ? "Scanning OCR (High-res capture ready)..." 
@@ -6262,6 +6283,10 @@ export default function ScanIdII() {
               const refreshConstraint: any = { torch: true };
               if (focusModeToMaintain) {
                 refreshConstraint.focusMode = focusModeToMaintain;
+                // For manual focus, also include focusDistance
+                if (focusModeToMaintain === 'manual' && focusDistanceToMaintain !== null) {
+                  refreshConstraint.focusDistance = focusDistanceToMaintain;
+                }
               }
               await currentTrack.applyConstraints({
                 advanced: [refreshConstraint]
@@ -6272,16 +6297,39 @@ export default function ScanIdII() {
           }
         };
         
-        // Helper to refresh ONLY focus (for more frequent focus maintenance)
+        // For manual focus: sweep through focus distances to find best focus
+        let focusSweepIndex = 0;
+        const focusSweepSteps = 5; // Number of focus positions to try
+        
+        // Helper to refresh focus - handles both continuous and manual modes
         const refreshFocusOnly = async () => {
           if (!focusModeToMaintain) return;
           try {
             const currentTrack = demo19StreamRef.current?.getVideoTracks()[0];
             if (currentTrack && currentTrack.readyState === 'live') {
-              await currentTrack.applyConstraints({
-                advanced: [{ focusMode: focusModeToMaintain } as any]
-              });
-              console.log('[Demo19] Focus refreshed:', focusModeToMaintain);
+              if (focusModeToMaintain === 'manual' && focusRangeForSweep) {
+                // MANUAL FOCUS: Sweep through focus distances to simulate autofocus
+                // This cycles through different focus positions to find the sharpest
+                const range = focusRangeForSweep.max - focusRangeForSweep.min;
+                // Focus on near-to-mid range (0.3 to 0.7 of range) for document scanning
+                const sweepStart = focusRangeForSweep.min + range * 0.3;
+                const sweepEnd = focusRangeForSweep.min + range * 0.7;
+                const sweepRange = sweepEnd - sweepStart;
+                const sweepDistance = sweepStart + (sweepRange * focusSweepIndex / focusSweepSteps);
+                
+                focusSweepIndex = (focusSweepIndex + 1) % (focusSweepSteps + 1);
+                
+                await currentTrack.applyConstraints({
+                  advanced: [{ focusMode: 'manual', focusDistance: sweepDistance } as any]
+                });
+                console.log('[Demo19] Manual focus sweep:', sweepDistance.toFixed(3), 'step:', focusSweepIndex);
+              } else {
+                // Continuous or auto focus mode
+                await currentTrack.applyConstraints({
+                  advanced: [{ focusMode: focusModeToMaintain } as any]
+                });
+                console.log('[Demo19] Focus refreshed:', focusModeToMaintain);
+              }
             }
           } catch (e) {
             // Ignore focus errors during refresh
