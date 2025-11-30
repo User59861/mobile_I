@@ -42,6 +42,27 @@ Preferred communication style: Simple, everyday language.
 **iOS Optimizations**: Features iOS-specific instructions, active autofocus re-triggering, streamlined auto-save workflows, and Vision API fallback for failed PDF417 scans.
 **Device-Specific Camera Handling**: Device Type 422 uses DynamSoft Barcode Reader SDK to address iOS WebKit issues, while other devices use standard getUserMedia with canvas overlays and ZXing.
 
+### Critical Scan Function Implementation (DO NOT MODIFY)
+
+**Demo18 Scan ID II - Dual Scanner Architecture**:
+- **ZXing Primary**: Runs first for 10 seconds attempting PDF417 decode
+- **Dynamsoft Fallback**: Automatically switches after ZXing timeout
+- **DO NOT TOUCH ZXing code** - User explicitly demanded this constraint
+
+**Dynamsoft Property Access Pattern** (LOCKED - DO NOT CHANGE):
+```javascript
+// CORRECT - Dynamsoft returns barcode data in decodedBarcodesResult.items
+const decodedResult = (captureResult as any).decodedBarcodesResult;
+const barcodeItems = decodedResult?.items || (captureResult as any).items;
+
+// WRONG - barcodeResultItems does NOT exist on capture result
+const items = (captureResult as any).barcodeResultItems; // BROKEN - DO NOT USE
+```
+
+**Torch Management**: Torch is DISABLED for Dynamsoft mode to prevent `applyConstraints` errors. Only enabled for ZXing mode.
+
+**Canvas Scan Region**: 1080x360 (25% of 1080x1920 frame) for both ZXing and Dynamsoft.
+
 ### Backend Architecture
 
 **Framework**: Express.js with TypeScript on Node.js.
