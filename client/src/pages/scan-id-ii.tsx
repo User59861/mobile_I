@@ -5686,12 +5686,12 @@ export default function ScanIdII() {
         // Different text for first scan vs second scan (Dynamsoft fallback)
         const instructionText = demo18UseDynamsoft 
           ? "Second scan - Increasing sensitivity" 
-          : "Fit your barcode in the box like this";
-        ctx.font = 'bold 14px sans-serif';
+          : "Fit your barcode in the box below";
+        ctx.font = 'bold 18px sans-serif';
         const textMetrics = ctx.measureText(instructionText);
-        const boxPadding = 12;
+        const boxPadding = 14;
         const boxWidth = textMetrics.width + boxPadding * 2;
-        const boxHeight = 28;
+        const boxHeight = 34;
         const boxX = (canvas.width - boxWidth) / 2;
         const boxY = region.y - 70;
         
