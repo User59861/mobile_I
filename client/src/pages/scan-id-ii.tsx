@@ -5142,6 +5142,18 @@ export default function ScanIdII() {
         if (demo18UseDynamsoft) {
           // Initialize Dynamsoft router for image processing using the helper
           // that properly configures engine paths and license
+          
+          // Log to server that we're about to init Dynamsoft
+          fetch('/api/log-debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: 'Demo18-Dynamsoft-Init-Start',
+              hasExistingRouter: !!demo18DynamsoftRouterRef.current,
+              timestamp: new Date().toISOString()
+            })
+          }).catch(() => {});
+          
           if (!demo18DynamsoftRouterRef.current) {
             try {
               console.log('[Demo18] Initializing Dynamsoft router for fallback...');
