@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -440,6 +440,31 @@ export default function ScanIdII() {
     },
     enabled: showAllImagesDialog,
   });
+
+  // Get current location for query parameter handling
+  const [location] = useLocation();
+
+  // Handle query parameter actions (from Tools menu)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const action = urlParams.get('action');
+    
+    if (action === 'device-config') {
+      // Clear the query param to prevent re-triggering on refresh
+      window.history.replaceState({}, '', '/scan-id-ii');
+      // Trigger Device Configuration
+      setTimeout(() => {
+        handleConfigButtonClick();
+      }, 100);
+    } else if (action === 'device-config-00') {
+      // Clear the query param to prevent re-triggering on refresh
+      window.history.replaceState({}, '', '/scan-id-ii');
+      // Trigger Device Config 0.0
+      setTimeout(() => {
+        handleDeviceConfig00Click();
+      }, 100);
+    }
+  }, []);
 
   // Check authentication status on component mount
   useEffect(() => {
@@ -11844,48 +11869,6 @@ export default function ScanIdII() {
                   Choose Image
                 </Button>
               </Link>
-            </CardContent>
-          </Card>
-
-          <Card 
-            className="hover-elevate active-elevate-2 cursor-pointer h-full" 
-            data-testid="card-device-config"
-            onClick={handleConfigButtonClick}
-          >
-            <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
-              <div className="rounded-full bg-green-500/10 p-3">
-                <Settings className="h-6 w-6 text-green-600" />
-              </div>
-              <CardTitle className="text-base">Device Configuration</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center pb-3">
-              <CardDescription className="text-sm mb-2">
-                Test and configure camera settings with barcode scanner demo
-              </CardDescription>
-              <Button variant="outline" size="sm" data-testid="button-device-config">
-                Open Device Config
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card 
-            className="hover-elevate active-elevate-2 cursor-pointer h-full" 
-            data-testid="card-device-config-00"
-            onClick={handleDeviceConfig00Click}
-          >
-            <CardHeader className="flex flex-col items-center justify-center gap-2 py-3">
-              <div className="rounded-full bg-purple-500/10 p-3">
-                <HelpCircle className="h-6 w-6 text-purple-600" />
-              </div>
-              <CardTitle className="text-base">Device Config 0.0</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center pb-3">
-              <CardDescription className="text-sm mb-2">
-                Collect device information without camera permissions
-              </CardDescription>
-              <Button variant="outline" size="sm" data-testid="button-device-config-00">
-                Collect Info
-              </Button>
             </CardContent>
           </Card>
 
