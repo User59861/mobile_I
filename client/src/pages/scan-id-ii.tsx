@@ -5414,6 +5414,21 @@ export default function ScanIdII() {
                   let barcodeText: string | null = null;
                   let usedDecoder: 'ZXing' | 'Dynamsoft' = 'ZXing'; // Track which decoder was actually used
                   
+                  // Log scan loop status every ~2 seconds
+                  if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                    fetch('/api/log-debug', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        source: 'Demo18-ScanLoop-Status',
+                        useDynamsoft: demo18UseDynamsoft,
+                        hasRouter: !!demo18DynamsoftRouterRef.current,
+                        hasZxing: !!zxingReader,
+                        timestamp: new Date().toISOString()
+                      })
+                    }).catch(() => {});
+                  }
+                  
                   if (demo18UseDynamsoft && demo18DynamsoftRouterRef.current) {
                     // Use Dynamsoft to decode the canvas
                     usedDecoder = 'Dynamsoft';
@@ -5431,9 +5446,20 @@ export default function ScanIdII() {
                       if (items && items.length > 0) {
                         barcodeText = items[0].text;
                         console.log('[Demo18] Dynamsoft decoded:', barcodeText);
+                        
+                        // Log successful decode
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Decoded',
+                            textLength: barcodeText?.length,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
                       }
                     } catch (dynErr: any) {
-                      // Log Dynamsoft-specific errors
+                      // Log Dynamsoft-specific errors (only once per second)
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
