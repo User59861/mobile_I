@@ -259,6 +259,35 @@ export default function ScanIdII() {
   const [demo18ShowSuccess, setDemo18ShowSuccess] = useState<boolean>(false);
   const [demo18DecoderEngine, setDemo18DecoderEngine] = useState<'ZXing' | 'Dynamsoft'>('ZXing');
   const [demo18ParsedData, setDemo18ParsedData] = useState<{ name: string; cityState: string } | null>(null);
+
+  // Demo 19 - Card Scan - Android (ocrII) with ImageCapture API
+  const [showDemo19, setShowDemo19] = useState(false);
+  const [demo19Error, setDemo19Error] = useState<string>("");
+  const [isSavingDemo19, setIsSavingDemo19] = useState(false);
+  const [demo19ScanStatus, setDemo19ScanStatus] = useState<string>("Initializing camera...");
+  const [demo19DecodedText, setDemo19DecodedText] = useState<string>("");
+  const [demo19CapturedImage, setDemo19CapturedImage] = useState<string>("");
+  const [demo19ShowResults, setDemo19ShowResults] = useState(false);
+  const [demo19OcrGatePassed, setDemo19OcrGatePassed] = useState(false);
+  const [demo19ShowConstraintsDialog, setDemo19ShowConstraintsDialog] = useState(false);
+  const [demo19ConstraintsData, setDemo19ConstraintsData] = useState<any>(null);
+  const demo19VideoRef = useRef<HTMLVideoElement>(null);
+  const demo19CanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo19OverlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const demo19StreamRef = useRef<MediaStream | null>(null);
+  const demo19ScanningRef = useRef<boolean>(false);
+  const demo19AnimationFrameRef = useRef<number | null>(null);
+  
+  // Demo 19 - Frame stability and countdown state
+  const [demo19Countdown, setDemo19Countdown] = useState<number>(10);
+  const [demo19IsStable, setDemo19IsStable] = useState<boolean>(false);
+  const [demo19ShowTimeout, setDemo19ShowTimeout] = useState<boolean>(false);
+  const [demo19DebugMode, setDemo19DebugMode] = useState<boolean>(false);
+  const demo19LastSampleRef = useRef<Float32Array | null>(null);
+  const demo19LastUnstableTimeRef = useRef<number>(0);
+  const demo19CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const demo19ImageCaptureRef = useRef<ImageCapture | null>(null);
+  const demo19TrackRef = useRef<MediaStreamTrack | null>(null);
   
   // Parse PDF417 driver's license fields
   const parsePDF417Fields = (rawText: string): { name: string; cityState: string } => {
