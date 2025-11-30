@@ -7101,6 +7101,7 @@ export default function ScanIdII() {
     if (!showDemo20 || demo20ShowConstraintsDialog) return;
     
     let stopped = false;
+    const isAndroid = /Android/i.test(navigator.userAgent);
     
     const startScanning = async () => {
       try {
