@@ -6364,7 +6364,19 @@ export default function ScanIdII() {
                             setDemo19ScanStatus("Capturing high-resolution photo...");
                             console.log('[Demo19] Using ImageCapture.takePhoto() for full sensor resolution');
                             
-                            const photoBlob = await imageCapture.takePhoto();
+                            // Try to use flash during photo capture
+                            let photoSettings: any = {};
+                            try {
+                              const photoCaps = await imageCapture.getPhotoCapabilities();
+                              if (photoCaps.fillLightMode && photoCaps.fillLightMode.includes('flash')) {
+                                photoSettings.fillLightMode = 'flash';
+                                console.log('[Demo19] Using flash for photo capture');
+                              }
+                            } catch (e) {
+                              console.log('[Demo19] Could not get photo capabilities for flash');
+                            }
+                            
+                            const photoBlob = await imageCapture.takePhoto(photoSettings);
                             console.log('[Demo19] Photo captured! Blob size:', photoBlob.size, 'type:', photoBlob.type);
                             
                             // Load the photo into an Image element to crop it
