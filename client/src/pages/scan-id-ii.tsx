@@ -6502,8 +6502,24 @@ export default function ScanIdII() {
                                 })
                               }).catch(() => {});
                               
-                              // VISIBLE DEBUG: Show crop info in alert with data URL length
-                              alert(`CROP RESULT:\nOriginal: ${photoWidth}x${photoHeight}\nCropped: ${cropCanvas.width}x${cropCanvas.height}\nData URL: ${highResImageDataUrl.length} chars\n\nExpected: ${cropW}x${cropH}`);
+                              // VERIFY the data URL actually contains the cropped image
+                              const verifyImg = new Image();
+                              verifyImg.onload = () => {
+                                console.log('[Demo19] VERIFY: Data URL image dimensions:', verifyImg.width, 'x', verifyImg.height);
+                                fetch('/api/log-debug', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    source: 'DEMO19_VERIFY_DATAURL',
+                                    verifiedDimensions: { width: verifyImg.width, height: verifyImg.height },
+                                    expectedDimensions: { width: cropW, height: cropH },
+                                    match: verifyImg.width === cropW && verifyImg.height === cropH
+                                  })
+                                }).catch(() => {});
+                                
+                                alert(`VERIFIED IMAGE:\nData URL image: ${verifyImg.width}x${verifyImg.height}\nExpected crop: ${cropW}x${cropH}\nMatch: ${verifyImg.width === cropW && verifyImg.height === cropH ? 'YES' : 'NO'}`);
+                              };
+                              verifyImg.src = highResImageDataUrl;
                             } else {
                               console.error('[Demo19] Failed to get canvas context!');
                             }
