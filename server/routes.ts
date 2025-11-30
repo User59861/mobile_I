@@ -1053,6 +1053,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get cameras for an individual device (normalized data from device_cameras table)
+  app.get("/api/individual-devices/:deviceId/cameras", async (req, res) => {
+    try {
+      const deviceId = parseInt(req.params.deviceId);
+      
+      if (isNaN(deviceId)) {
+        return res.status(400).json({ error: "Invalid device ID" });
+      }
+      
+      const cameras = await storage.getDeviceCameras(deviceId);
+      res.json({ cameras, count: cameras.length });
+    } catch (error) {
+      console.error("Error fetching device cameras:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch device cameras",
+        details: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Backfill individual devices from historical scans
   app.post("/api/individual-devices/backfill", async (req, res) => {
     try {
