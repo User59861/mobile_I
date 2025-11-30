@@ -45,16 +45,30 @@ export async function initLicense(): Promise<void> {
 
 export async function createBarcodeRouter(): Promise<CaptureVisionRouter> {
   console.log('[Dynamsoft] createBarcodeRouter called, initializing license...');
-  await initLicense();
-  console.log('[Dynamsoft] License initialized, creating router instance...');
   
-  // Create the router - this will trigger loading the required WASM modules
-  const router = await CaptureVisionRouter.createInstance();
+  // Add timeout to prevent indefinite hanging
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Dynamsoft initialization timed out after 15 seconds')), 15000);
+  });
   
-  // The router should be ready now, but log for debugging
-  console.log('[Dynamsoft] CaptureVisionRouter created successfully');
-  
-  return router;
+  try {
+    await Promise.race([initLicense(), timeoutPromise]);
+    console.log('[Dynamsoft] License initialized, creating router instance...');
+    
+    // Create the router - this will trigger loading the required WASM modules
+    const router = await Promise.race([
+      CaptureVisionRouter.createInstance(),
+      timeoutPromise
+    ]) as CaptureVisionRouter;
+    
+    // The router should be ready now, but log for debugging
+    console.log('[Dynamsoft] CaptureVisionRouter created successfully');
+    
+    return router;
+  } catch (error) {
+    console.error('[Dynamsoft] Router creation failed:', error);
+    throw error;
+  }
 }
 
 export function formatBarcodeType(format: string): string {

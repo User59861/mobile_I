@@ -5157,7 +5157,30 @@ export default function ScanIdII() {
           if (!demo18DynamsoftRouterRef.current) {
             try {
               console.log('[Demo18] Initializing Dynamsoft router for fallback...');
+              
+              // Log before the await
+              fetch('/api/log-debug', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  source: 'Demo18-Dynamsoft-Creating-Router',
+                  timestamp: new Date().toISOString()
+                })
+              }).catch(() => {});
+              
               demo18DynamsoftRouterRef.current = await createBarcodeRouter();
+              
+              // Log after successful creation
+              fetch('/api/log-debug', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  source: 'Demo18-Dynamsoft-Router-Created',
+                  success: true,
+                  timestamp: new Date().toISOString()
+                })
+              }).catch(() => {});
+              
               console.log('[Demo18] Dynamsoft router initialized successfully');
             } catch (initErr: any) {
               console.error('[Demo18] Failed to initialize Dynamsoft router:', initErr?.message || initErr);
@@ -5168,13 +5191,11 @@ export default function ScanIdII() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  tag: 'Demo18-Dynamsoft-Init-Error',
-                  data: {
-                    errorMessage: errMsg,
-                    errorStack: initErr?.stack,
-                    errorName: initErr?.name,
-                    timestamp: new Date().toISOString()
-                  }
+                  source: 'Demo18-Dynamsoft-Init-Error',
+                  errorMessage: errMsg,
+                  errorStack: initErr?.stack,
+                  errorName: initErr?.name,
+                  timestamp: new Date().toISOString()
                 })
               }).catch(() => {});
               
