@@ -5497,12 +5497,40 @@ export default function ScanIdII() {
                   } else if (zxingReader) {
                     // Use ZXing to decode
                     usedDecoder = 'ZXing';
-                    const dataUrl = canvas.toDataURL('image/png');
-                    const result = await zxingReader.decodeFromImageUrl(dataUrl);
-                    
-                    if (result && result.getText) {
-                      barcodeText = result.getText();
-                      console.log('[Demo18] ZXing decoded:', barcodeText);
+                    try {
+                      const dataUrl = canvas.toDataURL('image/png');
+                      const result = await zxingReader.decodeFromImageUrl(dataUrl);
+                      
+                      if (result && result.getText) {
+                        barcodeText = result.getText();
+                        console.log('[Demo18] ZXing decoded:', barcodeText);
+                        
+                        // Log successful ZXing decode
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-ZXing-Decoded',
+                            textLength: barcodeText?.length,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
+                    } catch (zxingErr: any) {
+                      // ZXing throws NotFoundException when no barcode - this is normal, don't log it
+                      // Only log actual errors
+                      if (zxingErr?.name !== 'NotFoundException' && currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-ZXing-Error',
+                            error: zxingErr?.message || String(zxingErr),
+                            errorName: zxingErr?.name,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
                     }
                   }
 
