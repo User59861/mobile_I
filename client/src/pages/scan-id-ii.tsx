@@ -5662,8 +5662,9 @@ export default function ScanIdII() {
       ctx.fillRect(0, region.y + region.height, canvas.width, canvas.height - (region.y + region.height)); // Bottom
       
       // Draw sample PDF417 image - only during first scan (ZXing), fading out over countdown
-      // Calculate fade: starts at 0.4 opacity when countdown=10, fades to 0 when countdown=0
-      const guideOpacity = !demo18UseDynamsoft ? Math.max(0, (demo18Countdown / 10) * 0.4) : 0;
+      // Calculate fade: starts at 0.4 opacity when countdown=10 (or initial 0), fades to 0 when countdown=0
+      // Use countdown || 10 so initial state (0 before countdown starts) shows full opacity
+      const guideOpacity = !demo18UseDynamsoft ? Math.max(0, ((demo18Countdown || 10) / 10) * 0.4) : 0;
       
       if (guideOpacity > 0 && sampleImg.complete && sampleImg.naturalWidth > 0) {
         const imgAspectRatio = sampleImg.naturalWidth / sampleImg.naturalHeight;
