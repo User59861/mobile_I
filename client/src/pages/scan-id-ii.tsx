@@ -4517,19 +4517,20 @@ export default function ScanIdII() {
       // Clear canvas
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
-      // Define scan region (smaller 30% tall box, matching HTML version)
+      // Define scan region
       // 1% margin on each side = 98% width for mobile screens
-      const SCAN_REGION = {
-        xMarginFrac: 0.01,
-        yTopFrac: 0.35,
-        yBottomFrac: 0.6024
-      };
+      // Height = 61.8% of width (golden ratio)
+      const xMarginFrac = 0.01;
+      const regionWidth = canvas.width * (1 - 2 * xMarginFrac);
+      const regionHeight = regionWidth * 0.618;
+      const regionX = canvas.width * xMarginFrac;
+      const regionY = (canvas.height - regionHeight) / 2; // Center vertically
       
       const region = {
-        x: canvas.width * SCAN_REGION.xMarginFrac,
-        y: canvas.height * SCAN_REGION.yTopFrac,
-        width: canvas.width * (1 - 2 * SCAN_REGION.xMarginFrac),
-        height: canvas.height * (SCAN_REGION.yBottomFrac - SCAN_REGION.yTopFrac)
+        x: regionX,
+        y: regionY,
+        width: regionWidth,
+        height: regionHeight
       };
       
       // Draw semi-transparent overlay outside scan region
