@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,8 @@ import { ScanBarcode, Scan, Settings, TestTube, Wrench, Smartphone, HelpCircle }
 import { MobileQR } from "@/components/mobile-qr";
 
 export default function Menu() {
+  const [, setLocation] = useLocation();
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="border-b border-border bg-card sticky top-0 z-50">
@@ -25,18 +27,22 @@ export default function Menu() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <Link href="/scan-id-ii?action=device-config">
-                  <DropdownMenuItem className="cursor-pointer" data-testid="menu-device-config">
-                    <Smartphone className="w-4 h-4 mr-2" />
-                    Device Configuration
-                  </DropdownMenuItem>
-                </Link>
-                <Link href="/scan-id-ii?action=device-config-00">
-                  <DropdownMenuItem className="cursor-pointer" data-testid="menu-device-config-00">
-                    <HelpCircle className="w-4 h-4 mr-2" />
-                    Device Config 0.0
-                  </DropdownMenuItem>
-                </Link>
+                <DropdownMenuItem 
+                  className="cursor-pointer" 
+                  data-testid="menu-device-config"
+                  onClick={() => setLocation("/scan-id-ii?action=device-config")}
+                >
+                  <Smartphone className="w-4 h-4 mr-2" />
+                  Device Configuration
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  className="cursor-pointer" 
+                  data-testid="menu-device-config-00"
+                  onClick={() => setLocation("/scan-id-ii?action=device-config-00")}
+                >
+                  <HelpCircle className="w-4 h-4 mr-2" />
+                  Device Config 0.0
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Link href="/admin">
