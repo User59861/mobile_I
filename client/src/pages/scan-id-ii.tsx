@@ -5116,6 +5116,20 @@ export default function ScanIdII() {
         }
         
         // Set scan status based on mode
+        console.log('[Demo18] Starting scan - demo18UseDynamsoft:', demo18UseDynamsoft);
+        
+        // Log to backend for visibility
+        fetch('/api/log-debug', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'Demo18-Scan-Mode',
+            useDynamsoft: demo18UseDynamsoft,
+            hasRouter: !!demo18DynamsoftRouterRef.current,
+            timestamp: new Date().toISOString()
+          })
+        }).catch(() => {});
+        
         if (demo18UseDynamsoft) {
           setDemo18ScanStatus("Scanning with Dynamsoft SDK...");
         } else {
@@ -5130,7 +5144,7 @@ export default function ScanIdII() {
           // that properly configures engine paths and license
           if (!demo18DynamsoftRouterRef.current) {
             try {
-              console.log('[Demo18] Initializing Dynamsoft router for rescan...');
+              console.log('[Demo18] Initializing Dynamsoft router for fallback...');
               demo18DynamsoftRouterRef.current = await createBarcodeRouter();
               console.log('[Demo18] Dynamsoft router initialized successfully');
             } catch (initErr: any) {
