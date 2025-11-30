@@ -6479,13 +6479,33 @@ export default function ScanIdII() {
                             const cropCtx = cropCanvas.getContext('2d');
                             
                             if (cropCtx) {
+                              console.log('[Demo19] Drawing cropped image to canvas...');
+                              console.log('[Demo19] Canvas size:', cropCanvas.width, 'x', cropCanvas.height);
+                              console.log('[Demo19] drawImage params: src=', cropX, cropY, cropW, cropH, 'dst=', 0, 0, cropW, cropH);
+                              
                               cropCtx.drawImage(photoImg, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
                               highResImageDataUrl = cropCanvas.toDataURL('image/jpeg', 0.95);
-                              console.log('[Demo19] Cropped image size:', cropW, 'x', cropH, 
-                                          'data URL length:', highResImageDataUrl.length);
                               
-                              // VISIBLE DEBUG: Show crop info in alert
-                              alert(`CROP DEBUG:\nPhoto: ${photoWidth}x${photoHeight}\nCrop: ${cropW}x${cropH}\nCrop X: ${cropX}, Y: ${cropY}\nCropped aspect: ${croppedAspect.toFixed(4)}\nDisplay aspect: ${displayAspect.toFixed(4)}`);
+                              console.log('[Demo19] Cropped image data URL length:', highResImageDataUrl.length);
+                              console.log('[Demo19] Data URL preview:', highResImageDataUrl.substring(0, 50));
+                              
+                              // Log to server for debugging
+                              fetch('/api/log-debug', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  source: 'DEMO19_CROP_RESULT',
+                                  canvasSize: { width: cropCanvas.width, height: cropCanvas.height },
+                                  dataUrlLength: highResImageDataUrl.length,
+                                  expectedCrop: { x: cropX, y: cropY, w: cropW, h: cropH },
+                                  originalPhoto: { width: photoWidth, height: photoHeight }
+                                })
+                              }).catch(() => {});
+                              
+                              // VISIBLE DEBUG: Show crop info in alert with data URL length
+                              alert(`CROP RESULT:\nOriginal: ${photoWidth}x${photoHeight}\nCropped: ${cropCanvas.width}x${cropCanvas.height}\nData URL: ${highResImageDataUrl.length} chars\n\nExpected: ${cropW}x${cropH}`);
+                            } else {
+                              console.error('[Demo19] Failed to get canvas context!');
                             }
                             
                             // Clean up the object URL
