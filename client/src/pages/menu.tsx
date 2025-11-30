@@ -27,16 +27,6 @@ export default function Menu() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem 
                   className="cursor-pointer" 
-                  data-testid="menu-device-config"
-                  onSelect={() => {
-                    window.location.href = "/scan-id-ii?action=device-config";
-                  }}
-                >
-                  <Smartphone className="w-4 h-4 mr-2" />
-                  Device Configuration
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  className="cursor-pointer" 
                   data-testid="menu-device-config-00"
                   onSelect={() => {
                     window.location.href = "/scan-id-ii?action=device-config-00";
@@ -44,6 +34,16 @@ export default function Menu() {
                 >
                   <HelpCircle className="w-4 h-4 mr-2" />
                   Device Config 0.0
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  className="cursor-pointer" 
+                  data-testid="menu-device-config"
+                  onSelect={() => {
+                    window.location.href = "/scan-id-ii?action=device-config";
+                  }}
+                >
+                  <Smartphone className="w-4 h-4 mr-2" />
+                  Device Configuration
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
