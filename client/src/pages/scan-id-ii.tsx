@@ -5291,7 +5291,7 @@ export default function ScanIdII() {
             
             // Check if we should fallback to Dynamsoft or show failure
             if (!demo18UseDynamsoft) {
-              // ZXing failed - automatically switch to Dynamsoft
+              // ZXing failed - silently switch to Dynamsoft (no error screen)
               console.log('[Demo18] ZXing timeout - switching to Dynamsoft fallback');
               
               // CRITICAL: Stop the scan loop animation frame to prevent stale closure
@@ -5300,43 +5300,31 @@ export default function ScanIdII() {
                 demo18AnimationFrameRef.current = null;
               }
               
-              setDemo18ShowTimeout(true);
+              // Stream already stopped above, just clear refs
+              demo18TrackRef.current = null;
+              setDemo18TorchOn(false);
               
-              // Switch to Dynamsoft after brief timeout message
-              setTimeout(() => {
-                setDemo18ShowTimeout(false);
-                
-                // Stream already stopped above, just clear refs
-                demo18TrackRef.current = null;
-                setDemo18TorchOn(false);
-                
-                // Dispose old Dynamsoft router if any
-                if (demo18DynamsoftRouterRef.current) {
-                  try {
-                    demo18DynamsoftRouterRef.current.dispose();
-                  } catch (e) {}
-                  demo18DynamsoftRouterRef.current = null;
-                }
-                
-                // Reset states for new scan - this triggers useEffect to restart with Dynamsoft
-                setDemo18Countdown(0);
-                setDemo18IsStable(false);
-                setDemo18Error("");
-                
-                // Enable Dynamsoft mode - the useEffect will restart with fresh scan loop
-                console.log('[Demo18] Enabling Dynamsoft mode for fallback scan');
-                setDemo18UseDynamsoft(true);
-                setDemo18ScanStatus("Switching to Dynamsoft scanner...");
-              }, 1500);
+              // Dispose old Dynamsoft router if any
+              if (demo18DynamsoftRouterRef.current) {
+                try {
+                  demo18DynamsoftRouterRef.current.dispose();
+                } catch (e) {}
+                demo18DynamsoftRouterRef.current = null;
+              }
+              
+              // Reset states for new scan - this triggers useEffect to restart with Dynamsoft
+              setDemo18Countdown(0);
+              setDemo18IsStable(false);
+              setDemo18Error("");
+              
+              // Enable Dynamsoft mode - the useEffect will restart with fresh scan loop
+              console.log('[Demo18] Enabling Dynamsoft mode for fallback scan');
+              setDemo18UseDynamsoft(true);
+              setDemo18ScanStatus("Switching to Dynamsoft scanner...");
             } else {
-              // Dynamsoft also failed - show final failure dialog
-              console.log('[Demo18] Dynamsoft timeout - showing failure dialog');
+              // Dynamsoft also failed - show error screen immediately
+              console.log('[Demo18] Dynamsoft timeout - showing error screen');
               setDemo18ShowTimeout(true);
-              
-              setTimeout(() => {
-                setDemo18ShowTimeout(false);
-                setDemo18ShowFailure(true);
-              }, 1500);
             }
           }
         }, 1000);
