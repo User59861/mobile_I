@@ -5440,8 +5440,37 @@ export default function ScanIdII() {
                         }, 'image/png');
                       });
                       
+                      // Log decode attempt (throttled)
+                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Decode-Attempt',
+                            blobSize: blob.size,
+                            canvasWidth: canvas.width,
+                            canvasHeight: canvas.height,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
+                      
                       const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
                       const items = (captureResult as any).barcodeResultItems;
+                      
+                      // Log result (throttled)
+                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Decode-Result',
+                            hasItems: !!items,
+                            itemCount: items?.length || 0,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
                       
                       if (items && items.length > 0) {
                         barcodeText = items[0].text;
@@ -5459,7 +5488,19 @@ export default function ScanIdII() {
                         }).catch(() => {});
                       }
                     } catch (dynErr: any) {
-                      // Log Dynamsoft-specific errors (only once per second)
+                      // Log Dynamsoft-specific errors (throttled)
+                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Decode-Error',
+                            errorMessage: dynErr?.message || String(dynErr),
+                            errorName: dynErr?.name,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
