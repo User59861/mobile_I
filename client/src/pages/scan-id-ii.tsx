@@ -6595,7 +6595,17 @@ export default function ScanIdII() {
   const handleDemo18SuccessConfirm = async () => {
     setDemo18ShowSuccess(false);
     
-    // If debug mode is OFF, auto-save
+    // Always close the scanner and return to menu
+    // Clean up - stream already stopped at decode time
+    demo18TrackRef.current = null;
+    setDemo18TorchOn(false);
+    setDemo18UseDynamsoft(false);
+    setDemo18ShowResults(false);
+    setDemo18ShowFailure(false);
+    setDemo18LastFrameImage("");
+    setShowDemo18(false); // Close scanner immediately
+    
+    // If debug mode is OFF, auto-save in background
     if (!demo18DebugMode) {
       try {
         setIsSavingDemo18(true);
@@ -6619,15 +6629,6 @@ export default function ScanIdII() {
             description: `Saved ${demo18DecodedText.length} characters` 
           });
           queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-          // Clean up - stream already stopped at decode time
-          demo18TrackRef.current = null;
-          setDemo18TorchOn(false);
-          setDemo18UseDynamsoft(false); // Reset Dynamsoft mode when closing
-          setDemo18ShowResults(false);
-          setDemo18ShowFailure(false);
-          setDemo18LastFrameImage("");
-          setDemo18ParsedData(null);
-          setShowDemo18(false);
         } else {
           throw new Error('Failed to save scan');
         }
@@ -6640,10 +6641,11 @@ export default function ScanIdII() {
         });
       } finally {
         setIsSavingDemo18(false);
+        setDemo18ParsedData(null);
       }
     } else {
-      // Debug mode ON - show results dialog
-      setDemo18ShowResults(true);
+      // Debug mode ON - just clean up parsed data
+      setDemo18ParsedData(null);
     }
   };
 
