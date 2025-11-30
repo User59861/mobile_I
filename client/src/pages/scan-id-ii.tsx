@@ -5443,6 +5443,21 @@ export default function ScanIdII() {
                       const captureResult = await demo18DynamsoftRouterRef.current.capture(blob, "ReadBarcodes_Balance");
                       const items = (captureResult as any).barcodeResultItems;
                       
+                      // Log capture result (throttled - only every 2 seconds)
+                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Capture-Result',
+                            hasItems: !!(items && items.length > 0),
+                            itemCount: items?.length || 0,
+                            blobSize: blob.size,
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
+                      
                       if (items && items.length > 0) {
                         barcodeText = items[0].text;
                         console.log('[Demo18] Dynamsoft decoded:', barcodeText);
@@ -5459,7 +5474,18 @@ export default function ScanIdII() {
                         }).catch(() => {});
                       }
                     } catch (dynErr: any) {
-                      // Log Dynamsoft-specific errors (only once per second)
+                      // Log Dynamsoft-specific errors (throttled)
+                      if (currentTime - demo18LastFrameCaptureTimeRef.current < 100) {
+                        fetch('/api/log-debug', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            source: 'Demo18-Dynamsoft-Error',
+                            error: dynErr?.message || String(dynErr),
+                            timestamp: new Date().toISOString()
+                          })
+                        }).catch(() => {});
+                      }
                       console.error('[Demo18] Dynamsoft decode error:', dynErr?.message || dynErr);
                     }
                   } else if (zxingReader) {
