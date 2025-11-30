@@ -307,6 +307,8 @@ export default function ScanIdII() {
   const demo19CountdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const demo19ImageCaptureRef = useRef<ImageCapture | null>(null);
   const demo19TrackRef = useRef<MediaStreamTrack | null>(null);
+  const demo19PhotoCapsRef = useRef<{ maxWidth: number; maxHeight: number; aspect: number } | null>(null);
+  const demo19VideoStreamAspectRef = useRef<number | null>(null);
   
   // Parse PDF417 driver's license fields
   const parsePDF417Fields = (rawText: string): { name: string; cityState: string } => {
@@ -5990,7 +5992,13 @@ export default function ScanIdII() {
         const [track] = stream.getVideoTracks();
         demo19TrackRef.current = track;
         const settings = track.getSettings();
-        console.log('[Demo19] Camera settings:', settings);
+        
+        // Store video stream aspect ratio for cropping calculations
+        const videoW = settings.width || 0;
+        const videoH = settings.height || 0;
+        demo19VideoStreamAspectRef.current = videoH > 0 ? videoW / videoH : 0;
+        
+        console.log('[Demo19] Camera settings:', settings, 'videoStreamAspect:', demo19VideoStreamAspectRef.current?.toFixed(4));
 
         // Initialize ImageCapture API for high-resolution photo capture
         let imageCapture: ImageCapture | null = null;
@@ -5999,13 +6007,48 @@ export default function ScanIdII() {
             imageCapture = new ImageCapture(track);
             demo19ImageCaptureRef.current = imageCapture;
             
-            // Check photo capabilities
+            // Check photo capabilities and store for cropping calculations
             const photoCaps = await imageCapture.getPhotoCapabilities();
+            const photoMaxW = photoCaps.imageWidth?.max || 0;
+            const photoMaxH = photoCaps.imageHeight?.max || 0;
+            const photoAspect = photoMaxH > 0 ? photoMaxW / photoMaxH : 0;
+            
+            demo19PhotoCapsRef.current = {
+              maxWidth: photoMaxW,
+              maxHeight: photoMaxH,
+              aspect: photoAspect
+            };
+            
             console.log('[Demo19] ImageCapture photo capabilities:', {
               imageWidth: photoCaps.imageWidth,
               imageHeight: photoCaps.imageHeight,
+              photoAspect: photoAspect.toFixed(4),
               fillLightMode: photoCaps.fillLightMode
             });
+            
+            // Log aspect ratio comparison for this device
+            const videoAspect = demo19VideoStreamAspectRef.current || 0;
+            const aspectDiff = Math.abs(videoAspect - photoAspect);
+            console.log('[Demo19] Aspect ratio comparison:', {
+              videoStreamAspect: videoAspect.toFixed(4),
+              photoCapAspect: photoAspect.toFixed(4),
+              difference: aspectDiff.toFixed(4),
+              cropNeeded: aspectDiff > 0.01 ? (videoAspect > photoAspect ? 'photo_top_bottom' : 'photo_sides') : 'none'
+            });
+            
+            // Send to server for device configuration storage
+            fetch('/api/log-debug', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                source: 'DEMO19_ASPECT_DISCOVERY',
+                videoStream: { width: videoW, height: videoH, aspect: videoAspect },
+                photoCaps: { maxWidth: photoMaxW, maxHeight: photoMaxH, aspect: photoAspect },
+                aspectDifference: aspectDiff,
+                cropDirection: aspectDiff > 0.01 ? (videoAspect > photoAspect ? 'photo_top_bottom' : 'photo_sides') : 'none'
+              })
+            }).catch(() => {});
+            
             setDemo19ScanStatus("ImageCapture API ready - High-res mode enabled!");
           } catch (icError) {
             console.warn('[Demo19] ImageCapture not available:', icError);
