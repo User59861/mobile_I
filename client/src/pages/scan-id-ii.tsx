@@ -6268,16 +6268,6 @@ export default function ScanIdII() {
                             console.log('[Demo19] - Video stream:', videoStreamWidth, 'x', videoStreamHeight, 'aspect:', videoStreamAspect.toFixed(3));
                             console.log('[Demo19] - Photo captured:', photoWidth, 'x', photoHeight, 'aspect:', photoAspect.toFixed(3));
                             
-                            // DEBUG ALERT - remove after testing
-                            const debugMsg = `DIMENSIONS:
-Display: ${displayWidth}x${displayHeight} (${displayAspect.toFixed(3)})
-Video: ${videoStreamWidth}x${videoStreamHeight} (${videoStreamAspect.toFixed(3)})
-Photo: ${photoWidth}x${photoHeight} (${photoAspect.toFixed(3)})
-
-photoAspect ${photoAspect > displayAspect ? '>' : '<'} displayAspect
-→ Will crop ${photoAspect > displayAspect ? 'SIDES' : 'TOP/BOTTOM'}`;
-                            alert(debugMsg);
-                            
                             // Calculate the crop region to match object-fit: cover behavior
                             // object-fit: cover shows the CENTER portion that fills the display
                             let cropX = 0, cropY = 0, cropW = photoWidth, cropH = photoHeight;
@@ -6287,7 +6277,7 @@ photoAspect ${photoAspect > displayAspect ? '>' : '<'} displayAspect
                             const videoIsPortrait = videoStreamHeight > videoStreamWidth;
                             const photoIsPortrait = photoHeight > photoWidth;
                             
-                            console.log('[Demo19] - Video is portrait:', videoIsPortrait, '| Photo is portrait:', photoIsPortrait);
+                            const cropDirection = photoAspect > displayAspect ? 'SIDES' : (photoAspect < displayAspect ? 'TOP_BOTTOM' : 'NONE');
                             
                             if (photoAspect > displayAspect) {
                               // Photo is wider than display - crop sides
@@ -6303,8 +6293,29 @@ photoAspect ${photoAspect > displayAspect ? '>' : '<'} displayAspect
                               console.log('[Demo19] Aspect ratios match - no cropping needed');
                             }
                             
+                            const croppedAspect = cropW / cropH;
+                            
                             console.log('[Demo19] Crop region: x=' + cropX + ', y=' + cropY + ', w=' + cropW + ', h=' + cropH);
-                            console.log('[Demo19] Cropped aspect:', (cropW / cropH).toFixed(3), 'should match display aspect:', displayAspect.toFixed(3));
+                            console.log('[Demo19] Cropped aspect:', croppedAspect.toFixed(3), 'should match display aspect:', displayAspect.toFixed(3));
+                            
+                            // Send diagnostic data to server for debugging
+                            try {
+                              fetch('/api/log-debug', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  source: 'DEMO19_CAPTURE',
+                                  display: { width: displayWidth, height: displayHeight, aspect: displayAspect },
+                                  videoStream: { width: videoStreamWidth, height: videoStreamHeight, aspect: videoStreamAspect, isPortrait: videoIsPortrait },
+                                  photo: { width: photoWidth, height: photoHeight, aspect: photoAspect, isPortrait: photoIsPortrait },
+                                  crop: { direction: cropDirection, x: cropX, y: cropY, w: cropW, h: cropH, resultAspect: croppedAspect },
+                                  comparison: {
+                                    photoVsDisplay: photoAspect > displayAspect ? 'photo_wider' : (photoAspect < displayAspect ? 'photo_taller' : 'equal'),
+                                    aspectMatch: Math.abs(croppedAspect - displayAspect) < 0.01
+                                  }
+                                })
+                              }).catch(() => {});
+                            } catch (e) {}
                             
                             // Create a canvas to draw the cropped image
                             const cropCanvas = document.createElement('canvas');
