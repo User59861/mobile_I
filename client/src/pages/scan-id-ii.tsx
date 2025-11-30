@@ -5498,8 +5498,8 @@ export default function ScanIdII() {
         }
       }
       
-      // Reset Dynamsoft mode on cleanup
-      setDemo18UseDynamsoft(false);
+      // NOTE: Do NOT reset demo18UseDynamsoft here - it would break the fallback flow
+      // The flag should only be reset when the scanner is fully closed (showDemo18 = false)
     };
   }, [showDemo18, demo18ShowConstraintsDialog, demo18UseDynamsoft, toast]);
 
@@ -6329,19 +6329,11 @@ export default function ScanIdII() {
 
   const toggleDemo18 = () => {
     if (showDemo18) {
-      // Turn off torch before closing
-      if (demo18TrackRef.current && demo18TorchOn) {
-        try {
-          demo18TrackRef.current.applyConstraints({
-            advanced: [{ torch: false } as any]
-          });
-          console.log('[Demo18] Torch disabled on close');
-        } catch (e) {
-          console.warn('[Demo18] Could not disable torch:', e);
-        }
-      }
+      // Just stop stream - torch turns off automatically
+      // DO NOT call applyConstraints - it causes "setPhotoOptions failed" error
       demo18TrackRef.current = null;
       setDemo18TorchOn(false);
+      setDemo18UseDynamsoft(false); // Reset Dynamsoft mode when closing
       setShowDemo18(false);
       setDemo18Error("");
       setDemo18ShowFailure(false);
@@ -6445,20 +6437,10 @@ export default function ScanIdII() {
           description: `Saved ${demo18DecodedText.length} characters` 
         });
         queryClient.invalidateQueries({ queryKey: ['/api/scans'] });
-        // Turn off torch before closing - check track is still live
-        if (demo18TrackRef.current && demo18TorchOn) {
-          try {
-            if (demo18TrackRef.current.readyState === 'live') {
-              demo18TrackRef.current.applyConstraints({
-                advanced: [{ torch: false } as any]
-              });
-            }
-          } catch (e) {
-            // Ignore torch errors - track may already be stopped
-          }
-        }
+        // Clean up - stream already stopped at decode time
         demo18TrackRef.current = null;
         setDemo18TorchOn(false);
+        setDemo18UseDynamsoft(false); // Reset Dynamsoft mode when closing
         setDemo18ShowResults(false);
         setDemo18ShowFailure(false);
         setDemo18LastFrameImage("");
@@ -6483,6 +6465,7 @@ export default function ScanIdII() {
     // Stream already stopped at decode time, just clean up refs
     demo18TrackRef.current = null;
     setDemo18TorchOn(false);
+    setDemo18UseDynamsoft(false); // Reset Dynamsoft mode when closing
     setDemo18ShowResults(false);
     setDemo18DecodedText("");
     setDemo18CapturedImage("");
@@ -6520,6 +6503,7 @@ export default function ScanIdII() {
           // Clean up - stream already stopped at decode time
           demo18TrackRef.current = null;
           setDemo18TorchOn(false);
+          setDemo18UseDynamsoft(false); // Reset Dynamsoft mode when closing
           setDemo18ShowResults(false);
           setDemo18ShowFailure(false);
           setDemo18LastFrameImage("");
