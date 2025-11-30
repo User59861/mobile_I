@@ -6548,9 +6548,28 @@ export default function ScanIdII() {
                           setDemo19ScanStatus("Canvas capture complete");
                         }
                         
+                        // LOG: What are we about to set?
+                        console.log('[Demo19] About to setDemo19CapturedImage - data URL length:', highResImageDataUrl.length);
+                        
+                        // Create temp image to verify dimensions BEFORE setting state
+                        const preSetVerify = new Image();
+                        preSetVerify.onload = () => {
+                          console.log('[Demo19] PRE-SET VERIFY: image dimensions:', preSetVerify.width, 'x', preSetVerify.height);
+                          fetch('/api/log-debug', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              source: 'DEMO19_PRE_SET_VERIFY',
+                              dimensions: { width: preSetVerify.width, height: preSetVerify.height },
+                              dataUrlLength: highResImageDataUrl.length
+                            })
+                          }).catch(() => {});
+                        };
+                        preSetVerify.src = highResImageDataUrl;
+                        
                         setDemo19CapturedImage(highResImageDataUrl);
                         
-                        alert('GATE PASSED! High-res image captured. Text: ' + snippetText.substring(0, 50));
+                        alert(`GATE PASSED!\nImage being set: ${highResImageDataUrl.length} chars\nText: ${snippetText.substring(0, 30)}...`);
                         
                         setDemo19OcrGatePassed(true);
                         setDemo19ScanStatus("OCR Gate PASSED!");
