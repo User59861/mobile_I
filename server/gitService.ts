@@ -56,6 +56,11 @@ export async function pushToGitHub(commitMessage?: string): Promise<GitResult> {
     return { success: false, message: "GITHUB_TOKEN secret is not configured" };
   }
 
+  const githubRepoUrl = process.env.GITHUB_REPO_URL;
+  if (!githubRepoUrl) {
+    return { success: false, message: "GITHUB_REPO_URL is not configured. Please set it to your repository URL (e.g., https://github.com/username/repo)" };
+  }
+
   isRunning = true;
   const logs: string[] = [];
 
@@ -82,32 +87,48 @@ export async function pushToGitHub(commitMessage?: string): Promise<GitResult> {
       logs.push("No changes to commit");
     }
 
-    const remoteResult = await runGitCommand(["remote", "-v"]);
-    logs.push(`Remotes: ${sanitizeOutput(remoteResult.stdout)}`);
-
-    if (!remoteResult.stdout.includes("github.com")) {
-      return { success: false, message: "No GitHub remote found. Please add a GitHub remote first.", logs };
-    }
-
     const branchResult = await runGitCommand(["branch", "--show-current"]);
     const currentBranch = branchResult.stdout.trim() || "main";
     logs.push(`Current branch: ${currentBranch}`);
 
-    const remoteUrl = await runGitCommand(["remote", "get-url", "origin"]);
-    let pushUrl = remoteUrl.stdout.trim();
+    let repoUrl = githubRepoUrl.trim();
+    if (!repoUrl.endsWith('.git')) {
+      repoUrl = repoUrl + '.git';
+    }
     
-    if (pushUrl.startsWith("https://github.com/")) {
-      pushUrl = pushUrl.replace("https://github.com/", `https://${token}@github.com/`);
-    } else if (pushUrl.startsWith("https://") && pushUrl.includes("github.com")) {
-      pushUrl = pushUrl.replace(/https:\/\/[^@]*@?github\.com\//, `https://${token}@github.com/`);
+    let pushUrl: string;
+    if (repoUrl.startsWith("https://github.com/")) {
+      pushUrl = repoUrl.replace("https://github.com/", `https://${token}@github.com/`);
+    } else if (repoUrl.startsWith("git@github.com:")) {
+      const repoPath = repoUrl.replace("git@github.com:", "");
+      pushUrl = `https://${token}@github.com/${repoPath}`;
+    } else {
+      return { success: false, message: "Invalid GitHub repository URL format", logs };
     }
 
-    const pushResult = await runGitCommand(["push", pushUrl, currentBranch]);
+    logs.push(`Pushing to branch: ${currentBranch}`);
+
+    const pushResult = await runGitCommand(["push", pushUrl, `HEAD:${currentBranch}`, "--force"]);
     
     if (pushResult.code !== 0) {
+      const errorMsg = pushResult.stderr || pushResult.stdout || "Push failed";
+      if (errorMsg.includes("Repository not found") || errorMsg.includes("not found")) {
+        return { 
+          success: false, 
+          message: "Repository not found. Check that the repository exists and your token has access.", 
+          logs 
+        };
+      }
+      if (errorMsg.includes("Permission") || errorMsg.includes("403")) {
+        return { 
+          success: false, 
+          message: "Permission denied. Ensure your token has 'repo' scope permissions.", 
+          logs 
+        };
+      }
       return { 
         success: false, 
-        message: sanitizeOutput(pushResult.stderr || pushResult.stdout || "Push failed"), 
+        message: sanitizeOutput(errorMsg), 
         logs 
       };
     }
