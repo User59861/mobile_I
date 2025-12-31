@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight, Upload, Loader2 } from "lucide-react";
+import { ArrowLeft, Edit, Smartphone, Laptop, Monitor, Tablet, Search, Database, History, FileText, ImageIcon, Eye, Shield, AlertTriangle, CheckCircle, Fingerprint, Trash2, Camera, List, Wrench, ChevronDown, ChevronRight, Upload, Loader2, RefreshCw, Cookie } from "lucide-react";
 import { SiGithub } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice, DeviceCamera } from "@shared/schema";
+import type { DeviceInfo, Scan, Platform, DeviceConfiguration, IndividualDevice, DeviceCamera } from "@shared/mobile-api-types";
 import { TestingHierarchy } from "@/components/TestingHierarchy";
 import DeviceHistory from "@/components/DeviceHistory";
+
 
 // Extended type for individual device with normalized data included
 interface IndividualDeviceWithNormalized extends IndividualDevice {
@@ -590,11 +591,12 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="fingerprint" className="w-full">
-          <TabsList className="w-full justify-start rounded-none border-b bg-muted/50">
+          <TabsList className="w-full justify-start rounded-none border-b bg-muted/50 flex-wrap">
             <TabsTrigger value="fingerprint">Device Fingerprint</TabsTrigger>
             <TabsTrigger value="info">Device Info</TabsTrigger>
             <TabsTrigger value="capabilities">Camera Capabilities</TabsTrigger>
             <TabsTrigger value="constraints">Optimal Constraints</TabsTrigger>
+            <TabsTrigger value="webrtc">WebRTC Response</TabsTrigger>
             <TabsTrigger value="useragent">User Agent</TabsTrigger>
           </TabsList>
           
@@ -944,6 +946,375 @@ function ViewDeviceDialog({ device }: { device: DeviceInfo }) {
             )}
           </TabsContent>
           
+          <TabsContent value="webrtc" className="p-6">
+            {(device as any).rawWebrtcResponse ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-medium">Raw WebRTC Camera Probe Response</div>
+                  <Badge variant="outline" className="text-xs">
+                    {((device as any).rawWebrtcResponse?.cameras?.length || 0)} cameras probed
+                  </Badge>
+                </div>
+                
+                {/* Environment Info - supports both new (modern.env) and old (env) structures */}
+                {(() => {
+                  const webrtc = (device as any).rawWebrtcResponse;
+                  const env = webrtc?.modern?.env || webrtc?.env;
+                  const legacy = webrtc?.legacy;
+                  const browserInfo = webrtc?.browserDeviceInfo;
+                  
+                  if (!env && !legacy && !browserInfo) return null;
+                  
+                  return (
+                    <div className="border rounded-lg p-4 bg-card">
+                      <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Probe Environment</h4>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        {/* Device Type - CRITICAL */}
+                        {legacy?.deviceType && (
+                          <div>
+                            <span className="text-muted-foreground">Device Type:</span>{' '}
+                            <Badge>{legacy.deviceType}</Badge>
+                          </div>
+                        )}
+                        {/* Platform */}
+                        {legacy?.platform && (
+                          <div>
+                            <span className="text-muted-foreground">Platform:</span>{' '}
+                            <span className="font-mono">{legacy.platform}</span>
+                          </div>
+                        )}
+                        {/* Origin */}
+                        {env?.origin && (
+                          <div>
+                            <span className="text-muted-foreground">Origin:</span>{' '}
+                            <span className="font-mono">{env.origin}</span>
+                          </div>
+                        )}
+                        {/* Secure Context */}
+                        {env?.secureContext !== undefined && (
+                          <div>
+                            <span className="text-muted-foreground">Secure Context:</span>{' '}
+                            <Badge variant={env.secureContext ? 'default' : 'destructive'}>
+                              {env.secureContext ? 'Yes' : 'No'}
+                            </Badge>
+                          </div>
+                        )}
+                        {/* Enumerated Count */}
+                        {(legacy?.enumeratedCount || env?.enumeratedCount) && (
+                          <div>
+                            <span className="text-muted-foreground">Enumerated Count:</span>{' '}
+                            <span className="font-mono">{legacy?.enumeratedCount || env?.enumeratedCount}</span>
+                          </div>
+                        )}
+                        {/* Android/iOS flags */}
+                        {legacy?.isAndroid !== undefined && (
+                          <div>
+                            <span className="text-muted-foreground">Android:</span>{' '}
+                            <Badge variant={legacy.isAndroid ? 'default' : 'secondary'}>
+                              {legacy.isAndroid ? 'Yes' : 'No'}
+                            </Badge>
+                          </div>
+                        )}
+                        {legacy?.isIOS !== undefined && (
+                          <div>
+                            <span className="text-muted-foreground">iOS:</span>{' '}
+                            <Badge variant={legacy.isIOS ? 'default' : 'secondary'}>
+                              {legacy.isIOS ? 'Yes' : 'No'}
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Fingerprints Section */}
+                {(() => {
+                  const fingerprints = (device as any).rawWebrtcResponse?.fingerprints;
+                  if (!fingerprints) return null;
+                  
+                  return (
+                    <div className="border rounded-lg p-4 bg-card">
+                      <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Device Fingerprints</h4>
+                      <div className="space-y-4">
+                        {/* WebGL */}
+                        {fingerprints.webgl && (
+                          <div className="border-l-2 border-blue-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">WebGL</div>
+                            <div className="grid grid-cols-2 gap-2 text-sm">
+                              {fingerprints.webgl.unmaskedRenderer && (
+                                <div className="col-span-2">
+                                  <span className="text-muted-foreground">Renderer:</span>{' '}
+                                  <span className="font-mono text-xs">{fingerprints.webgl.unmaskedRenderer}</span>
+                                </div>
+                              )}
+                              {fingerprints.webgl.unmaskedVendor && (
+                                <div>
+                                  <span className="text-muted-foreground">Vendor:</span>{' '}
+                                  <span className="font-mono text-xs">{fingerprints.webgl.unmaskedVendor}</span>
+                                </div>
+                              )}
+                              {fingerprints.webgl.version && (
+                                <div>
+                                  <span className="text-muted-foreground">Version:</span>{' '}
+                                  <span className="font-mono text-xs">{fingerprints.webgl.version}</span>
+                                </div>
+                              )}
+                              {fingerprints.webgl.maxTextureSize && (
+                                <div>
+                                  <span className="text-muted-foreground">Max Texture:</span>{' '}
+                                  <span className="font-mono">{fingerprints.webgl.maxTextureSize}</span>
+                                </div>
+                              )}
+                              {fingerprints.webgl.extensions && (
+                                <div className="col-span-2">
+                                  <span className="text-muted-foreground">Extensions:</span>{' '}
+                                  <Badge variant="outline">{fingerprints.webgl.extensions.length} available</Badge>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        {/* Canvas */}
+                        {fingerprints.canvas && (
+                          <div className="border-l-2 border-green-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Canvas Fingerprint</div>
+                            <span className="font-mono text-xs">{fingerprints.canvas.hash}</span>
+                          </div>
+                        )}
+                        {/* Audio */}
+                        {fingerprints.audio && (
+                          <div className="border-l-2 border-purple-500 pl-3">
+                            <div className="text-xs text-muted-foreground mb-1">Audio Context</div>
+                            <div className="grid grid-cols-2 gap-2 text-sm">
+                              <div>
+                                <span className="text-muted-foreground">Sample Rate:</span>{' '}
+                                <span className="font-mono">{fingerprints.audio.sampleRate}</span>
+                              </div>
+                              <div>
+                                <span className="text-muted-foreground">Max Channels:</span>{' '}
+                                <span className="font-mono">{fingerprints.audio.maxChannelCount}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Device State Section */}
+                {(() => {
+                  const deviceState = (device as any).rawWebrtcResponse?.deviceState;
+                  if (!deviceState) return null;
+                  
+                  return (
+                    <div className="border rounded-lg p-4 bg-card">
+                      <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Device State</h4>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        {/* Timezone */}
+                        {deviceState.timezone && (
+                          <div>
+                            <span className="text-muted-foreground">Timezone:</span>{' '}
+                            <span className="font-mono">{deviceState.timezone.timezone}</span>
+                          </div>
+                        )}
+                        {/* Battery */}
+                        {deviceState.battery && (
+                          <div>
+                            <span className="text-muted-foreground">Battery:</span>{' '}
+                            <span className="font-mono">{Math.round(deviceState.battery.level * 100)}%</span>
+                            {deviceState.battery.charging && <Badge variant="outline" className="ml-1 text-xs">Charging</Badge>}
+                          </div>
+                        )}
+                        {/* Storage */}
+                        {deviceState.storage && (
+                          <div>
+                            <span className="text-muted-foreground">Storage:</span>{' '}
+                            <span className="font-mono">
+                              {Math.round((deviceState.storage.usage || 0) / 1024 / 1024)}MB / {Math.round((deviceState.storage.quota || 0) / 1024 / 1024 / 1024)}GB
+                            </span>
+                          </div>
+                        )}
+                        {/* Memory */}
+                        {deviceState.performance?.memory && (
+                          <div>
+                            <span className="text-muted-foreground">JS Heap:</span>{' '}
+                            <span className="font-mono">
+                              {Math.round(deviceState.performance.memory.usedJSHeapSize / 1024 / 1024)}MB
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Browser Device Info Section */}
+                {(() => {
+                  const browserInfo = (device as any).rawWebrtcResponse?.browserDeviceInfo;
+                  if (!browserInfo) return null;
+                  
+                  return (
+                    <div className="border rounded-lg p-4 bg-card">
+                      <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">Browser & Hardware Info</h4>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        {/* Platform - CRITICAL */}
+                        {browserInfo.platform && (
+                          <div>
+                            <span className="text-muted-foreground">Platform:</span>{' '}
+                            <span className="font-mono">{browserInfo.platform}</span>
+                          </div>
+                        )}
+                        {/* Vendor */}
+                        {browserInfo.vendor && (
+                          <div>
+                            <span className="text-muted-foreground">Vendor:</span>{' '}
+                            <span className="font-mono">{browserInfo.vendor}</span>
+                          </div>
+                        )}
+                        {browserInfo.hardwareConcurrency && (
+                          <div>
+                            <span className="text-muted-foreground">CPU Cores:</span>{' '}
+                            <span className="font-mono">{browserInfo.hardwareConcurrency}</span>
+                          </div>
+                        )}
+                        {browserInfo.deviceMemory && (
+                          <div>
+                            <span className="text-muted-foreground">Device Memory:</span>{' '}
+                            <span className="font-mono">{browserInfo.deviceMemory}GB</span>
+                          </div>
+                        )}
+                        {browserInfo.maxTouchPoints !== undefined && (
+                          <div>
+                            <span className="text-muted-foreground">Touch Points:</span>{' '}
+                            <span className="font-mono">{browserInfo.maxTouchPoints}</span>
+                          </div>
+                        )}
+                        {browserInfo.screen && (
+                          <div>
+                            <span className="text-muted-foreground">Screen:</span>{' '}
+                            <span className="font-mono">{browserInfo.screen.width}x{browserInfo.screen.height}</span>
+                          </div>
+                        )}
+                        {browserInfo.devicePixelRatio && (
+                          <div>
+                            <span className="text-muted-foreground">Pixel Ratio:</span>{' '}
+                            <span className="font-mono">{browserInfo.devicePixelRatio}</span>
+                          </div>
+                        )}
+                        {browserInfo.connection && (
+                          <div>
+                            <span className="text-muted-foreground">Connection:</span>{' '}
+                            <Badge variant="outline">{browserInfo.connection.effectiveType}</Badge>
+                          </div>
+                        )}
+                        {/* Language */}
+                        {browserInfo.language && (
+                          <div>
+                            <span className="text-muted-foreground">Language:</span>{' '}
+                            <span className="font-mono">{browserInfo.language}</span>
+                          </div>
+                        )}
+                        {/* Cookie Enabled */}
+                        {browserInfo.cookieEnabled !== undefined && (
+                          <div>
+                            <span className="text-muted-foreground">Cookies:</span>{' '}
+                            <Badge variant={browserInfo.cookieEnabled ? 'default' : 'destructive'}>
+                              {browserInfo.cookieEnabled ? 'Enabled' : 'Disabled'}
+                            </Badge>
+                          </div>
+                        )}
+                        {/* Do Not Track */}
+                        {browserInfo.doNotTrack && (
+                          <div>
+                            <span className="text-muted-foreground">DNT:</span>{' '}
+                            <span className="font-mono">{browserInfo.doNotTrack}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Preferences Section */}
+                {(() => {
+                  const prefs = (device as any).rawWebrtcResponse?.preferences;
+                  if (!prefs) return null;
+                  
+                  return (
+                    <div className="border rounded-lg p-4 bg-card">
+                      <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted-foreground">User Preferences</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {prefs.prefersColorScheme && (
+                          <Badge variant="outline">{prefs.prefersColorScheme} mode</Badge>
+                        )}
+                        {prefs.prefersReducedMotion && (
+                          <Badge variant="outline">Reduced Motion</Badge>
+                        )}
+                        {prefs.hdr && (
+                          <Badge variant="outline">HDR</Badge>
+                        )}
+                        {prefs.pointer && (
+                          <Badge variant="outline">{prefs.pointer} pointer</Badge>
+                        )}
+                        {prefs.hover && (
+                          <Badge variant="outline">Hover capable</Badge>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Camera Details */}
+                {(device as any).rawWebrtcResponse?.cameras?.map((camera: any, idx: number) => (
+                  <div key={idx} className="border rounded-lg p-4 bg-card">
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="font-semibold text-sm flex items-center gap-2">
+                        <Camera className="w-4 h-4" />
+                        Camera {camera.index + 1}: {camera.truthLabel || camera.enumeratedLabel}
+                      </h4>
+                      <Badge variant={camera.status === 'ok' ? 'default' : 'destructive'}>
+                        {camera.status}
+                      </Badge>
+                    </div>
+                    
+                    <Collapsible>
+                      <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                        <ChevronRight className="w-4 h-4" />
+                        View Full Camera Data
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="mt-3">
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words max-h-96 overflow-y-auto">
+                          {JSON.stringify(camera, null, 2)}
+                        </pre>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  </div>
+                ))}
+
+                {/* Full Raw Response */}
+                <Collapsible>
+                  <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+                    <ChevronRight className="w-4 h-4" />
+                    View Complete Raw WebRTC Response
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="mt-3">
+                    <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words max-h-[500px] overflow-y-auto">
+                      {JSON.stringify((device as any).rawWebrtcResponse, null, 2)}
+                    </pre>
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No WebRTC response data available yet.
+                <br />
+                <span className="text-xs">Run Device Configuration Full on this device to capture WebRTC camera probe data.</span>
+              </div>
+            )}
+          </TabsContent>
+
           <TabsContent value="useragent" className="p-6">
             <div className="text-sm font-medium mb-3">Full User Agent String</div>
             <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-all">
@@ -2046,8 +2417,8 @@ export default function Admin() {
   const deviceConfigurations = deviceConfigsData?.configurations || [];
   
   const filteredDeviceTypes = deviceTypes.filter(device => 
-    device.userAgent.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    device.deviceType.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (device.userAgent || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (device.deviceType || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
     (device.platform || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
   
@@ -2067,8 +2438,8 @@ export default function Admin() {
     total: deviceTypes.length,
     ios: deviceTypes.filter(d => d.deviceType === 'iOS').length,
     android: deviceTypes.filter(d => d.deviceType === 'Android').length,
-    desktop: deviceTypes.filter(d => ['Windows', 'macOS', 'Linux'].includes(d.deviceType)).length,
-    totalAccesses: deviceTypes.reduce((sum, d) => sum + d.accessCount, 0),
+    desktop: deviceTypes.filter(d => ['Windows', 'macOS', 'Linux'].includes(d.deviceType || '')).length,
+    totalAccesses: deviceTypes.reduce((sum, d) => sum + (d.accessCount || 0), 0),
   };
   
   // Calculate stats for individual devices
@@ -2473,45 +2844,62 @@ export default function Admin() {
                       Unique physical devices tracked by camera fingerprints and device identifiers
                     </CardDescription>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        setIsLoadingAction(true);
-                        const res = await apiRequest('POST', '/api/individual-devices/repair-orphaned');
-                        const data = await res.json();
-                        
-                        if (data.success) {
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+                        toast({
+                          title: "Refreshed",
+                          description: "Individual devices data has been refreshed",
+                        });
+                      }}
+                      data-testid="button-refresh-individual-devices"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Refresh
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          setIsLoadingAction(true);
+                          const res = await apiRequest('POST', '/api/individual-devices/repair-orphaned');
+                          const data = await res.json();
+                          
+                          if (data.success) {
+                            toast({
+                              title: "Repair Complete",
+                              description: data.message || `Created ${data.results.deviceTypesCreated} device types and linked ${data.results.devicesLinked} devices`,
+                            });
+                            queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
+                            queryClient.invalidateQueries({ queryKey: ['/api/device-types'] });
+                          } else {
+                            toast({
+                              title: "Repair Failed",
+                              description: data.error || "Unknown error occurred",
+                              variant: "destructive",
+                            });
+                          }
+                        } catch (error) {
                           toast({
-                            title: "Repair Complete",
-                            description: data.message || `Created ${data.results.deviceTypesCreated} device types and linked ${data.results.devicesLinked} devices`,
-                          });
-                          queryClient.invalidateQueries({ queryKey: ['/api/individual-devices'] });
-                          queryClient.invalidateQueries({ queryKey: ['/api/device-types'] });
-                        } else {
-                          toast({
-                            title: "Repair Failed",
-                            description: data.error || "Unknown error occurred",
+                            title: "Error",
+                            description: error instanceof Error ? error.message : "Failed to repair orphaned devices",
                             variant: "destructive",
                           });
+                        } finally {
+                          setIsLoadingAction(false);
                         }
-                      } catch (error) {
-                        toast({
-                          title: "Error",
-                          description: error instanceof Error ? error.message : "Failed to repair orphaned devices",
-                          variant: "destructive",
-                        });
-                      } finally {
-                        setIsLoadingAction(false);
-                      }
-                    }}
-                    disabled={isLoadingAction}
-                    data-testid="button-repair-orphaned-devices"
-                  >
-                    <Wrench className="w-4 h-4 mr-2" />
-                    {isLoadingAction ? "Repairing..." : "Repair Orphaned Devices"}
-                  </Button>
+                      }}
+                      disabled={isLoadingAction}
+                      data-testid="button-repair-orphaned-devices"
+                    >
+                      <Wrench className="w-4 h-4 mr-2" />
+                      {isLoadingAction ? "Repairing..." : "Repair Orphaned Devices"}
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -2542,10 +2930,15 @@ export default function Admin() {
                       <TableBody>
                         {individualDevicesData.devices.map((device: any) => {
                           const permFreeData = device.permissionFreeSnapshot as any;
-                          const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || device.deviceType || 'Unknown';
-                          const platformFromSnapshot = permFreeData?.navigator?.platform || device.platform || 'Unknown';
+                          const rawWebRtcData = device.rawWebrtcResponse as any;
+                          const clientHintsFromWebRtc = rawWebRtcData?.metadata?.clientHints;
+                          // Fallback chain: permFreeData > rawWebRtcResponse.metadata.clientHints > rawWebRtcResponse.legacy > device fields
+                          const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || clientHintsFromWebRtc?.platform || rawWebRtcData?.legacy?.deviceType || device.deviceType || 'Unknown';
+                          const platformFromSnapshot = permFreeData?.navigator?.platform || clientHintsFromWebRtc?.platform || rawWebRtcData?.legacy?.platform || device.platform || 'Unknown';
+                          // Device model from clientHints (new)
+                          const deviceModelFromClientHints = clientHintsFromWebRtc?.model || permFreeData?.clientHints?.model || null;
                           // Use osVersion from joined Device Type (same source as Device Types and Platforms tables)
-                          const osVersionFromDeviceType = device.osVersion || 'Unknown';
+                          const osVersionFromDeviceType = device.osVersion || clientHintsFromWebRtc?.platformVersion?.split('.')[0] || 'Unknown';
                           
                           return (
                           <TableRow key={device.id} data-testid={`row-individual-device-${device.id}`}>
@@ -2564,7 +2957,7 @@ export default function Admin() {
                             </TableCell>
                             <TableCell>
                               <div className="font-mono text-xs text-muted-foreground" data-testid={`text-device-model-${device.id}`}>
-                                {device.model || <span className="text-muted-foreground italic">Unknown</span>}
+                                {deviceModelFromClientHints || device.model || <span className="text-muted-foreground italic">Unknown</span>}
                               </div>
                             </TableCell>
                             <TableCell>
@@ -3314,9 +3707,13 @@ export default function Admin() {
               </DialogHeader>
               
               <Tabs defaultValue="details" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="grid w-full grid-cols-3">
                   <TabsTrigger value="details" data-testid="tab-device-details">
                     Device Details
+                  </TabsTrigger>
+                  <TabsTrigger value="webrtc" data-testid="tab-device-webrtc">
+                    <Camera className="w-4 h-4 mr-2" />
+                    WebRTC Response
                   </TabsTrigger>
                   <TabsTrigger value="history" data-testid="tab-device-history">
                     <History className="w-4 h-4 mr-2" />
@@ -3336,9 +3733,14 @@ export default function Admin() {
                     <CardContent className="pt-4">
                       {(() => {
                         const permFreeData = selectedIndividualDevice.permissionFreeSnapshot as any;
+                        const rawWebRtcData = selectedIndividualDevice.rawWebrtcResponse as any;
+                        const clientHintsFromWebRtc = rawWebRtcData?.metadata?.clientHints;
                         const userAgentFromSnapshot = permFreeData?.navigator?.userAgent || selectedIndividualDevice.userAgent || 'Not available';
-                        const platformFromSnapshot = permFreeData?.navigator?.platform || selectedIndividualDevice.platform || 'Unknown';
-                        const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || selectedIndividualDevice.deviceType || 'Unknown';
+                        // Fallback chain: permFreeData > rawWebRtcResponse.metadata.clientHints > rawWebRtcResponse.legacy > device fields
+                        const platformFromSnapshot = permFreeData?.navigator?.platform || clientHintsFromWebRtc?.platform || rawWebRtcData?.legacy?.platform || selectedIndividualDevice.platform || 'Unknown';
+                        const deviceTypeFromSnapshot = permFreeData?.computed?.deviceType || clientHintsFromWebRtc?.platform || rawWebRtcData?.legacy?.deviceType || selectedIndividualDevice.deviceType || 'Unknown';
+                        // Device model from clientHints (new)
+                        const deviceModelFromClientHints = clientHintsFromWebRtc?.model || permFreeData?.clientHints?.model || null;
                         // Use shared helper for marketing OS label
                         const osVersionFromSnapshot = deriveMarketingOsLabel(permFreeData, selectedIndividualDevice, userAgentFromSnapshot);
                         
@@ -3442,6 +3844,26 @@ export default function Admin() {
                                 </div>
                               </div>
                             </div>
+
+                            {/* Device Model from Client Hints */}
+                            {deviceModelFromClientHints && (
+                              <>
+                                {/* Arrow */}
+                                <div className="flex items-center gap-2 pl-40 text-muted-foreground">
+                                  <ChevronRight className="w-4 h-4" />
+                                  <span className="text-xs">model identified as</span>
+                                </div>
+                                <div className="flex items-start gap-3">
+                                  <div className="flex-shrink-0 w-40 font-semibold text-sm">Device Model:</div>
+                                  <div className="flex-1">
+                                    <Badge variant="default" className="bg-green-600">{deviceModelFromClientHints}</Badge>
+                                    <div className="text-xs text-muted-foreground mt-1">
+                                      From: <code className="bg-muted px-1 rounded">rawWebRtcResponse.metadata.clientHints.model</code> → <code className="bg-muted px-1 rounded">permissionFreeSnapshot.clientHints.model</code>
+                                    </div>
+                                  </div>
+                                </div>
+                              </>
+                            )}
                           </div>
                         );
                       })()}
@@ -3480,14 +3902,24 @@ export default function Admin() {
                         {selectedIndividualDevice.deviceFingerprintHash}
                       </code>
                     </div>
-                    {selectedIndividualDevice.stableFingerprintHash && (
-                      <div className="flex items-start justify-between py-2 border-b">
-                        <span className="text-muted-foreground">Stable Fingerprint Hash:</span>
-                        <code className="text-xs text-foreground font-mono bg-muted px-2 py-1 rounded break-all">
-                          {selectedIndividualDevice.stableFingerprintHash}
-                        </code>
+                    {/* Browser Cookie - the cookie stored on THIS device */}
+                    <div className="flex items-start justify-between py-2 border-b bg-amber-50 dark:bg-amber-950/20 -mx-2 px-2 rounded">
+                      <div className="flex items-center gap-2">
+                        <Cookie className="w-4 h-4 text-amber-600" />
+                        <span className="text-muted-foreground font-medium">Browser Cookie:</span>
                       </div>
-                    )}
+                      <div className="flex flex-col items-end gap-1">
+                        {selectedIndividualDevice.stableFingerprintHash ? (
+                          <code className="text-xs text-foreground font-mono bg-muted px-2 py-1 rounded break-all">
+                            {selectedIndividualDevice.stableFingerprintHash}
+                          </code>
+                        ) : (
+                          <Badge variant="outline" className="text-xs text-amber-600">
+                            No Cookie Stored
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
                     <div className="flex items-center justify-between py-2 border-b">
                       <span className="text-muted-foreground">Device Type ID:</span>
                       <div className="flex items-center gap-2">
@@ -3859,11 +4291,11 @@ export default function Admin() {
                   <p className="text-xs text-muted-foreground mb-2">
                     Exact raw data from track.getCapabilities() and track.getSettings() as received from the browser
                   </p>
-                  {selectedIndividualDevice.rawWebRtcResponse ? (
+                  {selectedIndividualDevice.rawWebrtcResponse ? (
                     <Card>
                       <CardContent className="pt-4">
-                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto font-mono">
-                          {JSON.stringify(selectedIndividualDevice.rawWebRtcResponse, null, 2)}
+                        <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto font-mono max-h-[500px] overflow-y-auto">
+                          {JSON.stringify(selectedIndividualDevice.rawWebrtcResponse, null, 2)}
                         </pre>
                       </CardContent>
                     </Card>
@@ -3924,6 +4356,432 @@ export default function Admin() {
                     </Card>
                   )}
                 </div>
+              </TabsContent>
+
+              <TabsContent value="webrtc" className="space-y-6 mt-4">
+                {/* WebRTC Response Tab */}
+                {selectedIndividualDevice.rawWebrtcResponse ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold">Raw WebRTC Camera Probe Response</h3>
+                      <Badge variant="outline">
+                        {(selectedIndividualDevice.rawWebrtcResponse as any)?.cameras?.length || 0} cameras probed
+                      </Badge>
+                    </div>
+                    
+                    {/* Probe Environment - Updated for new structure with deviceType */}
+                    {(() => {
+                      const rawResponse = selectedIndividualDevice.rawWebrtcResponse as any;
+                      // Support both old (env at root) and new (modern.env) structures
+                      const modern = rawResponse?.modern;
+                      const legacy = rawResponse?.legacy;
+                      const env = modern?.env || rawResponse?.env;
+                      const metadata = rawResponse?.metadata;
+                      const clientHints = metadata?.clientHints;
+                      
+                      // Fallback chain for device type
+                      const deviceType = legacy?.deviceType || clientHints?.platform || null;
+                      // Fallback chain for platform
+                      const platform = legacy?.platform || clientHints?.platform || rawResponse?.browserDeviceInfo?.platform || null;
+                      // Device model from clientHints
+                      const deviceModel = clientHints?.model || null;
+                      // Platform version from clientHints
+                      const platformVersion = clientHints?.platformVersion || null;
+                      
+                      if (!env && !legacy && !clientHints) return null;
+                      
+                      return (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Probe Environment</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              {/* Device Type - CRITICAL - show prominently */}
+                              {deviceType && (
+                                <div className="col-span-2 bg-primary/10 rounded-lg p-3 border border-primary/20">
+                                  <span className="text-muted-foreground font-medium">Device Type:</span>{' '}
+                                  <Badge variant="default" className="ml-2 text-base px-3 py-1">{deviceType}</Badge>
+                                </div>
+                              )}
+                              {/* Device Model from Client Hints - show prominently if available */}
+                              {deviceModel && (
+                                <div className="col-span-2 bg-green-500/10 rounded-lg p-3 border border-green-500/20">
+                                  <span className="text-muted-foreground font-medium">Device Model (Client Hints):</span>{' '}
+                                  <Badge variant="outline" className="ml-2 text-base px-3 py-1 border-green-500 text-green-700 dark:text-green-400">{deviceModel}</Badge>
+                                </div>
+                              )}
+                              {/* Platform */}
+                              {platform && (
+                                <div>
+                                  <span className="text-muted-foreground">Platform:</span>{' '}
+                                  <span className="font-mono">{platform}</span>
+                                </div>
+                              )}
+                              {/* Platform Version from Client Hints */}
+                              {platformVersion && (
+                                <div>
+                                  <span className="text-muted-foreground">Platform Version:</span>{' '}
+                                  <span className="font-mono">{platformVersion}</span>
+                                </div>
+                              )}
+                              {/* Origin */}
+                              {env?.origin && (
+                                <div>
+                                  <span className="text-muted-foreground">Origin:</span>{' '}
+                                  <span className="font-mono">{env.origin}</span>
+                                </div>
+                              )}
+                              {/* Secure Context */}
+                              {env?.secureContext !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Secure Context:</span>{' '}
+                                  <Badge variant={env.secureContext ? 'default' : 'destructive'}>
+                                    {env.secureContext ? 'Yes' : 'No'}
+                                  </Badge>
+                                </div>
+                              )}
+                              {/* Enumerated Count */}
+                              {env?.enumeratedCount !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Enumerated Count:</span>{' '}
+                                  <span className="font-mono">{env.enumeratedCount}</span>
+                                </div>
+                              )}
+                              {/* Android/iOS flags */}
+                              {legacy?.isAndroid !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Android:</span>{' '}
+                                  <Badge variant={legacy.isAndroid ? 'default' : 'outline'}>{legacy.isAndroid ? 'Yes' : 'No'}</Badge>
+                                </div>
+                              )}
+                              {legacy?.isIOS !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">iOS:</span>{' '}
+                                  <Badge variant={legacy.isIOS ? 'default' : 'outline'}>{legacy.isIOS ? 'Yes' : 'No'}</Badge>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })()}
+
+                    {/* Device Fingerprints Section */}
+                    {(() => {
+                      const fingerprints = (selectedIndividualDevice.rawWebrtcResponse as any)?.fingerprints;
+                      if (!fingerprints) return null;
+                      
+                      return (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Device Fingerprints</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-1 gap-4 text-sm">
+                              {/* WebGL */}
+                              {fingerprints.webgl && (
+                                <div className="space-y-2">
+                                  <div className="font-medium text-muted-foreground">WebGL</div>
+                                  <div className="grid grid-cols-2 gap-2 text-xs bg-muted/50 p-3 rounded">
+                                    {fingerprints.webgl.renderer && (
+                                      <div className="col-span-2">
+                                        <span className="text-muted-foreground">Renderer:</span>{' '}
+                                        <span className="font-mono break-all">{fingerprints.webgl.renderer}</span>
+                                      </div>
+                                    )}
+                                    {fingerprints.webgl.vendor && (
+                                      <div>
+                                        <span className="text-muted-foreground">Vendor:</span>{' '}
+                                        <span className="font-mono">{fingerprints.webgl.vendor}</span>
+                                      </div>
+                                    )}
+                                    {fingerprints.webgl.version && (
+                                      <div>
+                                        <span className="text-muted-foreground">Version:</span>{' '}
+                                        <span className="font-mono">{fingerprints.webgl.version}</span>
+                                      </div>
+                                    )}
+                                    {fingerprints.webgl.maxTextureSize && (
+                                      <div>
+                                        <span className="text-muted-foreground">Max Texture:</span>{' '}
+                                        <span className="font-mono">{fingerprints.webgl.maxTextureSize}</span>
+                                      </div>
+                                    )}
+                                    {fingerprints.webgl.extensions && (
+                                      <div>
+                                        <span className="text-muted-foreground">Extensions:</span>{' '}
+                                        <span className="font-mono">{fingerprints.webgl.extensions.length}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                              {/* Canvas */}
+                              {fingerprints.canvas?.hash && (
+                                <div>
+                                  <span className="text-muted-foreground">Canvas Hash:</span>{' '}
+                                  <code className="font-mono text-xs bg-muted px-2 py-1 rounded">{fingerprints.canvas.hash}</code>
+                                </div>
+                              )}
+                              {/* Audio */}
+                              {fingerprints.audio && (
+                                <div className="flex gap-4">
+                                  {fingerprints.audio.sampleRate && (
+                                    <div>
+                                      <span className="text-muted-foreground">Audio Sample Rate:</span>{' '}
+                                      <span className="font-mono">{fingerprints.audio.sampleRate}Hz</span>
+                                    </div>
+                                  )}
+                                  {fingerprints.audio.maxChannels && (
+                                    <div>
+                                      <span className="text-muted-foreground">Max Channels:</span>{' '}
+                                      <span className="font-mono">{fingerprints.audio.maxChannels}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })()}
+
+                    {/* Device State Section */}
+                    {(() => {
+                      const state = (selectedIndividualDevice.rawWebrtcResponse as any)?.deviceState;
+                      if (!state) return null;
+                      
+                      return (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Device State</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              {/* Timezone */}
+                              {state.timezone && (
+                                <div>
+                                  <span className="text-muted-foreground">Timezone:</span>{' '}
+                                  <span className="font-mono">{state.timezone.name} (UTC{state.timezone.offset >= 0 ? '+' : ''}{state.timezone.offset/60})</span>
+                                </div>
+                              )}
+                              {/* Battery */}
+                              {state.battery && (
+                                <div>
+                                  <span className="text-muted-foreground">Battery:</span>{' '}
+                                  <span className="font-mono">{Math.round(state.battery.level * 100)}% {state.battery.charging ? '(Charging)' : ''}</span>
+                                </div>
+                              )}
+                              {/* Storage */}
+                              {state.storage && (
+                                <div>
+                                  <span className="text-muted-foreground">Storage:</span>{' '}
+                                  <span className="font-mono">{(state.storage.usage / 1024 / 1024).toFixed(1)}MB / {(state.storage.quota / 1024 / 1024 / 1024).toFixed(1)}GB</span>
+                                </div>
+                              )}
+                              {/* Memory */}
+                              {state.memory?.jsHeapSizeLimit && (
+                                <div>
+                                  <span className="text-muted-foreground">JS Heap:</span>{' '}
+                                  <span className="font-mono">{(state.memory.usedJSHeapSize / 1024 / 1024).toFixed(1)}MB / {(state.memory.jsHeapSizeLimit / 1024 / 1024).toFixed(0)}MB</span>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })()}
+
+                    {/* Browser Device Info Section */}
+                    {(() => {
+                      const browserInfo = (selectedIndividualDevice.rawWebrtcResponse as any)?.browserDeviceInfo;
+                      if (!browserInfo) return null;
+                      
+                      return (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">Browser & Hardware Info</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              {/* Platform */}
+                              {browserInfo.platform && (
+                                <div>
+                                  <span className="text-muted-foreground">Platform:</span>{' '}
+                                  <span className="font-mono">{browserInfo.platform}</span>
+                                </div>
+                              )}
+                              {/* Vendor */}
+                              {browserInfo.vendor && (
+                                <div>
+                                  <span className="text-muted-foreground">Vendor:</span>{' '}
+                                  <span className="font-mono">{browserInfo.vendor}</span>
+                                </div>
+                              )}
+                              {browserInfo.hardwareConcurrency && (
+                                <div>
+                                  <span className="text-muted-foreground">CPU Cores:</span>{' '}
+                                  <span className="font-mono">{browserInfo.hardwareConcurrency}</span>
+                                </div>
+                              )}
+                              {browserInfo.deviceMemory && (
+                                <div>
+                                  <span className="text-muted-foreground">Device Memory:</span>{' '}
+                                  <span className="font-mono">{browserInfo.deviceMemory}GB</span>
+                                </div>
+                              )}
+                              {browserInfo.maxTouchPoints !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Touch Points:</span>{' '}
+                                  <span className="font-mono">{browserInfo.maxTouchPoints}</span>
+                                </div>
+                              )}
+                              {browserInfo.screen && (
+                                <div>
+                                  <span className="text-muted-foreground">Screen:</span>{' '}
+                                  <span className="font-mono">{browserInfo.screen.width}x{browserInfo.screen.height}</span>
+                                </div>
+                              )}
+                              {browserInfo.devicePixelRatio && (
+                                <div>
+                                  <span className="text-muted-foreground">Pixel Ratio:</span>{' '}
+                                  <span className="font-mono">{browserInfo.devicePixelRatio}</span>
+                                </div>
+                              )}
+                              {browserInfo.connection && (
+                                <div>
+                                  <span className="text-muted-foreground">Connection:</span>{' '}
+                                  <Badge variant="outline">{browserInfo.connection.effectiveType}</Badge>
+                                </div>
+                              )}
+                              {browserInfo.language && (
+                                <div>
+                                  <span className="text-muted-foreground">Language:</span>{' '}
+                                  <span className="font-mono">{browserInfo.language}</span>
+                                </div>
+                              )}
+                              {browserInfo.cookieEnabled !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Cookies:</span>{' '}
+                                  <Badge variant={browserInfo.cookieEnabled ? 'default' : 'destructive'}>
+                                    {browserInfo.cookieEnabled ? 'Enabled' : 'Disabled'}
+                                  </Badge>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })()}
+
+                    {/* User Preferences Section */}
+                    {(() => {
+                      const prefs = (selectedIndividualDevice.rawWebrtcResponse as any)?.preferences;
+                      if (!prefs) return null;
+                      
+                      return (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">User Preferences</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                              {prefs.colorScheme && (
+                                <div>
+                                  <span className="text-muted-foreground">Color Scheme:</span>{' '}
+                                  <Badge variant={prefs.colorScheme === 'dark' ? 'default' : 'secondary'}>{prefs.colorScheme}</Badge>
+                                </div>
+                              )}
+                              {prefs.reducedMotion !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">Reduced Motion:</span>{' '}
+                                  <Badge variant={prefs.reducedMotion ? 'default' : 'outline'}>{prefs.reducedMotion ? 'Yes' : 'No'}</Badge>
+                                </div>
+                              )}
+                              {prefs.hdr !== undefined && (
+                                <div>
+                                  <span className="text-muted-foreground">HDR:</span>{' '}
+                                  <Badge variant={prefs.hdr ? 'default' : 'outline'}>{prefs.hdr ? 'Supported' : 'No'}</Badge>
+                                </div>
+                              )}
+                              {prefs.pointer && (
+                                <div>
+                                  <span className="text-muted-foreground">Pointer:</span>{' '}
+                                  <span className="font-mono">{prefs.pointer}</span>
+                                </div>
+                              )}
+                              {prefs.hover && (
+                                <div>
+                                  <span className="text-muted-foreground">Hover:</span>{' '}
+                                  <span className="font-mono">{prefs.hover}</span>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })()}
+
+                    {/* Camera Details */}
+                    {(selectedIndividualDevice.rawWebrtcResponse as any)?.cameras?.map((camera: any, idx: number) => (
+                      <Card key={idx}>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <Camera className="w-4 h-4" />
+                              Camera {camera.index + 1}: {camera.truthLabel || camera.enumeratedLabel}
+                            </CardTitle>
+                            <Badge variant={camera.status === 'ok' ? 'default' : 'destructive'}>
+                              {camera.status}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          <Collapsible>
+                            <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                              <ChevronRight className="w-4 h-4" />
+                              View Full Camera Data
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-3">
+                              <pre className="text-xs text-foreground bg-muted p-3 rounded overflow-x-auto whitespace-pre-wrap break-words max-h-96 overflow-y-auto">
+                                {JSON.stringify(camera, null, 2)}
+                              </pre>
+                            </CollapsibleContent>
+                          </Collapsible>
+                        </CardContent>
+                      </Card>
+                    ))}
+
+                    {/* Full Raw Response */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-sm">Complete Raw WebRTC Response</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <Collapsible>
+                          <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+                            <ChevronRight className="w-4 h-4" />
+                            Expand Full JSON
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="mt-3">
+                            <pre className="text-xs text-foreground bg-muted p-4 rounded overflow-x-auto whitespace-pre-wrap break-words max-h-[500px] overflow-y-auto">
+                              {JSON.stringify(selectedIndividualDevice.rawWebrtcResponse, null, 2)}
+                            </pre>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </CardContent>
+                    </Card>
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      No WebRTC response data available yet.
+                      <br />
+                      <span className="text-xs">Run Device Configuration Full on this device to capture WebRTC camera probe data.</span>
+                    </CardContent>
+                  </Card>
+                )}
               </TabsContent>
               
               <TabsContent value="history" className="mt-4">
